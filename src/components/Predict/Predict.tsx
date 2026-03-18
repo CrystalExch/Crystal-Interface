@@ -554,6 +554,21 @@ const Predict: React.FC<PredictProps> = ({
     activeRouteSlugRef.current = normalizedRouteMarketSlug;
   }, [normalizedRouteMarketSlug]);
   const activeMarketFromStore = predictMarketsData[predictActiveMarketKey] || {};
+  const fallbackActiveMarketFromStore = useMemo(() => {
+    if (!normalizedRouteMarketSlug) return null;
+    const markets = Object.values(predictMarketsData || {});
+    for (const marketData of markets) {
+      const candidateSlugs = [
+        normalizeMarketSlug((marketData as any)?.eventSlug),
+        normalizeMarketSlug((marketData as any)?.marketSlug),
+        normalizeMarketSlug((marketData as any)?.slug),
+      ].filter(Boolean);
+      if (candidateSlugs.includes(normalizedRouteMarketSlug)) {
+        return marketData;
+      }
+    }
+    return null;
+  }, [normalizedRouteMarketSlug, predictMarketsData]);
   const normalizedActiveMarketSlugs = [
     normalizeMarketSlug(activeMarketFromStore?.eventSlug),
     normalizeMarketSlug(activeMarketFromStore?.marketSlug),
@@ -562,7 +577,7 @@ const Predict: React.FC<PredictProps> = ({
   const activeMarket =
     normalizedRouteMarketSlug &&
     !normalizedActiveMarketSlugs.includes(normalizedRouteMarketSlug)
-      ? {}
+      ? (fallbackActiveMarketFromStore || {})
       : activeMarketFromStore;
   const effectiveViewMode = viewMode ?? localViewMode;
   const handleViewMode = setViewMode ?? setLocalViewMode;

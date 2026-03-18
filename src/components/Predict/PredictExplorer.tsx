@@ -112,9 +112,11 @@ type PredictTradeCountSnapshot = {
 const HEX_LIKE_MARKET_ID_REGEX = /^0x[a-f0-9]{16,}$/i;
 const NUMERIC_MARKET_ID_REGEX = /^\d{18,}$/;
 const CONDITION_ID_REGEX = /^0x[a-f0-9]{64}$/i;
-const TRADE_COUNT_SNAPSHOT_LIMIT = 250;
+const TRADE_COUNT_PAGE_SIZE = 200;
+const TRADE_COUNT_WINDOW_SECONDS = 24 * 60 * 60;
 const TRADE_COUNT_CACHE_MS = 2 * 60 * 1000;
-const TRADE_COUNT_FETCH_CONCURRENCY = 5;
+const TRADE_COUNT_FETCH_CONCURRENCY = 3;
+const TRADE_COUNT_MAX_PAGES = 12;
 
 const isPlaceholderMarketLabel = (value: string) => {
   const label = String(value || '').trim();
@@ -4547,74 +4549,76 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     });
   }, [getTradeAmount, isTradeBuy, liveTrades, tradeMinSize, tradeSideFilter]);
 
-  const liveTradeCounts = useMemo(() => {
-    const counts: Record<string, { buy: number; sell: number }> = {};
-    liveTrades.forEach((trade) => {
-      const id = String(trade?.conditionId ?? '').trim();
-      if (!id) return;
-      const entry = counts[id] || { buy: 0, sell: 0 };
-      const side = normalizeTradeSide(trade?.side);
-      if (side === 'BUY') {
-        entry.buy += 1;
-      } else if (side === 'SELL') {
-        entry.sell += 1;
-      }
-      counts[id] = entry;
-    });
-    return counts;
-  }, [liveTrades]);
-
   const loadHistoricalTradeCountForCondition = useCallback(
     async (conditionIdRaw: string, signal: AbortSignal) => {
       const conditionId = String(conditionIdRaw || '').trim();
       if (!isConditionId(conditionId)) return null;
-
-      const response = await fetch(
-        `/predictdata/trades?market=${encodeURIComponent(conditionId)}&limit=${TRADE_COUNT_SNAPSHOT_LIMIT}`,
-        { signal },
-      );
-      if (!response.ok) {
-        throw new Error(`Failed to load trade counts (${response.status})`);
-      }
-
-      const payload = await response.json().catch(() => []);
-      const trades = Array.isArray(payload)
-        ? payload
-        : Array.isArray(payload?.data)
-          ? payload.data
-          : [];
-
+      const cutoffSeconds =
+        Math.floor(Date.now() / 1000) - TRADE_COUNT_WINDOW_SECONDS;
+      let offset = 0;
+      let page = 0;
       let buy = 0;
       let sell = 0;
       const seenTransactionKeys = new Set<string>();
+      let reachedOlderTrades = false;
 
-      trades.forEach((trade: any, index: number) => {
-        const side = normalizeTradeSide(trade?.side ?? trade?.type, trade?.isBuy);
-        if (side === 'UNKNOWN') return;
-
-        const txHash = String(
-          trade?.transactionHash ?? trade?.txHash ?? trade?.hash ?? '',
-        ).trim();
-        const fallbackKey = `${conditionId}:${trade?.timestamp ?? ''}:${trade?.asset ?? ''}:${trade?.size ?? ''}:${trade?.price ?? ''}:${index}`;
-        const dedupeKey = txHash || fallbackKey;
-        if (seenTransactionKeys.has(dedupeKey)) return;
-        seenTransactionKeys.add(dedupeKey);
-
-        if (side === 'BUY') {
-          buy += 1;
-        } else if (side === 'SELL') {
-          sell += 1;
+      while (!signal.aborted && page < TRADE_COUNT_MAX_PAGES) {
+        const response = await fetch(
+          `/predictdata/trades?market=${encodeURIComponent(conditionId)}&limit=${TRADE_COUNT_PAGE_SIZE}&offset=${offset}`,
+          { signal },
+        );
+        if (!response.ok) {
+          throw new Error(`Failed to load trade counts (${response.status})`);
         }
-      });
+
+        const payload = await response.json().catch(() => []);
+        const trades = Array.isArray(payload)
+          ? payload
+          : Array.isArray(payload?.data)
+            ? payload.data
+            : [];
+        if (!trades.length) break;
+
+        trades.forEach((trade: any, index: number) => {
+          const tradeTs = normalizeTradeTimestampSeconds(trade?.timestamp);
+          if (tradeTs < cutoffSeconds) {
+            reachedOlderTrades = true;
+            return;
+          }
+
+          const side = normalizeTradeSide(trade?.side ?? trade?.type, trade?.isBuy);
+          if (side === 'UNKNOWN') return;
+
+          const txHash = String(
+            trade?.transactionHash ?? trade?.txHash ?? trade?.hash ?? '',
+          ).trim();
+          const fallbackKey = `${conditionId}:${tradeTs}:${trade?.asset ?? ''}:${trade?.size ?? ''}:${trade?.price ?? ''}:${offset + index}`;
+          const dedupeKey = txHash || fallbackKey;
+          if (seenTransactionKeys.has(dedupeKey)) return;
+          seenTransactionKeys.add(dedupeKey);
+
+          if (side === 'BUY') {
+            buy += 1;
+          } else if (side === 'SELL') {
+            sell += 1;
+          }
+        });
+
+        if (reachedOlderTrades || trades.length < TRADE_COUNT_PAGE_SIZE) {
+          break;
+        }
+
+        page += 1;
+        offset += TRADE_COUNT_PAGE_SIZE;
+      }
 
       return { buy, sell, fetchedAt: Date.now() } as PredictTradeCountSnapshot;
     },
     [],
   );
 
-  useEffect(() => {
-    const conditionIds = new Set<string>();
-
+  const visibleConditionIdsForTradeCounts = useMemo(() => {
+    const ids = new Set<string>();
     paginatedTokens.forEach((token: any) => {
       if (Array.isArray(token?.markets) && token.markets.length > 0) {
         token.markets.forEach((market: any) => {
@@ -4622,7 +4626,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
             market?.conditionId ?? market?.id ?? market?.marketId ?? '',
           ).trim();
           if (isConditionId(marketId)) {
-            conditionIds.add(marketId);
+            ids.add(marketId);
           }
         });
         return;
@@ -4630,14 +4634,22 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
 
       const marketId = String(token?.contractId ?? '').trim();
       if (isConditionId(marketId)) {
-        conditionIds.add(marketId);
+        ids.add(marketId);
       }
     });
+    return Array.from(ids).sort();
+  }, [paginatedTokens]);
 
-    if (conditionIds.size === 0) return;
+  const visibleConditionIdsForTradeCountsKey = useMemo(
+    () => visibleConditionIdsForTradeCounts.join(','),
+    [visibleConditionIdsForTradeCounts],
+  );
+
+  useEffect(() => {
+    if (visibleConditionIdsForTradeCounts.length === 0) return;
 
     const now = Date.now();
-    const toFetch = Array.from(conditionIds).filter((conditionId) => {
+    const toFetch = visibleConditionIdsForTradeCounts.filter((conditionId) => {
       if (tradeCountLookupInFlightRef.current.has(conditionId)) return false;
       const cached = historicalTradeCountsRef.current[conditionId];
       if (!cached) return true;
@@ -4648,6 +4660,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
 
     const abortController = new AbortController();
     const queue = [...toFetch];
+    const nextSnapshots: Record<string, PredictTradeCountSnapshot> = {};
     let cancelled = false;
 
     const runWorker = async () => {
@@ -4662,18 +4675,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
             abortController.signal,
           );
           if (!snapshot || cancelled) continue;
-
-          historicalTradeCountsRef.current[conditionId] = snapshot;
-          setHistoricalTradeCounts((prev) => {
-            const previous = prev[conditionId];
-            if (previous && previous.buy === snapshot.buy && previous.sell === snapshot.sell) {
-              return prev;
-            }
-            return {
-              ...prev,
-              [conditionId]: snapshot,
-            };
-          });
+          nextSnapshots[conditionId] = snapshot;
         } catch (error: any) {
           if (error?.name !== 'AbortError') {
             console.warn('Failed to load historical trade counts:', error);
@@ -4686,41 +4688,77 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
 
     const workerCount = Math.min(TRADE_COUNT_FETCH_CONCURRENCY, queue.length);
     const workers = Array.from({ length: workerCount }, () => runWorker());
-    void Promise.all(workers);
+    void Promise.all(workers).then(() => {
+      if (cancelled) return;
+      const snapshotEntries = Object.entries(nextSnapshots);
+      if (!snapshotEntries.length) return;
+      historicalTradeCountsRef.current = {
+        ...historicalTradeCountsRef.current,
+        ...nextSnapshots,
+      };
+      setHistoricalTradeCounts((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        snapshotEntries.forEach(([conditionId, snapshot]) => {
+          const previous = prev[conditionId];
+          if (!previous || previous.buy !== snapshot.buy || previous.sell !== snapshot.sell) {
+            changed = true;
+          }
+          next[conditionId] = snapshot;
+        });
+        return changed ? next : prev;
+      });
+    });
 
     return () => {
       cancelled = true;
       abortController.abort();
     };
-  }, [loadHistoricalTradeCountForCondition, paginatedTokens]);
+  }, [
+    loadHistoricalTradeCountForCondition,
+    visibleConditionIdsForTradeCounts,
+    visibleConditionIdsForTradeCountsKey,
+  ]);
 
   const getHistoricalTradeCountsForToken = useCallback(
     (token: any) => {
       const readSnapshot = (idRaw?: string) => {
         const id = String(idRaw ?? '').trim();
-        if (!isConditionId(id)) return { buy: 0, sell: 0, hasData: false };
+        if (!isConditionId(id)) {
+          return { buy: 0, sell: 0, hasData: false, isLoading: false };
+        }
         const snapshot = historicalTradeCounts[id];
-        if (!snapshot) return { buy: 0, sell: 0, hasData: false };
-        return { buy: snapshot.buy, sell: snapshot.sell, hasData: true };
+        const isLoading = tradeCountLookupInFlightRef.current.has(id);
+        if (!snapshot) return { buy: 0, sell: 0, hasData: false, isLoading };
+        return { buy: snapshot.buy, sell: snapshot.sell, hasData: true, isLoading };
       };
 
       if (Array.isArray(token?.markets) && token.markets.length > 0) {
         return token.markets.reduce(
-          (acc: { buyCount: number; sellCount: number; hasData: boolean }, market: any) => {
+          (
+            acc: { buyCount: number; sellCount: number; hasData: boolean; isLoading: boolean },
+            market: any,
+          ) => {
             const entry = readSnapshot(
               market?.conditionId ?? market?.id ?? market?.marketId,
             );
             acc.buyCount += entry.buy;
             acc.sellCount += entry.sell;
             acc.hasData = acc.hasData || entry.hasData;
+            acc.isLoading = acc.isLoading || entry.isLoading;
             return acc;
           },
-          { buyCount: 0, sellCount: 0, hasData: false },
+          { buyCount: 0, sellCount: 0, hasData: false, isLoading: false },
         );
       }
 
       const entry = readSnapshot(token?.contractId);
-      return { buyCount: entry.buy, sellCount: entry.sell, hasData: entry.hasData };
+      return {
+        buyCount: entry.buy,
+        sellCount: entry.sell,
+        hasData: entry.hasData,
+        isLoading: entry.isLoading,
+      };
     },
     [historicalTradeCounts],
   );
@@ -4728,39 +4766,30 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
   const getBuySellCountsForToken = useCallback(
     (token: any) => {
       const counts = getBuySellCounts(token);
-      if (counts.buyCount > 0 || counts.sellCount > 0) return counts;
+      if (counts.buyCount > 0 || counts.sellCount > 0) {
+        return {
+          buyCount: counts.buyCount,
+          sellCount: counts.sellCount,
+          isLoading: false,
+        };
+      }
 
       const historical = getHistoricalTradeCountsForToken(token);
       if (historical.hasData) {
         return {
           buyCount: historical.buyCount,
           sellCount: historical.sellCount,
+          isLoading: false,
         };
       }
 
-      const readFromMap = (id?: string) => {
-        if (!id) return { buy: 0, sell: 0 };
-        return liveTradeCounts[id] || { buy: 0, sell: 0 };
+      return {
+        buyCount: 0,
+        sellCount: 0,
+        isLoading: historical.isLoading,
       };
-
-      if (Array.isArray(token?.markets) && token.markets.length > 0) {
-        return token.markets.reduce(
-          (acc: { buyCount: number; sellCount: number }, market: any) => {
-            const entry = readFromMap(
-              market?.conditionId ?? market?.id ?? market?.marketId,
-            );
-            acc.buyCount += entry.buy;
-            acc.sellCount += entry.sell;
-            return acc;
-          },
-          { buyCount: 0, sellCount: 0 },
-        );
-      }
-
-      const fallbackEntry = readFromMap(token?.contractId);
-      return { buyCount: fallbackEntry.buy, sellCount: fallbackEntry.sell };
     },
-    [getHistoricalTradeCountsForToken, liveTradeCounts],
+    [getHistoricalTradeCountsForToken],
   );
 
   const triggerOutcomePulse = useCallback((keys: string[]) => {
@@ -5118,7 +5147,8 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                         );
                       })()
                     : [];
-                  const { buyCount, sellCount } = getBuySellCountsForToken(token);
+                  const { buyCount, sellCount, isLoading: isBuySellLoading } =
+                    getBuySellCountsForToken(token);
 
                   // For multi-outcome markets, render a special card layout
                   if (isMultiOutcome) {
@@ -5497,12 +5527,12 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                           <div className="predict-metric metric-transactions">
                             <span className="predict-metric-label buy">B</span>
                             <span className="predict-metric-value">
-                              {formatCompactNumber(buyCount)}
+                              {isBuySellLoading ? '…' : formatCompactNumber(buyCount)}
                             </span>
                             <span className="predict-metric-divider">/</span>
                             <span className="predict-metric-label sell">S</span>
                             <span className="predict-metric-value">
-                              {formatCompactNumber(sellCount)}
+                              {isBuySellLoading ? '…' : formatCompactNumber(sellCount)}
                             </span>
                           </div>
                         </div>
@@ -5922,12 +5952,12 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                       <div className="predict-metric metric-transactions">
                         <span className="predict-metric-label buy">B</span>
                         <span className="predict-metric-value">
-                          {formatCompactNumber(buyCount)}
+                          {isBuySellLoading ? '…' : formatCompactNumber(buyCount)}
                         </span>
                         <span className="predict-metric-divider">/</span>
                         <span className="predict-metric-label sell">S</span>
                         <span className="predict-metric-value">
-                          {formatCompactNumber(sellCount)}
+                          {isBuySellLoading ? '…' : formatCompactNumber(sellCount)}
                         </span>
                       </div>
                     </div>
