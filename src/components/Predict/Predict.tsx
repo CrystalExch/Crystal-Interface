@@ -24,9 +24,6 @@ const EVENT_CACHE_TTL_MS = 30 * 60 * 1000;
 const LIVE_TRADES_MAX_ITEMS = 60;
 const LIVE_TRADES_WS_RECONNECT_MS = 3000;
 const LIVE_TRADES_WS_PING_MS = 10000;
-const ACTIVITY_PANEL_DEFAULT_HEIGHT = 232;
-const ACTIVITY_PANEL_MIN_HEIGHT = 132;
-const ACTIVITY_PANEL_MAX_HEIGHT = 520;
 const CHART_SPLIT_DEFAULT_RATIO = 52;
 const CHART_SPLIT_MIN_RATIO = 30;
 const CHART_SPLIT_MAX_RATIO = 75;
@@ -379,14 +376,35 @@ const getIntervalStart = (interval: IntervalType, nowSec: number): number | null
   }
 };
 
-// Filters points by selected interval, but preserves a tail fallback when data is sparse.
-const filterSeriesByInterval = (points: ChartPoint[], interval: IntervalType): ChartPoint[] => {
-  if (!points.length || interval === 'ALL') return points;
-  const start = getIntervalStart(interval, Math.floor(Date.now() / 1000));
-  if (start == null) return points;
-  const filtered = points.filter((point) => point.time >= start);
-  if (filtered.length >= 2) return filtered;
-  return points.slice(-Math.min(points.length, 200));
+// Computes the preferred viewport for an interval while keeping the full history mounted in the chart.
+const getIntervalViewport = (
+  points: ChartPoint[],
+  interval: IntervalType,
+): { from: number; to: number } | null => {
+  if (!points.length) return null;
+  const firstTime = points[0]?.time;
+  const lastTime = points[points.length - 1]?.time;
+  if (!Number.isFinite(firstTime) || !Number.isFinite(lastTime)) return null;
+  if (interval === 'ALL') {
+    return {
+      from: firstTime,
+      to: lastTime,
+    };
+  }
+  const start = getIntervalStart(interval, lastTime);
+  if (start == null) {
+    return {
+      from: firstTime,
+      to: lastTime,
+    };
+  }
+  const boundedFrom = Math.max(firstTime, start);
+  const visibleSpan = Math.max(60, lastTime - boundedFrom);
+  const pad = Math.max(60, Math.min(Math.round(visibleSpan * 0.05), 6 * 60 * 60));
+  return {
+    from: Math.max(firstTime, boundedFrom - pad),
+    to: lastTime + pad,
+  };
 };
 
 // Picks a human-readable outcome label from polymarket market metadata with safe fallback.
@@ -524,8 +542,6 @@ const Predict: React.FC<PredictProps> = ({
   });
   const [activityTab, setActivityTab] = useState<'all' | 'openOrders'>('all');
   const [isActivityHidden, setIsActivityHidden] = useState(false);
-  const [activityPanelHeight, setActivityPanelHeight] = useState<number>(ACTIVITY_PANEL_DEFAULT_HEIGHT);
-  const [isActivityResizing, setIsActivityResizing] = useState(false);
   const [chartSplitRatio, setChartSplitRatio] = useState<number>(CHART_SPLIT_DEFAULT_RATIO);
   const [isChartSplitResizing, setIsChartSplitResizing] = useState(false);
   const [liveTrades, setLiveTrades] = useState<LiveTrade[]>([]);
@@ -544,8 +560,10 @@ const Predict: React.FC<PredictProps> = ({
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRefs = useRef<Map<string, ISeriesApi<'Line'>>>(new Map());
   const chartYRangeRef = useRef<{ min: number; max: number } | null>(null);
+  const chartViewportStateRef = useRef<{ marketKey: string; interval: IntervalType } | null>(null);
   const predictMarketsRef = useRef<Record<string, any>>({});
-  const activityResizeStateRef = useRef<{ startY: number; startHeight: number } | null>(null);
+  const activityOutcomeByAssetRef = useRef<Map<string, string>>(new Map());
+  const lastActivityStreamRef = useRef<string | null>(null);
   const leftPanelRef = useRef<HTMLDivElement>(null);
   const chartSplitResizeStateRef = useRef<{ startY: number; startRatio: number; panelHeight: number } | null>(null);
 
@@ -638,8 +656,9 @@ const Predict: React.FC<PredictProps> = ({
         }
       });
     }
-    return Array.from(out);
+    return Array.from(out).sort((a, b) => a.localeCompare(b));
   }, [activeMarket?.orderbookTokenIds, activeMarket?.markets, activeMarket?.contractId]);
+  const activityTokenIdsKey = useMemo(() => activityTokenIds.join('|'), [activityTokenIds]);
 
   const activityOutcomeByAsset = useMemo(() => {
     const lookup = new Map<string, string>();
@@ -767,6 +786,10 @@ const Predict: React.FC<PredictProps> = ({
 
     return lookup;
   }, [activeMarket?.outcomes, activeMarket?.orderbookTokenIds, activeMarket?.markets, activeMarket?.contractId]);
+
+  useEffect(() => {
+    activityOutcomeByAssetRef.current = activityOutcomeByAsset;
+  }, [activityOutcomeByAsset]);
 
   useEffect(() => {
     selectedOutcomeRef.current = selectedOutcome;
@@ -1526,6 +1549,7 @@ const Predict: React.FC<PredictProps> = ({
   useEffect(() => {
     const conditionId = String(activeMarket?.contractId || '').trim();
     if (!conditionId) {
+      lastActivityStreamRef.current = null;
       setLiveTrades([]);
       setLiveTradesConnected(false);
       setLiveTradesError(null);
@@ -1574,10 +1598,11 @@ const Predict: React.FC<PredictProps> = ({
       const timestamp = parseTradeTimestampSeconds(raw?.timestamp ?? raw?.time ?? raw?.createdAt);
       const txHash = String(raw?.transactionHash ?? raw?.txHash ?? raw?.tx_hash ?? '').trim();
       const trader = String(raw?.proxyWallet ?? raw?.maker ?? raw?.taker ?? raw?.user ?? '').trim();
+      const activityLookup = activityOutcomeByAssetRef.current;
       const outcome = String(
         raw?.outcome ??
-          activityOutcomeByAsset.get(assetId) ??
-          activityOutcomeByAsset.get(normalizeTradeAssetId(assetId)) ??
+          activityLookup.get(assetId) ??
+          activityLookup.get(normalizeTradeAssetId(assetId)) ??
           '',
       ).trim();
       const stableKey = txHash
@@ -1675,7 +1700,11 @@ const Predict: React.FC<PredictProps> = ({
       };
     };
 
-    setLiveTrades([]);
+    const shouldResetTrades = lastActivityStreamRef.current !== conditionId;
+    lastActivityStreamRef.current = conditionId;
+    if (shouldResetTrades) {
+      setLiveTrades([]);
+    }
     setLiveTradesConnected(false);
     setLiveTradesError(null);
     connectLiveStream();
@@ -1691,7 +1720,7 @@ const Predict: React.FC<PredictProps> = ({
         }
       }
     };
-  }, [activeMarket?.contractId, activityTokenIds, activityOutcomeByAsset]);
+  }, [activeMarket?.contractId, activityTokenIdsKey]);
 
   const orderbookInfo = useMemo(() => {
     const tokenGroups = activeMarket?.orderbookTokenIds;
@@ -1799,72 +1828,6 @@ const Predict: React.FC<PredictProps> = ({
       (order) => Number.isFinite(order.price) && Number.isFinite(order.size) && order.size > 0,
     );
   }, [orderbookData?.roundedBuyOrders, orderbookData?.roundedSellOrders, selectedOutcome]);
-
-  const clampActivityPanelHeight = useCallback((value: number) => {
-    if (!Number.isFinite(value)) return ACTIVITY_PANEL_DEFAULT_HEIGHT;
-    return Math.min(ACTIVITY_PANEL_MAX_HEIGHT, Math.max(ACTIVITY_PANEL_MIN_HEIGHT, Math.round(value)));
-  }, []);
-
-  const beginActivityResize = useCallback((clientY: number) => {
-    activityResizeStateRef.current = {
-      startY: clientY,
-      startHeight: activityPanelHeight,
-    };
-    setIsActivityResizing(true);
-  }, [activityPanelHeight]);
-
-  const handleActivityResizeMouseDown = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    beginActivityResize(event.clientY);
-  }, [beginActivityResize]);
-
-  const handleActivityResizeTouchStart = useCallback((event: React.TouchEvent<HTMLButtonElement>) => {
-    const touch = event.touches?.[0];
-    if (!touch) return;
-    beginActivityResize(touch.clientY);
-  }, [beginActivityResize]);
-
-  useEffect(() => {
-    if (!isActivityResizing) return;
-
-    const applyClientY = (clientY: number) => {
-      const state = activityResizeStateRef.current;
-      if (!state) return;
-      const delta = state.startY - clientY;
-      const nextHeight = clampActivityPanelHeight(state.startHeight + delta);
-      setActivityPanelHeight(nextHeight);
-    };
-
-    const handleMouseMove = (event: MouseEvent) => {
-      applyClientY(event.clientY);
-    };
-
-    const handleTouchMove = (event: TouchEvent) => {
-      const touch = event.touches?.[0];
-      if (!touch) return;
-      event.preventDefault();
-      applyClientY(touch.clientY);
-    };
-
-    const stopResize = () => {
-      setIsActivityResizing(false);
-      activityResizeStateRef.current = null;
-    };
-
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', stopResize);
-    document.addEventListener('touchmove', handleTouchMove, { passive: false });
-    document.addEventListener('touchend', stopResize);
-    document.body.style.userSelect = 'none';
-
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', stopResize);
-      document.removeEventListener('touchmove', handleTouchMove);
-      document.removeEventListener('touchend', stopResize);
-      document.body.style.userSelect = '';
-    };
-  }, [clampActivityPanelHeight, isActivityResizing]);
 
   const clampChartSplitRatio = useCallback((value: number) => {
     if (!Number.isFinite(value)) return CHART_SPLIT_DEFAULT_RATIO;
@@ -2038,6 +2001,7 @@ const Predict: React.FC<PredictProps> = ({
     });
 
     chartRef.current = chart;
+    chartViewportStateRef.current = null;
 
     // Add line series for top outcomes only
     chartOutcomes.forEach((outcome) => {
@@ -2099,22 +2063,20 @@ const Predict: React.FC<PredictProps> = ({
   // Update chart data
   useEffect(() => {
     if (!chartRef.current || chartOutcomes.length === 0) return;
-    const primaryData = filterSeriesByInterval(chartData['Primary'] || [], selectedInterval);
     const now = Math.floor(Date.now() / 1000);
     const plottedValues: number[] = [];
+    const plottedTimes: number[] = [];
+    const primaryData = chartData['Primary'] || [];
     const isBinaryMarket = chartOutcomes.length === 2;
 
     chartOutcomes.forEach((outcome, index) => {
       const series = seriesRefs.current.get(outcome.chartKey);
       if (!series) return;
 
-      const directByIndex = filterSeriesByInterval(chartData[outcome.chartKey] || [], selectedInterval);
-      const directByLabel = filterSeriesByInterval(chartData[outcome.name] || [], selectedInterval);
+      const directByIndex = chartData[outcome.chartKey] || [];
+      const directByLabel = chartData[outcome.name] || [];
       const normalizedKey = normalizeOutcomeKey(outcome.name);
-      const directByNormalized = filterSeriesByInterval(
-        chartData[`__label_${normalizedKey}`] || [],
-        selectedInterval,
-      );
+      const directByNormalized = chartData[`__label_${normalizedKey}`] || [];
       const directCandidates = [directByLabel, directByNormalized, directByIndex]
         .filter((candidate) => candidate.length > 1)
         .sort((a, b) => {
@@ -2149,7 +2111,10 @@ const Predict: React.FC<PredictProps> = ({
         value: Math.max(0, Math.min(100, point.value)),
       }));
 
-      data.forEach((point) => plottedValues.push(point.value));
+      data.forEach((point) => {
+        plottedValues.push(point.value);
+        plottedTimes.push(Number(point.time));
+      });
       series.setData(data);
     });
 
@@ -2174,8 +2139,32 @@ const Predict: React.FC<PredictProps> = ({
       chartYRangeRef.current = null;
     }
 
-    chartRef.current.timeScale().fitContent();
-  }, [chartData, chartOutcomes, selectedInterval]);
+    const marketKey = String(activeMarket?.contractId || '').trim();
+    const shouldResetViewport =
+      !chartViewportStateRef.current ||
+      chartViewportStateRef.current.marketKey !== marketKey ||
+      chartViewportStateRef.current.interval !== selectedInterval;
+
+    if (shouldResetViewport && plottedTimes.length > 0) {
+      const timePoints = Array.from(new Set(plottedTimes))
+        .filter((time) => Number.isFinite(time))
+        .sort((a, b) => a - b)
+        .map((time) => ({ time, value: 0 }));
+      const viewport = getIntervalViewport(timePoints, selectedInterval);
+      if (selectedInterval === 'ALL' || !viewport) {
+        chartRef.current.timeScale().fitContent();
+      } else {
+        chartRef.current.timeScale().setVisibleRange({
+          from: viewport.from as any,
+          to: viewport.to as any,
+        });
+      }
+      chartViewportStateRef.current = {
+        marketKey,
+        interval: selectedInterval,
+      };
+    }
+  }, [activeMarket?.contractId, chartData, chartOutcomes, selectedInterval]);
 
   // Toggles outcome table sorting by column and direction.
   const handleSort = (column: string) => {
@@ -2666,7 +2655,7 @@ const Predict: React.FC<PredictProps> = ({
           </p>
 
           {/* Recent Activity */}
-          <div className={`predict-event-recent-activity ${isActivityResizing ? 'resizing' : ''}`}>
+          <div className="predict-event-recent-activity">
             <div className="predict-event-activity-header">
               <span className="predict-event-activity-title">Recent Activity</span>
               <div className="predict-event-activity-controls">
@@ -2688,16 +2677,6 @@ const Predict: React.FC<PredictProps> = ({
                 </button>
               </div>
             </div>
-            <button
-              type="button"
-              className={`predict-event-activity-resize-handle ${isActivityResizing ? 'active' : ''}`}
-              onMouseDown={handleActivityResizeMouseDown}
-              onTouchStart={handleActivityResizeTouchStart}
-              aria-label="Resize recent activity panel"
-              aria-orientation="horizontal"
-            >
-              <span />
-            </button>
             {!isActivityHidden && (
               <>
                 <div className="predict-event-activity-tabs">
@@ -2716,7 +2695,7 @@ const Predict: React.FC<PredictProps> = ({
                     Open Orders
                   </button>
                 </div>
-                <div className="predict-event-activity-list" style={{ height: `${activityPanelHeight}px` }}>
+                <div className="predict-event-activity-list">
                   {activityTab === 'all' && liveTradesError && (
                     <div className="predict-event-activity-message error">
                       {liveTradesError}

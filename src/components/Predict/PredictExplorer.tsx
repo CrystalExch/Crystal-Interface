@@ -3792,6 +3792,79 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     const slugifyTag = (value: string) =>
       normalizeTagName(value).replace(/\s+/g, '-');
 
+    const getTagDisplayName = (tag: any) =>
+      String(tag?.label ?? tag?.name ?? tag?.title ?? tag?.slug ?? tag ?? '').trim();
+
+    const getTagNormalizedKeys = (tag: any) => {
+      const displayName = getTagDisplayName(tag);
+      const slugValue = String(tag?.slug ?? tag?.tag_slug ?? '').trim();
+      return Array.from(
+        new Set(
+          [
+            normalizeTagName(displayName),
+            slugValue ? normalizeTagName(slugValue.replace(/-/g, ' ')) : '',
+            displayName ? normalizeTagName(slugifyTag(displayName).replace(/-/g, ' ')) : '',
+          ].filter(Boolean),
+        ),
+      );
+    };
+
+    const registerTagMeta = useCallback((tag: any) => {
+      const displayName = getTagDisplayName(tag);
+      const normalizedKeys = getTagNormalizedKeys(tag);
+      if (!displayName && normalizedKeys.length === 0) return;
+
+      const numericId = Number(tag?.id ?? tag?.tagId ?? tag?.tag_id);
+      const id = Number.isFinite(numericId) ? numericId : undefined;
+      const slugValue = String(tag?.slug ?? tag?.tag_slug ?? '').trim();
+      const fallbackSlug = displayName ? slugifyTag(displayName) : '';
+      const slug = slugValue || fallbackSlug || undefined;
+      const matchingDefaultTag = DEFAULT_TAG_ORDER.find((tagName) =>
+        normalizedKeys.includes(normalizeTagName(tagName)),
+      );
+      const keyCandidates = Array.from(
+        new Set(
+          [
+            displayName,
+            matchingDefaultTag,
+            ...normalizedKeys,
+          ].filter((value): value is string => Boolean(value)),
+        ),
+      );
+
+      keyCandidates.forEach((key) => {
+        const existing = tagMetaRef.current[key] || {};
+        tagMetaRef.current[key] = {
+          id: existing.id ?? id,
+          slug: existing.slug ?? slug,
+        };
+      });
+    }, [DEFAULT_TAG_ORDER]);
+
+    const marketMatchesCategory = useCallback((market: any, category: string) => {
+      if (!market || !category || category === 'All') return true;
+      const tags = Array.isArray(market?.eventTags)
+        ? market.eventTags
+        : Array.isArray(market?.tags)
+          ? market.tags
+          : [];
+      if (!tags.length) return false;
+
+      const categoryKeys = Array.from(
+        new Set(
+          [
+            normalizeTagName(category),
+            normalizeTagName(slugifyTag(category).replace(/-/g, ' ')),
+          ].filter(Boolean),
+        ),
+      );
+
+      return tags.some((tag: any) => {
+        const tagKeys = getTagNormalizedKeys(tag);
+        return tagKeys.some((tagKey) => categoryKeys.includes(tagKey));
+      });
+    }, []);
+
     const updateEventsQuery = (category: string, query: string) => {
       if (!query) return;
       eventsQueryRef.current = query;
@@ -3822,6 +3895,17 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
   useEffect(() => {
     predictMarketsRef.current = predictMarketsData || {};
   }, [predictMarketsData]);
+
+  useEffect(() => {
+    Object.values(predictMarketsData || {}).forEach((market: any) => {
+      const tags = Array.isArray(market?.eventTags)
+        ? market.eventTags
+        : Array.isArray(market?.tags)
+          ? market.tags
+          : [];
+      tags.forEach((tag: any) => registerTagMeta(tag));
+    });
+  }, [predictMarketsData, registerTagMeta]);
 
   useEffect(() => {
     isPredictLoadingRef.current = isPredictLoading;
@@ -3952,283 +4036,299 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     liveTradeSubscription.conditionTitles,
   ]);
 
-    const fetchPolymarketJson = useCallback(async (path: string) => {
-      const response = await fetch(path, {
-        method: 'GET',
-        headers: { 'Content-Type': 'application/json' },
-      });
-      const contentType = response.headers.get('content-type') || '';
-      if (!response.ok) {
-        const body = contentType.includes('application/json')
-          ? JSON.stringify(await response.json())
-          : await response.text();
-        throw new Error(
-          `Polymarket request failed (${response.status}) for ${path}: ${body.slice(0, 200)}`,
-        );
-      }
-      if (!contentType.includes('application/json')) {
-        const text = await response.text();
-        throw new Error(
-          `Polymarket response not JSON for ${path}: ${text.slice(0, 200)}`,
-        );
-      }
-      return response.json();
-    }, []);
+  const fetchPolymarketJson = useCallback(async (path: string) => {
+    const response = await fetch(path, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const contentType = response.headers.get('content-type') || '';
+    if (!response.ok) {
+      const body = contentType.includes('application/json')
+        ? JSON.stringify(await response.json())
+        : await response.text();
+      throw new Error(
+        `Polymarket request failed (${response.status}) for ${path}: ${body.slice(0, 200)}`,
+      );
+    }
+    if (!contentType.includes('application/json')) {
+      const text = await response.text();
+      throw new Error(
+        `Polymarket response not JSON for ${path}: ${text.slice(0, 200)}`,
+      );
+    }
+    return response.json();
+  }, []);
 
-    const resolveTagMeta = useCallback(async (category: string) => {
-      let tagMeta = tagMetaRef.current[category];
+  const resolveTagMeta = useCallback(async (category: string) => {
+    const normalizedCategory = normalizeTagName(category);
+    let tagMeta =
+      tagMetaRef.current[category] ||
+      tagMetaRef.current[normalizedCategory];
 
-      if (!tagMeta || (tagMeta.id == null && !tagMeta.slug)) {
-        const fallbackSlug = slugifyTag(category);
-        if (fallbackSlug) {
-          tagMeta = { slug: fallbackSlug };
-          tagMetaRef.current[category] = tagMeta;
+    if (!tagMeta && normalizedCategory) {
+      const matchedKey = Object.keys(tagMetaRef.current).find(
+        (key) => normalizeTagName(key) === normalizedCategory,
+      );
+      if (matchedKey) {
+        tagMeta = tagMetaRef.current[matchedKey];
+      }
+    }
+
+    if (!tagMeta || (tagMeta.id == null && !tagMeta.slug)) {
+      const fallbackSlug = slugifyTag(category);
+      if (fallbackSlug) {
+        tagMeta = { slug: fallbackSlug };
+        tagMetaRef.current[category] = tagMeta;
+        if (normalizedCategory) {
+          tagMetaRef.current[normalizedCategory] = tagMeta;
         }
       }
+    }
 
-      return tagMeta;
-    }, [slugifyTag]);
+    return tagMeta;
+  }, [slugifyTag]);
 
-    const isMarketOpen = useCallback((market: any, event?: any) => {
-      if (!market) return false;
-      if (event?.archived || market?.archived) return false;
-      if (event?.closed || market?.closed) return false;
-      if (event?.active === false || market?.active === false) return false;
-      return true;
-    }, []);
+  const isMarketOpen = useCallback((market: any, event?: any) => {
+    if (!market) return false;
+    if (event?.archived || market?.archived) return false;
+    if (event?.closed || market?.closed) return false;
+    if (event?.active === false || market?.active === false) return false;
+    return true;
+  }, []);
 
-    const buildGroupedMarkets = useCallback((events: any[]) => {
-      const groupedMarkets: any[] = [];
+  const buildGroupedMarkets = useCallback((events: any[]) => {
+    const groupedMarkets: any[] = [];
 
-      events.forEach((event: any) => {
-        const activeMarkets = (event.markets || []).filter((m: any) =>
-          isMarketOpen(m, event),
-        );
+    events.forEach((event: any) => {
+      const activeMarkets = (event.markets || []).filter((m: any) =>
+        isMarketOpen(m, event),
+      );
 
-        if (activeMarkets.length === 0) return;
-        const isResolved = Boolean(event.closed || activeMarkets.every((m: any) => m.closed));
-        const eventMeta = {
-          eventClosed: event.closed ?? false,
-          eventActive: event.active ?? true,
-          eventArchived: event.archived ?? false,
-        };
+      if (activeMarkets.length === 0) return;
+      const isResolved = Boolean(event.closed || activeMarkets.every((m: any) => m.closed));
+      const eventMeta = {
+        eventClosed: event.closed ?? false,
+        eventActive: event.active ?? true,
+        eventArchived: event.archived ?? false,
+      };
 
-        const hasGroupItems = activeMarkets.some(
-          (market: any) => market.groupItemTitle,
-        );
-        const shouldGroup =
-          activeMarkets.length > 2 || (hasGroupItems && activeMarkets.length > 1);
+      const hasGroupItems = activeMarkets.some(
+        (market: any) => market.groupItemTitle,
+      );
+      const shouldGroup =
+        activeMarkets.length > 2 || (hasGroupItems && activeMarkets.length > 1);
 
-        if (shouldGroup) {
-          const { buyCount, sellCount } = getBuySellCounts({ markets: activeMarkets });
-          const changeValues = activeMarkets
-            .map((m: any) => Number(m.oneDayPriceChange))
-            .filter((val: number) => Number.isFinite(val));
-          const oneDayPriceChange = changeValues.length
-            ? Math.max(...changeValues)
-            : 0;
+      if (shouldGroup) {
+        const { buyCount, sellCount } = getBuySellCounts({ markets: activeMarkets });
+        const changeValues = activeMarkets
+          .map((m: any) => Number(m.oneDayPriceChange))
+          .filter((val: number) => Number.isFinite(val));
+        const oneDayPriceChange = changeValues.length
+          ? Math.max(...changeValues)
+          : 0;
 
+        groupedMarkets.push({
+          conditionId: `event-${event.slug || event.id}`,
+          eventId: event.slug || event.id,
+          eventTitle: event.title,
+          eventSlug: event.slug,
+          eventImage: event.image || event.icon,
+          eventTags: event.tags || [],
+          isMultiOutcome: true,
+          active: true,
+          closed: isResolved,
+          eventClosed: eventMeta.eventClosed,
+          eventActive: eventMeta.eventActive,
+          eventArchived: eventMeta.eventArchived,
+          outcomes: activeMarkets.map((m: any) => m.groupItemTitle || m.question),
+          outcomePrices: activeMarkets.map((m: any) => {
+            const prices = normalizePolymarketNumberList(m.outcomePrices);
+            return Number(prices[0] || 0);
+          }),
+          markets: activeMarkets,
+          volume24hr: activeMarkets.reduce((sum: number, m: any) => sum + (m.volume24hr || 0), 0),
+          volume: activeMarkets.reduce((sum: number, m: any) => sum + (m.volume || 0), 0),
+          liquidity: activeMarkets.reduce((sum: number, m: any) => sum + (Number(m.liquidity) || 0), 0),
+          buyTransactions: buyCount,
+          sellTransactions: sellCount,
+          oneDayPriceChange,
+          endDate: activeMarkets[0]?.endDate,
+          startDate: activeMarkets[0]?.startDate,
+          fundingTime: new Date(activeMarkets[0]?.startDate || activeMarkets[0]?.creationDate || Date.now()).getTime(),
+        });
+      } else {
+        activeMarkets.forEach((market: any) => {
           groupedMarkets.push({
-            conditionId: `event-${event.slug || event.id}`,
-            eventId: event.slug || event.id,
+            ...market,
             eventTitle: event.title,
             eventSlug: event.slug,
             eventImage: event.image || event.icon,
             eventTags: event.tags || [],
-            isMultiOutcome: true,
-            active: true,
-            closed: isResolved,
+            isMultiOutcome: false,
+            closed: Boolean(market.closed || event.closed),
             eventClosed: eventMeta.eventClosed,
             eventActive: eventMeta.eventActive,
             eventArchived: eventMeta.eventArchived,
-            outcomes: activeMarkets.map((m: any) => m.groupItemTitle || m.question),
-            outcomePrices: activeMarkets.map((m: any) => {
-              const prices = normalizePolymarketNumberList(m.outcomePrices);
-              return Number(prices[0] || 0);
-            }),
-            markets: activeMarkets,
-            volume24hr: activeMarkets.reduce((sum: number, m: any) => sum + (m.volume24hr || 0), 0),
-            volume: activeMarkets.reduce((sum: number, m: any) => sum + (m.volume || 0), 0),
-            liquidity: activeMarkets.reduce((sum: number, m: any) => sum + (Number(m.liquidity) || 0), 0),
-            buyTransactions: buyCount,
-            sellTransactions: sellCount,
-            oneDayPriceChange,
-            endDate: activeMarkets[0]?.endDate,
-            startDate: activeMarkets[0]?.startDate,
-            fundingTime: new Date(activeMarkets[0]?.startDate || activeMarkets[0]?.creationDate || Date.now()).getTime(),
           });
-        } else {
-          activeMarkets.forEach((market: any) => {
-            groupedMarkets.push({
-              ...market,
-              eventTitle: event.title,
-              eventSlug: event.slug,
-              eventImage: event.image || event.icon,
-              eventTags: event.tags || [],
-              isMultiOutcome: false,
-              closed: Boolean(market.closed || event.closed),
-              eventClosed: eventMeta.eventClosed,
-              eventActive: eventMeta.eventActive,
-              eventArchived: eventMeta.eventArchived,
-            });
-          });
-        }
-      });
-
-      return groupedMarkets;
-    }, [isMarketOpen]);
-
-    const formatMarketEntry = useCallback((market: any) => {
-      if (!market?.conditionId) return null;
-
-      const outcomes = normalizePolymarketList(market.outcomes);
-
-      const outcomePrices = normalizePolymarketNumberList(market.outcomePrices);
-
-      const numericOutcomePrices = outcomePrices
-        .map((price: any) => Number(price))
-        .filter((price: number) => Number.isFinite(price));
-      const isMultiOutcome = Boolean(market.isMultiOutcome || outcomePrices.length > 2);
-      const primaryPrice = isMultiOutcome
-        ? (numericOutcomePrices.length > 0 ? Math.max(...numericOutcomePrices) : 0)
-        : Number(outcomePrices[0] || 0);
-      const isOpen = isMarketOpen(market, {
-        closed: market.eventClosed,
-        archived: market.eventArchived,
-        active: market.eventActive,
-      });
-      const questionText = (market.question || market.eventTitle || '').toString();
-      const shortName = questionText
-        .replace(/^Will\s+/i, '')
-        .replace(/^Is\s+/i, '')
-        .replace(/\?.*$/, '')
-        .substring(0, 50);
-      const buyTransactions = Number(
-        market.buyTransactions ??
-          market.buyTxs ??
-          market.tx?.buy ??
-          market.buyCount ??
-          market.buy_count ??
-          0,
-      );
-      const sellTransactions = Number(
-        market.sellTransactions ??
-          market.sellTxs ??
-          market.tx?.sell ??
-          market.sellCount ??
-          market.sell_count ??
-          0,
-      );
-
-      return [
-        market.conditionId,
-        {
-          contractId: market.conditionId,
-          contractName: market.conditionId,
-          baseAsset: shortName,
-          quoteAsset: 'USD',
-          iconURL: market.image || market.eventImage || '',
-          question: market.question,
-          outcomes: outcomes,
-          outcomePrices: outcomePrices,
-          markets: market.markets || [],
-          // Price fields
-          lastPrice: primaryPrice,
-          priceChangePercent: Number(market.oneDayPriceChange) || 0,
-          // Volume fields - Polymarket uses volume in USD
-          value: market.volume24hr || market.volume || 0,
-          volume: market.volume || 0,
-          volume24h: market.volume24hr || 0,
-          // Liquidity
-          liquidity: market.liquidity || 0,
-          openInterest: market.liquidity || 0, // Use liquidity as proxy for OI
-          // Funding rate (Polymarket doesn't have this, set to 0)
-          fundingRate: 0,
-          fundingTime: new Date(market.startDate || market.creationDate || Date.now()).getTime(),
-          // Trade count (use a reasonable estimate based on volume)
-          trades: Math.floor((market.volume24hr || 0) / 100) || 0,
-          buyTransactions: Number.isFinite(buyTransactions) ? buyTransactions : 0,
-          sellTransactions: Number.isFinite(sellTransactions) ? sellTransactions : 0,
-          // Status
-          enableDisplay: isOpen,
-          status: 'graduated', // All Polymarket markets are "active"
-          // Social links (Polymarket doesn't provide these directly)
-          twitterHandle: market.twitterHandle || '',
-          telegram: market.telegram || '',
-          discord: market.discord || '',
-          website: `https://polymarket.com/event/${market.eventSlug || market.slug}`,
-          // Additional Polymarket-specific fields
-          clobTokenIds: market.clobTokenIds || [],
-          marketSlug: market.slug,
-          eventTitle: market.eventTitle,
-          eventSlug: market.eventSlug,
-          endDate: market.endDate,
-          startDate: market.startDate,
-          closed: Boolean(market.closed || market.eventClosed),
-          isBlacklisted: false,
-          bondingPercentage: 1, // All markets are "complete"
-          source: 'polymarket',
-        },
-      ] as [string, any];
-    }, []);
-
-    const compareTokens = useCallback((
-      a: any,
-      b: any,
-      field: 'market' | 'change' | 'priceChange' | 'volume' | 'openInterest' | 'trades' | 'endDate' | null,
-      direction: 'asc' | 'desc' | undefined,
-    ) => {
-      if (!field || !direction) return 0;
-
-      if (field === 'market') {
-        const cmp = (a.baseAsset || '').localeCompare(b.baseAsset || '');
-        return direction === 'asc' ? cmp : -cmp;
+        });
       }
+    });
 
-      let aValue = 0;
-      let bValue = 0;
+    return groupedMarkets;
+  }, [isMarketOpen]);
 
-      switch (field) {
-        case 'change':
-          aValue = parseFloat((a.lastPrice || 0).toString());
-          bValue = parseFloat((b.lastPrice || 0).toString());
-          break;
-        case 'priceChange':
-          aValue = parseFloat((a.priceChangePercent || 0).toString());
-          bValue = parseFloat((b.priceChangePercent || 0).toString());
-          break;
-        case 'volume':
-          aValue = parseFloat((a.value || 0).toString().replace(/,/g, ''));
-          bValue = parseFloat((b.value || 0).toString().replace(/,/g, ''));
-          break;
-        case 'openInterest':
-          aValue = parseFloat((a.liquidity || 0).toString());
-          bValue = parseFloat((b.liquidity || 0).toString());
-          break;
-        case 'trades':
-          aValue = parseFloat((a.trades || 0).toString());
-          bValue = parseFloat((b.trades || 0).toString());
-          break;
-        case 'endDate':
-          aValue = new Date(a.endDate || 0).getTime();
-          bValue = new Date(b.endDate || 0).getTime();
-          break;
-        default:
-          return 0;
-      }
+  const formatMarketEntry = useCallback((market: any) => {
+    if (!market?.conditionId) return null;
 
-      return direction === 'asc' ? aValue - bValue : bValue - aValue;
-    }, []);
+    const outcomes = normalizePolymarketList(market.outcomes);
 
-    const handlePerpsSort = (field: 'market' | 'change' | 'priceChange' | 'volume' | 'openInterest' | 'trades' | 'endDate') => {
-      if (perpsSortField === field) {
-        setPerpsSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-      } else {
-        setPerpsSortField(field);
-        setPerpsSortDirection('desc');
-      }
-      setPerpsCurrentPage(1);
-    };
+    const outcomePrices = normalizePolymarketNumberList(market.outcomePrices);
+
+    const numericOutcomePrices = outcomePrices
+      .map((price: any) => Number(price))
+      .filter((price: number) => Number.isFinite(price));
+    const isMultiOutcome = Boolean(market.isMultiOutcome || outcomePrices.length > 2);
+    const primaryPrice = isMultiOutcome
+      ? (numericOutcomePrices.length > 0 ? Math.max(...numericOutcomePrices) : 0)
+      : Number(outcomePrices[0] || 0);
+    const isOpen = isMarketOpen(market, {
+      closed: market.eventClosed,
+      archived: market.eventArchived,
+      active: market.eventActive,
+    });
+    const questionText = (market.question || market.eventTitle || '').toString();
+    const shortName = questionText
+      .replace(/^Will\s+/i, '')
+      .replace(/^Is\s+/i, '')
+      .replace(/\?.*$/, '')
+      .substring(0, 50);
+    const buyTransactions = Number(
+      market.buyTransactions ??
+        market.buyTxs ??
+        market.tx?.buy ??
+        market.buyCount ??
+        market.buy_count ??
+        0,
+    );
+    const sellTransactions = Number(
+      market.sellTransactions ??
+        market.sellTxs ??
+        market.tx?.sell ??
+        market.sellCount ??
+        market.sell_count ??
+        0,
+    );
+
+    return [
+      market.conditionId,
+      {
+        contractId: market.conditionId,
+        contractName: market.conditionId,
+        baseAsset: shortName,
+        quoteAsset: 'USD',
+        iconURL: market.image || market.eventImage || '',
+        question: market.question,
+        outcomes: outcomes,
+        outcomePrices: outcomePrices,
+        markets: market.markets || [],
+        // Price fields
+        lastPrice: primaryPrice,
+        priceChangePercent: Number(market.oneDayPriceChange) || 0,
+        // Volume fields - Polymarket uses volume in USD
+        value: market.volume24hr || market.volume || 0,
+        volume: market.volume || 0,
+        volume24h: market.volume24hr || 0,
+        // Liquidity
+        liquidity: market.liquidity || 0,
+        openInterest: market.liquidity || 0, // Use liquidity as proxy for OI
+        // Funding rate (Polymarket doesn't have this, set to 0)
+        fundingRate: 0,
+        fundingTime: new Date(market.startDate || market.creationDate || Date.now()).getTime(),
+        // Trade count (use a reasonable estimate based on volume)
+        trades: Math.floor((market.volume24hr || 0) / 100) || 0,
+        buyTransactions: Number.isFinite(buyTransactions) ? buyTransactions : 0,
+        sellTransactions: Number.isFinite(sellTransactions) ? sellTransactions : 0,
+        // Status
+        enableDisplay: isOpen,
+        status: 'graduated', // All Polymarket markets are "active"
+        // Social links (Polymarket doesn't provide these directly)
+        twitterHandle: market.twitterHandle || '',
+        telegram: market.telegram || '',
+        discord: market.discord || '',
+        website: `https://polymarket.com/event/${market.eventSlug || market.slug}`,
+        // Additional Polymarket-specific fields
+        clobTokenIds: market.clobTokenIds || [],
+        marketSlug: market.slug,
+        eventTitle: market.eventTitle,
+        eventSlug: market.eventSlug,
+        eventTags: Array.isArray(market.eventTags) ? market.eventTags : [],
+        endDate: market.endDate,
+        startDate: market.startDate,
+        closed: Boolean(market.closed || market.eventClosed),
+        isBlacklisted: false,
+        bondingPercentage: 1, // All markets are "complete"
+        source: 'polymarket',
+      },
+    ] as [string, any];
+  }, []);
+
+  const compareTokens = useCallback((
+    a: any,
+    b: any,
+    field: 'market' | 'change' | 'priceChange' | 'volume' | 'openInterest' | 'trades' | 'endDate' | null,
+    direction: 'asc' | 'desc' | undefined,
+  ) => {
+    if (!field || !direction) return 0;
+
+    if (field === 'market') {
+      const cmp = (a.baseAsset || '').localeCompare(b.baseAsset || '');
+      return direction === 'asc' ? cmp : -cmp;
+    }
+
+    let aValue = 0;
+    let bValue = 0;
+
+    switch (field) {
+      case 'change':
+        aValue = parseFloat((a.lastPrice || 0).toString());
+        bValue = parseFloat((b.lastPrice || 0).toString());
+        break;
+      case 'priceChange':
+        aValue = parseFloat((a.priceChangePercent || 0).toString());
+        bValue = parseFloat((b.priceChangePercent || 0).toString());
+        break;
+      case 'volume':
+        aValue = parseFloat((a.value || 0).toString().replace(/,/g, ''));
+        bValue = parseFloat((b.value || 0).toString().replace(/,/g, ''));
+        break;
+      case 'openInterest':
+        aValue = parseFloat((a.liquidity || 0).toString());
+        bValue = parseFloat((b.liquidity || 0).toString());
+        break;
+      case 'trades':
+        aValue = parseFloat((a.trades || 0).toString());
+        bValue = parseFloat((b.trades || 0).toString());
+        break;
+      case 'endDate':
+        aValue = new Date(a.endDate || 0).getTime();
+        bValue = new Date(b.endDate || 0).getTime();
+        break;
+      default:
+        return 0;
+    }
+
+    return direction === 'asc' ? aValue - bValue : bValue - aValue;
+  }, []);
+
+  const handlePerpsSort = (field: 'market' | 'change' | 'priceChange' | 'volume' | 'openInterest' | 'trades' | 'endDate') => {
+    if (perpsSortField === field) {
+      setPerpsSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setPerpsSortField(field);
+      setPerpsSortDirection('desc');
+    }
+    setPerpsCurrentPage(1);
+  };
 
   // Fetch orderbook and series data on hover
   const fetchMarketHoverData = useCallback(async (conditionId: string, tokenId?: string) => {
@@ -4275,154 +4375,167 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     }, 300);
   }, [marketHoverData, fetchMarketHoverData]);
 
-    const handleMarketLeave = useCallback(() => {
-      // Clear timeout if user leaves before 300ms
-      if (hoverTimeoutRef.current) {
-        clearTimeout(hoverTimeoutRef.current);
-      }
-    }, []);
+  const handleMarketLeave = useCallback(() => {
+    // Clear timeout if user leaves before 300ms
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+    }
+  }, []);
 
-    const fetchAllMarketsForTag = useCallback(async (category: string) => {
-      if (tagFetchInFlightRef.current.has(category)) return;
-      if (tagFetchedRef.current.has(category)) return;
+  const fetchAllMarketsForTag = useCallback(async (category: string) => {
+    if (tagFetchInFlightRef.current.has(category)) return;
+    if (tagFetchedRef.current.has(category)) return;
 
-      const tagMeta = await resolveTagMeta(category);
-      if (!tagMeta) return;
+    const tagMeta = await resolveTagMeta(category);
+    if (!tagMeta) return;
 
-      const tagSlug = tagMeta.slug ? tagMeta.slug.trim() : '';
-      const tagParam = tagMeta.id != null
-        ? `tag_id=${tagMeta.id}`
-        : tagSlug
-          ? `tag_slug=${encodeURIComponent(tagSlug)}`
-          : '';
-      if (!tagParam) return;
+    const tagSlug = tagMeta.slug ? tagMeta.slug.trim() : '';
+    const tagParam = tagMeta.id != null
+      ? `tag_id=${tagMeta.id}`
+      : tagSlug
+        ? `tag_slug=${encodeURIComponent(tagSlug)}`
+        : '';
+    if (!tagParam) return;
 
-      setIsPredictLoading(true);
-      tagFetchInFlightRef.current.add(category);
+    setIsPredictLoading(true);
+    tagFetchInFlightRef.current.add(category);
 
-      try {
-        const collectedGroupedMarkets: any[] = [];
-        let offset = 0;
-        let pageCount = 0;
-        let hasMorePages = true;
+    try {
+      const collectedConditionIds = new Set<string>();
+      let offset = 0;
+      let pageCount = 0;
+      let hasMorePages = true;
+      let hasLoadedAnyMarkets = false;
 
-        while (hasMorePages && pageCount < MAX_TAG_EVENTS_PAGES) {
-          const endDateMin = encodeURIComponent(new Date().toISOString());
-          const eventsQuery = `/predictapi/events?active=true&archived=false&closed=false&${tagParam}&order=volume24hr&ascending=false&limit=${TAG_EVENTS_LIMIT}&offset=${offset}&end_date_min=${endDateMin}`;
-          if (pageCount === 0) {
-            updateEventsQuery(category, eventsQuery);
+      while (hasMorePages && pageCount < MAX_TAG_EVENTS_PAGES) {
+        const endDateMin = encodeURIComponent(new Date().toISOString());
+        const eventsQuery = `/predictapi/events?active=true&archived=false&closed=false&${tagParam}&order=volume24hr&ascending=false&limit=${TAG_EVENTS_LIMIT}&offset=${offset}&end_date_min=${endDateMin}`;
+        if (pageCount === 0) {
+          updateEventsQuery(category, eventsQuery);
+        }
+
+        const page = await fetchPolymarketJson(eventsQuery);
+        const rows = Array.isArray(page) ? page : [];
+        if (rows.length === 0) break;
+
+        const groupedMarkets = buildGroupedMarkets(rows);
+        if (groupedMarkets.length > 0) {
+          hasLoadedAnyMarkets = true;
+          const entries = groupedMarkets
+            .map((market: any) => formatMarketEntry(market))
+            .filter(Boolean) as [string, any][];
+
+          if (entries.length > 0) {
+            setPredictMarketsData((prev: any) => ({
+              ...prev,
+              ...Object.fromEntries(entries),
+            }));
           }
 
-          const page = await fetchPolymarketJson(eventsQuery);
-          const rows = Array.isArray(page) ? page : [];
-          if (rows.length === 0) break;
+          groupedMarkets.forEach((market: any) => {
+            if (market?.conditionId) {
+              collectedConditionIds.add(market.conditionId);
+            }
+            const tags = Array.isArray(market?.eventTags)
+              ? market.eventTags
+              : Array.isArray(market?.tags)
+                ? market.tags
+                : [];
+            tags.forEach((tag: any) => registerTagMeta(tag));
+          });
 
-          const groupedMarkets = buildGroupedMarkets(rows);
-          if (groupedMarkets.length > 0) {
-            collectedGroupedMarkets.push(...groupedMarkets);
+          const categoryMarketIds = Array.from(collectedConditionIds);
+          if (categoryMarketIds.length > 0) {
+            setPredictFilterOptions((prev: any) => ({
+              ...(prev || {}),
+              [category]: categoryMarketIds,
+            }));
+            if (selectedCategoryRef.current === category) {
+              setIsPredictLoading(false);
+            }
           }
-
-          hasMorePages = rows.length >= TAG_EVENTS_LIMIT;
-          offset += TAG_EVENTS_LIMIT;
-          pageCount += 1;
         }
 
-        if (!collectedGroupedMarkets.length) {
-          setPredictFilterOptions((prev: any) => ({
-            ...(prev || {}),
-            [category]: [],
-          }));
-          tagFetchedRef.current.add(category);
-          return;
-        }
-
-        const entries = collectedGroupedMarkets
-          .map((market: any) => formatMarketEntry(market))
-          .filter(Boolean) as [string, any][];
-
-        if (entries.length > 0) {
-          setPredictMarketsData((prev: any) => ({
-            ...prev,
-            ...Object.fromEntries(entries),
-          }));
-        }
-
-        const categoryMarketIds = Array.from(
-          new Set(
-            collectedGroupedMarkets
-              .map((market: any) => market.conditionId)
-              .filter(Boolean),
-          ),
-        );
-
-        setPredictFilterOptions((prev: any) => ({
-          ...(prev || {}),
-          [category]: categoryMarketIds,
-        }));
-
-        tagFetchedRef.current.add(category);
-      } catch (error) {
-        console.error('Error fetching full tag markets:', error);
-      } finally {
-        tagFetchInFlightRef.current.delete(category);
-        if (selectedCategoryRef.current === category) {
-          setIsPredictLoading(false);
-        }
+        hasMorePages = rows.length >= TAG_EVENTS_LIMIT;
+        offset += TAG_EVENTS_LIMIT;
+        pageCount += 1;
       }
-    }, [MAX_TAG_EVENTS_PAGES, TAG_EVENTS_LIMIT, buildGroupedMarkets, fetchPolymarketJson, formatMarketEntry, resolveTagMeta, setPredictFilterOptions, setPredictMarketsData]);
 
-    const scrollTrendingListToTop = useCallback(() => {
-      const grid = trendingListRef.current;
-      if (grid) {
-        grid.scrollTop = 0;
-      }
-    }, []);
-
-    const handleCategoryClick = useCallback((category: string) => {
-      const isSameCategory = category === selectedCategory;
-      setSelectedCategory(category);
-      setPerpsCurrentPage(1);
-      if (isSameCategory) {
-        scrollTrendingListToTop();
-        return;
-      }
-      if (category !== 'All') {
-        setPerpsSortField('volume');
-        setPerpsSortDirection('desc');
-        const cachedIds = predictFilterOptions?.[category];
-        const hasCachedIds = Array.isArray(cachedIds) && cachedIds.length > 0;
-        const cachedQuery = eventsQueryByCategoryRef.current[category];
-        if (cachedQuery) {
-          eventsQueryRef.current = cachedQuery;
-        }
-
-        if (hasCachedIds) {
-          setIsPredictLoading(false);
-          return;
-        }
-
-        setIsPredictLoading(true);
+      if (!hasLoadedAnyMarkets) {
         setPredictFilterOptions((prev: any) => ({
           ...(prev || {}),
           [category]: [],
         }));
-        fetchAllMarketsForTag(category);
-      } else {
-        const cachedQuery = eventsQueryByCategoryRef.current.All;
-        if (cachedQuery) {
-          eventsQueryRef.current = cachedQuery;
-        }
+        tagFetchedRef.current.add(category);
+        return;
+      }
+
+      tagFetchedRef.current.add(category);
+    } catch (error) {
+      console.error('Error fetching full tag markets:', error);
+    } finally {
+      tagFetchInFlightRef.current.delete(category);
+      if (selectedCategoryRef.current === category) {
         setIsPredictLoading(false);
       }
-    }, [fetchAllMarketsForTag, predictFilterOptions, scrollTrendingListToTop, selectedCategory]);
+    }
+  }, [MAX_TAG_EVENTS_PAGES, TAG_EVENTS_LIMIT, buildGroupedMarkets, fetchPolymarketJson, formatMarketEntry, registerTagMeta, resolveTagMeta, setPredictFilterOptions, setPredictMarketsData]);
+
+  const scrollTrendingListToTop = useCallback(() => {
+    const grid = trendingListRef.current;
+    if (grid) {
+      grid.scrollTop = 0;
+    }
+  }, []);
+
+  const handleCategoryClick = useCallback((category: string) => {
+    const isSameCategory = category === selectedCategory;
+    setSelectedCategory(category);
+    setPerpsCurrentPage(1);
+    if (isSameCategory) {
+      scrollTrendingListToTop();
+      return;
+    }
+    if (category !== 'All') {
+      setPerpsSortField('volume');
+      setPerpsSortDirection('desc');
+      const cachedIds = predictFilterOptions?.[category];
+      const hasCachedIds = Array.isArray(cachedIds) && cachedIds.length > 0;
+      const hasLocalMatches = Object.values(predictMarketsData || {}).some(
+        (market: any) => market?.enableDisplay && marketMatchesCategory(market, category),
+      );
+      const cachedQuery = eventsQueryByCategoryRef.current[category];
+      if (cachedQuery) {
+        eventsQueryRef.current = cachedQuery;
+      }
+
+      if (hasCachedIds) {
+        setIsPredictLoading(false);
+        return;
+      }
+
+      setIsPredictLoading(!hasLocalMatches);
+      fetchAllMarketsForTag(category);
+    } else {
+      const cachedQuery = eventsQueryByCategoryRef.current.All;
+      if (cachedQuery) {
+        eventsQueryRef.current = cachedQuery;
+      }
+      setIsPredictLoading(false);
+    }
+  }, [fetchAllMarketsForTag, marketMatchesCategory, predictFilterOptions, predictMarketsData, scrollTrendingListToTop, selectedCategory]);
 
   const trendingTokens = useMemo(() => {
     // Filter by category first
     let filtered = Object.values(predictMarketsData).filter((t: any) => t.enableDisplay) as any[];
 
-    if (selectedCategory && selectedCategory !== 'All' && predictFilterOptions[selectedCategory]) {
+    if (selectedCategory && selectedCategory !== 'All') {
       const categoryMarketIds = predictFilterOptions[selectedCategory];
-      filtered = filtered.filter((t: any) => categoryMarketIds.includes(t.contractId));
+      if (Array.isArray(categoryMarketIds) && categoryMarketIds.length > 0) {
+        filtered = filtered.filter((t: any) => categoryMarketIds.includes(t.contractId));
+      } else {
+        filtered = filtered.filter((t: any) => marketMatchesCategory(t, selectedCategory));
+      }
     }
 
     const groupedKeys = new Set<string>();
@@ -4447,7 +4560,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     }
 
     return filtered;
-  }, [compareTokens, predictMarketsData, perpsSortField, perpsSortDirection, selectedCategory, predictFilterOptions]);
+  }, [compareTokens, marketMatchesCategory, predictMarketsData, perpsSortField, perpsSortDirection, selectedCategory, predictFilterOptions]);
 
   useEffect(() => {
     if (hasSetDefaultCategoryRef.current) return;
