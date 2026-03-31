@@ -1795,8 +1795,12 @@ const Predict: React.FC<PredictProps> = ({
         })
         .filter(Boolean) as Array<{ price: number; size: number }>;
 
-    const bids = Array.isArray(book?.bids) ? normalizeOrders(book.bids) : [];
-    const asks = Array.isArray(book?.asks) ? normalizeOrders(book.asks) : [];
+    const bids = Array.isArray(book?.bids)
+      ? normalizeOrders(book.bids).sort((a, b) => b.price - a.price)
+      : [];
+    const asks = Array.isArray(book?.asks)
+      ? normalizeOrders(book.asks).sort((a, b) => a.price - b.price)
+      : [];
 
     let runningBid = 0;
     const processedBids = bids.map((order) => {
@@ -1812,22 +1816,21 @@ const Predict: React.FC<PredictProps> = ({
       return { ...order, size: sizeVal, totalSize: runningAsk, shouldFlash: false, userPrice: false };
     });
 
-    const highestBid = processedBids[0]?.price;
-    const lowestAsk = processedAsks[0]?.price;
+    let highestBid = processedBids[0]?.price;
+    let lowestAsk = processedAsks[0]?.price;
+    if (highestBid == null && lowestAsk != null) highestBid = lowestAsk;
+    if (lowestAsk == null && highestBid != null) lowestAsk = highestBid;
     const avgPrice =
       highestBid !== undefined && lowestAsk !== undefined
         ? (highestBid + lowestAsk) / 2
         : null;
-    const decimals = Math.max(0, Math.floor(Math.log10(1 / baseInterval)));
+    const spreadValue =
+      highestBid !== undefined && lowestAsk !== undefined
+        ? Math.max(0, lowestAsk - highestBid)
+        : null;
     const spreadData = {
-      spread:
-        highestBid !== undefined && lowestAsk !== undefined && avgPrice
-          ? `${(((lowestAsk - highestBid) / avgPrice) * 100).toFixed(2)}%`
-          : '',
-      averagePrice:
-        highestBid !== undefined && lowestAsk !== undefined && avgPrice
-          ? formatCommas(avgPrice.toFixed(decimals))
-          : '',
+      spread: spreadValue != null ? formatActivityPrice(spreadValue) : '',
+      averagePrice: avgPrice != null ? formatActivityPrice(avgPrice) : '',
     };
 
     return {
