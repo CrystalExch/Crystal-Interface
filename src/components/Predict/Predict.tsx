@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { createChart, ColorType, IChartApi, ISeriesApi } from 'lightweight-charts';
+import OrderbookView from '../Orderbook/OrderbookView/OrderbookView';
 import { formatCommas } from '../../utils/numberDisplayFormat';
 import './Predict.css';
 
@@ -112,13 +113,6 @@ type LiveTrade = {
   trader: string;
   txHash: string;
   source: 'stream';
-};
-type OpenOrderActivityRow = {
-  key: string;
-  side: 'BUY' | 'SELL';
-  price: number;
-  size: number;
-  outcome: string;
 };
 type CachedEventSnapshot = {
   conditionId: string;
@@ -540,7 +534,7 @@ const Predict: React.FC<PredictProps> = ({
     column: 'probability',
     direction: 'desc'
   });
-  const [activityTab, setActivityTab] = useState<'all' | 'openOrders'>('all');
+  const [activityTab, setActivityTab] = useState<'all' | 'orderbook'>('all');
   const [isActivityHidden, setIsActivityHidden] = useState(false);
   const [chartSplitRatio, setChartSplitRatio] = useState<number>(CHART_SPLIT_DEFAULT_RATIO);
   const [isChartSplitResizing, setIsChartSplitResizing] = useState(false);
@@ -1843,30 +1837,6 @@ const Predict: React.FC<PredictProps> = ({
     };
   }, [orderbookInfo.book, amountsQuote, baseInterval]);
 
-  const openOrderRows = useMemo<OpenOrderActivityRow[]>(() => {
-    const bids = Array.isArray(orderbookData?.roundedBuyOrders) ? orderbookData.roundedBuyOrders : [];
-    const asks = Array.isArray(orderbookData?.roundedSellOrders) ? orderbookData.roundedSellOrders : [];
-
-    const topBids = bids.slice(0, 30).map((order: any, index: number) => ({
-      key: `buy-${index}-${order?.price}-${order?.size}`,
-      side: 'BUY' as const,
-      price: Number(order?.price ?? 0),
-      size: Number(order?.size ?? 0),
-      outcome: selectedOutcome || 'Yes',
-    }));
-    const topAsks = asks.slice(0, 30).map((order: any, index: number) => ({
-      key: `sell-${index}-${order?.price}-${order?.size}`,
-      side: 'SELL' as const,
-      price: Number(order?.price ?? 0),
-      size: Number(order?.size ?? 0),
-      outcome: selectedOutcome || 'No',
-    }));
-
-    return [...topBids, ...topAsks].filter(
-      (order) => Number.isFinite(order.price) && Number.isFinite(order.size) && order.size > 0,
-    );
-  }, [orderbookData?.roundedBuyOrders, orderbookData?.roundedSellOrders, selectedOutcome]);
-
   const clampChartSplitRatio = useCallback((value: number) => {
     if (!Number.isFinite(value)) return CHART_SPLIT_DEFAULT_RATIO;
     return Math.min(CHART_SPLIT_MAX_RATIO, Math.max(CHART_SPLIT_MIN_RATIO, value));
@@ -2262,7 +2232,12 @@ const Predict: React.FC<PredictProps> = ({
   const holdersAvailable = Number.isFinite(holdersCount);
   const chatChannels = Array.isArray(activeMarket?.chats) ? activeMarket.chats : [];
   const activityTrades = activityTab === 'all' ? liveTrades : [];
-  const activityOpenOrders = activityTab === 'openOrders' ? openOrderRows : [];
+  const activityOrderbookHasData =
+    orderbookIsLoading ||
+    Boolean(orderbookInfo.tokenId) ||
+    (Array.isArray(orderbookData?.roundedBuyOrders) && orderbookData.roundedBuyOrders.length > 0) ||
+    (Array.isArray(orderbookData?.roundedSellOrders) && orderbookData.roundedSellOrders.length > 0);
+  const activityOrderbookPriceFactor = Number.isFinite(1 / baseInterval) ? 1 / baseInterval : 100;
 
   // Close expiration dropdown on outside click
   useEffect(() => {
@@ -2727,10 +2702,10 @@ const Predict: React.FC<PredictProps> = ({
                   </button>
                   <button
                     type="button"
-                    className={`predict-event-activity-tab ${activityTab === 'openOrders' ? 'active' : ''}`}
-                    onClick={() => setActivityTab('openOrders')}
+                    className={`predict-event-activity-tab ${activityTab === 'orderbook' ? 'active' : ''}`}
+                    onClick={() => setActivityTab('orderbook')}
                   >
-                    Open Orders
+                    Orderbook
                   </button>
                 </div>
                 <div className="predict-event-activity-list">
@@ -2786,39 +2761,35 @@ const Predict: React.FC<PredictProps> = ({
                       })}
                     </div>
                   )}
-                  {activityTab === 'openOrders' && activityOpenOrders.length === 0 && (
+                  {activityTab === 'orderbook' && !activityOrderbookHasData && (
                     <div className="predict-event-activity-empty">
-                      No open orders in the current book
+                      No orderbook available for this market yet
                     </div>
                   )}
-                  {activityTab === 'openOrders' && activityOpenOrders.length > 0 && (
-                    <div className="predict-event-activity-rows">
-                      {activityOpenOrders.map((order) => {
-                        const sideClass = order.side === 'BUY' ? 'buy' : 'sell';
-                        return (
-                          <div key={order.key} className={`predict-event-activity-row ${sideClass}`}>
-                            <div className="predict-event-activity-main">
-                              <span className={`predict-event-activity-side ${sideClass}`}>
-                                {order.side}
-                              </span>
-                              <span className="predict-event-activity-outcome" title={order.outcome}>
-                                {order.outcome}
-                              </span>
-                            </div>
-                            <div className="predict-event-activity-metrics">
-                              <span className="predict-event-activity-price">
-                                {formatActivityPrice(order.price)}
-                              </span>
-                              <span className="predict-event-activity-size">
-                                {formatActivitySize(order.size)}
-                              </span>
-                              <span className="predict-event-activity-time">
-                                Book
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      })}
+                  {activityTab === 'orderbook' && activityOrderbookHasData && (
+                    <div className="predict-event-activity-orderbook">
+                      <OrderbookView
+                        roundedBuy={orderbookData?.roundedBuyOrders ?? []}
+                        roundedSell={orderbookData?.roundedSellOrders ?? []}
+                        spreadData={orderbookData?.spreadData ?? { spread: '', averagePrice: '' }}
+                        priceFactor={activityOrderbookPriceFactor}
+                        symbolQuote="USDC"
+                        symbolBase={orderbookSymbol}
+                        marketType={0}
+                        orderbookPosition={effectiveOrderbookPosition}
+                        interval={baseInterval}
+                        amountsQuote={amountsQuote}
+                        setAmountsQuote={setAmountsQuote}
+                        obInterval={obInterval}
+                        setOBInterval={setOBInterval}
+                        viewMode={effectiveViewMode}
+                        setViewMode={handleViewMode}
+                        show={true}
+                        updateLimitAmount={handleOrderbookLimit}
+                        reserveQuote={0}
+                        reserveBase={0}
+                        isOrderbookLoading={orderbookIsLoading}
+                      />
                     </div>
                   )}
                 </div>

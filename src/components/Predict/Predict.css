@@ -1414,6 +1414,46 @@
   overflow: hidden;
 }
 
+.predict-event-activity-orderbook {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(179, 184, 249, 0.12);
+  border-radius: 10px;
+  background: rgba(6, 6, 8, 0.88);
+  overflow: hidden;
+}
+
+.predict-event-activity-orderbook .ob-controls {
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 6px 6px 8px;
+  border-bottom: 1px solid rgba(179, 184, 249, 0.08);
+  gap: 8px;
+}
+
+.predict-event-activity-orderbook .ob-lists-container,
+.predict-event-activity-orderbook .view-both,
+.predict-event-activity-orderbook .ob-sell-only,
+.predict-event-activity-orderbook .ob-buy-only,
+.predict-event-activity-orderbook .orderlist,
+.predict-event-activity-orderbook .order-list-items {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.predict-event-activity-orderbook .ob-lists-container {
+  margin-bottom: 0;
+  min-height: 0;
+  top: 0;
+  padding: 6px 6px 4px;
+}
+
+.predict-event-activity-orderbook .ol-header {
+  padding: 0 2px;
+}
+
 .predict-event-activity-message {
   padding: 12px 8px;
   color: rgba(171, 186, 232, 0.85);
