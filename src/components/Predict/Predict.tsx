@@ -873,6 +873,50 @@ const Predict: React.FC<PredictProps> = ({
         }
       }
 
+      // Merges partial or complete event payloads into the shared predict store and session cache.
+      const commitMarketData = (
+        conditionId: string,
+        marketData: any,
+        chartDataOverride?: Record<string, ChartPoint[]> | null,
+        orderbooksOverride?: Record<string, any>,
+      ) => {
+        const nextChartData =
+          chartDataOverride ??
+          marketData?.chartData ??
+          predictMarketsRef.current?.[conditionId]?.chartData ??
+          null;
+        const nextOrderbooks = orderbooksOverride ?? marketData?.orderbooks ?? {};
+
+        setPredictMarketsData((prev: any) => ({
+          ...prev,
+          [conditionId]: {
+            ...(prev?.[conditionId] || {}),
+            ...marketData,
+            chartData: nextChartData ?? prev?.[conditionId]?.chartData,
+            orderbooks: {
+              ...(prev?.[conditionId]?.orderbooks || {}),
+              ...nextOrderbooks,
+            },
+          },
+        }));
+
+        if (nextChartData && Object.keys(nextChartData).length > 0) {
+          setChartData(nextChartData);
+        }
+
+        writeCachedEvent({
+          conditionId,
+          cachedAt: Date.now(),
+          chartData: nextChartData ?? undefined,
+          marketData: {
+            ...marketData,
+            chartData: nextChartData ?? undefined,
+            // Keep cache light; live orderbooks are re-fetched when available.
+            orderbooks: {},
+          },
+        });
+      };
+
       // Shared JSON fetch wrapper for predictapi endpoints with explicit error context.
       const fetchPolymarketJson = async (path: string, signal: AbortSignal) => {
         const response = await fetch(path, { signal });
@@ -1239,107 +1283,22 @@ const Predict: React.FC<PredictProps> = ({
                   })
                 : outcomePrices;
 
-              let nextChartData: Record<string, ChartPoint[]> | null = null;
-              if (options.includeSeries) {
-                type RankedSeriesMarket = {
-                  marketItem: any;
-                  index: number;
-                  probability: number;
-                };
-                const rankedSeriesMarkets = isMultiOutcome
-                  ? markets
-                      .map((marketItem: any, index: number) => ({
-                        marketItem,
-                        index,
-                        probability: Number(baseOutcomePrices[index] ?? 0),
-                      }))
-                      .sort((a: RankedSeriesMarket, b: RankedSeriesMarket) => b.probability - a.probability)
-                      .slice(0, 4)
-                  : [{ marketItem: market, index: 0, probability: Number(baseOutcomePrices[0] ?? 0) }];
-
-                const seriesEntries = await Promise.all(
-                  rankedSeriesMarkets.map(async ({ marketItem, index }: RankedSeriesMarket) => {
-                    let history = await fetchBestSeriesHistory(marketItem, controller.signal, {
-                      exhaustive: false,
-                      allowFailedRetry: options.allowSeriesFailedRetry,
-                    });
-                    if (history.length === 0) {
-                      history = await fetchBestSeriesHistory(marketItem, controller.signal, {
-                        exhaustive: true,
-                        allowFailedRetry: options.allowSeriesFailedRetry,
-                      });
-                    }
-                    if (history.length === 0) return null;
-                    return {
-                      index,
-                      label: getOutcomeLabel(marketItem, index),
-                      normalizedLabel: normalizeOutcomeKey(getOutcomeLabel(marketItem, index)),
-                      history,
-                    };
-                  }),
-                );
-
-                const chartPoints = seriesEntries
-                  .filter(Boolean)
-                  .reduce((acc: Record<string, ChartPoint[]>, item: any) => {
-                    acc[item.label] = item.history;
-                    acc[`__index_${item.index}`] = item.history;
-                    acc[`__label_${item.normalizedLabel}`] = item.history;
-                    return acc;
-                  }, {});
-
-                if (Object.keys(chartPoints).length > 0) {
-                  const firstSeries = (seriesEntries.find(Boolean) as any)?.history;
-                  if (firstSeries?.length) {
-                    chartPoints.Primary = firstSeries;
-                  }
-                  nextChartData = chartPoints;
-                  setChartData(chartPoints);
-                } else {
-                  const fallbackSeries = await fetchSeriesHistory(conditionId, controller.signal, {
-                    exhaustive: true,
-                    allowFailedRetry: options.allowSeriesFailedRetry,
-                  });
-                  if (fallbackSeries.length > 0) {
-                    const fallbackChart = { Primary: fallbackSeries };
-                    nextChartData = fallbackChart;
-                    setChartData(fallbackChart);
-                  }
-                }
-              }
-
               const orderbookTokenIdGroups: string[][] = isMultiOutcome
                 ? markets.map((m: any) => getOrderbookTokenIdsForMarket(m))
                 : [getOrderbookTokenIdsForMarket(market)];
               const outcomeLabels = isMultiOutcome
                 ? markets.map((m: any) => getOutcomeLabel(m, 0))
                 : (typeof market.outcomes === 'string' ? JSON.parse(market.outcomes) : market.outcomes) || ['Yes', 'No'];
-              const selectedOutcomeIndex = Math.max(
-                0,
-                outcomeLabels.indexOf(selectedOutcomeRef.current || outcomeLabels[0]),
-              );
-              const orderbookGroupsToFetch = options.includeSeries
-                ? orderbookTokenIdGroups
-                : [orderbookTokenIdGroups[selectedOutcomeIndex] || orderbookTokenIdGroups[0]];
-              const orderbookFetchTokenIds = Array.from(
-                new Set(orderbookGroupsToFetch.flat().filter(Boolean)),
-              );
-
-              const orderbooksByTokenId = await fetchOrderbooks(orderbookFetchTokenIds, controller.signal);
-              // Use polymarket outcomePrices as the source of truth for displayed probabilities.
-              // Orderbooks are still fetched for the orderbook panel only.
               const displayOutcomePrices = baseOutcomePrices.map((basePrice: number) => {
                 const normalized = toProbabilityUnit(basePrice);
                 return Number.isFinite(normalized) ? normalized : 0;
               });
-
               const chatChannels = Array.isArray(event.series)
                 ? event.series.flatMap((series: any) => series?.chats || [])
                 : [];
               const openInterestValue = Number(event.openInterest ?? market.openInterest ?? 0);
               const holdersValue = market.holders ?? event.holders;
-
-              const marketData = {
+              const baseMarketData = {
                 contractId: conditionId,
                 baseAsset: event.title || market.question,
                 quoteAsset: 'USD',
@@ -1367,7 +1326,7 @@ const Predict: React.FC<PredictProps> = ({
                 active: toBooleanFlag(market.active),
                 closed: toBooleanFlag(market.closed ?? event.closed ?? false),
                 tokenID: tokenID,
-                orderbooks: orderbooksByTokenId,
+                orderbooks: {},
                 orderbookTokenIds: orderbookTokenIdGroups,
                 markets: markets,
                 volume24hr: market.volume24hr || 0,
@@ -1375,36 +1334,115 @@ const Predict: React.FC<PredictProps> = ({
                 description: market.description || event.description,
                 tags: event.tags || [],
                 source: 'polymarket',
-                chartData: nextChartData,
+                chartData: predictMarketsRef.current?.[conditionId]?.chartData ?? null,
               };
 
-              setPredictMarketsData((prev: any) => ({
-                ...prev,
-                [conditionId]: {
-                  ...marketData,
-                  chartData: marketData.chartData ?? prev?.[conditionId]?.chartData,
-                  orderbooks: {
-                    ...(prev?.[conditionId]?.orderbooks || {}),
-                    ...marketData.orderbooks,
-                  },
-                },
-              }));
-
-              writeCachedEvent({
-                conditionId,
-                cachedAt: Date.now(),
-                chartData: nextChartData ?? predictMarketsRef.current?.[conditionId]?.chartData,
-                marketData: {
-                  ...marketData,
-                  chartData: nextChartData ?? predictMarketsRef.current?.[conditionId]?.chartData,
-                  // Keep cache light; live orderbooks are re-fetched when available.
-                  orderbooks: {},
-                },
-              });
-
-              if (marketData.outcomes?.length > 0 && !selectedOutcomeRef.current) {
-                setSelectedOutcome(marketData.outcomes[0]);
+              if (baseMarketData.outcomes?.length > 0 && !selectedOutcomeRef.current) {
+                setSelectedOutcome(baseMarketData.outcomes[0]);
               }
+              commitMarketData(conditionId, baseMarketData);
+
+              const selectedOutcomeIndex = Math.max(
+                0,
+                outcomeLabels.indexOf(selectedOutcomeRef.current || outcomeLabels[0]),
+              );
+              const orderbookGroupsToFetch = options.includeSeries
+                ? orderbookTokenIdGroups
+                : [orderbookTokenIdGroups[selectedOutcomeIndex] || orderbookTokenIdGroups[0]];
+              const orderbookFetchTokenIds = Array.from(
+                new Set(orderbookGroupsToFetch.flat().filter(Boolean)),
+              );
+              const orderbooksPromise = fetchOrderbooks(orderbookFetchTokenIds, controller.signal);
+              const chartDataPromise = options.includeSeries
+                ? (async () => {
+                    type RankedSeriesMarket = {
+                      marketItem: any;
+                      index: number;
+                      probability: number;
+                    };
+                    const rankedSeriesMarkets = isMultiOutcome
+                      ? markets
+                          .map((marketItem: any, index: number) => ({
+                            marketItem,
+                            index,
+                            probability: Number(baseOutcomePrices[index] ?? 0),
+                          }))
+                          .sort((a: RankedSeriesMarket, b: RankedSeriesMarket) => b.probability - a.probability)
+                          .slice(0, 4)
+                      : [{ marketItem: market, index: 0, probability: Number(baseOutcomePrices[0] ?? 0) }];
+
+                    const seriesEntries = await Promise.all(
+                      rankedSeriesMarkets.map(async ({ marketItem, index }: RankedSeriesMarket) => {
+                        let history = await fetchBestSeriesHistory(marketItem, controller.signal, {
+                          exhaustive: false,
+                          allowFailedRetry: options.allowSeriesFailedRetry,
+                        });
+                        if (history.length === 0) {
+                          history = await fetchBestSeriesHistory(marketItem, controller.signal, {
+                            exhaustive: true,
+                            allowFailedRetry: options.allowSeriesFailedRetry,
+                          });
+                        }
+                        if (history.length === 0) return null;
+                        return {
+                          index,
+                          label: getOutcomeLabel(marketItem, index),
+                          normalizedLabel: normalizeOutcomeKey(getOutcomeLabel(marketItem, index)),
+                          history,
+                        };
+                      }),
+                    );
+
+                    const chartPoints = seriesEntries
+                      .filter(Boolean)
+                      .reduce((acc: Record<string, ChartPoint[]>, item: any) => {
+                        acc[item.label] = item.history;
+                        acc[`__index_${item.index}`] = item.history;
+                        acc[`__label_${item.normalizedLabel}`] = item.history;
+                        return acc;
+                      }, {});
+
+                    if (Object.keys(chartPoints).length > 0) {
+                      const firstSeries = (seriesEntries.find(Boolean) as any)?.history;
+                      if (firstSeries?.length) {
+                        chartPoints.Primary = firstSeries;
+                      }
+                      return chartPoints;
+                    }
+
+                    const fallbackSeries = await fetchSeriesHistory(conditionId, controller.signal, {
+                      exhaustive: true,
+                      allowFailedRetry: options.allowSeriesFailedRetry,
+                    });
+                    if (fallbackSeries.length > 0) {
+                      return { Primary: fallbackSeries };
+                    }
+                    return null;
+                  })()
+                : Promise.resolve<Record<string, ChartPoint[]> | null>(null);
+
+              const [orderbooksByTokenId, nextChartData] = await Promise.all([
+                orderbooksPromise,
+                chartDataPromise,
+              ]);
+
+              if (
+                controller.signal.aborted ||
+                activeRouteSlugRef.current !== normalizedRequestedSlug
+              ) {
+                return;
+              }
+
+              commitMarketData(
+                conditionId,
+                {
+                  ...baseMarketData,
+                  orderbooks: orderbooksByTokenId,
+                  chartData: nextChartData ?? baseMarketData.chartData,
+                },
+                nextChartData,
+                orderbooksByTokenId,
+              );
             }
           }
         } catch (error) {
@@ -1420,7 +1458,7 @@ const Predict: React.FC<PredictProps> = ({
 
       // Track last heavy chart-series refresh; light refresh still runs every EVENT_REFRESH_MS.
       let lastSeriesRefreshAt = Date.now();
-      fetchMarketData({ includeChat: true, includeSeries: true, allowSeriesFailedRetry: true });
+      fetchMarketData({ includeChat: false, includeSeries: true, allowSeriesFailedRetry: true });
 
       const refreshId = window.setInterval(() => {
         if (typeof document !== 'undefined' && document.hidden) return;

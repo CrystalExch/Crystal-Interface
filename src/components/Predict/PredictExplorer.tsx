@@ -4181,7 +4181,35 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     if (!market?.conditionId) return null;
 
     const outcomes = normalizePolymarketList(market.outcomes);
+    const rawMarkets =
+      Array.isArray(market.markets) && market.markets.length > 0
+        ? market.markets
+        : [market];
+    const orderbookTokenIds = rawMarkets.map((marketItem: any) => {
+      const clobTokenIds = collectPolymarketTokenIds(marketItem?.clobTokenIds);
+      if (clobTokenIds.length > 0) {
+        return clobTokenIds;
+      }
 
+      const tokenObjects = normalizePolymarketList(marketItem?.tokens);
+      const tokenIdsFromObjects = tokenObjects
+        .map((token: any) => token?.token_id ?? token?.tokenId ?? token?.id)
+        .filter(Boolean)
+        .map((tokenId: any) => String(tokenId));
+      if (tokenIdsFromObjects.length > 0) {
+        return Array.from(new Set(tokenIdsFromObjects));
+      }
+
+      return [
+        marketItem?.yesTokenId,
+        marketItem?.noTokenId,
+        marketItem?.tokenID,
+        marketItem?.tokenId,
+        marketItem?.token_id,
+      ]
+        .filter(Boolean)
+        .map((tokenId: any) => String(tokenId));
+    });
     const outcomePrices = normalizePolymarketNumberList(market.outcomePrices);
 
     const numericOutcomePrices = outcomePrices
@@ -4230,7 +4258,8 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
         question: market.question,
         outcomes: outcomes,
         outcomePrices: outcomePrices,
-        markets: market.markets || [],
+        markets: rawMarkets,
+        orderbookTokenIds,
         // Price fields
         lastPrice: primaryPrice,
         priceChangePercent: Number(market.oneDayPriceChange) || 0,
