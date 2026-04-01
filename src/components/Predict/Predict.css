@@ -407,13 +407,33 @@
   letter-spacing: -0.3px;
 }
 
-.predict-event-chart-container {
-  height: auto;
+.predict-event-chart-shell {
+  position: relative;
   min-height: 180px;
   flex: 1;
   border-radius: 6px;
   overflow: hidden;
   background: transparent;
+}
+
+.predict-event-chart-container {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+}
+
+.predict-event-chart-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    linear-gradient(180deg, rgba(8, 8, 8, 0.28) 0%, rgba(8, 8, 8, 0.54) 100%);
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 0.82rem;
+  letter-spacing: -0.2px;
+  pointer-events: none;
 }
 
 .predict-event-interval-selector {
@@ -1700,7 +1720,7 @@
     flex: 1 1 auto !important;
   }
 
-  .predict-event-chart-container {
+  .predict-event-chart-shell {
     height: 240px;
   }
 

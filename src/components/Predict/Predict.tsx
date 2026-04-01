@@ -426,6 +426,13 @@ const getSeriesRange = (points: ChartPoint[]): number => {
   return max - min;
 };
 
+const hasRenderableChartData = (
+  value: Record<string, ChartPoint[]> | null | undefined,
+): boolean =>
+  Object.values(value ?? {}).some(
+    (points) => Array.isArray(points) && points.length > 1,
+  );
+
 const parseTradeTimestampSeconds = (value: any): number => {
   const numeric = Number(value);
   if (Number.isFinite(numeric)) {
@@ -512,6 +519,7 @@ const Predict: React.FC<PredictProps> = ({
   // Chart state
   const [selectedInterval, setSelectedInterval] = useState<IntervalType>('ALL');
   const [chartData, setChartData] = useState<Record<string, ChartPoint[]>>({});
+  const [chartHistoryState, setChartHistoryState] = useState<'loading' | 'ready' | 'empty'>('loading');
 
   // Order state
   const [selectedOutcome, setSelectedOutcome] = useState<string | null>(null);
@@ -840,8 +848,12 @@ const Predict: React.FC<PredictProps> = ({
             },
           },
         }));
-        if (cached.chartData && Object.keys(cached.chartData).length > 0) {
-          setChartData(cached.chartData);
+        if (hasRenderableChartData(cached.chartData)) {
+          setChartData(cached.chartData ?? {});
+          setChartHistoryState('ready');
+        } else {
+          setChartData({});
+          setChartHistoryState('loading');
         }
         return true;
       };
@@ -857,13 +869,18 @@ const Predict: React.FC<PredictProps> = ({
       if (existingEntry) {
         const [conditionId, marketData] = existingEntry;
         setPredictActiveMarketKey(conditionId);
-        if (marketData?.chartData && Object.keys(marketData.chartData).length > 0) {
-          setChartData(marketData.chartData);
+        if (hasRenderableChartData(marketData?.chartData)) {
+          setChartData(marketData.chartData ?? {});
+          setChartHistoryState('ready');
+        } else {
+          setChartData({});
+          setChartHistoryState('loading');
         }
       } else {
         const cached = readCachedEvent();
         if (!cached || !applyCachedEvent(cached)) {
           setChartData({});
+          setChartHistoryState('loading');
         }
       }
 
@@ -873,6 +890,7 @@ const Predict: React.FC<PredictProps> = ({
         marketData: any,
         chartDataOverride?: Record<string, ChartPoint[]> | null,
         orderbooksOverride?: Record<string, any>,
+        syncChartHistoryState = false,
       ) => {
         const nextChartData =
           chartDataOverride ??
@@ -894,8 +912,14 @@ const Predict: React.FC<PredictProps> = ({
           },
         }));
 
-        if (nextChartData && Object.keys(nextChartData).length > 0) {
+        if (hasRenderableChartData(nextChartData)) {
           setChartData(nextChartData);
+        } else if (syncChartHistoryState) {
+          setChartData({});
+        }
+
+        if (syncChartHistoryState) {
+          setChartHistoryState(hasRenderableChartData(nextChartData) ? 'ready' : 'empty');
         }
 
         writeCachedEvent({
@@ -1436,6 +1460,7 @@ const Predict: React.FC<PredictProps> = ({
                 },
                 nextChartData,
                 orderbooksByTokenId,
+                options.includeSeries,
               );
             }
           }
@@ -1445,6 +1470,8 @@ const Predict: React.FC<PredictProps> = ({
             const cached = readCachedEvent();
             if (cached) {
               applyCachedEvent(cached);
+            } else if (options.includeSeries) {
+              setChartHistoryState('empty');
             }
           }
         }
@@ -1531,6 +1558,9 @@ const Predict: React.FC<PredictProps> = ({
     return displayOutcomeData;
   }, [activeMarket]);
   const chartOutcomes = useMemo(() => outcomes.slice(0, 4), [outcomes]);
+  const showChartOverlay = chartHistoryState !== 'ready' || chartOutcomes.length === 0;
+  const chartOverlayMessage =
+    chartHistoryState === 'empty' ? 'History unavailable' : 'Loading chart...';
 
   // Sort outcomes
   const sortedOutcomes = useMemo(() => {
@@ -2074,7 +2104,6 @@ const Predict: React.FC<PredictProps> = ({
   // Update chart data
   useEffect(() => {
     if (!chartRef.current || chartOutcomes.length === 0) return;
-    const now = Math.floor(Date.now() / 1000);
     const plottedValues: number[] = [];
     const plottedTimes: number[] = [];
     const primaryData = chartData['Primary'] || [];
@@ -2109,12 +2138,6 @@ const Predict: React.FC<PredictProps> = ({
               time: point.time,
               value: Math.max(0, Math.min(100, 100 - point.value)),
             }));
-      } else {
-        const fallbackValue = toProbabilityPercent(outcome.probability) ?? 0;
-        pointsToPlot = [
-          { time: now - 3600, value: fallbackValue },
-          { time: now, value: fallbackValue },
-        ];
       }
 
       const data = pointsToPlot.map((point) => ({
@@ -2323,7 +2346,14 @@ const Predict: React.FC<PredictProps> = ({
             </div>
 
             {/* Chart Container */}
-            <div className="predict-event-chart-container" ref={chartContainerRef} />
+            <div className="predict-event-chart-shell">
+              <div className="predict-event-chart-container" ref={chartContainerRef} />
+              {showChartOverlay && (
+                <div className="predict-event-chart-overlay">
+                  <span>{chartOverlayMessage}</span>
+                </div>
+              )}
+            </div>
 
             {/* Interval Selector */}
             <div className="predict-event-interval-selector">
