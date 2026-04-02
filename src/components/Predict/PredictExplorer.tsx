@@ -1,4 +1,4 @@
-import { BarChart3, Bell, Play, RotateCcw, Search, Volume2 } from 'lucide-react';
+import { BarChart3, Play, RotateCcw, Search, Volume2 } from 'lucide-react';
 import React, {
   useCallback,
   useEffect,
@@ -25,20 +25,14 @@ import closebutton from '../../assets/close_button.png';
 import communities from '../../assets/community.png';
 import discord from '../../assets/discord1.svg';
 import empty from '../../assets/empty.svg';
-import lightning from '../../assets/flash.png';
-import gas from '../../assets/gas.svg';
 import kaching from '../../assets/ka-ching.mp3';
-import monadicon from '../../assets/monadlogo.svg';
-import slippage from '../../assets/slippage.svg';
 import stepaudio from '../../assets/step_audio.mp3';
 import telegram from '../../assets/telegram.png';
 import trash from '../../assets/trash.svg';
 import tweet from '../../assets/tweet.png';
-import walleticon from '../../assets/wallet_icon.svg';
+import { formatCommas } from '../../utils/numberDisplayFormat.ts';
 import { TwitterHover } from '../TwitterHover/TwitterHover';
 import './PredictExplorer.css';
-import { formatCommas } from '../../utils/numberDisplayFormat.ts';
-import SortArrow from '../OrderCenter/SortArrow/SortArrow.tsx';
 
 interface Token {
   id: string;
@@ -117,6 +111,46 @@ const TRADE_COUNT_WINDOW_SECONDS = 24 * 60 * 60;
 const TRADE_COUNT_CACHE_MS = 2 * 60 * 1000;
 const TRADE_COUNT_FETCH_CONCURRENCY = 3;
 const TRADE_COUNT_MAX_PAGES = 12;
+const DEFAULT_TAG_ORDER = [
+  'Politics',
+  'Sports',
+  'Crypto',
+  'Finance',
+  'Geopolitics',
+  'Earnings',
+  'Tech',
+  'Culture',
+  'World',
+  'Economy',
+  'Climate & Science',
+  'Elections',
+];
+const MARKET_SEARCH_DEBOUNCE_MS = 250;
+const MARKET_SEARCH_RESULTS_PAGE_SIZE = 24;
+const MARKET_SEARCH_PREFETCH_PAGES = 2;
+
+const extractPolymarketEvents = (payload: any): any[] => {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.events)) return payload.events;
+  return [];
+};
+
+const extractPolymarketSearchMeta = (payload: any) => {
+  const pagination = payload?.pagination;
+  const rawTotalResults =
+    pagination?.totalResults ?? pagination?.total_results ?? null;
+  const numericTotalResults = Number(rawTotalResults);
+
+  return {
+    hasMore:
+      typeof payload?.hasMore === 'boolean'
+        ? payload.hasMore
+        : Boolean(pagination?.hasMore ?? pagination?.has_more),
+    totalResults: Number.isFinite(numericTotalResults)
+      ? numericTotalResults
+      : null,
+  };
+};
 
 const isPlaceholderMarketLabel = (value: string) => {
   const label = String(value || '').trim();
@@ -1276,8 +1310,13 @@ const normalizeTradeTimestampSeconds = (value: any): number => {
   return Math.floor(Date.now() / 1000);
 };
 
-const normalizeTradeSide = (sideRaw: any, isBuyRaw?: any): 'BUY' | 'SELL' | 'UNKNOWN' => {
-  const side = String(sideRaw ?? '').trim().toUpperCase();
+const normalizeTradeSide = (
+  sideRaw: any,
+  isBuyRaw?: any,
+): 'BUY' | 'SELL' | 'UNKNOWN' => {
+  const side = String(sideRaw ?? '')
+    .trim()
+    .toUpperCase();
   if (side === 'BUY' || side === 'BID') return 'BUY';
   if (side === 'SELL' || side === 'ASK') return 'SELL';
   if (typeof isBuyRaw === 'boolean') return isBuyRaw ? 'BUY' : 'SELL';
@@ -1299,38 +1338,68 @@ const toFiniteNumber = (value: unknown) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
+const readTradeCounts = (source: any) => ({
+  buy: toFiniteNumber(
+    source?.buyTransactions ??
+      source?.buyTxs ??
+      source?.tx?.buy ??
+      source?.buyCount ??
+      source?.buy_count,
+  ),
+  sell: toFiniteNumber(
+    source?.sellTransactions ??
+      source?.sellTxs ??
+      source?.tx?.sell ??
+      source?.sellCount ??
+      source?.sell_count,
+  ),
+});
+
+const preserveTradeCounts = (nextSource: any, previousSource: any) => {
+  if (!nextSource || !previousSource) return nextSource;
+
+  const nextCounts = readTradeCounts(nextSource);
+  const previousCounts = readTradeCounts(previousSource);
+  const nextHasCounts = nextCounts.buy > 0 || nextCounts.sell > 0;
+  const previousHasCounts = previousCounts.buy > 0 || previousCounts.sell > 0;
+
+  if (nextHasCounts || !previousHasCounts) {
+    return nextSource;
+  }
+
+  return {
+    ...nextSource,
+    buyTransactions: previousCounts.buy,
+    sellTransactions: previousCounts.sell,
+  };
+};
+
 const getBuySellCounts = (token: any) => {
-  const readCounts = (source: any) => ({
-    buy: toFiniteNumber(
-      source?.buyTransactions ??
-        source?.buyTxs ??
-        source?.tx?.buy ??
-        source?.buyCount ??
-        source?.buy_count,
-    ),
-    sell: toFiniteNumber(
-      source?.sellTransactions ??
-        source?.sellTxs ??
-        source?.tx?.sell ??
-        source?.sellCount ??
-        source?.sell_count,
-    ),
-  });
+  const topLevelCounts = readTradeCounts(token);
 
   if (Array.isArray(token?.markets) && token.markets.length > 0) {
-    return token.markets.reduce(
+    const marketCounts = token.markets.reduce(
       (acc: { buyCount: number; sellCount: number }, market: any) => {
-        const counts = readCounts(market);
+        const counts = readTradeCounts(market);
         acc.buyCount += counts.buy;
         acc.sellCount += counts.sell;
         return acc;
       },
       { buyCount: 0, sellCount: 0 },
     );
+
+    if (marketCounts.buyCount > 0 || marketCounts.sellCount > 0) {
+      return marketCounts;
+    }
+
+    if (topLevelCounts.buy > 0 || topLevelCounts.sell > 0) {
+      return { buyCount: topLevelCounts.buy, sellCount: topLevelCounts.sell };
+    }
+
+    return marketCounts;
   }
 
-  const counts = readCounts(token);
-  return { buyCount: counts.buy, sellCount: counts.sell };
+  return { buyCount: topLevelCounts.buy, sellCount: topLevelCounts.sell };
 };
 
 const parseOutcomeDate = (label: string) => {
@@ -1338,9 +1407,10 @@ const parseOutcomeDate = (label: string) => {
   if (!trimmed) return null;
 
   const hasYear = /\b(19|20)\d{2}\b/.test(trimmed);
-  const hasMonthName = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i.test(
-    trimmed,
-  );
+  const hasMonthName =
+    /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i.test(
+      trimmed,
+    );
   const hasMonthNumber = /\b\d{1,2}[\/\-]\d{1,2}(?:[\/\-]\d{2,4})?\b/.test(
     trimmed,
   );
@@ -1495,7 +1565,11 @@ const getMarketOutcomeLabel = (
     const normalizedRaw = normalizeOutcomeLabel(raw);
     const normalizedCleaned = normalizeOutcomeLabel(cleaned);
 
-    if (cleaned && normalizedCleaned && normalizedCleaned !== normalizedContext) {
+    if (
+      cleaned &&
+      normalizedCleaned &&
+      normalizedCleaned !== normalizedContext
+    ) {
       return cleaned;
     }
     if (normalizedRaw && normalizedRaw !== normalizedContext) {
@@ -1503,10 +1577,11 @@ const getMarketOutcomeLabel = (
     }
   }
 
-  const fallbackLabel = fallback ? getOutcomeDisplayName(fallback, context) : '';
+  const fallbackLabel = fallback
+    ? getOutcomeDisplayName(fallback, context)
+    : '';
   return fallbackLabel || fallback || '';
 };
-
 
 interface PredictExplorerProps {
   setpopup: (popup: number) => void;
@@ -1630,7 +1705,6 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
   setPredictFilterOptions,
   setOnlyThisMarket,
 }) => {
-
   const getMaxSpendableWei = useCallback(
     (addr: string): bigint => {
       const balances = walletTokenBalances[addr];
@@ -1674,9 +1748,9 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
   const tradeMetaLookupInFlightRef = useRef<Set<string>>(new Set());
   const tradeMetaLookupDoneRef = useRef<Set<string>>(new Set());
   const tradeCountLookupInFlightRef = useRef<Set<string>>(new Set());
-  const historicalTradeCountsRef = useRef<Record<string, PredictTradeCountSnapshot>>(
-    {},
-  );
+  const historicalTradeCountsRef = useRef<
+    Record<string, PredictTradeCountSnapshot>
+  >({});
   const bufferedTradesRef = useRef<PredictLiveTrade[]>([]);
   const isTradeStreamPausedRef = useRef(false);
   const currentPageMarketsRef = useRef<string[]>([]);
@@ -1691,8 +1765,8 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
   const multiOutcomeHoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
-      let liveStreamCancelled = false;
-      let priceUpdateInterval: NodeJS.Timeout | null = null;
+    let liveStreamCancelled = false;
+    let priceUpdateInterval: NodeJS.Timeout | null = null;
 
     const startTradeStream = () => {
       if (wsRef.current) {
@@ -1731,8 +1805,12 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
             const marketRow = Array.isArray(payload) ? payload[0] : null;
             if (!marketRow) return;
 
-            const outcomes = normalizePolymarketList(marketRow?.outcomes).map(String);
-            const clobTokenIds = collectPolymarketTokenIds(marketRow?.clobTokenIds);
+            const outcomes = normalizePolymarketList(marketRow?.outcomes).map(
+              String,
+            );
+            const clobTokenIds = collectPolymarketTokenIds(
+              marketRow?.clobTokenIds,
+            );
             const assetIndex = clobTokenIds.findIndex((id) => id === assetId);
             const resolvedOutcome = outcomes[assetIndex] ?? '';
             const resolvedConditionId = String(
@@ -1745,9 +1823,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                 '',
             ).trim();
             const resolvedSlug = String(
-              marketRow?.eventSlug ??
-                marketRow?.events?.[0]?.slug ??
-                '',
+              marketRow?.eventSlug ?? marketRow?.events?.[0]?.slug ?? '',
             ).trim();
 
             const existingMeta = tradeAssetMetaRef.current.get(assetId);
@@ -1761,10 +1837,15 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
               marketSlug: resolvedSlug || existingMeta?.marketSlug,
             };
             tradeAssetMetaRef.current.set(assetId, nextMeta);
-            resolved = Boolean(nextMeta.conditionId || nextMeta.market || nextMeta.marketSlug);
+            resolved = Boolean(
+              nextMeta.conditionId || nextMeta.market || nextMeta.marketSlug,
+            );
 
             if (nextMeta.conditionId && nextMeta.market) {
-              tradeConditionTitleRef.current.set(nextMeta.conditionId, nextMeta.market);
+              tradeConditionTitleRef.current.set(
+                nextMeta.conditionId,
+                nextMeta.market,
+              );
             }
 
             setLiveTrades((prev) => {
@@ -1772,7 +1853,8 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
               const next = prev.map((trade) => {
                 if (trade.asset !== assetId) return trade;
 
-                const nextConditionId = nextMeta.conditionId || trade.conditionId;
+                const nextConditionId =
+                  nextMeta.conditionId || trade.conditionId;
                 const nextMarket =
                   isPlaceholderMarketLabel(trade.market) && nextMeta.market
                     ? nextMeta.market
@@ -1841,12 +1923,13 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
         const amountRaw = Number(
           raw?.amount ?? raw?.notional ?? raw?.usd ?? raw?.value ?? NaN,
         );
-        const amount = Number.isFinite(amountRaw) && amountRaw > 0
-          ? amountRaw
-          : Math.max(
-              0,
-              (Number.isFinite(size) ? size : 0) * Math.max(0, price),
-            );
+        const amount =
+          Number.isFinite(amountRaw) && amountRaw > 0
+            ? amountRaw
+            : Math.max(
+                0,
+                (Number.isFinite(size) ? size : 0) * Math.max(0, price),
+              );
         const side = normalizeTradeSide(raw?.side ?? raw?.type, raw?.isBuy);
         const timestamp = normalizeTradeTimestampSeconds(
           raw?.timestamp ?? raw?.time ?? raw?.ts ?? raw?.createdAt,
@@ -1866,14 +1949,13 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
         const conditionTitle = String(
           tradeConditionTitleRef.current.get(conditionId) ?? '',
         ).trim();
-        const market = isPlaceholderMarketLabel(rawMarket) && conditionTitle
-          ? conditionTitle
-          : rawMarket || conditionTitle || 'Unknown';
+        const market =
+          isPlaceholderMarketLabel(rawMarket) && conditionTitle
+            ? conditionTitle
+            : rawMarket || conditionTitle || 'Unknown';
         const outcome = String(raw?.outcome ?? assetMeta?.outcome ?? '').trim();
         const marketSlug = String(
-          raw?.eventSlug ??
-            assetMeta?.marketSlug ??
-            '',
+          raw?.eventSlug ?? assetMeta?.marketSlug ?? '',
         ).trim();
         const key = txHash
           ? `${txHash}:${asset}:${side}:${timestamp}`
@@ -1915,7 +1997,9 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
         });
       };
 
-      const ws = new WebSocket('wss://ws-subscriptions-clob.polymarket.com/ws/market');
+      const ws = new WebSocket(
+        'wss://ws-subscriptions-clob.polymarket.com/ws/market',
+      );
       wsRef.current = ws;
 
       ws.onopen = () => {
@@ -1942,9 +2026,8 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
       ws.onmessage = (event) => {
         if (liveStreamCancelled) return;
         try {
-          const rawFrame = typeof event.data === 'string'
-            ? event.data
-            : String(event.data);
+          const rawFrame =
+            typeof event.data === 'string' ? event.data : String(event.data);
           if (rawFrame === 'PONG' || rawFrame === 'CONNECTED') return;
 
           const parsed = JSON.parse(rawFrame);
@@ -2024,7 +2107,12 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
         let addedAny = false;
         let guard = 0;
 
-        while (!liveStreamCancelled && hasMoreVolumeMarketsRef.current && !addedAny && guard < 5) {
+        while (
+          !liveStreamCancelled &&
+          hasMoreVolumeMarketsRef.current &&
+          !addedAny &&
+          guard < 5
+        ) {
           const endDateMin = encodeURIComponent(new Date().toISOString());
           const eventsQuery = `/predictapi/events?active=true&archived=false&closed=false&order=volume24hr&ascending=false&limit=${EVENTS_PAGE_SIZE}&offset=${volumeOffsetRef.current}&end_date_min=${endDateMin}`;
           updateEventsQuery('All', eventsQuery);
@@ -2032,13 +2120,14 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
 
           if (liveStreamCancelled) return false;
 
-          const allEvents = Array.isArray(eventsRes) ? eventsRes : [];
+          const allEvents = extractPolymarketEvents(eventsRes);
           if (allEvents.length === 0) {
             hasMoreVolumeMarketsRef.current = false;
             break;
           }
 
-          hasMoreVolumeMarketsRef.current = allEvents.length >= EVENTS_PAGE_SIZE;
+          hasMoreVolumeMarketsRef.current =
+            allEvents.length >= EVENTS_PAGE_SIZE;
           volumeOffsetRef.current += EVENTS_PAGE_SIZE;
 
           const groupedMarkets = buildGroupedMarkets(allEvents);
@@ -2062,13 +2151,18 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
           const newMarketIds = freshEntries.map(([marketId]) => marketId);
           marketIdsRef.current = [...marketIdsRef.current, ...newMarketIds];
 
-          const newEntriesMap = Object.fromEntries(freshEntries);
           let mergedMarkets: any = {};
 
           setPredictMarketsData((prev: any) => {
+            const nextEntriesMap = Object.fromEntries(
+              freshEntries.map(([marketId, entry]) => [
+                marketId,
+                preserveTradeCounts(entry, prev?.[marketId]),
+              ]),
+            );
             mergedMarkets = {
               ...prev,
-              ...newEntriesMap,
+              ...nextEntriesMap,
             };
             predictMarketsRef.current = mergedMarkets;
             return mergedMarkets;
@@ -2111,37 +2205,38 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     };
 
     const updatePrices = async (currentPageMarkets: string[]) => {
-        if (liveStreamCancelled || currentPageMarkets.length === 0) return;
-        if (priceUpdateInFlightRef.current) return;
-        priceUpdateInFlightRef.current = true;
-        const currentMarketSet = new Set(currentPageMarkets);
-        const pulseKeys: string[] = [];
-        const registerOutcomeChanges = (
-          tokenKey: string,
-          prevToken: any,
-          nextOutcomePrices: number[],
-        ) => {
-          const prevPrices = Array.isArray(prevToken?.outcomePrices)
-            ? prevToken.outcomePrices
-            : [];
-          if (prevPrices.length === 0) return;
-          const len = Math.max(prevPrices.length, nextOutcomePrices.length);
-          for (let i = 0; i < len; i += 1) {
-            const prevValue = Number(prevPrices[i]);
-            const nextValue = Number(nextOutcomePrices[i]);
-            if (!Number.isFinite(prevValue) || !Number.isFinite(nextValue)) continue;
-            if (Math.abs(prevValue - nextValue) > 1e-4) {
-              pulseKeys.push(`${tokenKey}:${i}`);
-            }
+      if (liveStreamCancelled || currentPageMarkets.length === 0) return;
+      if (priceUpdateInFlightRef.current) return;
+      priceUpdateInFlightRef.current = true;
+      const currentMarketSet = new Set(currentPageMarkets);
+      const pulseKeys: string[] = [];
+      const registerOutcomeChanges = (
+        tokenKey: string,
+        prevToken: any,
+        nextOutcomePrices: number[],
+      ) => {
+        const prevPrices = Array.isArray(prevToken?.outcomePrices)
+          ? prevToken.outcomePrices
+          : [];
+        if (prevPrices.length === 0) return;
+        const len = Math.max(prevPrices.length, nextOutcomePrices.length);
+        for (let i = 0; i < len; i += 1) {
+          const prevValue = Number(prevPrices[i]);
+          const nextValue = Number(nextOutcomePrices[i]);
+          if (!Number.isFinite(prevValue) || !Number.isFinite(nextValue))
+            continue;
+          if (Math.abs(prevValue - nextValue) > 1e-4) {
+            pulseKeys.push(`${tokenKey}:${i}`);
           }
-        };
+        }
+      };
 
-        try {
-          const baseQuery = eventsQueryRef.current;
-          if (!baseQuery) return;
-          const eventsQuery = applyEndDateMin(baseQuery);
-          const eventsRes = await fetchPolymarketJson(eventsQuery);
-          const allEvents: any[] = Array.isArray(eventsRes) ? eventsRes : [];
+      try {
+        const baseQuery = eventsQueryRef.current;
+        if (!baseQuery) return;
+        const eventsQuery = applyEndDateMin(baseQuery);
+        const eventsRes = await fetchPolymarketJson(eventsQuery);
+        const allEvents = extractPolymarketEvents(eventsRes);
 
         if (liveStreamCancelled || allEvents.length === 0) return;
 
@@ -2158,17 +2253,21 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
 
             const eventKey = `event-${event.slug || event.id}`;
             if (currentMarketSet.has(eventKey) && updated[eventKey]) {
-              const { buyCount, sellCount } = getBuySellCounts({ markets: activeMarkets });
+              const { buyCount, sellCount } = getBuySellCounts({
+                markets: activeMarkets,
+              });
               const outcomes = activeMarkets.map(
                 (market: any) => market.groupItemTitle || market.question,
               );
               const outcomePrices = activeMarkets.map((market: any) => {
-                const prices = normalizePolymarketNumberList(market.outcomePrices);
+                const prices = normalizePolymarketNumberList(
+                  market.outcomePrices,
+                );
                 return Number(prices[0] || 0);
               });
               registerOutcomeChanges(eventKey, prev[eventKey], outcomePrices);
-              const numericOutcomePrices = outcomePrices.filter((price: number) =>
-                Number.isFinite(price),
+              const numericOutcomePrices = outcomePrices.filter(
+                (price: number) => Number.isFinite(price),
               );
               const primaryPrice = numericOutcomePrices.length
                 ? Math.max(...numericOutcomePrices)
@@ -2188,34 +2287,49 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                 0,
               );
               const liquidity = activeMarkets.reduce(
-                (sum: number, market: any) => sum + (Number(market.liquidity) || 0),
+                (sum: number, market: any) =>
+                  sum + (Number(market.liquidity) || 0),
                 0,
               );
 
               updated[eventKey] = {
-                ...updated[eventKey],
-                outcomes,
-                outcomePrices,
-                markets: activeMarkets,
-                lastPrice: primaryPrice,
-                priceChangePercent: oneDayPriceChange,
-                value: volume24hr || volume,
-                volume24h: volume24hr,
-                volume,
-                liquidity,
-                openInterest: liquidity,
-                trades: Math.floor((volume24hr || volume || 0) / 100) || 0,
-                buyTransactions: buyCount,
-                sellTransactions: sellCount,
+                ...preserveTradeCounts(
+                  {
+                    ...updated[eventKey],
+                    outcomes,
+                    outcomePrices,
+                    markets: activeMarkets,
+                    lastPrice: primaryPrice,
+                    priceChangePercent: oneDayPriceChange,
+                    value: volume24hr || volume,
+                    volume24h: volume24hr,
+                    volume,
+                    liquidity,
+                    openInterest: liquidity,
+                    trades: Math.floor((volume24hr || volume || 0) / 100) || 0,
+                    buyTransactions: buyCount,
+                    sellTransactions: sellCount,
+                  },
+                  prev[eventKey],
+                ),
               };
             }
 
             activeMarkets.forEach((market: any) => {
               // Only update if this market is in the current page
-              if (updated[market.conditionId] && currentMarketSet.has(market.conditionId)) {
+              if (
+                updated[market.conditionId] &&
+                currentMarketSet.has(market.conditionId)
+              ) {
                 const outcomes = normalizePolymarketList(market.outcomes);
-                const outcomePrices = normalizePolymarketNumberList(market.outcomePrices);
-                registerOutcomeChanges(market.conditionId, prev[market.conditionId], outcomePrices);
+                const outcomePrices = normalizePolymarketNumberList(
+                  market.outcomePrices,
+                );
+                registerOutcomeChanges(
+                  market.conditionId,
+                  prev[market.conditionId],
+                  outcomePrices,
+                );
 
                 const primaryPrice = Number(outcomePrices[0] || 0);
                 const buyTransactions = Number(
@@ -2236,18 +2350,27 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                 );
 
                 updated[market.conditionId] = {
-                  ...updated[market.conditionId],
-                  outcomes: outcomes,
-                  outcomePrices: outcomePrices,
-                  lastPrice: primaryPrice,
-                  value: market.volume24hr || market.volume || 0,
-                  volume24h: market.volume24hr || 0,
-                  volume: market.volume || 0,
-                  liquidity: market.liquidity || 0,
-                  openInterest: market.liquidity || 0,
-                  trades: Math.floor((market.volume24hr || 0) / 100) || 0,
-                  buyTransactions: Number.isFinite(buyTransactions) ? buyTransactions : 0,
-                  sellTransactions: Number.isFinite(sellTransactions) ? sellTransactions : 0,
+                  ...preserveTradeCounts(
+                    {
+                      ...updated[market.conditionId],
+                      outcomes: outcomes,
+                      outcomePrices: outcomePrices,
+                      lastPrice: primaryPrice,
+                      value: market.volume24hr || market.volume || 0,
+                      volume24h: market.volume24hr || 0,
+                      volume: market.volume || 0,
+                      liquidity: market.liquidity || 0,
+                      openInterest: market.liquidity || 0,
+                      trades: Math.floor((market.volume24hr || 0) / 100) || 0,
+                      buyTransactions: Number.isFinite(buyTransactions)
+                        ? buyTransactions
+                        : 0,
+                      sellTransactions: Number.isFinite(sellTransactions)
+                        ? sellTransactions
+                        : 0,
+                    },
+                    prev[market.conditionId],
+                  ),
                 };
               }
             });
@@ -2460,60 +2583,58 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
   }, [selectedWallets, walletTokenBalances]);
 
   const navigate = useNavigate();
-  const [displaySettings] = useState<DisplaySettings>(
-    () => {
-      const saved = localStorage.getItem('explorer-display-settings');
-      if (!saved) return DISPLAY_DEFAULTS;
-      try {
-        const parsed = JSON.parse(saved);
-        return {
-          ...DISPLAY_DEFAULTS,
-          ...parsed,
-          columnOrder:
-            Array.isArray(parsed?.columnOrder) && parsed.columnOrder.length
-              ? parsed.columnOrder
-              : DISPLAY_DEFAULTS.columnOrder,
-          hiddenColumns: Array.isArray(parsed?.hiddenColumns)
-            ? parsed.hiddenColumns
-            : [],
-          visibleRows: {
-            ...DISPLAY_DEFAULTS.visibleRows,
-            ...(parsed?.visibleRows || {}),
+  const [displaySettings] = useState<DisplaySettings>(() => {
+    const saved = localStorage.getItem('explorer-display-settings');
+    if (!saved) return DISPLAY_DEFAULTS;
+    try {
+      const parsed = JSON.parse(saved);
+      return {
+        ...DISPLAY_DEFAULTS,
+        ...parsed,
+        columnOrder:
+          Array.isArray(parsed?.columnOrder) && parsed.columnOrder.length
+            ? parsed.columnOrder
+            : DISPLAY_DEFAULTS.columnOrder,
+        hiddenColumns: Array.isArray(parsed?.hiddenColumns)
+          ? parsed.hiddenColumns
+          : [],
+        visibleRows: {
+          ...DISPLAY_DEFAULTS.visibleRows,
+          ...(parsed?.visibleRows || {}),
+        },
+        metricColors: {
+          marketCap: {
+            ...DISPLAY_DEFAULTS.metricColors.marketCap,
+            ...(parsed?.metricColors?.marketCap || {}),
           },
-          metricColors: {
-            marketCap: {
-              ...DISPLAY_DEFAULTS.metricColors.marketCap,
-              ...(parsed?.metricColors?.marketCap || {}),
-            },
-            volume: {
-              ...DISPLAY_DEFAULTS.metricColors.volume,
-              ...(parsed?.metricColors?.volume || {}),
-            },
-            holders: {
-              ...DISPLAY_DEFAULTS.metricColors.holders,
-              ...(parsed?.metricColors?.holders || {}),
-            },
+          volume: {
+            ...DISPLAY_DEFAULTS.metricColors.volume,
+            ...(parsed?.metricColors?.volume || {}),
           },
-          metricThresholds: {
-            marketCap: {
-              ...DISPLAY_DEFAULTS.metricThresholds.marketCap,
-              ...(parsed?.metricThresholds?.marketCap || {}),
-            },
-            volume: {
-              ...DISPLAY_DEFAULTS.metricThresholds.volume,
-              ...(parsed?.metricThresholds?.volume || {}),
-            },
-            holders: {
-              ...DISPLAY_DEFAULTS.metricThresholds.holders,
-              ...(parsed?.metricThresholds?.holders || {}),
-            },
+          holders: {
+            ...DISPLAY_DEFAULTS.metricColors.holders,
+            ...(parsed?.metricColors?.holders || {}),
           },
-        };
-      } catch {
-        return DISPLAY_DEFAULTS;
-      }
-    },
-  );
+        },
+        metricThresholds: {
+          marketCap: {
+            ...DISPLAY_DEFAULTS.metricThresholds.marketCap,
+            ...(parsed?.metricThresholds?.marketCap || {}),
+          },
+          volume: {
+            ...DISPLAY_DEFAULTS.metricThresholds.volume,
+            ...(parsed?.metricThresholds?.volume || {}),
+          },
+          holders: {
+            ...DISPLAY_DEFAULTS.metricThresholds.holders,
+            ...(parsed?.metricThresholds?.holders || {}),
+          },
+        },
+      };
+    } catch {
+      return DISPLAY_DEFAULTS;
+    }
+  });
   const [blacklistSettings, setBlacklistSettings] = useState<BlacklistSettings>(
     () => {
       const saved = localStorage.getItem('explorer-blacklist-settings');
@@ -2548,9 +2669,10 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
 
   const formatTimeAgo = (timestamp: number) => {
     const formatTimeAgoStatic = (createdTimestamp: number, now: number) => {
-      const normalizedTimestamp = createdTimestamp > 1e12
-        ? Math.floor(createdTimestamp / 1000)
-        : Math.floor(createdTimestamp);
+      const normalizedTimestamp =
+        createdTimestamp > 1e12
+          ? Math.floor(createdTimestamp / 1000)
+          : Math.floor(createdTimestamp);
       if (!Number.isFinite(normalizedTimestamp)) return '0s';
       const ageSec = Math.max(0, now - normalizedTimestamp);
 
@@ -2622,7 +2744,11 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     if (endMs <= Date.now()) return null;
     const sameYear = new Date(endMs).getFullYear() === new Date().getFullYear();
     const timeBased = isTimeBasedMarket(outcomes);
-    const label = formatResolutionDate(endMs, sameYear && !timeBased, !sameYear);
+    const label = formatResolutionDate(
+      endMs,
+      sameYear && !timeBased,
+      !sameYear,
+    );
     if (!label) return null;
     return {
       label,
@@ -3378,9 +3504,15 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
             const payload = await response.json().catch(() => []);
             const marketRow = Array.isArray(payload) ? payload[0] : null;
             if (marketRow) {
-              const outcomes = normalizePolymarketList(marketRow?.outcomes).map(String);
-              const clobTokenIds = collectPolymarketTokenIds(marketRow?.clobTokenIds);
-              const assetIndex = clobTokenIds.findIndex((id) => id === trade.asset);
+              const outcomes = normalizePolymarketList(marketRow?.outcomes).map(
+                String,
+              );
+              const clobTokenIds = collectPolymarketTokenIds(
+                marketRow?.clobTokenIds,
+              );
+              const assetIndex = clobTokenIds.findIndex(
+                (id) => id === trade.asset,
+              );
               const resolvedOutcome = outcomes[assetIndex] ?? '';
               const resolvedConditionId = String(
                 marketRow?.conditionId ?? nextConditionId ?? '',
@@ -3392,9 +3524,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                   trade.market,
               ).trim();
               const resolvedEventSlug = String(
-                marketRow?.eventSlug ??
-                  marketRow?.events?.[0]?.slug ??
-                  '',
+                marketRow?.eventSlug ?? marketRow?.events?.[0]?.slug ?? '',
               ).trim();
 
               nextConditionId = resolvedConditionId || nextConditionId;
@@ -3407,12 +3537,16 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
               tradeAssetMetaRef.current.set(trade.asset, {
                 conditionId: nextConditionId || currentMeta?.conditionId || '',
                 market: resolvedMarket || currentMeta?.market || trade.market,
-                outcome: resolvedOutcome || currentMeta?.outcome || trade.outcome,
+                outcome:
+                  resolvedOutcome || currentMeta?.outcome || trade.outcome,
                 marketSlug: nextEventSlug || currentMeta?.marketSlug,
               });
 
               if (nextConditionId && resolvedMarket) {
-                tradeConditionTitleRef.current.set(nextConditionId, resolvedMarket);
+                tradeConditionTitleRef.current.set(
+                  nextConditionId,
+                  resolvedMarket,
+                );
               }
 
               setLiveTrades((prev) =>
@@ -3714,183 +3848,235 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
   const graduatingTokens = visibleTokens.graduating;
   const graduatedTokens = visibleTokens.graduated;
 
-  const [perpsSortField, setPerpsSortField] = useState<'market' | 'change' | 'priceChange' | 'volume' | 'openInterest' | 'trades' | 'endDate' | null>('volume');
-  const [perpsSortDirection, setPerpsSortDirection] = useState<'asc' | 'desc' | undefined>('desc');
+  const [perpsSortField, setPerpsSortField] = useState<
+    | 'relevance'
+    | 'market'
+    | 'change'
+    | 'priceChange'
+    | 'volume'
+    | 'openInterest'
+    | 'trades'
+    | 'endDate'
+    | null
+  >('volume');
+  const [perpsSortDirection, setPerpsSortDirection] = useState<
+    'asc' | 'desc' | undefined
+  >('desc');
   const [perpsCurrentPage, setPerpsCurrentPage] = useState(1);
-  const [favoriteMarkets, setFavoriteMarkets] = useState<Set<string>>(new Set());
+  const [favoriteMarkets, setFavoriteMarkets] = useState<Set<string>>(
+    new Set(),
+  );
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [marketSearchInput, setMarketSearchInput] = useState('');
+  const marketSearchValue = marketSearchInput.trim();
+  const [debouncedMarketSearch, setDebouncedMarketSearch] = useState('');
+  const activeMarketSearchQuery = debouncedMarketSearch.trim().toLowerCase();
+  const hasActiveMarketSearch = activeMarketSearchQuery.length > 0;
+  const [searchResultIds, setSearchResultIds] = useState<string[]>([]);
+  const [searchResultTotal, setSearchResultTotal] = useState<number | null>(
+    null,
+  );
+  const [isSearchLoading, setIsSearchLoading] = useState(false);
   const hasSetDefaultCategoryRef = useRef(false);
   const [liveTrades, setLiveTrades] = useState<PredictLiveTrade[]>([]);
   const [historicalTradeCounts, setHistoricalTradeCounts] = useState<
     Record<string, PredictTradeCountSnapshot>
   >({});
+  const [tradeCountLoadingMap, setTradeCountLoadingMap] = useState<
+    Record<string, boolean>
+  >({});
   const [isTradeStreamPaused, setIsTradeStreamPaused] = useState(false);
   const [tradeMinSize, setTradeMinSize] = useState('');
-  const [tradeSideFilter, setTradeSideFilter] = useState<'all' | 'buy' | 'sell'>('all');
-  const [activeMultiScrollCard, setActiveMultiScrollCard] = useState<string | null>(null);
-  const [outcomePulseMap, setOutcomePulseMap] = useState<Record<string, number>>({});
+  const [tradeSideFilter, setTradeSideFilter] = useState<
+    'all' | 'buy' | 'sell'
+  >('all');
+  const [activeMultiScrollCard, setActiveMultiScrollCard] = useState<
+    string | null
+  >(null);
+  const [outcomePulseMap, setOutcomePulseMap] = useState<
+    Record<string, number>
+  >({});
   const [isPredictLoading, setIsPredictLoading] = useState(
     () => Object.keys(predictMarketsData || {}).length === 0,
   );
   const initialPredictLoadRef = useRef(true);
   const predictMarketsRef = useRef<any>({});
-    const [marketHoverData, setMarketHoverData] = useState<Record<string, { orderbook?: any; series?: any }>>({});
-    const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-    const [itemsPerPage, setItemsPerPage] = useState(40);
-    const MAX_LIVE_TRADES = 50;
-    const LIVE_TRADES_WS_RECONNECT_MS = 1500;
-    const LIVE_TRADES_WS_PING_MS = 10000;
-    const EVENTS_PAGE_SIZE = 100;
-    const TAG_EVENTS_LIMIT = 100;
-    const MAX_TAG_EVENTS_PAGES = 10;
-    const DEFAULT_TAG_ORDER = [
-      'Politics',
-      'Sports',
-      'Crypto',
-      'Finance',
-      'Geopolitics',
-      'Earnings',
-      'Tech',
-      'Culture',
-      'World',
-      'Economy',
-      'Climate & Science',
-      'Elections',
-    ];
-    const tagMetaRef = useRef<Record<string, { id?: number; slug?: string }>>({});
-    const tagFetchInFlightRef = useRef<Set<string>>(new Set());
-    const tagFetchedRef = useRef<Set<string>>(new Set());
-    const marketIdsRef = useRef<string[]>([]);
-    const seenMarketIdsRef = useRef<Set<string>>(new Set());
-    const volumeOffsetRef = useRef(0);
-    const hasMoreVolumeMarketsRef = useRef(true);
-    const volumeFetchInFlightRef = useRef(false);
-    const trendingListRef = useRef<HTMLDivElement | null>(null);
-    const fetchVolumePageRef = useRef<(() => Promise<boolean>) | null>(null);
+  const [marketHoverData, setMarketHoverData] = useState<
+    Record<string, { orderbook?: any; series?: any }>
+  >({});
+  const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const [itemsPerPage, setItemsPerPage] = useState(40);
+  const MAX_LIVE_TRADES = 50;
+  const LIVE_TRADES_WS_RECONNECT_MS = 1500;
+  const LIVE_TRADES_WS_PING_MS = 10000;
+  const EVENTS_PAGE_SIZE = 100;
+  const TAG_EVENTS_LIMIT = 100;
+  const MAX_TAG_EVENTS_PAGES = 10;
+  const tagMetaRef = useRef<Record<string, { id?: number; slug?: string }>>({});
+  const tagFetchInFlightRef = useRef<Set<string>>(new Set());
+  const tagFetchedRef = useRef<Set<string>>(new Set());
+  const searchCacheRef = useRef<
+    Record<string, { ids: string[]; total: number | null }>
+  >({});
+  const activeSearchKeyRef = useRef('');
+  const previousBrowseSortRef = useRef<{
+    field:
+      | 'market'
+      | 'change'
+      | 'priceChange'
+      | 'volume'
+      | 'openInterest'
+      | 'trades'
+      | 'endDate'
+      | null;
+    direction: 'asc' | 'desc' | undefined;
+  }>({
+    field: 'volume',
+    direction: 'desc',
+  });
+  const wasSearchModeRef = useRef(false);
+  const marketIdsRef = useRef<string[]>([]);
+  const seenMarketIdsRef = useRef<Set<string>>(new Set());
+  const volumeOffsetRef = useRef(0);
+  const hasMoreVolumeMarketsRef = useRef(true);
+  const volumeFetchInFlightRef = useRef(false);
+  const trendingListRef = useRef<HTMLDivElement | null>(null);
+  const fetchVolumePageRef = useRef<(() => Promise<boolean>) | null>(null);
 
-    const normalizeTagName = (value: string) =>
-      value
-        .toLowerCase()
-        .replace(/&/g, 'and')
-        .replace(/[^a-z0-9]+/g, ' ')
-        .trim()
-        .replace(/\s+/g, ' ');
+  const normalizeTagName = (value: string) =>
+    value
+      .toLowerCase()
+      .replace(/&/g, 'and')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim()
+      .replace(/\s+/g, ' ');
 
-    useEffect(() => {
-      const updateItemsPerPage = () => {
-        const width = window.innerWidth;
-        const columns =
-          width <= 768 ? 1 : width <= 1200 ? 2 : width <= 1600 ? 3 : 4;
-        setItemsPerPage(columns * 10);
+  useEffect(() => {
+    const updateItemsPerPage = () => {
+      const width = window.innerWidth;
+      const columns =
+        width <= 768 ? 1 : width <= 1200 ? 2 : width <= 1600 ? 3 : 4;
+      setItemsPerPage(columns * 10);
+    };
+
+    updateItemsPerPage();
+    window.addEventListener('resize', updateItemsPerPage);
+    return () => window.removeEventListener('resize', updateItemsPerPage);
+  }, []);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setDebouncedMarketSearch(marketSearchValue);
+    }, MARKET_SEARCH_DEBOUNCE_MS);
+
+    return () => window.clearTimeout(timeout);
+  }, [marketSearchValue]);
+
+  const slugifyTag = (value: string) =>
+    normalizeTagName(value).replace(/\s+/g, '-');
+
+  const getTagDisplayName = (tag: any) =>
+    String(
+      tag?.label ?? tag?.name ?? tag?.title ?? tag?.slug ?? tag ?? '',
+    ).trim();
+
+  const getTagNormalizedKeys = (tag: any) => {
+    const displayName = getTagDisplayName(tag);
+    const slugValue = String(tag?.slug ?? tag?.tag_slug ?? '').trim();
+    return Array.from(
+      new Set(
+        [
+          normalizeTagName(displayName),
+          slugValue ? normalizeTagName(slugValue.replace(/-/g, ' ')) : '',
+          displayName
+            ? normalizeTagName(slugifyTag(displayName).replace(/-/g, ' '))
+            : '',
+        ].filter(Boolean),
+      ),
+    );
+  };
+
+  const registerTagMeta = useCallback((tag: any) => {
+    const displayName = getTagDisplayName(tag);
+    const normalizedKeys = getTagNormalizedKeys(tag);
+    if (!displayName && normalizedKeys.length === 0) return;
+
+    const numericId = Number(tag?.id ?? tag?.tagId ?? tag?.tag_id);
+    const id = Number.isFinite(numericId) ? numericId : undefined;
+    const slugValue = String(tag?.slug ?? tag?.tag_slug ?? '').trim();
+    const fallbackSlug = displayName ? slugifyTag(displayName) : '';
+    const slug = slugValue || fallbackSlug || undefined;
+    const matchingDefaultTag = DEFAULT_TAG_ORDER.find((tagName) =>
+      normalizedKeys.includes(normalizeTagName(tagName)),
+    );
+    const keyCandidates = Array.from(
+      new Set(
+        [displayName, matchingDefaultTag, ...normalizedKeys].filter(
+          (value): value is string => Boolean(value),
+        ),
+      ),
+    );
+
+    keyCandidates.forEach((key) => {
+      const existing = tagMetaRef.current[key] || {};
+      tagMetaRef.current[key] = {
+        id: existing.id ?? id,
+        slug: existing.slug ?? slug,
       };
+    });
+  }, []);
 
-      updateItemsPerPage();
-      window.addEventListener('resize', updateItemsPerPage);
-      return () => window.removeEventListener('resize', updateItemsPerPage);
-    }, []);
+  const marketMatchesCategory = useCallback((market: any, category: string) => {
+    if (!market || !category || category === 'All') return true;
+    const tags = Array.isArray(market?.eventTags)
+      ? market.eventTags
+      : Array.isArray(market?.tags)
+        ? market.tags
+        : [];
+    if (!tags.length) return false;
 
-    const slugifyTag = (value: string) =>
-      normalizeTagName(value).replace(/\s+/g, '-');
+    const categoryKeys = Array.from(
+      new Set(
+        [
+          normalizeTagName(category),
+          normalizeTagName(slugifyTag(category).replace(/-/g, ' ')),
+        ].filter(Boolean),
+      ),
+    );
 
-    const getTagDisplayName = (tag: any) =>
-      String(tag?.label ?? tag?.name ?? tag?.title ?? tag?.slug ?? tag ?? '').trim();
+    return tags.some((tag: any) => {
+      const tagKeys = getTagNormalizedKeys(tag);
+      return tagKeys.some((tagKey) => categoryKeys.includes(tagKey));
+    });
+  }, []);
 
-    const getTagNormalizedKeys = (tag: any) => {
-      const displayName = getTagDisplayName(tag);
-      const slugValue = String(tag?.slug ?? tag?.tag_slug ?? '').trim();
-      return Array.from(
-        new Set(
-          [
-            normalizeTagName(displayName),
-            slugValue ? normalizeTagName(slugValue.replace(/-/g, ' ')) : '',
-            displayName ? normalizeTagName(slugifyTag(displayName).replace(/-/g, ' ')) : '',
-          ].filter(Boolean),
-        ),
-      );
-    };
+  const updateEventsQuery = (category: string, query: string) => {
+    if (!query) return;
+    eventsQueryRef.current = query;
+    eventsQueryByCategoryRef.current[category] = query;
+  };
 
-    const registerTagMeta = useCallback((tag: any) => {
-      const displayName = getTagDisplayName(tag);
-      const normalizedKeys = getTagNormalizedKeys(tag);
-      if (!displayName && normalizedKeys.length === 0) return;
+  const applyEndDateMin = (query: string) => {
+    if (!query) return '';
+    if (query.includes('/public-search')) return query;
+    const endDateMin = encodeURIComponent(new Date().toISOString());
+    if (query.includes('end_date_min=')) {
+      return query.replace(/end_date_min=[^&]*/g, `end_date_min=${endDateMin}`);
+    }
+    const separator = query.includes('?') ? '&' : '?';
+    return `${query}${separator}end_date_min=${endDateMin}`;
+  };
 
-      const numericId = Number(tag?.id ?? tag?.tagId ?? tag?.tag_id);
-      const id = Number.isFinite(numericId) ? numericId : undefined;
-      const slugValue = String(tag?.slug ?? tag?.tag_slug ?? '').trim();
-      const fallbackSlug = displayName ? slugifyTag(displayName) : '';
-      const slug = slugValue || fallbackSlug || undefined;
-      const matchingDefaultTag = DEFAULT_TAG_ORDER.find((tagName) =>
-        normalizedKeys.includes(normalizeTagName(tagName)),
-      );
-      const keyCandidates = Array.from(
-        new Set(
-          [
-            displayName,
-            matchingDefaultTag,
-            ...normalizedKeys,
-          ].filter((value): value is string => Boolean(value)),
-        ),
-      );
-
-      keyCandidates.forEach((key) => {
-        const existing = tagMetaRef.current[key] || {};
-        tagMetaRef.current[key] = {
-          id: existing.id ?? id,
-          slug: existing.slug ?? slug,
-        };
-      });
-    }, [DEFAULT_TAG_ORDER]);
-
-    const marketMatchesCategory = useCallback((market: any, category: string) => {
-      if (!market || !category || category === 'All') return true;
-      const tags = Array.isArray(market?.eventTags)
-        ? market.eventTags
-        : Array.isArray(market?.tags)
-          ? market.tags
-          : [];
-      if (!tags.length) return false;
-
-      const categoryKeys = Array.from(
-        new Set(
-          [
-            normalizeTagName(category),
-            normalizeTagName(slugifyTag(category).replace(/-/g, ' ')),
-          ].filter(Boolean),
-        ),
-      );
-
-      return tags.some((tag: any) => {
-        const tagKeys = getTagNormalizedKeys(tag);
-        return tagKeys.some((tagKey) => categoryKeys.includes(tagKey));
-      });
-    }, []);
-
-    const updateEventsQuery = (category: string, query: string) => {
-      if (!query) return;
-      eventsQueryRef.current = query;
-      eventsQueryByCategoryRef.current[category] = query;
-    };
-
-    const applyEndDateMin = (query: string) => {
-      if (!query) return '';
-      const endDateMin = encodeURIComponent(new Date().toISOString());
-      if (query.includes('end_date_min=')) {
-        return query.replace(/end_date_min=[^&]*/g, `end_date_min=${endDateMin}`);
-      }
-      const separator = query.includes('?') ? '&' : '?';
-      return `${query}${separator}end_date_min=${endDateMin}`;
-    };
-
-    useEffect(() => {
-      if (!isPredictLoading) return;
-      if (
-        initialPredictLoadRef.current &&
-        Object.keys(predictMarketsData || {}).length > 0
-      ) {
-        setIsPredictLoading(false);
-        initialPredictLoadRef.current = false;
-      }
-    }, [isPredictLoading, predictMarketsData]);
+  useEffect(() => {
+    if (!isPredictLoading) return;
+    if (
+      initialPredictLoadRef.current &&
+      Object.keys(predictMarketsData || {}).length > 0
+    ) {
+      setIsPredictLoading(false);
+      initialPredictLoadRef.current = false;
+    }
+  }, [isPredictLoading, predictMarketsData]);
 
   useEffect(() => {
     predictMarketsRef.current = predictMarketsData || {};
@@ -3935,7 +4121,9 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
       const tokenTitle = String(
         token?.eventTitle ?? token?.question ?? token?.baseAsset ?? '',
       ).trim();
-      const tokenOutcomes = normalizePolymarketList(token?.outcomes).map(String);
+      const tokenOutcomes = normalizePolymarketList(token?.outcomes).map(
+        String,
+      );
 
       if (tokenConditionId && tokenTitle) {
         conditionTitles.set(tokenConditionId, tokenTitle);
@@ -3954,7 +4142,9 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
 
         if (assetMeta.has(assetId)) return;
 
-        const conditionId = String(conditionIdRaw ?? tokenConditionId ?? '').trim();
+        const conditionId = String(
+          conditionIdRaw ?? tokenConditionId ?? '',
+        ).trim();
         const market = String(marketRaw ?? tokenTitle ?? '').trim();
         const outcome = String(outcomeRaw ?? '').trim();
         const marketSlug = String(
@@ -3967,20 +4157,25 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
         assetMeta.set(assetId, { conditionId, market, outcome, marketSlug });
       };
 
-      collectPolymarketTokenIds(token?.clobTokenIds).forEach((assetId, index) => {
-        registerAsset(
-          assetId,
-          tokenConditionId,
-          tokenTitle,
-          tokenOutcomes[index] ?? '',
-          token?.eventSlug ?? token?.marketSlug ?? token?.slug ?? '',
-        );
-      });
+      collectPolymarketTokenIds(token?.clobTokenIds).forEach(
+        (assetId, index) => {
+          registerAsset(
+            assetId,
+            tokenConditionId,
+            tokenTitle,
+            tokenOutcomes[index] ?? '',
+            token?.eventSlug ?? token?.marketSlug ?? token?.slug ?? '',
+          );
+        },
+      );
 
       if (Array.isArray(token?.markets)) {
         token.markets.forEach((market: any, marketIndex: number) => {
           const marketConditionId = String(
-            market?.conditionId ?? market?.id ?? market?.marketId ?? tokenConditionId,
+            market?.conditionId ??
+              market?.id ??
+              market?.marketId ??
+              tokenConditionId,
           ).trim();
           const marketTitle = String(
             market?.question ??
@@ -4036,57 +4231,63 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     liveTradeSubscription.conditionTitles,
   ]);
 
-  const fetchPolymarketJson = useCallback(async (path: string) => {
-    const response = await fetch(path, {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
-    });
-    const contentType = response.headers.get('content-type') || '';
-    if (!response.ok) {
-      const body = contentType.includes('application/json')
-        ? JSON.stringify(await response.json())
-        : await response.text();
-      throw new Error(
-        `Polymarket request failed (${response.status}) for ${path}: ${body.slice(0, 200)}`,
-      );
-    }
-    if (!contentType.includes('application/json')) {
-      const text = await response.text();
-      throw new Error(
-        `Polymarket response not JSON for ${path}: ${text.slice(0, 200)}`,
-      );
-    }
-    return response.json();
-  }, []);
-
-  const resolveTagMeta = useCallback(async (category: string) => {
-    const normalizedCategory = normalizeTagName(category);
-    let tagMeta =
-      tagMetaRef.current[category] ||
-      tagMetaRef.current[normalizedCategory];
-
-    if (!tagMeta && normalizedCategory) {
-      const matchedKey = Object.keys(tagMetaRef.current).find(
-        (key) => normalizeTagName(key) === normalizedCategory,
-      );
-      if (matchedKey) {
-        tagMeta = tagMetaRef.current[matchedKey];
+  const fetchPolymarketJson = useCallback(
+    async (path: string, signal?: AbortSignal) => {
+      const response = await fetch(path, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+        signal,
+      });
+      const contentType = response.headers.get('content-type') || '';
+      if (!response.ok) {
+        const body = contentType.includes('application/json')
+          ? JSON.stringify(await response.json())
+          : await response.text();
+        throw new Error(
+          `Polymarket request failed (${response.status}) for ${path}: ${body.slice(0, 200)}`,
+        );
       }
-    }
+      if (!contentType.includes('application/json')) {
+        const text = await response.text();
+        throw new Error(
+          `Polymarket response not JSON for ${path}: ${text.slice(0, 200)}`,
+        );
+      }
+      return response.json();
+    },
+    [],
+  );
 
-    if (!tagMeta || (tagMeta.id == null && !tagMeta.slug)) {
-      const fallbackSlug = slugifyTag(category);
-      if (fallbackSlug) {
-        tagMeta = { slug: fallbackSlug };
-        tagMetaRef.current[category] = tagMeta;
-        if (normalizedCategory) {
-          tagMetaRef.current[normalizedCategory] = tagMeta;
+  const resolveTagMeta = useCallback(
+    async (category: string) => {
+      const normalizedCategory = normalizeTagName(category);
+      let tagMeta =
+        tagMetaRef.current[category] || tagMetaRef.current[normalizedCategory];
+
+      if (!tagMeta && normalizedCategory) {
+        const matchedKey = Object.keys(tagMetaRef.current).find(
+          (key) => normalizeTagName(key) === normalizedCategory,
+        );
+        if (matchedKey) {
+          tagMeta = tagMetaRef.current[matchedKey];
         }
       }
-    }
 
-    return tagMeta;
-  }, [slugifyTag]);
+      if (!tagMeta || (tagMeta.id == null && !tagMeta.slug)) {
+        const fallbackSlug = slugifyTag(category);
+        if (fallbackSlug) {
+          tagMeta = { slug: fallbackSlug };
+          tagMetaRef.current[category] = tagMeta;
+          if (normalizedCategory) {
+            tagMetaRef.current[normalizedCategory] = tagMeta;
+          }
+        }
+      }
+
+      return tagMeta;
+    },
+    [slugifyTag],
+  );
 
   const isMarketOpen = useCallback((market: any, event?: any) => {
     if (!market) return false;
@@ -4096,86 +4297,109 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     return true;
   }, []);
 
-  const buildGroupedMarkets = useCallback((events: any[]) => {
-    const groupedMarkets: any[] = [];
+  const buildGroupedMarkets = useCallback(
+    (events: any[]) => {
+      const groupedMarkets: any[] = [];
 
-    events.forEach((event: any) => {
-      const activeMarkets = (event.markets || []).filter((m: any) =>
-        isMarketOpen(m, event),
-      );
+      events.forEach((event: any) => {
+        const activeMarkets = (event.markets || []).filter((m: any) =>
+          isMarketOpen(m, event),
+        );
 
-      if (activeMarkets.length === 0) return;
-      const isResolved = Boolean(event.closed || activeMarkets.every((m: any) => m.closed));
-      const eventMeta = {
-        eventClosed: event.closed ?? false,
-        eventActive: event.active ?? true,
-        eventArchived: event.archived ?? false,
-      };
+        if (activeMarkets.length === 0) return;
+        const isResolved = Boolean(
+          event.closed || activeMarkets.every((m: any) => m.closed),
+        );
+        const eventMeta = {
+          eventClosed: event.closed ?? false,
+          eventActive: event.active ?? true,
+          eventArchived: event.archived ?? false,
+        };
 
-      const hasGroupItems = activeMarkets.some(
-        (market: any) => market.groupItemTitle,
-      );
-      const shouldGroup =
-        activeMarkets.length > 2 || (hasGroupItems && activeMarkets.length > 1);
+        const hasGroupItems = activeMarkets.some(
+          (market: any) => market.groupItemTitle,
+        );
+        const shouldGroup =
+          activeMarkets.length > 2 ||
+          (hasGroupItems && activeMarkets.length > 1);
 
-      if (shouldGroup) {
-        const { buyCount, sellCount } = getBuySellCounts({ markets: activeMarkets });
-        const changeValues = activeMarkets
-          .map((m: any) => Number(m.oneDayPriceChange))
-          .filter((val: number) => Number.isFinite(val));
-        const oneDayPriceChange = changeValues.length
-          ? Math.max(...changeValues)
-          : 0;
+        if (shouldGroup) {
+          const { buyCount, sellCount } = getBuySellCounts({
+            markets: activeMarkets,
+          });
+          const changeValues = activeMarkets
+            .map((m: any) => Number(m.oneDayPriceChange))
+            .filter((val: number) => Number.isFinite(val));
+          const oneDayPriceChange = changeValues.length
+            ? Math.max(...changeValues)
+            : 0;
 
-        groupedMarkets.push({
-          conditionId: `event-${event.slug || event.id}`,
-          eventId: event.slug || event.id,
-          eventTitle: event.title,
-          eventSlug: event.slug,
-          eventImage: event.image || event.icon,
-          eventTags: event.tags || [],
-          isMultiOutcome: true,
-          active: true,
-          closed: isResolved,
-          eventClosed: eventMeta.eventClosed,
-          eventActive: eventMeta.eventActive,
-          eventArchived: eventMeta.eventArchived,
-          outcomes: activeMarkets.map((m: any) => m.groupItemTitle || m.question),
-          outcomePrices: activeMarkets.map((m: any) => {
-            const prices = normalizePolymarketNumberList(m.outcomePrices);
-            return Number(prices[0] || 0);
-          }),
-          markets: activeMarkets,
-          volume24hr: activeMarkets.reduce((sum: number, m: any) => sum + (m.volume24hr || 0), 0),
-          volume: activeMarkets.reduce((sum: number, m: any) => sum + (m.volume || 0), 0),
-          liquidity: activeMarkets.reduce((sum: number, m: any) => sum + (Number(m.liquidity) || 0), 0),
-          buyTransactions: buyCount,
-          sellTransactions: sellCount,
-          oneDayPriceChange,
-          endDate: activeMarkets[0]?.endDate,
-          startDate: activeMarkets[0]?.startDate,
-          fundingTime: new Date(activeMarkets[0]?.startDate || activeMarkets[0]?.creationDate || Date.now()).getTime(),
-        });
-      } else {
-        activeMarkets.forEach((market: any) => {
           groupedMarkets.push({
-            ...market,
+            conditionId: `event-${event.slug || event.id}`,
+            eventId: event.slug || event.id,
             eventTitle: event.title,
             eventSlug: event.slug,
             eventImage: event.image || event.icon,
             eventTags: event.tags || [],
-            isMultiOutcome: false,
-            closed: Boolean(market.closed || event.closed),
+            isMultiOutcome: true,
+            active: true,
+            closed: isResolved,
             eventClosed: eventMeta.eventClosed,
             eventActive: eventMeta.eventActive,
             eventArchived: eventMeta.eventArchived,
+            outcomes: activeMarkets.map(
+              (m: any) => m.groupItemTitle || m.question,
+            ),
+            outcomePrices: activeMarkets.map((m: any) => {
+              const prices = normalizePolymarketNumberList(m.outcomePrices);
+              return Number(prices[0] || 0);
+            }),
+            markets: activeMarkets,
+            volume24hr: activeMarkets.reduce(
+              (sum: number, m: any) => sum + (m.volume24hr || 0),
+              0,
+            ),
+            volume: activeMarkets.reduce(
+              (sum: number, m: any) => sum + (m.volume || 0),
+              0,
+            ),
+            liquidity: activeMarkets.reduce(
+              (sum: number, m: any) => sum + (Number(m.liquidity) || 0),
+              0,
+            ),
+            buyTransactions: buyCount,
+            sellTransactions: sellCount,
+            oneDayPriceChange,
+            endDate: activeMarkets[0]?.endDate,
+            startDate: activeMarkets[0]?.startDate,
+            fundingTime: new Date(
+              activeMarkets[0]?.startDate ||
+                activeMarkets[0]?.creationDate ||
+                Date.now(),
+            ).getTime(),
           });
-        });
-      }
-    });
+        } else {
+          activeMarkets.forEach((market: any) => {
+            groupedMarkets.push({
+              ...market,
+              eventTitle: event.title,
+              eventSlug: event.slug,
+              eventImage: event.image || event.icon,
+              eventTags: event.tags || [],
+              isMultiOutcome: false,
+              closed: Boolean(market.closed || event.closed),
+              eventClosed: eventMeta.eventClosed,
+              eventActive: eventMeta.eventActive,
+              eventArchived: eventMeta.eventArchived,
+            });
+          });
+        }
+      });
 
-    return groupedMarkets;
-  }, [isMarketOpen]);
+      return groupedMarkets;
+    },
+    [isMarketOpen],
+  );
 
   const formatMarketEntry = useCallback((market: any) => {
     if (!market?.conditionId) return null;
@@ -4215,16 +4439,24 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     const numericOutcomePrices = outcomePrices
       .map((price: any) => Number(price))
       .filter((price: number) => Number.isFinite(price));
-    const isMultiOutcome = Boolean(market.isMultiOutcome || outcomePrices.length > 2);
+    const isMultiOutcome = Boolean(
+      market.isMultiOutcome || outcomePrices.length > 2,
+    );
     const primaryPrice = isMultiOutcome
-      ? (numericOutcomePrices.length > 0 ? Math.max(...numericOutcomePrices) : 0)
+      ? numericOutcomePrices.length > 0
+        ? Math.max(...numericOutcomePrices)
+        : 0
       : Number(outcomePrices[0] || 0);
     const isOpen = isMarketOpen(market, {
       closed: market.eventClosed,
       archived: market.eventArchived,
       active: market.eventActive,
     });
-    const questionText = (market.question || market.eventTitle || '').toString();
+    const questionText = (
+      market.question ||
+      market.eventTitle ||
+      ''
+    ).toString();
     const shortName = questionText
       .replace(/^Will\s+/i, '')
       .replace(/^Is\s+/i, '')
@@ -4272,11 +4504,15 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
         openInterest: market.liquidity || 0, // Use liquidity as proxy for OI
         // Funding rate (Polymarket doesn't have this, set to 0)
         fundingRate: 0,
-        fundingTime: new Date(market.startDate || market.creationDate || Date.now()).getTime(),
+        fundingTime: new Date(
+          market.startDate || market.creationDate || Date.now(),
+        ).getTime(),
         // Trade count (use a reasonable estimate based on volume)
         trades: Math.floor((market.volume24hr || 0) / 100) || 0,
         buyTransactions: Number.isFinite(buyTransactions) ? buyTransactions : 0,
-        sellTransactions: Number.isFinite(sellTransactions) ? sellTransactions : 0,
+        sellTransactions: Number.isFinite(sellTransactions)
+          ? sellTransactions
+          : 0,
         // Status
         enableDisplay: isOpen,
         status: 'graduated', // All Polymarket markets are "active"
@@ -4301,55 +4537,164 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     ] as [string, any];
   }, []);
 
-  const compareTokens = useCallback((
-    a: any,
-    b: any,
-    field: 'market' | 'change' | 'priceChange' | 'volume' | 'openInterest' | 'trades' | 'endDate' | null,
-    direction: 'asc' | 'desc' | undefined,
+  const fetchMarketSearchPage = useCallback(
+    async ({
+      query,
+      category,
+      page,
+      signal,
+      existingIds = [],
+    }: {
+      query: string;
+      category: string;
+      page: number;
+      signal?: AbortSignal;
+      existingIds?: string[];
+    }) => {
+      const params = new URLSearchParams();
+      params.set('q', query);
+      params.set('events_status', 'active');
+      params.set('limit_per_type', String(MARKET_SEARCH_RESULTS_PAGE_SIZE));
+      params.set('search_tags', 'false');
+      params.set('search_profiles', 'false');
+      params.set('page', String(page));
+
+      if (category && category !== 'All') {
+        const tagMeta = await resolveTagMeta(category);
+        const tagSlug = String(tagMeta?.slug ?? '').trim();
+        if (tagSlug) {
+          params.append('events_tag', tagSlug);
+        }
+      }
+
+      const requestPath = `/predictapi/public-search?${params.toString()}`;
+      const response = await fetchPolymarketJson(requestPath, signal);
+      const rows = extractPolymarketEvents(response);
+      const groupedMarkets = buildGroupedMarkets(rows);
+      const entries = groupedMarkets
+        .map((market: any) => formatMarketEntry(market))
+        .filter(Boolean) as [string, any][];
+
+      if (entries.length > 0) {
+        setPredictMarketsData((prev: any) => ({
+          ...prev,
+          ...Object.fromEntries(
+            entries.map(([marketId, entry]) => [
+              marketId,
+              preserveTradeCounts(entry, prev?.[marketId]),
+            ]),
+          ),
+        }));
+      }
+
+      groupedMarkets.forEach((market: any) => {
+        const tags = Array.isArray(market?.eventTags)
+          ? market.eventTags
+          : Array.isArray(market?.tags)
+            ? market.tags
+            : [];
+        tags.forEach((tag: any) => registerTagMeta(tag));
+      });
+
+      const mergedIds = Array.from(
+        new Set([
+          ...existingIds,
+          ...entries
+            .map(([marketId]) => String(marketId || '').trim())
+            .filter(Boolean),
+        ]),
+      );
+      const { hasMore, totalResults } = extractPolymarketSearchMeta(response);
+
+      return {
+        ids: mergedIds,
+        hasMore,
+        totalResults,
+        requestPath,
+      };
+    },
+    [
+      buildGroupedMarkets,
+      fetchPolymarketJson,
+      formatMarketEntry,
+      registerTagMeta,
+      resolveTagMeta,
+      setPredictMarketsData,
+    ],
+  );
+
+  const compareTokens = useCallback(
+    (
+      a: any,
+      b: any,
+      field:
+        | 'relevance'
+        | 'market'
+        | 'change'
+        | 'priceChange'
+        | 'volume'
+        | 'openInterest'
+        | 'trades'
+        | 'endDate'
+        | null,
+      direction: 'asc' | 'desc' | undefined,
+    ) => {
+      if (!field || !direction) return 0;
+      if (field === 'relevance') return 0;
+
+      if (field === 'market') {
+        const cmp = (a.baseAsset || '').localeCompare(b.baseAsset || '');
+        return direction === 'asc' ? cmp : -cmp;
+      }
+
+      let aValue = 0;
+      let bValue = 0;
+
+      switch (field) {
+        case 'change':
+          aValue = parseFloat((a.lastPrice || 0).toString());
+          bValue = parseFloat((b.lastPrice || 0).toString());
+          break;
+        case 'priceChange':
+          aValue = parseFloat((a.priceChangePercent || 0).toString());
+          bValue = parseFloat((b.priceChangePercent || 0).toString());
+          break;
+        case 'volume':
+          aValue = parseFloat((a.value || 0).toString().replace(/,/g, ''));
+          bValue = parseFloat((b.value || 0).toString().replace(/,/g, ''));
+          break;
+        case 'openInterest':
+          aValue = parseFloat((a.liquidity || 0).toString());
+          bValue = parseFloat((b.liquidity || 0).toString());
+          break;
+        case 'trades':
+          aValue = parseFloat((a.trades || 0).toString());
+          bValue = parseFloat((b.trades || 0).toString());
+          break;
+        case 'endDate':
+          aValue = new Date(a.endDate || 0).getTime();
+          bValue = new Date(b.endDate || 0).getTime();
+          break;
+        default:
+          return 0;
+      }
+
+      return direction === 'asc' ? aValue - bValue : bValue - aValue;
+    },
+    [],
+  );
+
+  const handlePerpsSort = (
+    field:
+      | 'relevance'
+      | 'market'
+      | 'change'
+      | 'priceChange'
+      | 'volume'
+      | 'openInterest'
+      | 'trades'
+      | 'endDate',
   ) => {
-    if (!field || !direction) return 0;
-
-    if (field === 'market') {
-      const cmp = (a.baseAsset || '').localeCompare(b.baseAsset || '');
-      return direction === 'asc' ? cmp : -cmp;
-    }
-
-    let aValue = 0;
-    let bValue = 0;
-
-    switch (field) {
-      case 'change':
-        aValue = parseFloat((a.lastPrice || 0).toString());
-        bValue = parseFloat((b.lastPrice || 0).toString());
-        break;
-      case 'priceChange':
-        aValue = parseFloat((a.priceChangePercent || 0).toString());
-        bValue = parseFloat((b.priceChangePercent || 0).toString());
-        break;
-      case 'volume':
-        aValue = parseFloat((a.value || 0).toString().replace(/,/g, ''));
-        bValue = parseFloat((b.value || 0).toString().replace(/,/g, ''));
-        break;
-      case 'openInterest':
-        aValue = parseFloat((a.liquidity || 0).toString());
-        bValue = parseFloat((b.liquidity || 0).toString());
-        break;
-      case 'trades':
-        aValue = parseFloat((a.trades || 0).toString());
-        bValue = parseFloat((b.trades || 0).toString());
-        break;
-      case 'endDate':
-        aValue = new Date(a.endDate || 0).getTime();
-        bValue = new Date(b.endDate || 0).getTime();
-        break;
-      default:
-        return 0;
-    }
-
-    return direction === 'asc' ? aValue - bValue : bValue - aValue;
-  }, []);
-
-  const handlePerpsSort = (field: 'market' | 'change' | 'priceChange' | 'volume' | 'openInterest' | 'trades' | 'endDate') => {
     if (perpsSortField === field) {
       setPerpsSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
     } else {
@@ -4360,49 +4705,60 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
   };
 
   // Fetch orderbook and series data on hover
-  const fetchMarketHoverData = useCallback(async (conditionId: string, tokenId?: string) => {
-    try {
-      // Fetch orderbook
-      const orderbookPromise = fetch(`/clob/book?token_id=${tokenId || conditionId}`)
-        .then(res => res.json())
-        .catch(err => {
-          console.warn('Failed to fetch orderbook:', err);
-          return null;
-        });
+  const fetchMarketHoverData = useCallback(
+    async (conditionId: string, tokenId?: string) => {
+      try {
+        // Fetch orderbook
+        const orderbookPromise = fetch(
+          `/clob/book?token_id=${tokenId || conditionId}`,
+        )
+          .then((res) => res.json())
+          .catch((err) => {
+            console.warn('Failed to fetch orderbook:', err);
+            return null;
+          });
 
-      // Fetch series
-      const seriesPromise = fetch(`/clob/series?id=${conditionId}`)
-        .then(res => res.json())
-        .catch(err => {
-          console.warn('Failed to fetch series:', err);
-          return null;
-        });
+        // Fetch series
+        const seriesPromise = fetch(`/clob/series?id=${conditionId}`)
+          .then((res) => res.json())
+          .catch((err) => {
+            console.warn('Failed to fetch series:', err);
+            return null;
+          });
 
-      const [orderbook, series] = await Promise.all([orderbookPromise, seriesPromise]);
+        const [orderbook, series] = await Promise.all([
+          orderbookPromise,
+          seriesPromise,
+        ]);
 
-      setMarketHoverData(prev => ({
-        ...prev,
-        [conditionId]: { orderbook, series }
-      }));
-    } catch (error) {
-      console.error('Error fetching market hover data:', error);
-    }
-  }, []);
-
-  const handleMarketHover = useCallback((conditionId: string, tokenId?: string) => {
-    // Clear any existing timeout
-    if (hoverTimeoutRef.current) {
-      clearTimeout(hoverTimeoutRef.current);
-    }
-
-    // Set new timeout to fetch data after 300ms hover
-    hoverTimeoutRef.current = setTimeout(() => {
-      // Only fetch if we don't already have the data
-      if (!marketHoverData[conditionId]) {
-        fetchMarketHoverData(conditionId, tokenId);
+        setMarketHoverData((prev) => ({
+          ...prev,
+          [conditionId]: { orderbook, series },
+        }));
+      } catch (error) {
+        console.error('Error fetching market hover data:', error);
       }
-    }, 300);
-  }, [marketHoverData, fetchMarketHoverData]);
+    },
+    [],
+  );
+
+  const handleMarketHover = useCallback(
+    (conditionId: string, tokenId?: string) => {
+      // Clear any existing timeout
+      if (hoverTimeoutRef.current) {
+        clearTimeout(hoverTimeoutRef.current);
+      }
+
+      // Set new timeout to fetch data after 300ms hover
+      hoverTimeoutRef.current = setTimeout(() => {
+        // Only fetch if we don't already have the data
+        if (!marketHoverData[conditionId]) {
+          fetchMarketHoverData(conditionId, tokenId);
+        }
+      }, 300);
+    },
+    [marketHoverData, fetchMarketHoverData],
+  );
 
   const handleMarketLeave = useCallback(() => {
     // Clear timeout if user leaves before 300ms
@@ -4411,104 +4767,118 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     }
   }, []);
 
-  const fetchAllMarketsForTag = useCallback(async (category: string) => {
-    if (tagFetchInFlightRef.current.has(category)) return;
-    if (tagFetchedRef.current.has(category)) return;
+  const fetchAllMarketsForTag = useCallback(
+    async (category: string) => {
+      if (tagFetchInFlightRef.current.has(category)) return;
+      if (tagFetchedRef.current.has(category)) return;
 
-    const tagMeta = await resolveTagMeta(category);
-    if (!tagMeta) return;
+      const tagMeta = await resolveTagMeta(category);
+      if (!tagMeta) return;
 
-    const tagSlug = tagMeta.slug ? tagMeta.slug.trim() : '';
-    const tagParam = tagMeta.id != null
-      ? `tag_id=${tagMeta.id}`
-      : tagSlug
-        ? `tag_slug=${encodeURIComponent(tagSlug)}`
-        : '';
-    if (!tagParam) return;
+      const tagSlug = tagMeta.slug ? tagMeta.slug.trim() : '';
+      const tagParam =
+        tagMeta.id != null
+          ? `tag_id=${tagMeta.id}`
+          : tagSlug
+            ? `tag_slug=${encodeURIComponent(tagSlug)}`
+            : '';
+      if (!tagParam) return;
 
-    setIsPredictLoading(true);
-    tagFetchInFlightRef.current.add(category);
+      setIsPredictLoading(true);
+      tagFetchInFlightRef.current.add(category);
 
-    try {
-      const collectedConditionIds = new Set<string>();
-      let offset = 0;
-      let pageCount = 0;
-      let hasMorePages = true;
-      let hasLoadedAnyMarkets = false;
+      try {
+        const collectedConditionIds = new Set<string>();
+        let offset = 0;
+        let pageCount = 0;
+        let hasMorePages = true;
+        let hasLoadedAnyMarkets = false;
 
-      while (hasMorePages && pageCount < MAX_TAG_EVENTS_PAGES) {
-        const endDateMin = encodeURIComponent(new Date().toISOString());
-        const eventsQuery = `/predictapi/events?active=true&archived=false&closed=false&${tagParam}&order=volume24hr&ascending=false&limit=${TAG_EVENTS_LIMIT}&offset=${offset}&end_date_min=${endDateMin}`;
-        if (pageCount === 0) {
-          updateEventsQuery(category, eventsQuery);
-        }
-
-        const page = await fetchPolymarketJson(eventsQuery);
-        const rows = Array.isArray(page) ? page : [];
-        if (rows.length === 0) break;
-
-        const groupedMarkets = buildGroupedMarkets(rows);
-        if (groupedMarkets.length > 0) {
-          hasLoadedAnyMarkets = true;
-          const entries = groupedMarkets
-            .map((market: any) => formatMarketEntry(market))
-            .filter(Boolean) as [string, any][];
-
-          if (entries.length > 0) {
-            setPredictMarketsData((prev: any) => ({
-              ...prev,
-              ...Object.fromEntries(entries),
-            }));
+        while (hasMorePages && pageCount < MAX_TAG_EVENTS_PAGES) {
+          const endDateMin = encodeURIComponent(new Date().toISOString());
+          const eventsQuery = `/predictapi/events?active=true&archived=false&closed=false&${tagParam}&order=volume24hr&ascending=false&limit=${TAG_EVENTS_LIMIT}&offset=${offset}&end_date_min=${endDateMin}`;
+          if (pageCount === 0) {
+            updateEventsQuery(category, eventsQuery);
           }
 
-          groupedMarkets.forEach((market: any) => {
-            if (market?.conditionId) {
-              collectedConditionIds.add(market.conditionId);
-            }
-            const tags = Array.isArray(market?.eventTags)
-              ? market.eventTags
-              : Array.isArray(market?.tags)
-                ? market.tags
-                : [];
-            tags.forEach((tag: any) => registerTagMeta(tag));
-          });
+          const page = await fetchPolymarketJson(eventsQuery);
+          const rows = extractPolymarketEvents(page);
+          if (rows.length === 0) break;
 
-          const categoryMarketIds = Array.from(collectedConditionIds);
-          if (categoryMarketIds.length > 0) {
-            setPredictFilterOptions((prev: any) => ({
-              ...(prev || {}),
-              [category]: categoryMarketIds,
-            }));
-            if (selectedCategoryRef.current === category) {
-              setIsPredictLoading(false);
+          const groupedMarkets = buildGroupedMarkets(rows);
+          if (groupedMarkets.length > 0) {
+            hasLoadedAnyMarkets = true;
+            const entries = groupedMarkets
+              .map((market: any) => formatMarketEntry(market))
+              .filter(Boolean) as [string, any][];
+
+            if (entries.length > 0) {
+              setPredictMarketsData((prev: any) => ({
+                ...prev,
+                ...Object.fromEntries(entries),
+              }));
+            }
+
+            groupedMarkets.forEach((market: any) => {
+              if (market?.conditionId) {
+                collectedConditionIds.add(market.conditionId);
+              }
+              const tags = Array.isArray(market?.eventTags)
+                ? market.eventTags
+                : Array.isArray(market?.tags)
+                  ? market.tags
+                  : [];
+              tags.forEach((tag: any) => registerTagMeta(tag));
+            });
+
+            const categoryMarketIds = Array.from(collectedConditionIds);
+            if (categoryMarketIds.length > 0) {
+              setPredictFilterOptions((prev: any) => ({
+                ...(prev || {}),
+                [category]: categoryMarketIds,
+              }));
+              if (selectedCategoryRef.current === category) {
+                setIsPredictLoading(false);
+              }
             }
           }
+
+          hasMorePages = rows.length >= TAG_EVENTS_LIMIT;
+          offset += TAG_EVENTS_LIMIT;
+          pageCount += 1;
         }
 
-        hasMorePages = rows.length >= TAG_EVENTS_LIMIT;
-        offset += TAG_EVENTS_LIMIT;
-        pageCount += 1;
-      }
+        if (!hasLoadedAnyMarkets) {
+          setPredictFilterOptions((prev: any) => ({
+            ...(prev || {}),
+            [category]: [],
+          }));
+          tagFetchedRef.current.add(category);
+          return;
+        }
 
-      if (!hasLoadedAnyMarkets) {
-        setPredictFilterOptions((prev: any) => ({
-          ...(prev || {}),
-          [category]: [],
-        }));
         tagFetchedRef.current.add(category);
-        return;
+      } catch (error) {
+        console.error('Error fetching full tag markets:', error);
+      } finally {
+        tagFetchInFlightRef.current.delete(category);
+        if (selectedCategoryRef.current === category) {
+          setIsPredictLoading(false);
+        }
       }
-
-      tagFetchedRef.current.add(category);
-    } catch (error) {
-      console.error('Error fetching full tag markets:', error);
-    } finally {
-      tagFetchInFlightRef.current.delete(category);
-      if (selectedCategoryRef.current === category) {
-        setIsPredictLoading(false);
-      }
-    }
-  }, [MAX_TAG_EVENTS_PAGES, TAG_EVENTS_LIMIT, buildGroupedMarkets, fetchPolymarketJson, formatMarketEntry, registerTagMeta, resolveTagMeta, setPredictFilterOptions, setPredictMarketsData]);
+    },
+    [
+      MAX_TAG_EVENTS_PAGES,
+      TAG_EVENTS_LIMIT,
+      buildGroupedMarkets,
+      fetchPolymarketJson,
+      formatMarketEntry,
+      registerTagMeta,
+      resolveTagMeta,
+      setPredictFilterOptions,
+      setPredictMarketsData,
+    ],
+  );
 
   const scrollTrendingListToTop = useCallback(() => {
     const grid = trendingListRef.current;
@@ -4517,53 +4887,203 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     }
   }, []);
 
-  const handleCategoryClick = useCallback((category: string) => {
-    const isSameCategory = category === selectedCategory;
-    setSelectedCategory(category);
-    setPerpsCurrentPage(1);
-    if (isSameCategory) {
-      scrollTrendingListToTop();
-      return;
-    }
-    if (category !== 'All') {
-      setPerpsSortField('volume');
-      setPerpsSortDirection('desc');
-      const cachedIds = predictFilterOptions?.[category];
-      const hasCachedIds = Array.isArray(cachedIds) && cachedIds.length > 0;
-      const hasLocalMatches = Object.values(predictMarketsData || {}).some(
-        (market: any) => market?.enableDisplay && marketMatchesCategory(market, category),
-      );
-      const cachedQuery = eventsQueryByCategoryRef.current[category];
-      if (cachedQuery) {
-        eventsQueryRef.current = cachedQuery;
+  const handleCategoryClick = useCallback(
+    (category: string) => {
+      const isSameCategory = category === selectedCategory;
+      setSelectedCategory(category);
+      setPerpsCurrentPage(1);
+      if (isSameCategory) {
+        scrollTrendingListToTop();
+        return;
       }
-
-      if (hasCachedIds) {
+      if (marketSearchValue) {
         setIsPredictLoading(false);
         return;
       }
+      if (category !== 'All') {
+        setPerpsSortField('volume');
+        setPerpsSortDirection('desc');
+        const cachedIds = predictFilterOptions?.[category];
+        const hasCachedIds = Array.isArray(cachedIds) && cachedIds.length > 0;
+        const hasLocalMatches = Object.values(predictMarketsData || {}).some(
+          (market: any) =>
+            market?.enableDisplay && marketMatchesCategory(market, category),
+        );
+        const cachedQuery = eventsQueryByCategoryRef.current[category];
+        if (cachedQuery) {
+          eventsQueryRef.current = cachedQuery;
+        }
 
-      setIsPredictLoading(!hasLocalMatches);
-      fetchAllMarketsForTag(category);
-    } else {
-      const cachedQuery = eventsQueryByCategoryRef.current.All;
+        if (hasCachedIds) {
+          setIsPredictLoading(false);
+          return;
+        }
+
+        setIsPredictLoading(!hasLocalMatches);
+        fetchAllMarketsForTag(category);
+      } else {
+        const cachedQuery = eventsQueryByCategoryRef.current.All;
+        if (cachedQuery) {
+          eventsQueryRef.current = cachedQuery;
+        }
+        setIsPredictLoading(false);
+      }
+    },
+    [
+      fetchAllMarketsForTag,
+      marketMatchesCategory,
+      predictFilterOptions,
+      predictMarketsData,
+      scrollTrendingListToTop,
+      selectedCategory,
+      marketSearchValue,
+    ],
+  );
+
+  useEffect(() => {
+    if (hasActiveMarketSearch || perpsSortField === 'relevance') return;
+    previousBrowseSortRef.current = {
+      field: perpsSortField,
+      direction: perpsSortDirection,
+    };
+  }, [hasActiveMarketSearch, perpsSortDirection, perpsSortField]);
+
+  useEffect(() => {
+    if (hasActiveMarketSearch === wasSearchModeRef.current) return;
+
+    if (hasActiveMarketSearch) {
+      if (perpsSortField && perpsSortField !== 'relevance') {
+        previousBrowseSortRef.current = {
+          field: perpsSortField,
+          direction: perpsSortDirection,
+        };
+      }
+      setPerpsSortField('relevance');
+      setPerpsSortDirection('desc');
+    } else if (perpsSortField === 'relevance') {
+      setPerpsSortField(previousBrowseSortRef.current.field);
+      setPerpsSortDirection(previousBrowseSortRef.current.direction);
+    }
+
+    wasSearchModeRef.current = hasActiveMarketSearch;
+  }, [hasActiveMarketSearch, perpsSortDirection, perpsSortField]);
+
+  useEffect(() => {
+    const searchQuery = debouncedMarketSearch.trim();
+    if (!searchQuery) {
+      activeSearchKeyRef.current = '';
+      setIsSearchLoading(false);
+      setSearchResultIds([]);
+      setSearchResultTotal(null);
+      const cachedQuery =
+        eventsQueryByCategoryRef.current[selectedCategory] ||
+        eventsQueryByCategoryRef.current.All ||
+        '';
       if (cachedQuery) {
         eventsQueryRef.current = cachedQuery;
       }
-      setIsPredictLoading(false);
+      return;
     }
-  }, [fetchAllMarketsForTag, marketMatchesCategory, predictFilterOptions, predictMarketsData, scrollTrendingListToTop, selectedCategory]);
+
+    const controller = new AbortController();
+    const requestKey = `${selectedCategory}::${searchQuery.toLowerCase()}`;
+    const cachedResult = searchCacheRef.current[requestKey];
+    activeSearchKeyRef.current = requestKey;
+
+    if (cachedResult) {
+      setSearchResultIds(cachedResult.ids);
+      setSearchResultTotal(cachedResult.total);
+    }
+
+    setIsSearchLoading(true);
+
+    const runSearch = async () => {
+      let firstPageLoaded = false;
+
+      try {
+        let collectedIds: string[] = [];
+        let hasMorePages = false;
+
+        for (let page = 1; page <= MARKET_SEARCH_PREFETCH_PAGES; page += 1) {
+          const result = await fetchMarketSearchPage({
+            query: searchQuery,
+            category: selectedCategory,
+            page,
+            signal: controller.signal,
+            existingIds: page === 1 ? [] : collectedIds,
+          });
+
+          if (
+            controller.signal.aborted ||
+            activeSearchKeyRef.current !== requestKey
+          ) {
+            return;
+          }
+
+          collectedIds = result.ids;
+          hasMorePages = result.hasMore;
+          setSearchResultIds(collectedIds);
+          setSearchResultTotal(result.totalResults);
+          searchCacheRef.current[requestKey] = {
+            ids: collectedIds,
+            total: result.totalResults,
+          };
+
+          if (!firstPageLoaded) {
+            eventsQueryRef.current = result.requestPath;
+            firstPageLoaded = true;
+            setIsSearchLoading(false);
+          }
+
+          if (!hasMorePages) break;
+        }
+      } catch (error: any) {
+        if (controller.signal.aborted || error?.name === 'AbortError') return;
+        console.error('Error searching Polymarket markets:', error);
+        if (!cachedResult) {
+          setSearchResultIds([]);
+          setSearchResultTotal(0);
+        }
+      } finally {
+        if (
+          !controller.signal.aborted &&
+          activeSearchKeyRef.current === requestKey
+        ) {
+          setIsSearchLoading(false);
+        }
+      }
+    };
+
+    void runSearch();
+
+    return () => controller.abort();
+  }, [debouncedMarketSearch, fetchMarketSearchPage, selectedCategory]);
 
   const trendingTokens = useMemo(() => {
-    // Filter by category first
-    let filtered = Object.values(predictMarketsData).filter((t: any) => t.enableDisplay) as any[];
+    let filtered = hasActiveMarketSearch
+      ? searchResultIds
+          .map((marketId) => predictMarketsData?.[marketId])
+          .filter((token: any) => token?.enableDisplay)
+      : (Object.values(predictMarketsData).filter(
+          (t: any) => t.enableDisplay,
+        ) as any[]);
 
     if (selectedCategory && selectedCategory !== 'All') {
-      const categoryMarketIds = predictFilterOptions[selectedCategory];
-      if (Array.isArray(categoryMarketIds) && categoryMarketIds.length > 0) {
-        filtered = filtered.filter((t: any) => categoryMarketIds.includes(t.contractId));
+      if (hasActiveMarketSearch) {
+        filtered = filtered.filter((t: any) =>
+          marketMatchesCategory(t, selectedCategory),
+        );
       } else {
-        filtered = filtered.filter((t: any) => marketMatchesCategory(t, selectedCategory));
+        const categoryMarketIds = predictFilterOptions[selectedCategory];
+        if (Array.isArray(categoryMarketIds) && categoryMarketIds.length > 0) {
+          filtered = filtered.filter((t: any) =>
+            categoryMarketIds.includes(t.contractId),
+          );
+        } else {
+          filtered = filtered.filter((t: any) =>
+            marketMatchesCategory(t, selectedCategory),
+          );
+        }
       }
     }
 
@@ -4577,19 +5097,36 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
 
     if (groupedKeys.size > 0) {
       filtered = filtered.filter((token: any) => {
-        if (Array.isArray(token.markets) && token.markets.length > 0) return true;
+        if (Array.isArray(token.markets) && token.markets.length > 0)
+          return true;
         const key = token.eventSlug ? `event:${token.eventSlug}` : '';
         if (!key) return true;
         return !groupedKeys.has(key);
       });
     }
 
-    if (perpsSortField && perpsSortDirection) {
-      filtered.sort((a, b) => compareTokens(a, b, perpsSortField, perpsSortDirection));
+    if (
+      perpsSortField &&
+      perpsSortDirection &&
+      perpsSortField !== 'relevance'
+    ) {
+      filtered.sort((a, b) =>
+        compareTokens(a, b, perpsSortField, perpsSortDirection),
+      );
     }
 
     return filtered;
-  }, [compareTokens, marketMatchesCategory, predictMarketsData, perpsSortField, perpsSortDirection, selectedCategory, predictFilterOptions]);
+  }, [
+    compareTokens,
+    hasActiveMarketSearch,
+    marketMatchesCategory,
+    predictMarketsData,
+    perpsSortField,
+    perpsSortDirection,
+    predictFilterOptions,
+    searchResultIds,
+    selectedCategory,
+  ]);
 
   useEffect(() => {
     if (hasSetDefaultCategoryRef.current) return;
@@ -4611,9 +5148,17 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     return Math.ceil(trendingTokens.length / itemsPerPage);
   }, [trendingTokens, itemsPerPage]);
   const hasMoreVolumePages =
-    selectedCategory === 'All' && hasMoreVolumeMarketsRef.current;
+    !marketSearchValue &&
+    selectedCategory === 'All' &&
+    hasMoreVolumeMarketsRef.current;
   const showPagination = totalPages > 1 || hasMoreVolumePages;
   const showPredictLoading = isPredictLoading && paginatedTokens.length === 0;
+  const paginationMarketCountLabel =
+    hasActiveMarketSearch &&
+    searchResultTotal != null &&
+    searchResultTotal > trendingTokens.length
+      ? `${trendingTokens.length} of ${searchResultTotal}`
+      : String(trendingTokens.length);
   const categoryList = useMemo(() => {
     const keys = Object.keys(predictFilterOptions || {}).filter(
       (category) =>
@@ -4648,14 +5193,16 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
   const getTradeAmount = useCallback((trade: any) => {
     const raw =
       trade?.amount ??
-      (Number(trade?.size ?? trade?.quantity ?? 0) *
-        Number(trade?.price ?? trade?.last_trade_price ?? 0));
+      Number(trade?.size ?? trade?.quantity ?? 0) *
+        Number(trade?.price ?? trade?.last_trade_price ?? 0);
     const parsed = typeof raw === 'string' ? parseFloat(raw) : Number(raw);
     return Number.isFinite(parsed) ? parsed : 0;
   }, []);
 
   const isTradeBuy = useCallback((trade: any) => {
-    return normalizeTradeSide(trade?.side ?? trade?.type, trade?.isBuy) === 'BUY';
+    return (
+      normalizeTradeSide(trade?.side ?? trade?.type, trade?.isBuy) === 'BUY'
+    );
   }, []);
 
   const flushBufferedTradeUpdates = useCallback(() => {
@@ -4728,7 +5275,10 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
             return;
           }
 
-          const side = normalizeTradeSide(trade?.side ?? trade?.type, trade?.isBuy);
+          const side = normalizeTradeSide(
+            trade?.side ?? trade?.type,
+            trade?.isBuy,
+          );
           if (side === 'UNKNOWN') return;
 
           const txHash = String(
@@ -4811,6 +5361,13 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
         if (!conditionId) return;
 
         tradeCountLookupInFlightRef.current.add(conditionId);
+        setTradeCountLoadingMap((prev) => {
+          if (prev[conditionId]) return prev;
+          return {
+            ...prev,
+            [conditionId]: true,
+          };
+        });
         try {
           const snapshot = await loadHistoricalTradeCountForCondition(
             conditionId,
@@ -4821,9 +5378,27 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
         } catch (error: any) {
           if (error?.name !== 'AbortError') {
             console.warn('Failed to load historical trade counts:', error);
+            const previousSnapshot =
+              historicalTradeCountsRef.current[conditionId];
+            nextSnapshots[conditionId] = previousSnapshot
+              ? {
+                  ...previousSnapshot,
+                  fetchedAt: Date.now(),
+                }
+              : {
+                  buy: 0,
+                  sell: 0,
+                  fetchedAt: Date.now(),
+                };
           }
         } finally {
           tradeCountLookupInFlightRef.current.delete(conditionId);
+          setTradeCountLoadingMap((prev) => {
+            if (!prev[conditionId]) return prev;
+            const next = { ...prev };
+            delete next[conditionId];
+            return next;
+          });
         }
       }
     };
@@ -4843,7 +5418,11 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
         const next = { ...prev };
         snapshotEntries.forEach(([conditionId, snapshot]) => {
           const previous = prev[conditionId];
-          if (!previous || previous.buy !== snapshot.buy || previous.sell !== snapshot.sell) {
+          if (
+            !previous ||
+            previous.buy !== snapshot.buy ||
+            previous.sell !== snapshot.sell
+          ) {
             changed = true;
           }
           next[conditionId] = snapshot;
@@ -4870,15 +5449,25 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
           return { buy: 0, sell: 0, hasData: false, isLoading: false };
         }
         const snapshot = historicalTradeCounts[id];
-        const isLoading = tradeCountLookupInFlightRef.current.has(id);
+        const isLoading = Boolean(tradeCountLoadingMap[id]);
         if (!snapshot) return { buy: 0, sell: 0, hasData: false, isLoading };
-        return { buy: snapshot.buy, sell: snapshot.sell, hasData: true, isLoading };
+        return {
+          buy: snapshot.buy,
+          sell: snapshot.sell,
+          hasData: true,
+          isLoading,
+        };
       };
 
       if (Array.isArray(token?.markets) && token.markets.length > 0) {
         return token.markets.reduce(
           (
-            acc: { buyCount: number; sellCount: number; hasData: boolean; isLoading: boolean },
+            acc: {
+              buyCount: number;
+              sellCount: number;
+              hasData: boolean;
+              isLoading: boolean;
+            },
             market: any,
           ) => {
             const entry = readSnapshot(
@@ -4902,7 +5491,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
         isLoading: entry.isLoading,
       };
     },
-    [historicalTradeCounts],
+    [historicalTradeCounts, tradeCountLoadingMap],
   );
 
   const getBuySellCountsForToken = useCallback(
@@ -4979,7 +5568,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
   }, [paginatedTokens]);
 
   const toggleFavorite = (contractId: string) => {
-    setFavoriteMarkets(prev => {
+    setFavoriteMarkets((prev) => {
       const newSet = new Set(prev);
       if (newSet.has(contractId)) {
         newSet.delete(contractId);
@@ -4994,117 +5583,142 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     <div className="explorer-main">
       <div className="explorer-container">
         <div className="predict-layout-with-stream">
-            {/* Live Trade Stream Sidebar */}
-            <div
-              className="predict-trade-stream-sidebar"
-              onMouseEnter={handleLiveTradesMouseEnter}
-              onMouseLeave={handleLiveTradesMouseLeave}
-            >
-              {isTradeStreamPaused && (
-                <div className="predict-trade-stream-paused-tooltip">Paused</div>
-              )}
-              <div className="predict-trade-stream-header">
-                <div className="predict-trade-stream-title-row">
-                  <h3>Live Trades</h3>
-                  <div className="predict-trade-stream-filters">
-                    <div className="predict-trade-filter-group">
-                      <label
-                        className="predict-trade-filter-label"
-                        htmlFor="predict-trade-min-size"
-                      >
-                        Min $
-                      </label>
-                      <input
-                        id="predict-trade-min-size"
-                        className="predict-trade-filter-input"
-                        inputMode="decimal"
-                        placeholder="0"
-                        value={tradeMinSize}
-                        onChange={(e) =>
-                          setTradeMinSize(
-                            e.target.value.replace(/[^0-9.]/g, ''),
-                          )
-                        }
-                      />
-                    </div>
-                    <div className="predict-trade-filter-group predict-trade-side-group">
-                      <select
-                        className="predict-trade-filter-select predict-trade-side-select"
-                        value={tradeSideFilter}
-                        onChange={(e) =>
-                          setTradeSideFilter(e.target.value as 'all' | 'buy' | 'sell')
-                        }
-                      >
-                        <option value="all">All</option>
-                        <option value="buy">Buy</option>
-                        <option value="sell">Sell</option>
-                      </select>
-                    </div>
+          {/* Live Trade Stream Sidebar */}
+          <div
+            className="predict-trade-stream-sidebar"
+            onMouseEnter={handleLiveTradesMouseEnter}
+            onMouseLeave={handleLiveTradesMouseLeave}
+          >
+            {isTradeStreamPaused && (
+              <div className="predict-trade-stream-paused-tooltip">Paused</div>
+            )}
+            <div className="predict-trade-stream-header">
+              <div className="predict-trade-stream-title-row">
+                <h3>Live Trades</h3>
+                <div className="predict-trade-stream-filters">
+                  <div className="predict-trade-filter-group">
+                    <label
+                      className="predict-trade-filter-label"
+                      htmlFor="predict-trade-min-size"
+                    >
+                      Min $
+                    </label>
+                    <input
+                      id="predict-trade-min-size"
+                      className="predict-trade-filter-input"
+                      inputMode="decimal"
+                      placeholder="0"
+                      value={tradeMinSize}
+                      onChange={(e) =>
+                        setTradeMinSize(e.target.value.replace(/[^0-9.]/g, ''))
+                      }
+                    />
+                  </div>
+                  <div className="predict-trade-filter-group predict-trade-side-group">
+                    <select
+                      className="predict-trade-filter-select predict-trade-side-select"
+                      value={tradeSideFilter}
+                      onChange={(e) =>
+                        setTradeSideFilter(
+                          e.target.value as 'all' | 'buy' | 'sell',
+                        )
+                      }
+                    >
+                      <option value="all">All</option>
+                      <option value="buy">Buy</option>
+                      <option value="sell">Sell</option>
+                    </select>
                   </div>
                 </div>
               </div>
-              <div
-                className="predict-trade-stream-list"
-                style={{
-                  height: 'calc(100vh - 100px)',
-                  maxHeight: 'calc(100vh - 100px)',
-                }}
-              >
-                {filteredLiveTrades.length === 0 ? (
-                  <div className="predict-trade-stream-empty">
-                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2">
-                      <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-                    </svg>
-                    <p>{liveTrades.length === 0 ? 'Waiting for trades...' : 'No trades match filters.'}</p>
-                  </div>
-                ) : (
-                  filteredLiveTrades.map((trade) => {
-                    const timestamp = trade.timestamp;
-                    const timeAgo = formatTimeAgo(timestamp);
-                    const side = trade.side;
-                    const sideClass = side === 'BUY' ? 'buy' : 'sell';
-                    const amount = getTradeAmount(trade);
-                    const rawPrice = trade.price;
-                    const price = rawPrice > 1.000001 && rawPrice <= 100.000001
+            </div>
+            <div
+              className="predict-trade-stream-list"
+              style={{
+                height: 'calc(100vh - 100px)',
+                maxHeight: 'calc(100vh - 100px)',
+              }}
+            >
+              {filteredLiveTrades.length === 0 ? (
+                <div className="predict-trade-stream-empty">
+                  <svg
+                    width="40"
+                    height="40"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="rgba(255,255,255,0.3)"
+                    strokeWidth="2"
+                  >
+                    <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                  </svg>
+                  <p>
+                    {liveTrades.length === 0
+                      ? 'Waiting for trades...'
+                      : 'No trades match filters.'}
+                  </p>
+                </div>
+              ) : (
+                filteredLiveTrades.map((trade) => {
+                  const timestamp = trade.timestamp;
+                  const timeAgo = formatTimeAgo(timestamp);
+                  const side = trade.side;
+                  const sideClass = side === 'BUY' ? 'buy' : 'sell';
+                  const amount = getTradeAmount(trade);
+                  const rawPrice = trade.price;
+                  const price =
+                    rawPrice > 1.000001 && rawPrice <= 100.000001
                       ? rawPrice / 100
                       : rawPrice;
-                    const market = trade.market || 'Unknown';
+                  const market = trade.market || 'Unknown';
 
-                    return (
-                      <div
-                        key={trade.key}
-                        className="predict-trade-stream-item"
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => handleLiveTradeClick(trade)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            handleLiveTradeClick(trade);
-                          }
-                        }}
-                      >
-                        <div className="predict-trade-stream-item-header">
-                          <span className="predict-trade-stream-market" title={market}>
-                            {market.length > 30 ? market.substring(0, 30) + '...' : market}
-                          </span>
-                          <span className="predict-trade-stream-time">{timeAgo}</span>
-                        </div>
-                        <div className="predict-trade-stream-item-details">
-                          <span className={`predict-trade-stream-side ${sideClass}`}>
-                            {side === 'UNKNOWN' ? 'TRADE' : side}
-                          </span>
-                          <span className="predict-trade-stream-price">{formatMarketPercent(price)}&cent;</span>
-                          <span className="predict-trade-stream-amount">${formatCommas(amount.toFixed(0))}</span>
-                        </div>
+                  return (
+                    <div
+                      key={trade.key}
+                      className="predict-trade-stream-item"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => handleLiveTradeClick(trade)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleLiveTradeClick(trade);
+                        }
+                      }}
+                    >
+                      <div className="predict-trade-stream-item-header">
+                        <span
+                          className="predict-trade-stream-market"
+                          title={market}
+                        >
+                          {market.length > 30
+                            ? market.substring(0, 30) + '...'
+                            : market}
+                        </span>
+                        <span className="predict-trade-stream-time">
+                          {timeAgo}
+                        </span>
                       </div>
-                    );
-                  })
-                )}
-              </div>
+                      <div className="predict-trade-stream-item-details">
+                        <span
+                          className={`predict-trade-stream-side ${sideClass}`}
+                        >
+                          {side === 'UNKNOWN' ? 'TRADE' : side}
+                        </span>
+                        <span className="predict-trade-stream-price">
+                          {formatMarketPercent(price)}&cent;
+                        </span>
+                        <span className="predict-trade-stream-amount">
+                          ${formatCommas(amount.toFixed(0))}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
+          </div>
 
-            <div className="trending-container predict-grid-container predict-trending-container">
+          <div className="trending-container predict-grid-container predict-trending-container">
             {/* Filter and Sort Bar */}
             <div className="predict-filter-bar">
               {/* Category Filters */}
@@ -5123,6 +5737,54 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                 })}
               </div>
 
+              <div className="predict-search-container">
+                <Search size={14} className="predict-search-icon" />
+                <input
+                  type="text"
+                  className={`predict-search-input ${isSearchLoading ? 'searching' : ''}`}
+                  placeholder={
+                    selectedCategory === 'All'
+                      ? 'Search markets'
+                      : `Search ${selectedCategory} markets`
+                  }
+                  value={marketSearchInput}
+                  onChange={(e) => {
+                    const nextValue = e.target.value;
+                    setMarketSearchInput(nextValue);
+                    if (!nextValue.trim()) {
+                      setDebouncedMarketSearch('');
+                    }
+                    setPerpsCurrentPage(1);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape' && marketSearchInput) {
+                      setMarketSearchInput('');
+                      setDebouncedMarketSearch('');
+                      setPerpsCurrentPage(1);
+                    }
+                  }}
+                  aria-label="Search prediction markets"
+                  aria-busy={isSearchLoading}
+                />
+                {isSearchLoading && (
+                  <span className="predict-search-spinner" aria-hidden="true" />
+                )}
+                {marketSearchInput && (
+                  <button
+                    type="button"
+                    className="predict-search-clear-btn"
+                    onClick={() => {
+                      setMarketSearchInput('');
+                      setDebouncedMarketSearch('');
+                      setPerpsCurrentPage(1);
+                    }}
+                    aria-label="Clear market search"
+                  >
+                    x
+                  </button>
+                )}
+              </div>
+
               {/* Sort Dropdown */}
               <div className="predict-sort-container">
                 <label className="predict-sort-label">Sort by:</label>
@@ -5131,6 +5793,10 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                   onChange={(e) => handlePerpsSort(e.target.value as any)}
                   className="predict-sort-select"
                 >
+                  {(hasActiveMarketSearch ||
+                    perpsSortField === 'relevance') && (
+                    <option value="relevance">Relevance</option>
+                  )}
                   <option value="volume">Highest Volume</option>
                   <option value="openInterest">Highest Liquidity</option>
                   <option value="change">Highest Probability</option>
@@ -5141,10 +5807,20 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                 <button
                   className="predict-sort-direction-btn"
                   onClick={() => {
-                    setPerpsSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+                    if (perpsSortField === 'relevance') return;
+                    setPerpsSortDirection((prev) =>
+                      prev === 'asc' ? 'desc' : 'asc',
+                    );
                     setPerpsCurrentPage(1);
                   }}
-                  title={perpsSortDirection === 'asc' ? 'Ascending' : 'Descending'}
+                  disabled={perpsSortField === 'relevance'}
+                  title={
+                    perpsSortField === 'relevance'
+                      ? 'Relevance order'
+                      : perpsSortDirection === 'asc'
+                        ? 'Ascending'
+                        : 'Descending'
+                  }
                 >
                   <svg
                     width="16"
@@ -5155,9 +5831,16 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                     strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    style={{ transform: perpsSortDirection === 'asc' ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }}
+                    style={{
+                      transform:
+                        perpsSortField !== 'relevance' &&
+                        perpsSortDirection === 'asc'
+                          ? 'rotate(180deg)'
+                          : 'none',
+                      transition: 'transform 0.2s ease',
+                    }}
                   >
-                    <path d="M12 5v14M19 12l-7 7-7-7"/>
+                    <path d="M12 5v14M19 12l-7 7-7-7" />
                   </svg>
                 </button>
               </div>
@@ -5182,7 +5865,10 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                     <div className="trending-cell">
                       <div className="skeleton trending-value-text" />
                     </div>
-                    <div className="trending-cell action-cell" style={{gap: '10px'}}>
+                    <div
+                      className="trending-cell action-cell"
+                      style={{ gap: '10px' }}
+                    >
                       <div className="skeleton trending-button perps" />
                       <div className="skeleton trending-button perps" />
                     </div>
@@ -5191,12 +5877,20 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
               ) : paginatedTokens.length ? (
                 paginatedTokens.map((token) => {
                   const outcomes = token.outcomes || ['Yes', 'No'];
-                  const outcomePrices = token.outcomePrices || [token.lastPrice, 1 - token.lastPrice];
+                  const outcomePrices = token.outcomePrices || [
+                    token.lastPrice,
+                    1 - token.lastPrice,
+                  ];
                   const isMultiOutcome = outcomes.length > 2;
                   const isResolved = Boolean(token.closed || token.eventClosed);
-                  const endTimestamp = token.endDate ? new Date(token.endDate).getTime() : Number.NaN;
+                  const endTimestamp = token.endDate
+                    ? new Date(token.endDate).getTime()
+                    : Number.NaN;
                   const endLabel = Number.isFinite(endTimestamp)
-                    ? new Date(endTimestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                    ? new Date(endTimestamp).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                      })
                     : '';
                   const statusLabel = isResolved ? 'Resolved' : 'Live';
                   const statusTitle = isResolved
@@ -5204,69 +5898,92 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                     : endLabel
                       ? `Ends ${endLabel}`
                       : 'Active market';
-                  const titleHint = (token.eventTitle || token.question || '').toString();
+                  const titleHint = (
+                    token.eventTitle ||
+                    token.question ||
+                    ''
+                  ).toString();
                   const titleHintLower = titleHint.toLowerCase();
-                  const isMatchupMarket = /(^|\s)(vs\.?|v\.?)(\s|$)/i.test(titleHint);
+                  const isMatchupMarket = /(^|\s)(vs\.?|v\.?)(\s|$)/i.test(
+                    titleHint,
+                  );
                   const resolution = !isResolved
                     ? getResolutionDate(token.endDate, token.outcomes)
                     : null;
                   const sortedOutcomes = isMultiOutcome
                     ? (() => {
-                        const entries = token.markets && token.markets.length
-                          ? token.markets.map((market: any, index: number) => {
-                              const prices = normalizePolymarketNumberList(
-                                market.outcomePrices,
-                              );
-                              const probability = Number(
-                                prices[0] ?? outcomePrices[index] ?? 0,
-                              );
-                              const rawChange = Number(
-                                market.oneDayPriceChange ?? market.priceChangePercent,
-                              );
-                              const changePercent = Number.isFinite(rawChange)
-                                ? rawChange
-                                : 0;
-                              const fallbackLabel = outcomes[index] || '';
-                              const displayName = getMarketOutcomeLabel(
-                                market,
-                                token.eventTitle || token.question,
-                                fallbackLabel,
-                              );
-                              const resolvedLabel =
-                                displayName || fallbackLabel || `Outcome ${index + 1}`;
+                        const entries =
+                          token.markets && token.markets.length
+                            ? token.markets.map(
+                                (market: any, index: number) => {
+                                  const prices = normalizePolymarketNumberList(
+                                    market.outcomePrices,
+                                  );
+                                  const probability = Number(
+                                    prices[0] ?? outcomePrices[index] ?? 0,
+                                  );
+                                  const rawChange = Number(
+                                    market.oneDayPriceChange ??
+                                      market.priceChangePercent,
+                                  );
+                                  const changePercent = Number.isFinite(
+                                    rawChange,
+                                  )
+                                    ? rawChange
+                                    : 0;
+                                  const fallbackLabel = outcomes[index] || '';
+                                  const displayName = getMarketOutcomeLabel(
+                                    market,
+                                    token.eventTitle || token.question,
+                                    fallbackLabel,
+                                  );
+                                  const resolvedLabel =
+                                    displayName ||
+                                    fallbackLabel ||
+                                    `Outcome ${index + 1}`;
 
-                              return {
-                                outcome: resolvedLabel,
-                                probability,
-                                changePercent,
-                                dateSort: parseOutcomeDate(resolvedLabel),
-                                numberSort: parseOutcomeNumber(resolvedLabel),
-                                index,
-                              };
-                            })
-                          : outcomes.map((outcome: string, index: number) => {
-                              const resolvedLabel = getOutcomeDisplayName(
-                                outcome,
-                                token.eventTitle || token.question,
-                              );
-                              return {
-                                outcome: resolvedLabel,
-                                probability: Number(outcomePrices[index] || 0),
-                                changePercent: 0,
-                                dateSort: parseOutcomeDate(resolvedLabel),
-                                numberSort: parseOutcomeNumber(resolvedLabel),
-                                index,
-                              };
-                            });
+                                  return {
+                                    outcome: resolvedLabel,
+                                    probability,
+                                    changePercent,
+                                    dateSort: parseOutcomeDate(resolvedLabel),
+                                    numberSort:
+                                      parseOutcomeNumber(resolvedLabel),
+                                    index,
+                                  };
+                                },
+                              )
+                            : outcomes.map((outcome: string, index: number) => {
+                                const resolvedLabel = getOutcomeDisplayName(
+                                  outcome,
+                                  token.eventTitle || token.question,
+                                );
+                                return {
+                                  outcome: resolvedLabel,
+                                  probability: Number(
+                                    outcomePrices[index] || 0,
+                                  ),
+                                  changePercent: 0,
+                                  dateSort: parseOutcomeDate(resolvedLabel),
+                                  numberSort: parseOutcomeNumber(resolvedLabel),
+                                  index,
+                                };
+                              });
 
-                        const allDateSort = entries.length > 1 && entries.every(
-                          (entry: any) => Number.isFinite(entry.dateSort),
-                        );
-                        const allNumberSort = entries.length > 1 && entries.every(
-                          (entry: any) => Number.isFinite(entry.numberSort),
-                        );
+                        const allDateSort =
+                          entries.length > 1 &&
+                          entries.every((entry: any) =>
+                            Number.isFinite(entry.dateSort),
+                          );
+                        const allNumberSort =
+                          entries.length > 1 &&
+                          entries.every((entry: any) =>
+                            Number.isFinite(entry.numberSort),
+                          );
                         const isPriceMarket =
-                          /\bprice\b|\$|\busd\b|\busdc\b|\busdt\b/.test(titleHintLower) ||
+                          /\bprice\b|\$|\busd\b|\busdc\b|\busdt\b/.test(
+                            titleHintLower,
+                          ) ||
                           entries.some((entry: any) =>
                             /\$|\busd\b|\busdc\b|\busdt\b/.test(
                               String(entry.outcome || '').toLowerCase(),
@@ -5282,15 +5999,22 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                             ? (a: any, b: any) => a.dateSort - b.dateSort
                             : allNumberSort
                               ? isPriceMarket
-                                ? (a: any, b: any) => b.numberSort - a.numberSort
-                                : (a: any, b: any) => a.numberSort - b.numberSort
-                              : (a: { probability: number }, b: { probability: number }) =>
-                                  b.probability - a.probability,
+                                ? (a: any, b: any) =>
+                                    b.numberSort - a.numberSort
+                                : (a: any, b: any) =>
+                                    a.numberSort - b.numberSort
+                              : (
+                                  a: { probability: number },
+                                  b: { probability: number },
+                                ) => b.probability - a.probability,
                         );
                       })()
                     : [];
-                  const { buyCount, sellCount, isLoading: isBuySellLoading } =
-                    getBuySellCountsForToken(token);
+                  const {
+                    buyCount,
+                    sellCount,
+                    isLoading: isBuySellLoading,
+                  } = getBuySellCountsForToken(token);
 
                   // For multi-outcome markets, render a special card layout
                   if (isMultiOutcome) {
@@ -5330,33 +6054,54 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                               <div
                                 className={`trending-image-wrapper ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
                               >
-                                {token.iconURL && (token.iconURL.startsWith('https://static') || token.iconURL.startsWith('https://polymarket') || token.iconURL.startsWith('http')) ? (
+                                {token.iconURL &&
+                                (token.iconURL.startsWith('https://static') ||
+                                  token.iconURL.startsWith(
+                                    'https://polymarket',
+                                  ) ||
+                                  token.iconURL.startsWith('http')) ? (
                                   <img
                                     src={token.iconURL}
                                     className={`perps-trending-token-image ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
                                     alt={token.baseAsset}
                                     onError={(e) => {
-                                      const target = e.target as HTMLImageElement;
+                                      const target =
+                                        e.target as HTMLImageElement;
                                       target.style.display = 'none';
                                       if (target.nextElementSibling) {
-                                        (target.nextElementSibling as HTMLElement).style.display = 'flex';
+                                        (
+                                          target.nextElementSibling as HTMLElement
+                                        ).style.display = 'flex';
                                       }
                                     }}
                                   />
                                 ) : null}
                                 <div
                                   className={`trending-token-letter ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
-                                  style={{ display: (token.iconURL && (token.iconURL.startsWith('https://static') || token.iconURL.startsWith('https://polymarket') || token.iconURL.startsWith('http'))) ? 'none' : 'flex' }}
+                                  style={{
+                                    display:
+                                      token.iconURL &&
+                                      (token.iconURL.startsWith(
+                                        'https://static',
+                                      ) ||
+                                        token.iconURL.startsWith(
+                                          'https://polymarket',
+                                        ) ||
+                                        token.iconURL.startsWith('http'))
+                                        ? 'none'
+                                        : 'flex',
+                                  }}
                                 >
                                   {token.baseAsset.slice(0, 2).toUpperCase()}
                                 </div>
                               </div>
                             </div>
                             {/* Removed Polymarket badge - it's the default */}
-                            <div className="perps-token-explorer-launchpad-logo-container" style={{ display: 'none' }}>
-                              {token.iconURL.startsWith(
-                                  'https://static',
-                                ) ? (
+                            <div
+                              className="perps-token-explorer-launchpad-logo-container"
+                              style={{ display: 'none' }}
+                            >
+                              {token.iconURL.startsWith('https://static') ? (
                                 <Tooltip content="edgeX">
                                   <svg
                                     width="10"
@@ -5404,9 +6149,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                           </div>
 
                           <div className="perps-trending-token-info">
-                            <div
-                              className="trending-token-name-row"
-                            >
+                            <div className="trending-token-name-row">
                               <div className="predict-multi-title">
                                 {token.eventTitle || token.baseAsset}
                               </div>
@@ -5422,10 +6165,9 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                                 <span
                                   className="trending-time-created"
                                   style={{
-                                    color:
-                                      resolution.isSoon
-                                        ? '#f77f7d'
-                                        : 'rgb(67, 254, 154)',
+                                    color: resolution.isSoon
+                                      ? '#f77f7d'
+                                      : 'rgb(67, 254, 154)',
                                   }}
                                 >
                                   {resolution.label}
@@ -5547,13 +6289,21 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                                     width="16"
                                     height="16"
                                     viewBox="0 0 24 24"
-                                    fill={favoriteMarkets.has(token.contractId) ? '#aaaecf' : 'none'}
-                                    stroke={favoriteMarkets.has(token.contractId) ? '#aaaecf' : 'rgba(255,255,255,0.5)'}
+                                    fill={
+                                      favoriteMarkets.has(token.contractId)
+                                        ? '#aaaecf'
+                                        : 'none'
+                                    }
+                                    stroke={
+                                      favoriteMarkets.has(token.contractId)
+                                        ? '#aaaecf'
+                                        : 'rgba(255,255,255,0.5)'
+                                    }
                                     strokeWidth="2"
                                     strokeLinecap="round"
                                     strokeLinejoin="round"
                                   >
-                                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                                   </svg>
                                 </button>
                               </div>
@@ -5565,85 +6315,125 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                         <div
                           className={`predict-multi-outcomes ${activeMultiScrollCard === token.contractId ? 'scroll-enabled' : ''}`}
                         >
-                          {sortedOutcomes.map((entry: { outcome: string; probability: number; changePercent: number; index: number }, rank: number) => {
-                            const probability = entry.probability;
-                            const displayName = entry.outcome;
-                            const outcomeIndex = entry.index;
-                            const changePercent = entry.changePercent;
-                            const pulseKey = `${token.contractId}:${outcomeIndex}`;
-                            const isPulse = Boolean(outcomePulseMap[pulseKey]);
-                            const isOutcomeChangeZero = Math.abs(changePercent) < 1e-9;
-                            const outcomeChangeClass = isOutcomeChangeZero
-                              ? 'neutral'
-                              : changePercent >= 0
-                                ? 'positive'
-                                : 'negative';
-                            const outcomeChangePrefix = isOutcomeChangeZero
-                              ? ''
-                              : changePercent >= 0
-                                ? '+'
-                                : '';
+                          {sortedOutcomes.map(
+                            (
+                              entry: {
+                                outcome: string;
+                                probability: number;
+                                changePercent: number;
+                                index: number;
+                              },
+                              rank: number,
+                            ) => {
+                              const probability = entry.probability;
+                              const displayName = entry.outcome;
+                              const outcomeIndex = entry.index;
+                              const changePercent = entry.changePercent;
+                              const pulseKey = `${token.contractId}:${outcomeIndex}`;
+                              const isPulse = Boolean(
+                                outcomePulseMap[pulseKey],
+                              );
+                              const isOutcomeChangeZero =
+                                Math.abs(changePercent) < 1e-9;
+                              const outcomeChangeClass = isOutcomeChangeZero
+                                ? 'neutral'
+                                : changePercent >= 0
+                                  ? 'positive'
+                                  : 'negative';
+                              const outcomeChangePrefix = isOutcomeChangeZero
+                                ? ''
+                                : changePercent >= 0
+                                  ? '+'
+                                  : '';
 
-                            return (
-                              <div
-                                key={outcomeIndex}
-                                className={`predict-multi-outcome-row`}
-                              >
-                                <div className="predict-multi-outcome-info">
-                                  <span className="predict-multi-outcome-name">
-                                    {displayName}
-                                  </span>
-                                  <div className="predict-multi-outcome-metrics">
-                                    <span
-                                      className={`predict-multi-outcome-change ${outcomeChangeClass}`}
+                              return (
+                                <div
+                                  key={outcomeIndex}
+                                  className={`predict-multi-outcome-row`}
+                                >
+                                  <div className="predict-multi-outcome-info">
+                                    <span className="predict-multi-outcome-name">
+                                      {displayName}
+                                    </span>
+                                    <div className="predict-multi-outcome-metrics">
+                                      <span
+                                        className={`predict-multi-outcome-change ${outcomeChangeClass}`}
+                                      >
+                                        {outcomeChangePrefix}
+                                        {(changePercent * 100).toFixed(1)}%
+                                      </span>
+                                      <span
+                                        className={`predict-multi-outcome-probability${isPulse ? ' predict-outcome-pulse' : ''}`}
+                                      >
+                                        {formatMarketPercent(probability)}%
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <div className="predict-multi-outcome-actions">
+                                    <button
+                                      className="predict-multi-yes-btn"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleQuickBuy(
+                                          token,
+                                          quickAmounts.new,
+                                          rank === 0 ? 'primary' : 'secondary',
+                                        );
+                                      }}
+                                      disabled={
+                                        isResolved ||
+                                        loading.has(
+                                          `${token.contractId}-${outcomeIndex}`,
+                                        )
+                                      }
                                     >
-                                      {outcomeChangePrefix}
-                                      {(changePercent * 100).toFixed(1)}%
-                                    </span>
-                                    <span className={`predict-multi-outcome-probability${isPulse ? ' predict-outcome-pulse' : ''}`}>
-                                      {formatMarketPercent(probability)}%
-                                    </span>
+                                      {loading.has(
+                                        `${token.contractId}-${outcomeIndex}`,
+                                      ) ? (
+                                        <div className="quickbuy-loading-spinner" />
+                                      ) : (
+                                        'Y'
+                                      )}
+                                    </button>
+                                    <button
+                                      className="predict-multi-no-btn"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleQuickBuy(
+                                          token,
+                                          quickAmounts.new,
+                                          rank === 0 ? 'secondary' : 'primary',
+                                        );
+                                      }}
+                                      disabled={
+                                        isResolved ||
+                                        loading.has(
+                                          `${token.contractId}-${outcomeIndex}-no`,
+                                        )
+                                      }
+                                    >
+                                      {loading.has(
+                                        `${token.contractId}-${outcomeIndex}-no`,
+                                      ) ? (
+                                        <div className="quickbuy-loading-spinner" />
+                                      ) : (
+                                        'N'
+                                      )}
+                                    </button>
                                   </div>
                                 </div>
-                                <div className="predict-multi-outcome-actions">
-                                  <button
-                                    className="predict-multi-yes-btn"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleQuickBuy(token, quickAmounts.new, rank === 0 ? 'primary' : 'secondary');
-                                    }}
-                                    disabled={isResolved || loading.has(`${token.contractId}-${outcomeIndex}`)}
-                                  >
-                                    {loading.has(`${token.contractId}-${outcomeIndex}`) ? (
-                                      <div className="quickbuy-loading-spinner" />
-                                    ) : (
-                                      'Y'
-                                    )}
-                                  </button>
-                                  <button
-                                    className="predict-multi-no-btn"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleQuickBuy(token, quickAmounts.new, rank === 0 ? 'secondary' : 'primary');
-                                    }}
-                                    disabled={isResolved || loading.has(`${token.contractId}-${outcomeIndex}-no`)}
-                                  >
-                                    {loading.has(`${token.contractId}-${outcomeIndex}-no`) ? (
-                                      <div className="quickbuy-loading-spinner" />
-                                    ) : (
-                                      'N'
-                                    )}
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })}
+                              );
+                            },
+                          )}
                         </div>
 
                         {/* Volume Footer */}
                         <div className="predict-multi-footer">
                           <div className="predict-metric metric-volume">
-                            <BarChart3 className="predict-metric-icon" size={14} />
+                            <BarChart3
+                              className="predict-metric-icon"
+                              size={14}
+                            />
                             <span className="predict-metric-value">
                               ${formatCompactNumber(Number(token.value || 0))}
                             </span>
@@ -5663,18 +6453,25 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                               <path d="M14 2C14 2 8 9 8 13a6 6 0 0 0 12 0c0-4-6-11-6-11z" />
                             </svg>
                             <span className="predict-metric-value">
-                              ${formatCompactNumber(Number(token.liquidity || 0))}
+                              $
+                              {formatCompactNumber(
+                                Number(token.liquidity || 0),
+                              )}
                             </span>
                           </div>
                           <div className="predict-metric metric-transactions">
                             <span className="predict-metric-label buy">B</span>
                             <span className="predict-metric-value">
-                              {isBuySellLoading ? '…' : formatCompactNumber(buyCount)}
+                              {isBuySellLoading
+                                ? '…'
+                                : formatCompactNumber(buyCount)}
                             </span>
                             <span className="predict-metric-divider">/</span>
                             <span className="predict-metric-label sell">S</span>
                             <span className="predict-metric-value">
-                              {isBuySellLoading ? '…' : formatCompactNumber(sellCount)}
+                              {isBuySellLoading
+                                ? '…'
+                                : formatCompactNumber(sellCount)}
                             </span>
                           </div>
                         </div>
@@ -5694,7 +6491,8 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                       outcomePrices[index] ??
                       (index === 0
                         ? token.lastPrice
-                        : 1 - Number(outcomePrices[0] ?? token.lastPrice ?? 0.5));
+                        : 1 -
+                          Number(outcomePrices[0] ?? token.lastPrice ?? 0.5));
                     const price = Number(rawPrice);
                     const normalized = label.trim().toLowerCase();
                     return {
@@ -5711,8 +6509,16 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                     yesEntry && noEntry
                       ? [yesEntry, noEntry]
                       : [...outcomeEntries].sort((a, b) => b.price - a.price);
-                  const leftOutcome = orderedOutcomes[0] || { label: 'Yes', price: 0.5, index: 0 };
-                  const rightOutcome = orderedOutcomes[1] || { label: 'No', price: 0.5, index: 1 };
+                  const leftOutcome = orderedOutcomes[0] || {
+                    label: 'Yes',
+                    price: 0.5,
+                    index: 0,
+                  };
+                  const rightOutcome = orderedOutcomes[1] || {
+                    label: 'No',
+                    price: 0.5,
+                    index: 1,
+                  };
                   const outcome1 = leftOutcome.label || 'Yes';
                   const outcome2 = rightOutcome.label || 'No';
                   const yesPrice = leftOutcome.price;
@@ -5725,7 +6531,8 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                   const leftPulse = Boolean(outcomePulseMap[leftPulseKey]);
                   const rightPulse = Boolean(outcomePulseMap[rightPulseKey]);
                   const impliedYesFromNo = 1 - noPrice;
-                  const spreadCents = Math.abs(yesPrice - impliedYesFromNo) * 100;
+                  const spreadCents =
+                    Math.abs(yesPrice - impliedYesFromNo) * 100;
                   const rawChangePercent = Number(token.priceChangePercent);
                   const priceChangePercent = Number.isFinite(rawChangePercent)
                     ? rawChangePercent
@@ -5756,360 +6563,409 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                       key={token.contractId}
                       className={`trending-row perps ${hidden.has(token.contractId) ? 'hidden-token' : ''} ${token.isBlacklisted ? 'blacklisted-token' : ''} ${isResolved ? 'predict-market-resolved' : ''}`}
                       onClick={() => handleTokenClick(token)}
-                      onMouseEnter={() => handleMarketHover(token.contractId, token.tokenID)}
+                      onMouseEnter={() =>
+                        handleMarketHover(token.contractId, token.tokenID)
+                      }
                       onMouseLeave={handleMarketLeave}
-                  >
-                    <div className="trending-cell pair-info-cell">
-                      <div
-                        className={`perps-trending-token-image-container ${token.status === 'graduated' ? 'graduated' : ''} ${!displaySettings.squareImages ? 'circle-mode' : ''} ${!displaySettings.progressBar ? 'no-progress-ring' : ''} ${token.source === 'nadfun' ? 'nadfun-token' : ''}`}
-                        style={
-                          token.status === 'graduated' ||
-                          !displaySettings.progressBar
-                            ? { position: 'relative' }
-                            : ({
-                                position: 'relative',
-                                '--progress-angle': `${((token.bondingPercentage * 100) / 100) * 360}deg`,
-                              } as React.CSSProperties & {
-                                '--progress-angle': string;
-                              })
-                        }
-                      >
+                    >
+                      <div className="trending-cell pair-info-cell">
                         <div
-                          className={`perps-trending-progress-spacer ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
+                          className={`perps-trending-token-image-container ${token.status === 'graduated' ? 'graduated' : ''} ${!displaySettings.squareImages ? 'circle-mode' : ''} ${!displaySettings.progressBar ? 'no-progress-ring' : ''} ${token.source === 'nadfun' ? 'nadfun-token' : ''}`}
+                          style={
+                            token.status === 'graduated' ||
+                            !displaySettings.progressBar
+                              ? { position: 'relative' }
+                              : ({
+                                  position: 'relative',
+                                  '--progress-angle': `${((token.bondingPercentage * 100) / 100) * 360}deg`,
+                                } as React.CSSProperties & {
+                                  '--progress-angle': string;
+                                })
+                          }
                         >
                           <div
-                            className={`trending-image-wrapper ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
+                            className={`perps-trending-progress-spacer ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
                           >
-                            {token.iconURL && (token.iconURL.startsWith('https://static') || token.iconURL.startsWith('https://polymarket') || token.iconURL.startsWith('http')) ? (
-                              <img
-                                src={token.iconURL}
-                                className={`perps-trending-token-image ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
-                                alt={token.baseAsset}
-                                onError={(e) => {
-                                  const target = e.target as HTMLImageElement;
-                                  target.style.display = 'none';
-                                  if (target.nextElementSibling) {
-                                    (target.nextElementSibling as HTMLElement).style.display = 'flex';
-                                  }
-                                }}
-                              />
-                            ) : null}
                             <div
-                              className={`trending-token-letter ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
-                              style={{ display: (token.iconURL && (token.iconURL.startsWith('https://static') || token.iconURL.startsWith('https://polymarket') || token.iconURL.startsWith('http'))) ? 'none' : 'flex' }}
+                              className={`trending-image-wrapper ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
                             >
-                              {token.baseAsset.slice(0, 2).toUpperCase()}
+                              {token.iconURL &&
+                              (token.iconURL.startsWith('https://static') ||
+                                token.iconURL.startsWith(
+                                  'https://polymarket',
+                                ) ||
+                                token.iconURL.startsWith('http')) ? (
+                                <img
+                                  src={token.iconURL}
+                                  className={`perps-trending-token-image ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
+                                  alt={token.baseAsset}
+                                  onError={(e) => {
+                                    const target = e.target as HTMLImageElement;
+                                    target.style.display = 'none';
+                                    if (target.nextElementSibling) {
+                                      (
+                                        target.nextElementSibling as HTMLElement
+                                      ).style.display = 'flex';
+                                    }
+                                  }}
+                                />
+                              ) : null}
+                              <div
+                                className={`trending-token-letter ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
+                                style={{
+                                  display:
+                                    token.iconURL &&
+                                    (token.iconURL.startsWith(
+                                      'https://static',
+                                    ) ||
+                                      token.iconURL.startsWith(
+                                        'https://polymarket',
+                                      ) ||
+                                      token.iconURL.startsWith('http'))
+                                      ? 'none'
+                                      : 'flex',
+                                }}
+                              >
+                                {token.baseAsset.slice(0, 2).toUpperCase()}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                        {/* Removed Polymarket badge - it's the default */}
-                        <div className="perps-token-explorer-launchpad-logo-container" style={{ display: 'none' }}>
-                          {token.iconURL.startsWith(
-                              'https://static',
-                            ) ? (
-                            <Tooltip content="edgeX">
-                              <svg
-                                width="10"
-                                height="10"
-                                viewBox="0 0 32 32"
-                                fill="none"
-                                xmlns="http://www.w3.org/2000/svg"
-                                className="perps-token-explorer-launchpad-logo"
-                              >
-                                <defs>
-                                  <linearGradient
-                                    id="nadfun"
-                                    x1="0%"
-                                    y1="0%"
-                                    x2="100%"
-                                    y2="0%"
-                                  >
-                                    <stop
-                                      offset="0%"
-                                      stopColor="#7C55FF"
-                                      stopOpacity="1"
-                                    />
-                                    <stop
-                                      offset="100%"
-                                      stopColor="#AD5FFB"
-                                      stopOpacity="1"
-                                    />
-                                  </linearGradient>
-                                </defs>
-                                <path
-                                  fill="url(#nadfun)"
-                                  d="m29.202 10.664-4.655-3.206-3.206-4.653A6.48 6.48 0 0 0 16.004 0a6.48 6.48 0 0 0-5.337 2.805L7.46 7.458l-4.654 3.206a6.474 6.474 0 0 0 0 10.672l4.654 3.206 3.207 4.653A6.48 6.48 0 0 0 16.004 32a6.5 6.5 0 0 0 5.337-2.805l3.177-4.616 4.684-3.236A6.49 6.49 0 0 0 32 16.007a6.47 6.47 0 0 0-2.806-5.335zm-6.377 5.47c-.467 1.009-1.655.838-2.605 1.06-2.264.528-2.502 6.813-3.05 8.35-.424 1.484-1.916 1.269-2.272 0-.631-1.53-.794-6.961-2.212-7.993-.743-.542-2.502-.267-3.177-.95-.668-.675-.698-1.729-.023-2.412l5.3-5.298a1.734 1.734 0 0 1 2.45 0l5.3 5.298c.505.505.586 1.306.297 1.937z"
+                          {/* Removed Polymarket badge - it's the default */}
+                          <div
+                            className="perps-token-explorer-launchpad-logo-container"
+                            style={{ display: 'none' }}
+                          >
+                            {token.iconURL.startsWith('https://static') ? (
+                              <Tooltip content="edgeX">
+                                <svg
+                                  width="10"
+                                  height="10"
+                                  viewBox="0 0 32 32"
+                                  fill="none"
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  className="perps-token-explorer-launchpad-logo"
+                                >
+                                  <defs>
+                                    <linearGradient
+                                      id="nadfun"
+                                      x1="0%"
+                                      y1="0%"
+                                      x2="100%"
+                                      y2="0%"
+                                    >
+                                      <stop
+                                        offset="0%"
+                                        stopColor="#7C55FF"
+                                        stopOpacity="1"
+                                      />
+                                      <stop
+                                        offset="100%"
+                                        stopColor="#AD5FFB"
+                                        stopOpacity="1"
+                                      />
+                                    </linearGradient>
+                                  </defs>
+                                  <path
+                                    fill="url(#nadfun)"
+                                    d="m29.202 10.664-4.655-3.206-3.206-4.653A6.48 6.48 0 0 0 16.004 0a6.48 6.48 0 0 0-5.337 2.805L7.46 7.458l-4.654 3.206a6.474 6.474 0 0 0 0 10.672l4.654 3.206 3.207 4.653A6.48 6.48 0 0 0 16.004 32a6.5 6.5 0 0 0 5.337-2.805l3.177-4.616 4.684-3.236A6.49 6.49 0 0 0 32 16.007a6.47 6.47 0 0 0-2.806-5.335zm-6.377 5.47c-.467 1.009-1.655.838-2.605 1.06-2.264.528-2.502 6.813-3.05 8.35-.424 1.484-1.916 1.269-2.272 0-.631-1.53-.794-6.961-2.212-7.993-.743-.542-2.502-.267-3.177-.95-.668-.675-.698-1.729-.023-2.412l5.3-5.298a1.734 1.734 0 0 1 2.45 0l5.3 5.298c.505.505.586 1.306.297 1.937z"
+                                  />
+                                </svg>
+                              </Tooltip>
+                            ) : (
+                              <Tooltip content="crystal.fun">
+                                <img
+                                  src={crystal}
+                                  className="token-explorer-launchpad-logo crystal"
                                 />
-                              </svg>
-                            </Tooltip>
-                          ) : (
-                            <Tooltip content="crystal.fun">
-                              <img
-                                src={crystal}
-                                className="token-explorer-launchpad-logo crystal"
-                              />
-                            </Tooltip>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="perps-trending-token-info">
-                        <div
-                          className="trending-token-name-row"
-                        >
-                          <div className="predict-multi-title">
-                            {token.eventTitle || token.baseAsset}
+                              </Tooltip>
+                            )}
                           </div>
                         </div>
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                          }}
-                        >
-                          {resolution && (
-                            <span
-                              className="trending-time-created"
-                              style={{
-                                color:
-                                  resolution.isSoon
+
+                        <div className="perps-trending-token-info">
+                          <div className="trending-token-name-row">
+                            <div className="predict-multi-title">
+                              {token.eventTitle || token.baseAsset}
+                            </div>
+                          </div>
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                            }}
+                          >
+                            {resolution && (
+                              <span
+                                className="trending-time-created"
+                                style={{
+                                  color: resolution.isSoon
                                     ? '#f77f7d'
                                     : 'rgb(67, 254, 154)',
-                              }}
-                            >
-                              {resolution.label}
-                            </span>
-                          )}
-                          <div className="token-socials-row">
-                            {token.twitterHandle && (
-                              <Tooltip content="Twitter">
-                                <TwitterHover url={token.twitterHandle}>
+                                }}
+                              >
+                                {resolution.label}
+                              </span>
+                            )}
+                            <div className="token-socials-row">
+                              {token.twitterHandle && (
+                                <Tooltip content="Twitter">
+                                  <TwitterHover url={token.twitterHandle}>
+                                    <a
+                                      className="explorer-avatar-btn"
+                                      href={token.twitterHandle}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      <img
+                                        src={
+                                          token.twitterHandle.includes(
+                                            '/i/communities/',
+                                          )
+                                            ? communities
+                                            : token.twitterHandle.includes(
+                                                  '/status/',
+                                                )
+                                              ? tweet
+                                              : avatar
+                                        }
+                                        alt={
+                                          token.twitterHandle.includes(
+                                            '/i/communities/',
+                                          )
+                                            ? 'Community'
+                                            : 'Twitter'
+                                        }
+                                        className={
+                                          token.twitterHandle.includes(
+                                            '/i/communities/',
+                                          )
+                                            ? 'community-icon'
+                                            : token.twitterHandle.includes(
+                                                  '/status/',
+                                                )
+                                              ? 'tweet-icon'
+                                              : 'avatar-icon'
+                                        }
+                                      />
+                                    </a>
+                                  </TwitterHover>
+                                </Tooltip>
+                              )}
+                              {token.telegram && (
+                                <Tooltip content="Telegram">
                                   <a
-                                    className="explorer-avatar-btn"
-                                    href={token.twitterHandle}
+                                    href={token.telegram}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="token-social-link"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <img src={telegram} alt="Telegram" />
+                                  </a>
+                                </Tooltip>
+                              )}
+                              {token.discord && (
+                                <Tooltip content="Discord">
+                                  <a
+                                    href={token.discord}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="token-social-link"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <img src={discord} alt="Discord" />
+                                  </a>
+                                </Tooltip>
+                              )}
+                              {token.website && (
+                                <Tooltip content="Website">
+                                  <a
+                                    className="explorer-website-btn"
+                                    href={token.website}
                                     target="_blank"
                                     rel="noreferrer"
                                     onClick={(e) => e.stopPropagation()}
                                   >
-                                    <img
-                                      src={
-                                        token.twitterHandle.includes(
-                                          '/i/communities/',
-                                        )
-                                          ? communities
-                                          : token.twitterHandle.includes(
-                                                '/status/',
-                                              )
-                                            ? tweet
-                                            : avatar
-                                      }
-                                      alt={
-                                        token.twitterHandle.includes(
-                                          '/i/communities/',
-                                        )
-                                          ? 'Community'
-                                          : 'Twitter'
-                                      }
-                                      className={
-                                        token.twitterHandle.includes(
-                                          '/i/communities/',
-                                        )
-                                          ? 'community-icon'
-                                          : token.twitterHandle.includes(
-                                                '/status/',
-                                              )
-                                            ? 'tweet-icon'
-                                            : 'avatar-icon'
-                                      }
-                                    />
+                                    <Tooltip content="View on Polymarket">
+                                      <svg
+                                        width="16"
+                                        height="16"
+                                        viewBox="0 0 24 24"
+                                        fill="currentColor"
+                                      >
+                                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.94-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
+                                      </svg>
+                                    </Tooltip>
                                   </a>
-                                </TwitterHover>
-                              </Tooltip>
-                            )}
-                            {token.telegram && (
-                              <Tooltip content="Telegram">
+                                </Tooltip>
+                              )}
+                              <Tooltip content="Search Event on Twitter">
                                 <a
-                                  href={token.telegram}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="token-social-link"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  <img src={telegram} alt="Telegram" />
-                                </a>
-                              </Tooltip>
-                            )}
-                            {token.discord && (
-                              <Tooltip content="Discord">
-                                <a
-                                  href={token.discord}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="token-social-link"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  <img src={discord} alt="Discord" />
-                                </a>
-                              </Tooltip>
-                            )}
-                            {token.website && (
-                              <Tooltip content="Website">
-                                <a
-                                  className="explorer-website-btn"
-                                  href={token.website}
+                                  className="explorer-telegram-btn"
+                                  href={`https://twitter.com/search?q=${token.baseAsset}`}
                                   target="_blank"
                                   rel="noreferrer"
                                   onClick={(e) => e.stopPropagation()}
                                 >
-                                  <Tooltip content="View on Polymarket">
-                                    <svg
-                                      width="16"
-                                      height="16"
-                                      viewBox="0 0 24 24"
-                                      fill="currentColor"
-                                    >
-                                      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.94-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
-                                    </svg>
-                                  </Tooltip>
+                                  <Search size={14} />
                                 </a>
                               </Tooltip>
-                            )}
-                            <Tooltip content="Search Event on Twitter">
-                              <a
-                                className="explorer-telegram-btn"
-                                href={`https://twitter.com/search?q=${token.baseAsset}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                onClick={(e) => e.stopPropagation()}
+                              <button
+                                className="predict-favorite-btn"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleFavorite(token.contractId);
+                                }}
                               >
-                                <Search size={14} />
-                              </a>
-                            </Tooltip>
-                            <button
-                              className="predict-favorite-btn"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleFavorite(token.contractId);
-                              }}
-                            >
-                              <svg
-                                width="16"
-                                height="16"
-                                viewBox="0 0 24 24"
-                                fill={favoriteMarkets.has(token.contractId) ? '#aaaecf' : 'none'}
-                                stroke={favoriteMarkets.has(token.contractId) ? '#aaaecf' : 'rgba(255,255,255,0.5)'}
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              >
-                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-                              </svg>
-                            </button>
+                                <svg
+                                  width="16"
+                                  height="16"
+                                  viewBox="0 0 24 24"
+                                  fill={
+                                    favoriteMarkets.has(token.contractId)
+                                      ? '#aaaecf'
+                                      : 'none'
+                                  }
+                                  stroke={
+                                    favoriteMarkets.has(token.contractId)
+                                      ? '#aaaecf'
+                                      : 'rgba(255,255,255,0.5)'
+                                  }
+                                  strokeWidth="2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                >
+                                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                                </svg>
+                              </button>
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="perps-trending-cell">
-                      <div className="predict-probability">
-                        <div className={probabilityClassName}>
-                          {formatMarketPercent(probabilityValue)}%
+                      <div className="perps-trending-cell">
+                        <div className="predict-probability">
+                          <div className={probabilityClassName}>
+                            {formatMarketPercent(probabilityValue)}%
+                          </div>
+                          <span
+                            className={`predict-probability-change ${changeClass}`}
+                          >
+                            {changePrefix}
+                            {(priceChangePercent * 100).toFixed(1)}%
+                          </span>
                         </div>
-                        <span
-                          className={`predict-probability-change ${changeClass}`}
-                        >
-                          {changePrefix}
-                          {(priceChangePercent * 100).toFixed(1)}%
-                        </span>
                       </div>
-                    </div>
 
-                    <div className="trending-cell action-cell" style={{gap: '10px'}}>
-                      <button
-                        className={`perps-trending-buy-btn${leftPulse ? ' predict-outcome-pulse' : ''}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleQuickBuy(token, quickAmounts.new, 'primary');
-                        }}
-                        disabled={isResolved || loading.has(`${token.contractId}-primary`)}
+                      <div
+                        className="trending-cell action-cell"
+                        style={{ gap: '10px' }}
                       >
-                        {loading.has(`${token.contractId}-primary`) ? (
-                          <div className="quickbuy-loading-spinner" />
-                        ) : (
-                          <span className="mon-text">
-                            <span className="mon-text-title">{outcome1}</span>
-                            <span className="mon-text-price">
-                              {formatMarketPercent(yesPrice)}¢
-                            </span>
-                          </span>
-                        )}
-                      </button>
-                      <button
-                        className={`perps-trending-sell-btn${rightPulse ? ' predict-outcome-pulse' : ''}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleQuickBuy(token, quickAmounts.new, 'secondary');
-                        }}
-                        disabled={isResolved || loading.has(`${token.contractId}-secondary`)}
-                      >
-                        {loading.has(`${token.contractId}-secondary`) ? (
-                          <div className="quickbuy-loading-spinner" />
-                        ) : (
-                          <span className="mon-text">
-                            <span className="mon-text-title">{outcome2}</span>
-                            <span className="mon-text-price">
-                              {formatMarketPercent(noPrice)}¢
-                            </span>
-                          </span>
-                        )}
-                      </button>
-                    </div>
-
-                    <div className="predict-multi-footer">
-                      <div className="predict-metric metric-volume">
-                        <BarChart3 className="predict-metric-icon" size={14} />
-                        <span className="predict-metric-value">
-                          ${formatCompactNumber(Number(token.value || 0))}
-                        </span>
-                      </div>
-                      <div className="predict-metric metric-liquidity">
-                        <svg
-                          className="predict-metric-icon"
-                          width="12"
-                          height="12"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
+                        <button
+                          className={`perps-trending-buy-btn${leftPulse ? ' predict-outcome-pulse' : ''}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleQuickBuy(token, quickAmounts.new, 'primary');
+                          }}
+                          disabled={
+                            isResolved ||
+                            loading.has(`${token.contractId}-primary`)
+                          }
                         >
-                          <path d="M14 2C14 2 8 9 8 13a6 6 0 0 0 12 0c0-4-6-11-6-11z" />
-                        </svg>
-                        <span className="predict-metric-value">
-                          ${formatCompactNumber(Number(token.liquidity || 0))}
-                        </span>
+                          {loading.has(`${token.contractId}-primary`) ? (
+                            <div className="quickbuy-loading-spinner" />
+                          ) : (
+                            <span className="mon-text">
+                              <span className="mon-text-title">{outcome1}</span>
+                              <span className="mon-text-price">
+                                {formatMarketPercent(yesPrice)}¢
+                              </span>
+                            </span>
+                          )}
+                        </button>
+                        <button
+                          className={`perps-trending-sell-btn${rightPulse ? ' predict-outcome-pulse' : ''}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleQuickBuy(
+                              token,
+                              quickAmounts.new,
+                              'secondary',
+                            );
+                          }}
+                          disabled={
+                            isResolved ||
+                            loading.has(`${token.contractId}-secondary`)
+                          }
+                        >
+                          {loading.has(`${token.contractId}-secondary`) ? (
+                            <div className="quickbuy-loading-spinner" />
+                          ) : (
+                            <span className="mon-text">
+                              <span className="mon-text-title">{outcome2}</span>
+                              <span className="mon-text-price">
+                                {formatMarketPercent(noPrice)}¢
+                              </span>
+                            </span>
+                          )}
+                        </button>
                       </div>
-                      <div className="predict-metric metric-transactions">
-                        <span className="predict-metric-label buy">B</span>
-                        <span className="predict-metric-value">
-                          {isBuySellLoading ? '…' : formatCompactNumber(buyCount)}
-                        </span>
-                        <span className="predict-metric-divider">/</span>
-                        <span className="predict-metric-label sell">S</span>
-                        <span className="predict-metric-value">
-                          {isBuySellLoading ? '…' : formatCompactNumber(sellCount)}
-                        </span>
+
+                      <div className="predict-multi-footer">
+                        <div className="predict-metric metric-volume">
+                          <BarChart3
+                            className="predict-metric-icon"
+                            size={14}
+                          />
+                          <span className="predict-metric-value">
+                            ${formatCompactNumber(Number(token.value || 0))}
+                          </span>
+                        </div>
+                        <div className="predict-metric metric-liquidity">
+                          <svg
+                            className="predict-metric-icon"
+                            width="12"
+                            height="12"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M14 2C14 2 8 9 8 13a6 6 0 0 0 12 0c0-4-6-11-6-11z" />
+                          </svg>
+                          <span className="predict-metric-value">
+                            ${formatCompactNumber(Number(token.liquidity || 0))}
+                          </span>
+                        </div>
+                        <div className="predict-metric metric-transactions">
+                          <span className="predict-metric-label buy">B</span>
+                          <span className="predict-metric-value">
+                            {isBuySellLoading
+                              ? '…'
+                              : formatCompactNumber(buyCount)}
+                          </span>
+                          <span className="predict-metric-divider">/</span>
+                          <span className="predict-metric-label sell">S</span>
+                          <span className="predict-metric-value">
+                            {isBuySellLoading
+                              ? '…'
+                              : formatCompactNumber(sellCount)}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
+                  );
                 })
               ) : (
                 <div className="no-tokens-message">
                   <img src={empty} className="empty-icon" />
-                  No trending tokens found
+                  {marketSearchValue
+                    ? `No markets found for "${marketSearchValue}"`
+                    : 'No trending tokens found'}
                 </div>
               )}
               {showPagination && (
@@ -6127,7 +6983,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                   <span className="predict-pagination-info">
                     Page {perpsCurrentPage} of{' '}
                     {hasMoreVolumePages ? `${totalPages}+` : totalPages} (
-                    {trendingTokens.length} markets)
+                    {paginationMarketCountLabel} markets)
                   </span>
                   <button
                     className="predict-pagination-btn"
@@ -6148,7 +7004,10 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
 
                       setPerpsCurrentPage((prev) => {
                         if (prev < totalPages) return prev + 1;
-                        if (selectedCategory === 'All' && hasMoreVolumeMarketsRef.current) {
+                        if (
+                          selectedCategory === 'All' &&
+                          hasMoreVolumeMarketsRef.current
+                        ) {
                           return prev + 1;
                         }
                         return prev;
