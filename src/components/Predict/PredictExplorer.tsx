@@ -97,20 +97,12 @@ type TradeAssetMeta = {
   marketSlug?: string;
 };
 
-type PredictTradeCountSnapshot = {
-  buy: number;
-  sell: number;
-  fetchedAt: number;
-};
-
 const HEX_LIKE_MARKET_ID_REGEX = /^0x[a-f0-9]{16,}$/i;
 const NUMERIC_MARKET_ID_REGEX = /^\d{18,}$/;
 const CONDITION_ID_REGEX = /^0x[a-f0-9]{64}$/i;
-const TRADE_COUNT_PAGE_SIZE = 200;
-const TRADE_COUNT_WINDOW_SECONDS = 24 * 60 * 60;
-const TRADE_COUNT_CACHE_MS = 2 * 60 * 1000;
-const TRADE_COUNT_FETCH_CONCURRENCY = 3;
-const TRADE_COUNT_MAX_PAGES = 12;
+const PRICE_UPDATE_INTERVAL_MS = 10000;
+const PREDICT_VOLUME_TOOLTIP = '24h volume traded in this market.';
+const PREDICT_LIQUIDITY_TOOLTIP = 'Current liquidity available in this market.';
 const DEFAULT_TAG_ORDER = [
   'Politics',
   'Sports',
@@ -1747,10 +1739,6 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
   const liveTradeAssetsRef = useRef<string[]>([]);
   const tradeMetaLookupInFlightRef = useRef<Set<string>>(new Set());
   const tradeMetaLookupDoneRef = useRef<Set<string>>(new Set());
-  const tradeCountLookupInFlightRef = useRef<Set<string>>(new Set());
-  const historicalTradeCountsRef = useRef<
-    Record<string, PredictTradeCountSnapshot>
-  >({});
   const bufferedTradesRef = useRef<PredictLiveTrade[]>([]);
   const isTradeStreamPausedRef = useRef(false);
   const currentPageMarketsRef = useRef<string[]>([]);
@@ -2394,11 +2382,17 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
       if (!liveStreamCancelled) {
         startTradeStream();
 
-        // Start polling for price updates every second
+        // Keep background refresh slow enough to avoid saturating the network.
         priceUpdateInterval = setInterval(() => {
           if (isPredictLoadingRef.current) return;
+          if (
+            typeof document !== 'undefined' &&
+            document.visibilityState !== 'visible'
+          ) {
+            return;
+          }
           updatePrices(currentPageMarketsRef.current);
-        }, 1000);
+        }, PRICE_UPDATE_INTERVAL_MS);
       }
     };
 
@@ -2426,7 +2420,6 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
       isTradeStreamPausedRef.current = false;
       tradeMetaLookupInFlightRef.current.clear();
       tradeMetaLookupDoneRef.current.clear();
-      tradeCountLookupInFlightRef.current.clear();
     };
   }, []);
 
@@ -3879,12 +3872,6 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
   const [isSearchLoading, setIsSearchLoading] = useState(false);
   const hasSetDefaultCategoryRef = useRef(false);
   const [liveTrades, setLiveTrades] = useState<PredictLiveTrade[]>([]);
-  const [historicalTradeCounts, setHistoricalTradeCounts] = useState<
-    Record<string, PredictTradeCountSnapshot>
-  >({});
-  const [tradeCountLoadingMap, setTradeCountLoadingMap] = useState<
-    Record<string, boolean>
-  >({});
   const [isTradeStreamPaused, setIsTradeStreamPaused] = useState(false);
   const [tradeMinSize, setTradeMinSize] = useState('');
   const [tradeSideFilter, setTradeSideFilter] = useState<
@@ -5250,310 +5237,6 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     });
   }, [getTradeAmount, isTradeBuy, liveTrades, tradeMinSize, tradeSideFilter]);
 
-  const loadHistoricalTradeCountForCondition = useCallback(
-    async (conditionIdRaw: string, signal: AbortSignal) => {
-      const conditionId = String(conditionIdRaw || '').trim();
-      if (!isConditionId(conditionId)) return null;
-      const cutoffSeconds =
-        Math.floor(Date.now() / 1000) - TRADE_COUNT_WINDOW_SECONDS;
-      let offset = 0;
-      let page = 0;
-      let buy = 0;
-      let sell = 0;
-      const seenTransactionKeys = new Set<string>();
-      let reachedOlderTrades = false;
-
-      while (!signal.aborted && page < TRADE_COUNT_MAX_PAGES) {
-        const response = await fetch(
-          `/predictdata/trades?market=${encodeURIComponent(conditionId)}&limit=${TRADE_COUNT_PAGE_SIZE}&offset=${offset}`,
-          { signal },
-        );
-        if (!response.ok) {
-          throw new Error(`Failed to load trade counts (${response.status})`);
-        }
-
-        const payload = await response.json().catch(() => []);
-        const trades = Array.isArray(payload)
-          ? payload
-          : Array.isArray(payload?.data)
-            ? payload.data
-            : [];
-        if (!trades.length) break;
-
-        trades.forEach((trade: any, index: number) => {
-          const tradeTs = normalizeTradeTimestampSeconds(trade?.timestamp);
-          if (tradeTs < cutoffSeconds) {
-            reachedOlderTrades = true;
-            return;
-          }
-
-          const side = normalizeTradeSide(
-            trade?.side ?? trade?.type,
-            trade?.isBuy,
-          );
-          if (side === 'UNKNOWN') return;
-
-          const txHash = String(
-            trade?.transactionHash ?? trade?.txHash ?? trade?.hash ?? '',
-          ).trim();
-          const fallbackKey = `${conditionId}:${tradeTs}:${trade?.asset ?? ''}:${trade?.size ?? ''}:${trade?.price ?? ''}:${offset + index}`;
-          const dedupeKey = txHash || fallbackKey;
-          if (seenTransactionKeys.has(dedupeKey)) return;
-          seenTransactionKeys.add(dedupeKey);
-
-          if (side === 'BUY') {
-            buy += 1;
-          } else if (side === 'SELL') {
-            sell += 1;
-          }
-        });
-
-        if (reachedOlderTrades || trades.length < TRADE_COUNT_PAGE_SIZE) {
-          break;
-        }
-
-        page += 1;
-        offset += TRADE_COUNT_PAGE_SIZE;
-      }
-
-      return { buy, sell, fetchedAt: Date.now() } as PredictTradeCountSnapshot;
-    },
-    [],
-  );
-
-  const visibleConditionIdsForTradeCounts = useMemo(() => {
-    const ids = new Set<string>();
-    paginatedTokens.forEach((token: any) => {
-      if (Array.isArray(token?.markets) && token.markets.length > 0) {
-        token.markets.forEach((market: any) => {
-          const marketId = String(
-            market?.conditionId ?? market?.id ?? market?.marketId ?? '',
-          ).trim();
-          if (isConditionId(marketId)) {
-            ids.add(marketId);
-          }
-        });
-        return;
-      }
-
-      const marketId = String(token?.contractId ?? '').trim();
-      if (isConditionId(marketId)) {
-        ids.add(marketId);
-      }
-    });
-    return Array.from(ids).sort();
-  }, [paginatedTokens]);
-
-  const visibleConditionIdsForTradeCountsKey = useMemo(
-    () => visibleConditionIdsForTradeCounts.join(','),
-    [visibleConditionIdsForTradeCounts],
-  );
-  useEffect(() => {
-    if (visibleConditionIdsForTradeCounts.length === 0) return;
-
-    const now = Date.now();
-    const toFetch = visibleConditionIdsForTradeCounts.filter((conditionId) => {
-      if (tradeCountLookupInFlightRef.current.has(conditionId)) return false;
-      const cached = historicalTradeCountsRef.current[conditionId];
-      if (!cached) return true;
-      return now - cached.fetchedAt > TRADE_COUNT_CACHE_MS;
-    });
-
-    if (!toFetch.length) return;
-
-    setTradeCountLoadingMap((prev) => {
-      let changed = false;
-      const next = { ...prev };
-      toFetch.forEach((conditionId) => {
-        if (!next[conditionId]) {
-          next[conditionId] = true;
-          changed = true;
-        }
-      });
-      return changed ? next : prev;
-    });
-
-    const abortController = new AbortController();
-    const queue = [...toFetch];
-    const nextSnapshots: Record<string, PredictTradeCountSnapshot> = {};
-    let cancelled = false;
-
-    const runWorker = async () => {
-      while (!cancelled) {
-        const conditionId = queue.shift();
-        if (!conditionId) return;
-
-        tradeCountLookupInFlightRef.current.add(conditionId);
-        try {
-          const snapshot = await loadHistoricalTradeCountForCondition(
-            conditionId,
-            abortController.signal,
-          );
-          if (!snapshot || cancelled) continue;
-          nextSnapshots[conditionId] = snapshot;
-        } catch (error: any) {
-          if (error?.name !== 'AbortError') {
-            console.warn('Failed to load historical trade counts:', error);
-            const previousSnapshot =
-              historicalTradeCountsRef.current[conditionId];
-            nextSnapshots[conditionId] = previousSnapshot
-              ? {
-                  ...previousSnapshot,
-                  fetchedAt: Date.now(),
-                }
-              : {
-                  buy: 0,
-                  sell: 0,
-                  fetchedAt: Date.now(),
-                };
-          }
-        } finally {
-          tradeCountLookupInFlightRef.current.delete(conditionId);
-          setTradeCountLoadingMap((prev) => {
-            if (!prev[conditionId]) return prev;
-            const next = { ...prev };
-            delete next[conditionId];
-            return next;
-          });
-        }
-      }
-    };
-
-    const workerCount = Math.min(TRADE_COUNT_FETCH_CONCURRENCY, queue.length);
-    const workers = Array.from({ length: workerCount }, () => runWorker());
-    void Promise.all(workers).then(() => {
-      if (cancelled) return;
-      const snapshotEntries = Object.entries(nextSnapshots);
-      if (!snapshotEntries.length) return;
-      historicalTradeCountsRef.current = {
-        ...historicalTradeCountsRef.current,
-        ...nextSnapshots,
-      };
-      setHistoricalTradeCounts((prev) => {
-        let changed = false;
-        const next = { ...prev };
-        snapshotEntries.forEach(([conditionId, snapshot]) => {
-          const previous = prev[conditionId];
-          if (
-            !previous ||
-            previous.buy !== snapshot.buy ||
-            previous.sell !== snapshot.sell
-          ) {
-            changed = true;
-          }
-          next[conditionId] = snapshot;
-        });
-        return changed ? next : prev;
-      });
-    });
-
-    return () => {
-      cancelled = true;
-      abortController.abort();
-      if (queue.length > 0) {
-        const queuedIds = [...queue];
-        setTradeCountLoadingMap((prev) => {
-          let changed = false;
-          const next = { ...prev };
-          queuedIds.forEach((conditionId) => {
-            if (!next[conditionId]) return;
-            delete next[conditionId];
-            changed = true;
-          });
-          return changed ? next : prev;
-        });
-      }
-    };
-  }, [
-    loadHistoricalTradeCountForCondition,
-    visibleConditionIdsForTradeCountsKey,
-  ]);
-
-  const getHistoricalTradeCountsForToken = useCallback(
-    (token: any) => {
-      const readSnapshot = (idRaw?: string) => {
-        const id = String(idRaw ?? '').trim();
-        if (!isConditionId(id)) {
-          return { buy: 0, sell: 0, hasData: false, isLoading: false };
-        }
-        const snapshot = historicalTradeCounts[id];
-        const isLoading = Boolean(tradeCountLoadingMap[id]);
-        if (!snapshot) return { buy: 0, sell: 0, hasData: false, isLoading };
-        return {
-          buy: snapshot.buy,
-          sell: snapshot.sell,
-          hasData: true,
-          isLoading,
-        };
-      };
-
-      if (Array.isArray(token?.markets) && token.markets.length > 0) {
-        return token.markets.reduce(
-          (
-            acc: {
-              buyCount: number;
-              sellCount: number;
-              hasData: boolean;
-              isLoading: boolean;
-            },
-            market: any,
-          ) => {
-            const entry = readSnapshot(
-              market?.conditionId ?? market?.id ?? market?.marketId,
-            );
-            acc.buyCount += entry.buy;
-            acc.sellCount += entry.sell;
-            acc.hasData = acc.hasData || entry.hasData;
-            acc.isLoading = acc.isLoading || entry.isLoading;
-            return acc;
-          },
-          { buyCount: 0, sellCount: 0, hasData: false, isLoading: false },
-        );
-      }
-
-      const entry = readSnapshot(token?.contractId);
-      return {
-        buyCount: entry.buy,
-        sellCount: entry.sell,
-        hasData: entry.hasData,
-        isLoading: entry.isLoading,
-      };
-    },
-    [
-      historicalTradeCounts,
-      tradeCountLoadingMap,
-    ],
-  );
-
-  const getBuySellCountsForToken = useCallback(
-    (token: any) => {
-      const counts = getBuySellCounts(token);
-      if (counts.buyCount > 0 || counts.sellCount > 0) {
-        return {
-          buyCount: counts.buyCount,
-          sellCount: counts.sellCount,
-          isLoading: false,
-        };
-      }
-
-      const historical = getHistoricalTradeCountsForToken(token);
-      if (historical.hasData) {
-        return {
-          buyCount: historical.buyCount,
-          sellCount: historical.sellCount,
-          isLoading: false,
-        };
-      }
-
-      return {
-        buyCount: 0,
-        sellCount: 0,
-        isLoading: historical.isLoading,
-      };
-    },
-    [getHistoricalTradeCountsForToken],
-  );
-
   const triggerOutcomePulse = useCallback((keys: string[]) => {
     if (!keys.length) return;
     const uniqueKeys = Array.from(new Set(keys));
@@ -6041,12 +5724,6 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                         );
                       })()
                     : [];
-                  const {
-                    buyCount,
-                    sellCount,
-                    isLoading: isBuySellLoading,
-                  } = getBuySellCountsForToken(token);
-
                   // For multi-outcome markets, render a special card layout
                   if (isMultiOutcome) {
                     return (
@@ -6460,51 +6137,40 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
 
                         {/* Volume Footer */}
                         <div className="predict-multi-footer">
-                          <div className="predict-metric metric-volume">
-                            <BarChart3
-                              className="predict-metric-icon"
-                              size={14}
-                            />
-                            <span className="predict-metric-value">
-                              ${formatCompactNumber(Number(token.value || 0))}
-                            </span>
-                          </div>
-                          <div className="predict-metric metric-liquidity">
-                            <svg
-                              className="predict-metric-icon"
-                              width="12"
-                              height="12"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M14 2C14 2 8 9 8 13a6 6 0 0 0 12 0c0-4-6-11-6-11z" />
-                            </svg>
-                            <span className="predict-metric-value">
-                              $
-                              {formatCompactNumber(
-                                Number(token.liquidity || 0),
-                              )}
-                            </span>
-                          </div>
-                          <div className="predict-metric metric-transactions">
-                            <span className="predict-metric-label buy">B</span>
-                            <span className="predict-metric-value">
-                              {isBuySellLoading
-                                ? '…'
-                                : formatCompactNumber(buyCount)}
-                            </span>
-                            <span className="predict-metric-divider">/</span>
-                            <span className="predict-metric-label sell">S</span>
-                            <span className="predict-metric-value">
-                              {isBuySellLoading
-                                ? '…'
-                                : formatCompactNumber(sellCount)}
-                            </span>
-                          </div>
+                          <Tooltip content={PREDICT_VOLUME_TOOLTIP}>
+                            <div className="predict-metric metric-volume">
+                              <BarChart3
+                                className="predict-metric-icon"
+                                size={14}
+                              />
+                              <span className="predict-metric-value">
+                                ${formatCompactNumber(Number(token.value || 0))}
+                              </span>
+                            </div>
+                          </Tooltip>
+                          <Tooltip content={PREDICT_LIQUIDITY_TOOLTIP}>
+                            <div className="predict-metric metric-liquidity">
+                              <svg
+                                className="predict-metric-icon"
+                                width="12"
+                                height="12"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <path d="M14 2C14 2 8 9 8 13a6 6 0 0 0 12 0c0-4-6-11-6-11z" />
+                              </svg>
+                              <span className="predict-metric-value">
+                                $
+                                {formatCompactNumber(
+                                  Number(token.liquidity || 0),
+                                )}
+                              </span>
+                            </div>
+                          </Tooltip>
                         </div>
                       </div>
                     );
@@ -6945,48 +6611,40 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                       </div>
 
                       <div className="predict-multi-footer">
-                        <div className="predict-metric metric-volume">
-                          <BarChart3
-                            className="predict-metric-icon"
-                            size={14}
-                          />
-                          <span className="predict-metric-value">
-                            ${formatCompactNumber(Number(token.value || 0))}
-                          </span>
-                        </div>
-                        <div className="predict-metric metric-liquidity">
-                          <svg
-                            className="predict-metric-icon"
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <path d="M14 2C14 2 8 9 8 13a6 6 0 0 0 12 0c0-4-6-11-6-11z" />
-                          </svg>
-                          <span className="predict-metric-value">
-                            ${formatCompactNumber(Number(token.liquidity || 0))}
-                          </span>
-                        </div>
-                        <div className="predict-metric metric-transactions">
-                          <span className="predict-metric-label buy">B</span>
-                          <span className="predict-metric-value">
-                            {isBuySellLoading
-                              ? '…'
-                              : formatCompactNumber(buyCount)}
-                          </span>
-                          <span className="predict-metric-divider">/</span>
-                          <span className="predict-metric-label sell">S</span>
-                          <span className="predict-metric-value">
-                            {isBuySellLoading
-                              ? '…'
-                              : formatCompactNumber(sellCount)}
-                          </span>
-                        </div>
+                        <Tooltip content={PREDICT_VOLUME_TOOLTIP}>
+                          <div className="predict-metric metric-volume">
+                            <BarChart3
+                              className="predict-metric-icon"
+                              size={14}
+                            />
+                            <span className="predict-metric-value">
+                              ${formatCompactNumber(Number(token.value || 0))}
+                            </span>
+                          </div>
+                        </Tooltip>
+                        <Tooltip content={PREDICT_LIQUIDITY_TOOLTIP}>
+                          <div className="predict-metric metric-liquidity">
+                            <svg
+                              className="predict-metric-icon"
+                              width="12"
+                              height="12"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M14 2C14 2 8 9 8 13a6 6 0 0 0 12 0c0-4-6-11-6-11z" />
+                            </svg>
+                            <span className="predict-metric-value">
+                              $
+                              {formatCompactNumber(
+                                Number(token.liquidity || 0),
+                              )}
+                            </span>
+                          </div>
+                        </Tooltip>
                       </div>
                     </div>
                   );
