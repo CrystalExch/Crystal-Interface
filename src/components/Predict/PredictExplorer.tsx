@@ -3943,13 +3943,16 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
   const trendingListRef = useRef<HTMLDivElement | null>(null);
   const fetchVolumePageRef = useRef<(() => Promise<boolean>) | null>(null);
 
-  const normalizeTagName = (value: string) =>
-    value
-      .toLowerCase()
-      .replace(/&/g, 'and')
-      .replace(/[^a-z0-9]+/g, ' ')
-      .trim()
-      .replace(/\s+/g, ' ');
+  const normalizeTagName = useCallback(
+    (value: string) =>
+      value
+        .toLowerCase()
+        .replace(/&/g, 'and')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim()
+        .replace(/\s+/g, ' '),
+    [],
+  );
 
   useEffect(() => {
     const updateItemsPerPage = () => {
@@ -3972,8 +3975,10 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     return () => window.clearTimeout(timeout);
   }, [marketSearchValue]);
 
-  const slugifyTag = (value: string) =>
-    normalizeTagName(value).replace(/\s+/g, '-');
+  const slugifyTag = useCallback(
+    (value: string) => normalizeTagName(value).replace(/\s+/g, '-'),
+    [normalizeTagName],
+  );
 
   const getTagDisplayName = (tag: any) =>
     String(
@@ -4993,6 +4998,9 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     if (cachedResult) {
       setSearchResultIds(cachedResult.ids);
       setSearchResultTotal(cachedResult.total);
+    } else {
+      setSearchResultIds([]);
+      setSearchResultTotal(null);
     }
 
     setIsSearchLoading(true);
@@ -5152,7 +5160,11 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     selectedCategory === 'All' &&
     hasMoreVolumeMarketsRef.current;
   const showPagination = totalPages > 1 || hasMoreVolumePages;
-  const showPredictLoading = isPredictLoading && paginatedTokens.length === 0;
+  const showSearchLoadingSkeleton =
+    hasActiveMarketSearch && isSearchLoading && searchResultIds.length === 0;
+  const showPredictLoading =
+    (isPredictLoading || showSearchLoadingSkeleton) &&
+    paginatedTokens.length === 0;
   const paginationMarketCountLabel =
     hasActiveMarketSearch &&
     searchResultTotal != null &&
@@ -5336,7 +5348,6 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     () => visibleConditionIdsForTradeCounts.join(','),
     [visibleConditionIdsForTradeCounts],
   );
-
   useEffect(() => {
     if (visibleConditionIdsForTradeCounts.length === 0) return;
 
@@ -5350,6 +5361,18 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
 
     if (!toFetch.length) return;
 
+    setTradeCountLoadingMap((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      toFetch.forEach((conditionId) => {
+        if (!next[conditionId]) {
+          next[conditionId] = true;
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+
     const abortController = new AbortController();
     const queue = [...toFetch];
     const nextSnapshots: Record<string, PredictTradeCountSnapshot> = {};
@@ -5361,13 +5384,6 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
         if (!conditionId) return;
 
         tradeCountLookupInFlightRef.current.add(conditionId);
-        setTradeCountLoadingMap((prev) => {
-          if (prev[conditionId]) return prev;
-          return {
-            ...prev,
-            [conditionId]: true,
-          };
-        });
         try {
           const snapshot = await loadHistoricalTradeCountForCondition(
             conditionId,
@@ -5434,10 +5450,22 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     return () => {
       cancelled = true;
       abortController.abort();
+      if (queue.length > 0) {
+        const queuedIds = [...queue];
+        setTradeCountLoadingMap((prev) => {
+          let changed = false;
+          const next = { ...prev };
+          queuedIds.forEach((conditionId) => {
+            if (!next[conditionId]) return;
+            delete next[conditionId];
+            changed = true;
+          });
+          return changed ? next : prev;
+        });
+      }
     };
   }, [
     loadHistoricalTradeCountForCondition,
-    visibleConditionIdsForTradeCounts,
     visibleConditionIdsForTradeCountsKey,
   ]);
 
@@ -5491,7 +5519,10 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
         isLoading: entry.isLoading,
       };
     },
-    [historicalTradeCounts, tradeCountLoadingMap],
+    [
+      historicalTradeCounts,
+      tradeCountLoadingMap,
+    ],
   );
 
   const getBuySellCountsForToken = useCallback(
