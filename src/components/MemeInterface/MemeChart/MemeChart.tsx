@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
-import Overlay from '../../loading/LoadingComponent';
+import Overlay from '../../Loading/LoadingComponent';
 import MemeAdvancedChart from './MemeAdvancedChart';
 
 import { settings } from '../../../settings';

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 
 import { settings } from '../../settings.ts';
 import normalizeTicker from '../../utils/normalizeTicker.ts';
-import Overlay from '../loading/LoadingComponent';
+import Overlay from '../Loading/LoadingComponent.tsx';
 import AdvancedTradingChart from './ChartCanvas/AdvancedTradingChart';
 import PerpsAdvancedChart from './ChartCanvas/PerpsAdvancedChart.tsx';
 import ChartCanvas from './ChartCanvas/ChartCanvas';

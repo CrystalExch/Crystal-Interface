@@ -8,10 +8,10 @@ import { settings } from '../../settings.ts';
 import { useSharedContext } from '../../contexts/SharedContext';
 import { CrystalLending } from '../../abis/CrystalLending.ts';
 import walleticon from '../../assets/wallet_icon.svg';
-import './EarnVaults.css';
+import './Lending.css';
 
 
-interface EarnVault {
+interface LendingVault {
   id: string;
   name: string;
   tokens: {
@@ -47,7 +47,7 @@ interface EarnToken {
   address: string;
 }
 
-interface EarnVaultsProps {
+interface LendingProps {
   setpopup: (value: number) => void;
   setSupplyBorrowInitialTab?: (tab: 'supply' | 'borrow') => void;
   setSupplyBorrowVault?: (vault: any) => void;
@@ -121,7 +121,7 @@ const apyChartData = [
   { date: '30 May', value: 24.5 }
 ];
 
-const EarnVaults: React.FC<EarnVaultsProps> = ({
+const Lending: React.FC<LendingProps> = ({
   setpopup,
   onSelectToken,
   setOnSelectTokenCallback,
@@ -141,7 +141,7 @@ const EarnVaults: React.FC<EarnVaultsProps> = ({
 
 }) => {
   const [userHasPositions, setUserHasPositions] = useState(false);
-  const checkUserHasPositions = (vault: EarnVault) => {
+  const checkUserHasPositions = (vault: LendingVault) => {
     return parseFloat(vault.userBalance) > 0;
   };
   const [earnActiveTab] = useState<'all' | 'deposited'>('all');
@@ -454,7 +454,7 @@ const EarnVaults: React.FC<EarnVaultsProps> = ({
   };
 
   const earnDefaultTokens = ['MON', 'WMON', 'USDC'];
-  const earnVaults: EarnVault[] = [
+  const lendingVaults: LendingVault[] = [
     {
       id: 'earn-mon-usdc-vault',
       name: 'Monad',
@@ -821,7 +821,7 @@ const EarnVaults: React.FC<EarnVaultsProps> = ({
     if (value <= 75) return '#ff6b35';
     return '#ff4757';
   };
-  const earnSelectedVaultData = earnSelectedVault ? earnVaults.find(vault => vault.id === earnSelectedVault) : null;
+  const earnSelectedVaultData = earnSelectedVault ? lendingVaults.find(vault => vault.id === earnSelectedVault) : null;
 
   const handleEarnLtvChange = (newLtv: number) => {
     const cappedLtv = Math.min(newLtv, 90);
@@ -983,7 +983,7 @@ const EarnVaults: React.FC<EarnVaultsProps> = ({
   const showEarnVaultDetailWithMode = (vaultId: string, mode: 'supply' | 'borrow' | 'withdraw' | 'repay') => {
     setEarnSelectedVault(vaultId);
     setEarnActiveMode(mode);
-    const vaultData = earnVaults.find(vault => vault.id === vaultId);
+    const vaultData = lendingVaults.find(vault => vault.id === vaultId);
     if (vaultData) {
       const vaultToken = earnAvailableTokens.find(t => t.symbol === vaultData.tokens.first.symbol);
       if (vaultToken) {
@@ -1179,7 +1179,7 @@ const EarnVaults: React.FC<EarnVaultsProps> = ({
     return 'Continue';
   };
 
-  const earnFilteredVaults = earnVaults.filter(vault => {
+  const earnFilteredVaults = lendingVaults.filter(vault => {
     const tokenMatch =
       earnSelectedTokens.length === 0 ||
       earnSelectedTokens.every(token =>
@@ -1237,7 +1237,7 @@ const EarnVaults: React.FC<EarnVaultsProps> = ({
     return formatDisplayValue(balance, Number(tokendict[token.address].decimals));
   };
 
-  const handleEarnFavoriteToggle = (vault: EarnVault, e: React.MouseEvent) => {
+  const handleEarnFavoriteToggle = (vault: LendingVault, e: React.MouseEvent) => {
     e.stopPropagation();
 
     const tokenEntry = Object.values(chainTokenDict).find(
@@ -1251,7 +1251,7 @@ const EarnVaults: React.FC<EarnVaultsProps> = ({
     toggleFavorite(tokenEntry.address);
   };
 
-  const isVaultFavorited = (vault: EarnVault) => {
+  const isVaultFavorited = (vault: LendingVault) => {
     const tokenEntry = Object.values(chainTokenDict).find(
       (token: any) => token.ticker === vault.tokens.first.symbol
     ) as any;
@@ -2415,4 +2415,4 @@ const EarnVaults: React.FC<EarnVaultsProps> = ({
   );
 };
 
-export default EarnVaults;
+export default Lending;

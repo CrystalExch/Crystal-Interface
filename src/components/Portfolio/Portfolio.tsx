@@ -1,7 +1,7 @@
 import { Eye, Search, Eye as EyeIcon, Edit2, Plus } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import Overlay from '../loading/LoadingComponent';
+import Overlay from '../Loading/LoadingComponent';
 import PortfolioGraph from './PortfolioGraph/PortfolioGraph';
 import walleticon from '../../assets/wallet_icon.svg';
 

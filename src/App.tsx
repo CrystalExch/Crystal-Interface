@@ -140,16 +140,14 @@ import kaching from './assets/ka-ching.mp3';
 import stepaudio from './assets/step_audio.mp3';
 import backaudio from './assets/back_audio.mp3';
 
-// import routes
-import Portfolio from './components/Portfolio/Portfolio.tsx';
-
 // import main app components
+import Portfolio from './components/Portfolio/Portfolio.tsx';
 import ChartComponent from './components/Chart/Chart.tsx';
 import TokenInfoPopupContent from './components/Header/ChartHeader/TokenInfo/TokenInfoPopup/TokenInfoPopupContent.tsx';
 import ChartOrderbookPanel from './components/ChartOrderbookPanel/ChartOrderbookPanel.tsx';
 import Header from './components/Header/Header.tsx';
-import LoadingOverlay from './components/loading/LoadingComponent.tsx';
-import FullScreenOverlay from './components/loading/LoadingScreen.tsx';
+import LoadingOverlay from './components/Loading/LoadingComponent.tsx';
+import FullScreenOverlay from './components/Loading/LoadingScreen.tsx';
 import NavigationProgress from './components/NavigationProgress.tsx';
 import OrderCenter from './components/OrderCenter/OrderCenter.tsx';
 import SortArrow from './components/OrderCenter/SortArrow/SortArrow.tsx';
@@ -163,7 +161,7 @@ import Leaderboard from './components/Leaderboard/Leaderboard.tsx';
 import Referrals from './components/Referrals/Referrals.tsx';
 import SimpleOrdersContainer from './components/SimpleOrdersContainer/SimpleOrdersContainer';
 import SidebarNav from './components/SidebarNav/SidebarNav';
-import EarnVaults from './components/EarnVaults/EarnVaults.tsx';
+import Lending from './components/Lending/Lending.tsx';
 import Launchpad from './components/Launchpad/Launchpad.tsx';
 import TokenExplorer from './components/TokenExplorer/TokenExplorer.tsx';
 import MemeInterface from './components/MemeInterface/MemeInterface.tsx';
@@ -1414,7 +1412,6 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
   const [withdrawExceedsBalance, setWithdrawExceedsBalance] = useState(false);
   const [withdrawPreview, setWithdrawPreview] = useState<{ amountQuote: bigint, amountBase: bigint } | null>(null);
   const [vaultInputStrings, setVaultInputStrings] = useState<{ quote: string, base: string }>({ quote: '', base: '' });
-  const [selectedVault, setselectedVault] = useState<any | null>(null);
   const [isVaultDepositSigning, setIsVaultDepositSigning] = useState(false);
   const [isVaultWithdrawSigning, setIsVaultWithdrawSigning] = useState(false); const [trenchesSelectedWallets, setTrenchesSelectedWallets] = useState<string[]>([]);
   const [trenchesPositions, setTrenchesPositions] = useState<Position[]>([]);
@@ -2418,12 +2415,19 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
   const [vaultListSortOrder, setVaultListSortOrder] = useState<'asc' | 'desc'>('desc');
   const [vaultRefreshNonce, setVaultRefreshNonce] = useState(0);
   const vaultRefreshTimersRef = useRef<number[]>([]);
-  const vaultListHasLoadedRef = useRef(false);
   const [depositors, setDepositors] = useState<any[]>([]);
   const [depositHistory, setDepositHistory] = useState<any[]>([]);
   const [withdrawHistory, setWithdrawHistory] = useState<any[]>([]);
   const [openOrders, setOpenOrders] = useState<any[]>([]);
   const [_allOrders, setAllOrders] = useState<any[]>([]);
+  const selectedVaultRef = useRef<any>(null);
+  const selectedVault = React.useMemo(() => {
+    if (!selectedVaultStrategy) return null;
+    const fromList = (vaultList || []).find((v: any) => v.address === selectedVaultStrategy);
+    const next = fromList ?? selectedVaultRef.current;
+    if (next) selectedVaultRef.current = next;
+    return next;
+  }, [vaultList, selectedVaultStrategy]);
 
   const audio = useMemo(() => {
     const a = new Audio(stepaudio);
@@ -2718,23 +2722,6 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
       const withdrawUnlockAt = userBal ? Number(userBal?.withdrawUnlockAt ?? 0) : null;
       const withdrawLockupRemaining = userBal ? Number(userBal?.withdrawLockupRemaining ?? 0) : null;
 
-      setselectedVault((prev: any) => {
-        if (!prev) return prev;
-        if (String(prev?.address || '').toLowerCase() !== String(vaddr).toLowerCase()) return prev;
-        return {
-          ...prev,
-          quoteBalance,
-          baseBalance,
-          ...(userShares !== null ? { userShares } : {}),
-          ...(userLastDeposit !== null ? { userLastDeposit } : {}),
-          ...(userLastWithdraw !== null ? { userLastWithdraw } : {}),
-          ...(withdrawLocked !== null ? { withdrawLocked } : {}),
-          ...(withdrawUnlockAt !== null ? { withdrawUnlockAt } : {}),
-          ...(withdrawLockupRemaining !== null ? { withdrawLockupRemaining } : {}),
-          ...(tvlUsd !== null ? { tvlUsd } : {}),
-        };
-      });
-
       setVaultList((prev: any[]) =>
         (Array.isArray(prev) ? prev : []).map((v: any) =>
           String(v?.address || '').toLowerCase() === String(vaddr).toLowerCase()
@@ -2761,7 +2748,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
       );
     } catch {
     }
-  }, [selectedVaultStrategy, address, setselectedVault, setVaultList]);
+  }, [selectedVaultStrategy, address, setVaultList]);
 
   const requestVaultRefreshBurst = useCallback(() => {
     void (async () => {
@@ -2830,22 +2817,6 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
         const baseBalance = BigInt(String(decoded?.[1] ?? 0));
         const vaddr = String(selectedVaultStrategy).toLowerCase();
 
-        setselectedVault((prev: any) => {
-          if (!prev) return prev;
-          if (String(prev?.address || '').toLowerCase() !== vaddr) return prev;
-          const totalShares = BigInt(String(prev?.totalShares ?? 0));
-          const userShares = BigInt(String(prev?.userShares ?? 0));
-          const userQuoteBalance = totalShares > 0n ? (quoteBalance * userShares) / totalShares : 0n;
-          const userBaseBalance = totalShares > 0n ? (baseBalance * userShares) / totalShares : 0n;
-          return {
-            ...prev,
-            quoteBalance,
-            baseBalance,
-            userQuoteBalance,
-            userBaseBalance,
-          };
-        });
-
         setVaultList((prev: any[]) =>
           (Array.isArray(prev) ? prev : []).map((v: any) => {
             if (String(v?.address || '').toLowerCase() !== vaddr) return v;
@@ -2872,12 +2843,12 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
     };
 
     run();
-    const id = window.setInterval(run, 2000);
+    const id = window.setInterval(run, 5000);
     return () => {
       cancelled = true;
       window.clearInterval(id);
     };
-  }, [selectedVaultStrategy, HTTP_URL, location.pathname, setselectedVault, setVaultList]);
+  }, [selectedVaultStrategy, HTTP_URL, location.pathname, setVaultList]);
 
   const vaultChartData = vaultStrategyChartType === 'value' ? valueSeries : pnlSeries;
 
@@ -3095,7 +3066,6 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
 
       setTimeout(() => {
         setpopup(0);
-        setselectedVault(null);
         setVaultDepositAmounts({ shares: 0n, quote: 0n, base: 0n });
         setVaultInputStrings({ quote: '', base: '' });
         setVaultQuoteExceedsBalance(false);
@@ -3166,7 +3136,6 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
 
       setTimeout(() => {
         setpopup(0);
-        setselectedVault(null);
         setWithdrawPercentage('');
         setWithdrawExceedsBalance(false);
         setWithdrawPreview(null);
@@ -3200,16 +3169,9 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
   useEffect(() => {
     if (!['earn'].includes(location.pathname.split('/')[1])) return;
     let cancelled = false;
-    let loadingTimer: ReturnType<typeof setTimeout> | null = null;
 
     (async () => {
-      if (vaultListHasLoadedRef.current) {
-        loadingTimer = setTimeout(() => {
-          if (!cancelled) setIsVaultsLoading(true);
-        }, 180);
-      } else {
-        setIsVaultsLoading(true);
-      }
+      setIsVaultsLoading(true);
       try {
         const viewerAddressLower = (address ?? '0x0000000000000000000000000000000000000000').toLowerCase();
 
@@ -3300,7 +3262,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
             return;
           }
         } catch (backendErr) {
-          console.warn('backend vault list fetch failed, falling back to subgraph', backendErr);
+          console.log('backend vault list fetch failed, falling back to subgraph', backendErr);
         }
 
         const VAULT_LIST_QUERY = `
@@ -3365,6 +3327,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
             social3: v.social3 ?? '',
             type: 'Spot',
             userShares: 0n,
+            isCreator: !!address && String(v.owner || '').toLowerCase() === address.toLowerCase(),
             decreaseOnWithdraw: Boolean(v.decreaseOnWithdraw),
             tvlUsd: 0,
             snapshot: null,
@@ -3373,72 +3336,56 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
 
         if (cancelled) return;
 
-        const concurrency = 6;
-        const viewerAddress = viewerAddressLower;
-        const chunks: typeof mappedBase[] = [];
-        for (let i = 0; i < mappedBase.length; i += concurrency) {
-          chunks.push(mappedBase.slice(i, i + concurrency));
-        }
+        let vaultListWithShares = mappedBase;
+        try {
+          const vaultAddresses = mappedBase.map((v: any) => v.address);
+          if (vaultAddresses.length > 0) {
+            const shareReads = (await readContracts(config, {
+              contracts: [
+                {
+                  abi: CrystalDataHelperAbi,
+                  address: balancegetter,
+                  functionName: 'batchBalanceOf',
+                  args: [
+                    viewerAddressLower as `0x${string}`,
+                    vaultAddresses,
+                  ],
+                },
+              ],
+            })) as any[];
 
-        let enriched: typeof mappedBase = [];
-        for (const chunk of chunks) {
-          if (cancelled) return;
-          const results = await Promise.all(
-            chunk.map(async (v) => {
-              try {
-                const r = await fetch(`${BACKEND_URL}/vaults/${v.address}/${viewerAddress}?snapshot_timeframe=1`);
-                if (!r.ok) throw new Error(String(r.status));
-                const j = await r.json();
-                const s = j?.userBalance?.shares ?? 0;
-                const userShares = typeof s === 'bigint' ? s : BigInt(String(s));
-                return {
-                  ...v,
-                  userShares,
-                  totalShares: BigInt(String(j?.vault?.params?.circulatingShares ?? v.totalShares ?? 0)),
-                  maxShares: BigInt(String(j?.vault?.params?.maxShares ?? v.maxShares ?? 0)),
-                  quoteBalance: BigInt(String(j?.latestBalance?.quoteBalance ?? v.quoteBalance ?? 0)),
-                  baseBalance: BigInt(String(j?.latestBalance?.baseBalance ?? v.baseBalance ?? 0)),
-                  lockup: Number(j?.vault?.params?.lockup ?? v.lockup ?? 0),
-                  locked: Boolean(j?.status?.locked ?? v.locked),
-                  closed: Boolean(j?.status?.closed ?? v.closed),
-                  decreaseOnWithdraw: Boolean(j?.vault?.params?.decreaseOnWithdraw ?? v.decreaseOnWithdraw),
-                  tvlUsd: Number(j?.tvlUsd ?? j?.latestBalance?.usdValue ?? v.tvlUsd ?? 0),
-                  quoteDecimals: Number(j?.vault?.decimals?.quoteDecimals ?? v.quoteDecimals ?? 18),
-                  baseDecimals: Number(j?.vault?.decimals?.baseDecimals ?? v.baseDecimals ?? 18),
-                  desc: j?.vault?.description ?? v.desc,
-                  social1: j?.vault?.socials?.social1 ?? v.social1,
-                  social2: j?.vault?.socials?.social2 ?? v.social2,
-                  social3: j?.vault?.socials?.social3 ?? v.social3,
-                  snapshot: j?.snapshot ?? v.snapshot ?? null,
-                };
-              } catch {
-                return v;
-              }
-            })
-          );
-          enriched = enriched.concat(results);
-        }
+            const shareResults = Array.isArray(shareReads?.[0]?.result)
+              ? shareReads[0].result
+              : [];
 
+            vaultListWithShares = mappedBase.map((vault: any, index: number) => ({
+              ...vault,
+              userShares:
+                typeof shareResults[index] === 'bigint'
+                  ? shareResults[index]
+                  : BigInt(String(shareResults[index] ?? vault.userShares ?? 0)),
+            }));
+          }
+        } catch (shareErr) {
+          console.log('subgraph vault share batch fetch failed', shareErr);
+        }
         if (!cancelled) {
-          setVaultList(enriched);
+          setVaultList(vaultListWithShares);
         }
       } catch (err) {
         console.error('backend vaults fetch failed', err);
         if (!cancelled) setVaultList([]);
       } finally {
-        if (loadingTimer) clearTimeout(loadingTimer);
         if (!cancelled) {
           setIsVaultsLoading(false);
-          vaultListHasLoadedRef.current = true;
         }
       }
     })();
 
     return () => {
       cancelled = true;
-      if (loadingTimer) clearTimeout(loadingTimer);
     };
-  }, [address, activechain, tokendict, vaultListSearchQueryDebounced, vaultListStatusFilter, vaultListSortBy, vaultListSortOrder, vaultRefreshNonce, !['earn'].includes(location.pathname.split('/')[1])]);
+  }, [address, activechain, tokendict, vaultListSortBy, vaultListSortOrder, vaultRefreshNonce, !['earn'].includes(location.pathname.split('/')[1])]);
 
   // details when a vault is selected
   useEffect(() => {
@@ -3594,8 +3541,6 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
             baseDecimals: Number(data?.vault?.decimals?.baseDecimals ?? baseVault?.baseDecimals ?? 18),
           } as any;
 
-          setselectedVault(nextSelected);
-
           setVaultList((prev: any[]) =>
             (Array.isArray(prev) ? prev : []).map((v: any) =>
               String(v?.address || '').toLowerCase() === String(baseVault.address).toLowerCase()
@@ -3621,7 +3566,6 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
             )
           );
         } else {
-          if (!cancelled) setselectedVault(null);
         }
 
         const VAULT_DETAIL_QUERY = `
@@ -7172,7 +7116,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
             return tempset;
           })
         } catch (parseError) {
-          console.warn('Failed to parse WebSocket message:', parseError);
+          console.log('Failed to parse WebSocket message:', parseError);
         }
       };
 
@@ -8175,7 +8119,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                 totalValue += usdValue;
               }
             } catch (error) {
-              console.warn('Error calculating USD value for', tokenAddress, error);
+              console.log('Error calculating USD value for', tokenAddress, error);
             }
           }
           else {
@@ -18711,7 +18655,6 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                   className="modal-close"
                   onClick={() => {
                     setpopup(0);
-                    setselectedVault(null);
                     setVaultDepositAmounts({ shares: 0n, quote: 0n, base: 0n });
                     setVaultInputStrings({ quote: '', base: '' });
                     setVaultQuoteExceedsBalance(false);
@@ -19072,7 +19015,6 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                   className="modal-close"
                   onClick={() => {
                     setpopup(0);
-                    setselectedVault(null);
                     setWithdrawPercentage('');
                     setWithdrawExceedsBalance(false);
                     setWithdrawPreview(null);
@@ -29587,8 +29529,6 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                 sendUserOperationAsync={sendUserOperationAsync}
                 activechain={activechain}
                 setChain={handleSetChain}
-                selectedVault={selectedVault}
-                setselectedVault={setselectedVault}
                 isVaultDepositSigning={isVaultDepositSigning}
                 setIsVaultDepositSigning={setIsVaultDepositSigning}
                 isVaultWithdrawSigning={isVaultWithdrawSigning}
@@ -29658,8 +29598,6 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                 sendUserOperationAsync={sendUserOperationAsync}
                 activechain={activechain}
                 setChain={handleSetChain}
-                selectedVault={selectedVault}
-                setselectedVault={setselectedVault}
                 isVaultDepositSigning={isVaultDepositSigning}
                 setIsVaultDepositSigning={setIsVaultDepositSigning}
                 isVaultWithdrawSigning={isVaultWithdrawSigning}
@@ -30175,7 +30113,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
             } />
           <Route path="/sneakylending"
             element={
-              <EarnVaults
+              <Lending
                 setpopup={setpopup}
                 onSelectToken={(token) => {
                   setSelectedToken(token);

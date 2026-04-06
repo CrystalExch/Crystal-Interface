@@ -41,17 +41,6 @@ interface LPProps {
   setShowAddLiquidity: any;
 }
 
-const _nowSec = Math.floor(Date.now() / 1000);
-const defaultPerformanceData = [
-  { ts: _nowSec - 6 * 86400, name: 'Jan', value: 12.4 },
-  { ts: _nowSec - 5 * 86400, name: 'Feb', value: 14.8 },
-  { ts: _nowSec - 4 * 86400, name: 'Mar', value: 18.2 },
-  { ts: _nowSec - 3 * 86400, name: 'Apr', value: 16.9 },
-  { ts: _nowSec - 2 * 86400, name: 'May', value: 21.3 },
-  { ts: _nowSec - 1 * 86400, name: 'Jun', value: 22.7 },
-  { ts: _nowSec, name: 'Jul', value: 24.5 },
-];
-
 const BACKEND_BASE_URL = 'http://localhost:8000';
 const LP_CHART_MAX_POINTS = 48;
 const LP_CHART_WINDOW_SECONDS = 24 * 3600;

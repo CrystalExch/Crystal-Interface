@@ -27,8 +27,6 @@ interface EarnProps {
   sendUserOperationAsync: any;
   activechain: number;
   setChain: () => void;
-  selectedVault: any;
-  setselectedVault: any;
   isVaultDepositSigning: boolean;
   setIsVaultDepositSigning: (signing: boolean) => void;
   isVaultWithdrawSigning: boolean;
@@ -113,20 +111,7 @@ const Earn: React.FC<EarnProps> = (props) => {
             </button>
           </div>
         </div>
-        {activeTab === 'liquidity' ? <button
-          className={`create-vault-button ${!props.account.connected ? 'disabled' : ''}`}
-          onClick={() => {
-            if (!props.account.connected) {
-              props.setpopup(4);
-            } else {
-              props.setpopup(29);
-            }
-          }}
-          disabled={!props.account.connected}
-        >
-          <Plus size={16} />
-          Create Vault
-        </button> : <button
+        {activeTab == 'liquidity' ? <button
           className={`add-liquidity-button ${!props.account.connected ? 'disabled' : ''}`}
           onClick={() => {
             if (props.account.connected) {
@@ -139,6 +124,19 @@ const Earn: React.FC<EarnProps> = (props) => {
         >
           <Plus size={16} />
           Add Liquidity
+        </button> : <button
+          className={`create-vault-button ${!props.account.connected ? 'disabled' : ''}`}
+          onClick={() => {
+            if (!props.account.connected) {
+              props.setpopup(4);
+            } else {
+              props.setpopup(29);
+            }
+          }}
+          disabled={!props.account.connected}
+        >
+          <Plus size={16} />
+          Create Vault
         </button>}
       </div>
 
@@ -171,8 +169,6 @@ const Earn: React.FC<EarnProps> = (props) => {
             onRouteChange={handleRouteChange}
             connected={props.connected}
             account={props.account}
-            selectedVault={props.selectedVault}
-            setselectedVault={props.setselectedVault}
             isVaultWithdrawSigning={props.isVaultWithdrawSigning}
             setIsVaultWithdrawSigning={props.setIsVaultWithdrawSigning}
             sendUserOperationAsync={props.sendUserOperationAsync}

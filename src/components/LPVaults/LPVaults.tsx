@@ -34,8 +34,6 @@ interface LPVaultsProps {
   onRouteChange?: (route: string) => void;
   connected: boolean;
   account: any;
-  selectedVault: any;
-  setselectedVault: any;
   isVaultWithdrawSigning: boolean;
   setIsVaultWithdrawSigning: (signing: boolean) => void;
   sendUserOperationAsync: any;
@@ -371,8 +369,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
   onRouteChange,
   connected,
   account,
-  selectedVault,
-  setselectedVault,
   sendUserOperationAsync,
   setChain,
   address,
@@ -459,11 +455,10 @@ const LPVaults: React.FC<LPVaultsProps> = ({
   const stableSelectedVault = React.useMemo(() => {
     if (!selectedVaultStrategy) return null;
     const fromList = (vaultList || []).find((v: any) => v.address === selectedVaultStrategy);
-    const next = fromList ?? selectedVault ?? selectedVaultRef.current;
+    const next = fromList ?? selectedVaultRef.current;
     if (next) selectedVaultRef.current = next;
     return next;
-  }, [vaultList, selectedVaultStrategy, selectedVault]);
-
+  }, [vaultList, selectedVaultStrategy]);
   const stableSelectedVaultUserShares = React.useMemo(() => {
     try {
       return BigInt(String(stableSelectedVault?.userShares ?? 0));
@@ -583,18 +578,18 @@ const LPVaults: React.FC<LPVaultsProps> = ({
   };
 
   const handleVaultManagement = async (action: string) => {
-    if (!selectedVault?.address || selectedVault?.closed) {
+    if (!stableSelectedVault?.address || stableSelectedVault?.closed) {
       setShowManagementMenu(false);
       return;
     }
     if (action === 'close') {
       let ownerShares = 0n;
       try {
-        ownerShares = BigInt(String(selectedVault?.userShares ?? 0));
+        ownerShares = BigInt(String(stableSelectedVault?.userShares ?? 0));
       } catch {
         ownerShares = 0n;
       }
-      const withdrawLocked = !!selectedVault?.withdrawLocked && Number(selectedVault?.withdrawLockupRemaining ?? 0) > 0;
+      const withdrawLocked = !!stableSelectedVault?.withdrawLocked && Number(stableSelectedVault?.withdrawLockupRemaining ?? 0) > 0;
       if (ownerShares <= 0n || withdrawLocked) {
         setShowManagementMenu(false);
         return;
@@ -602,7 +597,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
     }
     setShowManagementMenu(false);
     await setChain();
-
     let deployUo = {
       target: crystalVaultsAddress as `0x${string}`,
       data: '',
@@ -610,36 +604,36 @@ const LPVaults: React.FC<LPVaultsProps> = ({
     };
     switch (action) {
       case 'disable-deposits':
-        !selectedVault?.locked
+        !stableSelectedVault?.locked
           ? (deployUo.data = encodeFunctionData({
             abi: CrystalVaultsAbi,
             functionName: 'lock',
-            args: [selectedVault?.address],
+            args: [stableSelectedVault?.address],
           }))
           : (deployUo.data = encodeFunctionData({
             abi: CrystalVaultsAbi,
             functionName: 'unlock',
-            args: [selectedVault?.address],
+            args: [stableSelectedVault?.address],
           }));
         break;
       case 'decrease':
-        !selectedVault?.decreaseOnWithdraw
+        !stableSelectedVault?.decreaseOnWithdraw
           ? (deployUo.data = encodeFunctionData({
             abi: CrystalVaultsAbi,
             functionName: 'changeDecreaseOnWithdraw',
-            args: [selectedVault?.address, true],
+            args: [stableSelectedVault?.address, true],
           }))
           : (deployUo.data = encodeFunctionData({
             abi: CrystalVaultsAbi,
             functionName: 'changeDecreaseOnWithdraw',
-            args: [selectedVault?.address, false],
+            args: [stableSelectedVault?.address, false],
           }));
         break;
       case 'close':
         deployUo.data = encodeFunctionData({
           abi: CrystalVaultsAbi,
           functionName: 'close',
-          args: [selectedVault?.address],
+          args: [stableSelectedVault?.address],
         });
         break;
     }
@@ -684,7 +678,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
   );
 
   useEffect(() => {
-    if (selectedVaultStrategy && selectedVault) {
+    if (selectedVaultStrategy && stableSelectedVault) {
       setTimeout(() => {
         updateVaultStrategyIndicatorPosition(activeVaultStrategyTab);
       }, 0);
@@ -692,14 +686,14 @@ const LPVaults: React.FC<LPVaultsProps> = ({
   }, [
     activeVaultStrategyTab,
     selectedVaultStrategy,
-    selectedVault,
+    stableSelectedVault,
     updateVaultStrategyIndicatorPosition,
     currentRoute,
   ]);
 
   useEffect(() => {
     const handleResize = () => {
-      if (selectedVaultStrategy && selectedVault) {
+      if (selectedVaultStrategy && stableSelectedVault) {
         updateVaultStrategyIndicatorPosition(activeVaultStrategyTab);
       }
     };
@@ -724,7 +718,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
   }, [
     activeVaultStrategyTab,
     selectedVaultStrategy,
-    selectedVault,
+    stableSelectedVault,
     updateVaultStrategyIndicatorPosition,
     showManagementMenu,
   ]);
@@ -1030,7 +1024,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       if (!connected) {
                         setpopup(4);
                       } else if (!stableSelectedVault.closed) {
-                        setselectedVault(stableSelectedVault);
                         setpopup(22);
                       }
                     }}
@@ -1052,7 +1045,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                         } else if (
                           stableSelectedVaultUserHasShares
                         ) {
-                          setselectedVault(stableSelectedVault);
                           setpopup(23);
                         }
                       }}
