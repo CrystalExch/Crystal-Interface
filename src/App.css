@@ -1011,7 +1011,7 @@ body {
 
 .port-popup-title {
   color: #ffffffbe;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .total-account-summary-value {
@@ -1889,7 +1889,7 @@ body {
   cursor: pointer;
   flex: 1;
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   position: relative;
   z-index: 2;
 }
@@ -2363,7 +2363,7 @@ body {
   width: 100%;
   max-height: 30px;
   box-shadow: 0px 0px 8px 8px rgb(6, 6, 6);
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   border: 1px solid #3a3a43;
 }
 
@@ -2386,7 +2386,7 @@ body {
   width: 100%;
   max-height: 30px;
   box-shadow: 0 -2px 4px 4px rgb(6, 6, 6);
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 
@@ -2667,19 +2667,15 @@ body {
 .main-content-wrapper.simple-view .button2pic,
 .main-content-wrapper.simple-view .send-button1pic {
   margin-right: 3px;
+  margin-top: 1px;
+  height: 20px;
+  width: 20px;
 }
 
 .main-content-wrapper.simple-view .button1 .button-arrow,
 .main-content-wrapper.simple-view .button2 .button-arrow {
   opacity: 0.5;
   scale: 1.2;
-}
-
-.main-content-wrapper.simple-view .button1pic,
-.main-content-wrapper.simple-view .button2pic,
-.main-content-wrapper.simple-view .send-button1pic {
-  height: 20px;
-  width: 20px;
 }
 
 .main-content-wrapper.simple-view .send-input {
@@ -3942,7 +3938,7 @@ input[type="email"] {
   font-size: 1.1rem;
   font-weight: 400;
   color: rgba(255, 255, 255, 0.85);
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin-bottom: 5px;
 }
 
@@ -3950,7 +3946,7 @@ input[type="email"] {
   font-size: 0.8rem;
   line-height: 1.5;
   color: rgba(255, 255, 255, 0.4);
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin-bottom: 0;
 }
 
@@ -4197,7 +4193,7 @@ input[type="email"] {
   cursor: pointer;
   transition: background-color 0.2s;
   margin-top: 8px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .deposit-done-button:hover {
@@ -4954,9 +4950,9 @@ input[type="email"] {
   text-align: center;
   font-size: 0.85rem;
   line-height: 1.2;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0;
-  padding: 0 20px;
+  padding: 0 18px;
   color: #9c9b9bc2;
   font-weight: 300;
 }
@@ -5007,7 +5003,7 @@ input[type="email"] {
   transition: all 0.2s;
   border: none;
   min-width: 50%;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   text-transform: capitalize;
   font-weight: 300;
 }
@@ -5294,7 +5290,7 @@ input[type="email"] {
   justify-self: center;
   color: #aaaaaad6;
   line-height: 1.2;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   max-width: 400px;
 }
 
@@ -5314,7 +5310,7 @@ input[type="email"] {
   font-size: 0.85rem;
   color: #999999;
   margin-bottom: 4px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .wallet-address {
@@ -5382,7 +5378,7 @@ input[type="email"] {
   padding: 8px;
   cursor: pointer;
   transition: background-color 0.2s;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .create-username-button:hover {
@@ -6148,7 +6144,7 @@ input[type="email"] {
 .mini-leaderboard-title {
   font-size: 0.9rem;
   color: #f4f5fe;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 
@@ -6650,7 +6646,7 @@ input[type="email"] {
 .edit-limit-price-subtitle {
   font-size: 0.75rem;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   opacity: 0.5;
   margin-top: 4px;
   margin-bottom: 8px;
@@ -7365,7 +7361,7 @@ input::-webkit-inner-spin-button {
 .edit-order-size-subtitle {
   font-size: 0.75rem;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   opacity: 0.5;
   color: #ffffff;
   margin-bottom: 0;
@@ -8170,7 +8166,7 @@ input::-webkit-inner-spin-button {
 .presets-settings-popup-title {
   color: #cdd0ddf4;
   font-size: 1rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0;
 }
 
@@ -8220,7 +8216,7 @@ input::-webkit-inner-spin-button {
   padding: 6px 8px;
   text-align: center;
   transition: all 0.2s ease;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .presets-settings-popup-content .meme-settings-mode-btn:hover {
@@ -8373,7 +8369,7 @@ input::-webkit-inner-spin-button {
   margin: 0;
   font-size: 1rem;
   color: #fff;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 
@@ -8400,14 +8396,14 @@ input::-webkit-inner-spin-button {
   font-size: .9rem;
   color: #fff;
   margin-bottom: 4px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   line-height: 1;
 }
 
 .setting-description {
   font-size: .85rem;
   color: #999;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .setting-section {
@@ -8488,7 +8484,7 @@ input::-webkit-inner-spin-button {
 
 .position-option span {
   font-size: 0.75rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   color: #e0e3f473;
   text-align: center;
 }

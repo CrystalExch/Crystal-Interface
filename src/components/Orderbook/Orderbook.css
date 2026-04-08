@@ -62,7 +62,7 @@
     text-shadow 0.3s;
   white-space: nowrap;
   flex: 1;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .ob-tab:hover {

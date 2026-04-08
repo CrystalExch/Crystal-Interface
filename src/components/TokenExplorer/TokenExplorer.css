@@ -299,7 +299,7 @@
 .explorer-holding-value {
   color: rgb(67, 254, 154);
   font-size: 0.7rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .explorer-transactions-section {
@@ -710,7 +710,7 @@
   padding: 0.15rem 0.35rem;
   position: relative;
   white-space: nowrap;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .bonding-amount-display {
@@ -903,7 +903,7 @@
 .filters-title {
   color: #ffffff;
   font-size: 1rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0;
 }
 
@@ -924,7 +924,7 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   display: flex;
   gap: 8px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: 8px 16px;
   padding-bottom: 0;
 }
@@ -1037,7 +1037,7 @@
   color: rgba(207, 209, 216, 0.4);
   flex-shrink: 0;
   font-size: 0.75rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin-left: 3px;
   min-width: 150px;
 }
@@ -1200,7 +1200,7 @@
   cursor: pointer;
   font-size: 0.8rem;
   font-weight: 500;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: 4px 16px;
   transition: all 0.2s ease;
 }
@@ -1310,7 +1310,7 @@
   gap: 0.5rem;
   height: 100%;
   justify-content: center;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   line-height: 1.2;
   opacity: 0.8;
   padding: 2rem;
@@ -1965,7 +1965,7 @@
 .alerts-popup-title {
   color: #ffffff;
   font-size: 1rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0;
 }
 
@@ -2084,7 +2084,7 @@
 .sound-option-label {
   color: rgba(255, 255, 255, 0.8);
   font-size: 0.75rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .sound-controls {
@@ -2137,7 +2137,7 @@
 .alerts-file-info {
   color: rgba(215, 216, 229, 0.5);
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 8px 0;
 }
 
@@ -2153,7 +2153,7 @@
   cursor: pointer;
   font-size: 0.9rem;
   font-weight: 500;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: 6px 20px;
   transition: all 0.2s ease;
   width: 100%;
@@ -2190,7 +2190,7 @@
 .blacklist-popup-title {
   color: #ffffff;
   font-size: 1rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0;
 }
 
@@ -2255,7 +2255,7 @@
   font-size: 0.8rem;
   font-weight: 500;
   height: 30px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: 0 20px;
   transition: all 0.2s ease;
 }
@@ -2365,7 +2365,7 @@
   color: rgba(186, 188, 201, 0.7);
   cursor: pointer;
   font-size: 0.75rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: 4px 10px;
   transition: all 0.2s ease;
   white-space: nowrap;
@@ -2416,7 +2416,7 @@
   color: rgba(255, 255, 255, 0.8);
   display: flex;
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .blacklist-item-type {
@@ -2503,7 +2503,7 @@
 .blacklist-count {
   color: rgba(217, 222, 243, 0.6);
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .blacklist-actions {
@@ -2578,7 +2578,7 @@
   display: inline-flex;
   font-size: 0.85rem;
   gap: 6px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: 0.2rem 0.75rem;
   padding-left: 1rem;
   transition: all 0.2s ease;
@@ -2614,7 +2614,7 @@
 .display-dropdown-title {
   color: #ffffff;
   font-size: 1rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0;
 }
 
@@ -2649,7 +2649,7 @@
 .display-section-title {
   color: rgba(205, 205, 211, 0.9);
   font-size: 0.85rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0 0 6px 0;
 }
 
@@ -3049,7 +3049,7 @@
   color: #d8dbf5;
   font-size: 0.9rem;
   font-weight: 400;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0;
   padding: 0;
   pointer-events: none;
@@ -3134,7 +3134,7 @@
 
 .metrics-size-small .mc-value {
   font-size: 0.85rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .metrics-size-small .explorer-fee-total,
@@ -3159,7 +3159,7 @@
 .metrics-size-large .mc-value {
   font-size: 1rem;
   font-weight: 450;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .metrics-size-large .explorer-fee-total,
@@ -3191,7 +3191,7 @@
 .style-toggle-label {
   color: rgba(255, 255, 255, 0.8);
   font-size: .9rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .style-toggle-buttons {
@@ -4324,7 +4324,7 @@
   display: flex;
   font-size: 14px;
   gap: 12px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: 8px 16px;
   text-align: left;
   transition: background 0.2s ease;
@@ -4950,7 +4950,7 @@
   color: rgba(217, 222, 243, 0.6);
   font-size: 0.8rem;
   font-weight: 400;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .trending-list {

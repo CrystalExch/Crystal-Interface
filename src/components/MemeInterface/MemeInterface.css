@@ -439,7 +439,7 @@
   font-weight: 400;
   height: 35px;
   justify-content: center;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0 12px;
   margin-top: 10px;
   padding: 6px 12px;
@@ -1339,7 +1339,7 @@
   cursor: pointer;
   flex: 1;
   font-size: .9rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: 4px 16px;
   transition: all 0.2s ease;
   border: 1px solid transparent;
@@ -1575,7 +1575,7 @@
 .meme-mobile-wallets-title {
   color: #eceefd;
   font-size: 0.9rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .meme-mobile-wallets-close {
@@ -1618,7 +1618,7 @@
   color: #dee4f498;
   font-size: 0.9rem;
   font-weight: 500;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin-bottom: 4px;
 }
 
@@ -1700,7 +1700,7 @@
   color: #fff;
   font-size: 0.9rem;
   font-weight: 500;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1879,7 +1879,7 @@
 .meme-advanced-trading-label {
   color: rgba(255, 255, 255, 0.8);
   font-size: 0.75rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .meme-advanced-trading-switch {
@@ -1988,7 +1988,7 @@
 .meme-advanced-order-input-label {
   color: rgba(255, 255, 255, 0.5);
   font-size: 0.75rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin-right: 6px;
   white-space: nowrap;
 }
@@ -2033,7 +2033,7 @@
   display: flex;
   font-size: 0.75rem;
   justify-content: space-between;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: 5px 12px;
   transition: all 0.2s ease;
   width: 100%;
@@ -2085,7 +2085,7 @@
   display: flex;
   font-size: 0.8rem;
   gap: 8px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 4px;
   padding: 6px 8px;
   text-align: left;
@@ -2549,7 +2549,7 @@
   display: flex;
   font-size: 0.8rem;
   gap: 3px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: 2px 8px;
 }
 
@@ -2914,7 +2914,7 @@
 .meme-wallet-name {
     color: #fff;
     font-size: 0.9rem;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.2px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

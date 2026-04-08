@@ -2066,7 +2066,7 @@
   color: #e0e8fd90;
   font-size: .75rem;
   margin-bottom: .25rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .vault-metric-value {
@@ -3494,7 +3494,7 @@
   font-size: 0.85rem;
   gap: 0.25rem;
   height: 31px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: .3rem .75rem;
   transition: all 0.2s ease;
   white-space: nowrap;
@@ -3591,7 +3591,7 @@
   color: #fff;
   font-size: 0.9rem;
   font-weight: 400;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin-bottom: 1rem
 }
 
@@ -3645,7 +3645,7 @@
   font-weight: 400;
   height: 32px;
   justify-content: center;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: 0.5rem 0.75rem;
   transition: all 0.3s ease;
   white-space: nowrap;
@@ -3706,14 +3706,14 @@
   display: flex;
   font-size: 0.85rem;
   font-weight: 400;
-  letter-spacing: -0.3px
+  letter-spacing: -0.2px
 }
 
 .preview-title {
   color: #e0e8fd90;
   font-size: 0.8rem;
   font-weight: 400;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin-bottom: 0.25rem
 }
 
@@ -3739,13 +3739,13 @@
   color: #fff;
   font-size: 0.9rem;
   font-weight: 400;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .position-balance {
   color: #e0e8fd90;
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .deposit-token-info {
@@ -3759,7 +3759,7 @@
   color: #fff;
   font-size: .9rem;
   font-weight: 400;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .withdraw-token-preview {
@@ -4066,7 +4066,7 @@
 .step-progress-title {
   font-size: 0.85rem;
   color: #fff;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .step-progress-description {
@@ -4110,7 +4110,7 @@
   color: rgba(255, 255, 255, 0.7);
   margin: 0;
   line-height: 1.4;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .create-vault-error {

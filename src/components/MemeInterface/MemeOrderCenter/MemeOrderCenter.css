@@ -58,7 +58,7 @@
   flex: 1;
   font-size: 0.8rem;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   outline: none;
   padding: 8px 20px;
   text-align: flex-start;
@@ -219,7 +219,7 @@
   color: #e0e3f473;
   font-size: 0.8rem;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   overflow: hidden;
   text-align: left;
   text-overflow: ellipsis;
@@ -281,7 +281,7 @@
   display: flex;
   font-size: 0.75rem;
   gap: 8px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   white-space: nowrap;
 }
 
@@ -892,7 +892,7 @@
 .alerts-popup-title {
   color: #ffffff;
   font-size: 1rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0;
 }
 
@@ -1154,7 +1154,7 @@
   font-weight: 400;
   height: 35px;
   justify-content: center;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0;
   margin-top: 10px;
   padding: 6px 12px;

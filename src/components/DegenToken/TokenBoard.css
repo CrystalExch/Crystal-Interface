@@ -374,7 +374,7 @@
   font-size: 1.1rem;
   color: #ffffff;
   overflow: hidden;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

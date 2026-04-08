@@ -26,7 +26,7 @@
   font-size: 1.5rem;
   margin: 0;
   color: #eceefd;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .meme-search-close {
@@ -169,7 +169,7 @@
   font-size: 1.1rem;
   margin: 0;
   color: rgba(237, 236, 252, 0.4);
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin-left: 5px;
   flex-shrink: 0;
   text-overflow: ellipsis;
@@ -179,7 +179,7 @@
   font-size: 1.1rem;
   margin: 0;
   color: rgba(237, 236, 252, 0.4);
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   flex-shrink: 0;
   text-overflow: ellipsis;
 }
@@ -189,7 +189,7 @@
   font-size: 1.1rem;
   margin: 0;
   color: #ffffff;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .meme-search-token-age {
@@ -223,7 +223,7 @@
 .meme-search-stat-value {
   margin: 0;
   color: #fff;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   font-size: 1rem;
 }
 
@@ -237,7 +237,7 @@
   border-radius: 16px;
   font-size: 0.9rem;
   font-weight: 600;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   min-width: 90px;
   gap: 5px;
   height: 32px;
@@ -570,7 +570,7 @@
   justify-content: center;
   color: rgb(148, 148, 148);
   font-size: 1.5rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   font-weight: 300;
   position: absolute;
   top: 0;
@@ -662,7 +662,7 @@
   border: none;
   font-size: 0.9rem;
   font-weight: 600;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   position: relative;
   overflow: hidden;
 }
@@ -1026,7 +1026,7 @@
   align-items: center;
   color: rgba(255, 255, 255, 0.7);
   font-size: 0.9rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .meme-search-clear-history-btn {
@@ -1378,7 +1378,7 @@
     align-items: center;
     color: #fff;
     font-size: 0.9rem;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.2px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1509,7 +1509,7 @@
     display: flex;
     font-size: 0.9rem;
     gap: 8px;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.2px;
     padding: 13px 16px;
     transition: all 0.2s ease;
     -webkit-user-select: none;
@@ -1579,7 +1579,7 @@
   padding: 0.15rem 0.35rem;
   position: relative;
   white-space: nowrap;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 /* ============================================
@@ -1857,7 +1857,7 @@
 .meme-search-explorer-holding-value {
   color: rgb(67, 254, 154);
   font-size: 0.7rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 .meme-search-explorer-transactions-section {
   margin: 0.5rem 0;
@@ -2963,7 +2963,7 @@ filter: brightness(0) saturate(100%) invert(98%) sepia(29%) saturate(4263%) hue-
   color: #d8dbf5;
   font-size: 0.9rem;
   font-weight: 400;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0;
   padding: 0;
   pointer-events: none;
@@ -3652,7 +3652,7 @@ filter: brightness(0) saturate(100%) invert(98%) sepia(29%) saturate(4263%) hue-
 
 .metrics-size-small .mc-value {
   font-size: 0.85rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .metrics-size-small .meme-search-explorer-fee-total,

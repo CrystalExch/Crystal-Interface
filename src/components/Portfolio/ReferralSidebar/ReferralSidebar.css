@@ -22,7 +22,7 @@
   font-size: 0.8rem;
   font-weight: 300;
   margin: 0;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .blur-toggle {
@@ -151,7 +151,7 @@
 .section-title {
   color: rgba(255, 255, 255, 0.7) !important;
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .total-claimable {
@@ -560,7 +560,7 @@
   height: 30px;
   padding: 10px;
   width: 100%;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 4px 0;
 }
 
@@ -585,7 +585,7 @@
 .input-error {
   color: #ed6464;
   font-size: 0.75rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding-left: 18px;
 }
 
@@ -636,7 +636,7 @@
   gap: 8px;
   height: 30px;
   justify-content: center;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: 10px;
   transition: all 0.2s;
   margin:10px 0 15px 15px;
@@ -672,7 +672,7 @@
   gap: 6px;
   transition: all 0.2s;
   width: 100%;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .remove-button:hover:not(:disabled) {

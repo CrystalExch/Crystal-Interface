@@ -200,7 +200,7 @@
   color: rgb(15, 15, 18);
   display: flex;
   font-size: 0.52rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   font-weight: 1000;
   height: 15px;
   justify-content: center;
@@ -427,7 +427,7 @@
 .wallet-dropdown-title {
   color: #c9cbddde;
   font-size: 0.9rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .wallet-dropdown-close {
@@ -496,7 +496,7 @@
   align-items: center;
   color: #fff;
   font-size: 0.9rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -533,7 +533,7 @@
   gap: 4px;
   color: #c8cae1;
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   border-radius: 20px;
   border: 1px solid rgba(179, 184, 249, 0.12);
   padding: 2px 6px;
@@ -570,7 +570,7 @@
   font-size: 0.8rem;
   cursor: pointer;
   transition: all 0.2s ease;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   width: 100%;
 }
 
@@ -606,7 +606,7 @@
   font-size: 0.8rem;
   cursor: pointer;
   transition: all 0.2s ease;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   width: 100%;
   background: rgba(179, 184, 249, 0.08);
 
@@ -669,7 +669,7 @@
   color: #eceefd;
   font-size: 1rem;
   margin: 0;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .onect-trading-close-button {
@@ -723,7 +723,7 @@
 .trading-mode-info h3 {
   color: #fff;
   font-size: .85rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .trading-mode-info p {
@@ -797,7 +797,7 @@
   border: 1px solid rgba(179, 184, 249, 0.15);
   border-radius: 6px;
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: 0 12px;
   gap: 8px;
   color: #e2e4ff72;
@@ -923,7 +923,7 @@
   align-items: center;
   justify-content: center;
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   width: 33%;
   transition: color ease 0.2s;
 }
@@ -985,10 +985,9 @@
 .wallet-total-balance-header {
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin-right: 6px;
-  font-size: 0.95rem;
-  letter-spacing: -0.3px;
+  gap: 5px;
+  margin-right: 5px;
+  font-size: 0.9rem;
   color: #eaeaf2;
 }
 
@@ -996,6 +995,10 @@
   width: 16px;
   height: 16px;
   flex-shrink: 0;
+}
+
+.wallet-total-balance-text {
+  margin-bottom: 1px;
 }
 
 .header-search-icon {
@@ -1018,7 +1021,7 @@
   overflow: hidden;
   padding: 6px 15px 6px 10px;
   transition: all .1s ease;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   gap: 5px
 }
 

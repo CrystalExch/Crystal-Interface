@@ -23,7 +23,7 @@
   cursor: pointer;
   display: flex;
   gap: 4px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   transition: color 0.2s ease;
 }
 
@@ -349,7 +349,7 @@
 .meme-trades-title {
   color: rgba(255, 255, 255, 0.8);
   font-size: 1.1rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .meme-trades-title-header {

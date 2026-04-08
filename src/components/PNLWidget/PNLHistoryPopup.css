@@ -55,7 +55,7 @@
 .pnl-history-title {
   color: #ffffff;
   font-size: 1rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0;
 }
 
@@ -133,7 +133,7 @@
   color: #ffffff;
   font-size: 0.9rem;
   font-weight: 500;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .pnl-history-entry-date {
@@ -152,7 +152,7 @@
 .pnl-history-entry-amount {
   font-size: 0.9rem;
   font-weight: 600;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   min-width: 100px;
   text-align: right;
 }

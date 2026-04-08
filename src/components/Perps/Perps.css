@@ -67,7 +67,7 @@
     cursor: pointer;
     font-size: .85rem;
     transition: 0.3s ease;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.2px;
     border: 1.5px solid transparent;
     font-weight: 300;
 }
@@ -214,7 +214,7 @@
     margin-bottom: 0;
     font-size: 0.75rem;
     color: rgb(203, 203, 207);
-    letter-spacing: -0.3px;
+    letter-spacing: -0.2px;
     cursor: pointer;
 }
 
@@ -713,7 +713,7 @@
     font-size: 0.85rem;
     cursor: pointer;
     transition: all 0.2s ease;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.2px;
     border: none;
     border-radius: 4px;
     margin: 0 12px;
@@ -834,7 +834,7 @@
 
 .perps-account-section-title {
     font-size: 0.85rem;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.2px;
     margin-top: 8px;
     margin-bottom: 2px;
     color: #ffffffcf;
@@ -906,7 +906,7 @@
     font-size: 0.8rem;
     width: 100%;
     padding: 3px 0;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.2px;
     border-radius: 4px;
 }
 
@@ -916,7 +916,7 @@
     font-size: 0.8rem;
     width: 100%;
     padding: 3px 0;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.2px;
     border-radius: 4px;
     background: transparent;
     cursor: pointer;
@@ -1066,7 +1066,7 @@
     font-size: 0.85rem;
     font-weight: 500;
     height: 32px;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.2px;
     min-height: 32px;
     overflow: hidden;
     transition:
@@ -1227,7 +1227,7 @@
     font-size: 1rem;
     color: #ffffffcf;
     margin: 0;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.2px;
 }
 
 .leverage-modal-body {
@@ -1394,7 +1394,7 @@
     font-weight: 500;
     cursor: pointer;
     transition: all 0.2s ease;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.2px;
 }
 
 .leverage-update-button:hover {
@@ -1582,7 +1582,7 @@ display: flex;
         padding: 7px;
         border-radius: 4px;
         font-size: .9rem;
-        letter-spacing: -0.3px;
+        letter-spacing: -0.2px;
         cursor: pointer;
         transition: all 0.3s ease;
         border: none;

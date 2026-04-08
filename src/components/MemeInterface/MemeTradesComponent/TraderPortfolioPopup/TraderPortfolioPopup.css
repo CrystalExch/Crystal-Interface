@@ -279,7 +279,7 @@
 .trader-graph-label {
   color: rgba(255, 255, 255, 0.95);
   font-size: 0.9rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin-bottom: 16px;
 }
 
@@ -461,7 +461,7 @@
 .trader-balance-title {
   color: rgba(255, 255, 255, 0.95);
   font-size: 0.9rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .rename-track-button {
@@ -584,7 +584,7 @@
   cursor: pointer;
   border-radius: 4px;
   transition: background 0.2s ease;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .trader-name-input-container {
@@ -605,7 +605,7 @@
   border-bottom: 1px solid rgba(179, 184, 249, 0.2);
   background: none;
   width: auto;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .trader-name-input::placeholder {

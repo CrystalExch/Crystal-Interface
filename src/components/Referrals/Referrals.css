@@ -148,7 +148,7 @@
   gap: 0.5rem;
   height: 33px;
   justify-content: center;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin-top: 0.5rem;
   padding: 0.55rem;
   transition: all 0.2s;
@@ -1098,7 +1098,7 @@
 .referral-hero-subtitle {
   font-size: 0.95rem;
   font-weight: 100;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   color: rgba(170, 174, 207, 0.7);
   margin: 0;
   line-height: 1.6;
@@ -1168,7 +1168,7 @@
 .how-it-works-subtitle {
   font-size: 0.85rem;
   font-weight: 100;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   color: rgba(170, 174, 207, 0.6);
   margin: 0 0 48px 0;
 }
@@ -1227,7 +1227,7 @@
 .step-description {
   font-size: 0.75rem;
   font-weight: 100;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   color: rgba(170, 174, 207, 0.6);
   margin: 0;
   line-height: 1.5;
@@ -1253,7 +1253,7 @@
 .commission-explainer-subtitle {
   font-size: 0.85rem;
   font-weight: 100;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   color: rgba(170, 174, 207, 0.6);
   margin: 0 0 48px 0;
 }
@@ -1306,7 +1306,7 @@
   color: #aaaecf;
   font-size: 0.65rem;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   border-radius: 12px;
   text-transform: uppercase;
 }
@@ -1332,7 +1332,7 @@
 .commission-description {
   font-size: 0.8rem;
   font-weight: 100;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   color: rgba(170, 174, 207, 0.7);
   margin: 0;
   line-height: 1.5;
@@ -1350,7 +1350,7 @@
 .formula-label {
   font-size: 0.65rem;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   color: rgba(170, 174, 207, 0.5);
   text-transform: uppercase;
 }
@@ -1359,7 +1359,7 @@
   font-family: 'Courier New', monospace;
   font-size: 0.75rem;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   color: #aaaecf;
 }
 
@@ -1372,7 +1372,7 @@
 .example-label {
   font-size: 0.65rem;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   color: rgba(170, 174, 207, 0.5);
   text-transform: uppercase;
 }
@@ -1380,7 +1380,7 @@
 .commission-example p {
   font-size: 0.75rem;
   font-weight: 100;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   color: rgba(170, 174, 207, 0.6);
   margin: 0;
   line-height: 1.4;
@@ -1405,7 +1405,7 @@
 .benefits-grid-subtitle {
   font-size: 0.85rem;
   font-weight: 100;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   color: rgba(170, 174, 207, 0.6);
   margin: 0 0 48px 0;
 }
@@ -1452,7 +1452,7 @@
 .benefit-description {
   font-size: 0.7rem;
   font-weight: 100;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   color: rgba(170, 174, 207, 0.6);
   margin: 0;
   line-height: 1.5;
@@ -1478,7 +1478,7 @@
 .referral-faq-subtitle {
   font-size: 0.85rem;
   font-weight: 100;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   color: rgba(170, 174, 207, 0.6);
   margin: 0 0 48px 0;
 }
@@ -1555,7 +1555,7 @@
 .faq-answer p {
   font-size: 0.75rem;
   font-weight: 100;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   color: rgba(170, 174, 207, 0.7);
   margin: 0;
   line-height: 1.6;
@@ -1597,7 +1597,7 @@
 .referral-final-cta p {
   font-size: 0.85rem;
   font-weight: 100;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   color: rgba(170, 174, 207, 0.6);
   margin: 0 0 24px 0;
 }
@@ -1829,7 +1829,7 @@
   font-weight: 300;
   color: rgba(255, 255, 255, 0.8);
   margin: 0 0 1rem 0;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .chart-tooltip {
@@ -1913,7 +1913,7 @@
 }
 
 .tier-badge-name {
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .tier-next-info {
@@ -2123,7 +2123,7 @@
   font-weight: 500;
   color: #ffffffc8;
   margin: 0;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .resource-description {
@@ -2167,7 +2167,7 @@
 .resources-wallet-header-cell {
   color: rgba(255, 255, 255, 0.5);
   font-size: 0.75rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   font-weight: 500;
 }
 
@@ -2207,7 +2207,7 @@
 .resources-wallet-cell {
   color: rgba(255, 255, 255, 0.8);
   font-size: 0.85rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 /* Mobile responsiveness for new components */

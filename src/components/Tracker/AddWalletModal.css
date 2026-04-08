@@ -32,7 +32,7 @@
      color: #ffffff;
      font-size: 1rem;
      margin: 0;
-     letter-spacing: -0.3px;
+     letter-spacing: -0.2px;
 }
  .add-wallet-modal-close {
      background: transparent;
@@ -61,7 +61,7 @@
      color: rgba(255,255,255,0.8);
      font-size: .85rem;
      margin-bottom: 8px;
-     letter-spacing: -0.3px;
+     letter-spacing: -0.2px;
 }
  .add-wallet-input {
      width: 100%;
@@ -74,7 +74,7 @@
      transition: all .2s;
      box-sizing: border-box;
      height: 30px;
-     letter-spacing: -0.3px;
+     letter-spacing: -0.2px;
 }
  .add-wallet-input:focus {
      outline: none;

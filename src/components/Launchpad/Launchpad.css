@@ -41,7 +41,7 @@
   font-size: 0.9rem;
   color: #e0e8fd90;
   font-weight: 400;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0;
 }
 
@@ -94,7 +94,7 @@
 .launchpad-preview-name {
   font-size: 1.1rem;
   color: #fff;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   word-break: break-word;
 }
 
@@ -102,14 +102,14 @@
   font-size: 0.9rem;
   color: #e0e8fd90;
   margin: 0;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .launchpad-preview-description {
   font-size: 0.85rem;
   color: #e0e8fd90;
   line-height: 1.5;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0;
   word-break: break-word;
 }
@@ -131,7 +131,7 @@
   font-size: 0.8rem;
   color: #fff;
   text-decoration: none;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   transition: all 0.2s ease;
 }
 
@@ -145,7 +145,7 @@
   color: #ffffff4d;
   text-align: center;
   padding: 2rem 1rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .launchpad-content {
@@ -184,7 +184,7 @@
   padding: 0.5rem 0;
   transition: color 0.2s ease;
   position: relative;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .launchpad-nav-item:hover {
@@ -252,7 +252,7 @@
   font-size: 0.9rem;
   font-weight: 400;
   color: #fff;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .optional-text {
@@ -268,7 +268,7 @@
   font-size: 0.9rem;
   color: #fff;
   transition: all 0.2s ease;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   font-weight: 300;
   width: 100%;
 }
@@ -326,12 +326,12 @@
 
 .launchpad-upload-subtitle {
   color: rgba(237, 238, 254, 0.55);
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .launchpad-upload-text {
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   font-weight: 300;
 }
 
@@ -405,7 +405,7 @@
 .launchpad-cost-item span {
   font-size: 0.9rem;
   color: #e0e8fd90;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   font-weight: 300;
 }
 
@@ -885,14 +885,14 @@
   font-weight: 500;
   color: #fff;
   margin: 0 0 0.25rem 0;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .prebuy-token-details p {
   font-size: 0.9rem;
   color: #e0e8fd90;
   margin: 0;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .prebuy-input-wrapper {
@@ -911,14 +911,14 @@
   font-size: 0.9rem;
   color: #e0e8fd90;
   font-weight: 500;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .prebuy-hint {
   font-size: 0.8rem;
   color: #e0e8fd90;
   margin: 0.5rem 0 0 0;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   line-height: 1.4;
 }
 
@@ -938,7 +938,7 @@
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .prebuy-preset-button:hover:not(:disabled) {

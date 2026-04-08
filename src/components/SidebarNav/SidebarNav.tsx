@@ -10,14 +10,10 @@ import swap from '../../assets/circulararrow.png';
 import twitter from '../../assets/twitter.png';
 import discord from '../../assets/Discord.svg'
 import docs from '../../assets/docs.png';
-import vaults from '../../assets/yeildvaults.png';
-import earn from '../../assets/earn.png';
 import liquidity from '../../assets/liquidity.svg';
 import explorer from '../../assets/prism.png';
 import tracker from '../../assets/tracker.png';
-import earnvaults from '../../assets/vaults.png';
 import perps from '../../assets/infinity.png'
-import fun from '../../assets/fun.png';
 
 interface SidebarNavProps {
   simpleView: boolean;

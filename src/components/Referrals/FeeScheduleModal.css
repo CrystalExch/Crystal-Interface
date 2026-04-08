@@ -37,7 +37,7 @@
   color: #ffffff;
   font-size: 1rem;
   margin: 0;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .fee-schedule-close {
@@ -63,7 +63,7 @@
   line-height: 1.2;
   margin: 0;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 
@@ -109,7 +109,7 @@
   font-size: 0.8rem;
   color: #000;
   white-space: nowrap;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .tier-requirement-badge.tier-1 {
@@ -145,14 +145,14 @@
 .fee-tier-requirement-volume {
   color: rgba(255, 255, 255, 0.9);
   font-size: 1rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   line-height: 1;
 }
 
 .fee-tier-requirement-benefits {
   color: rgba(217, 222, 243, 0.6);
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .rebate-tiers-grid {

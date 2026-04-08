@@ -112,7 +112,7 @@
   font-size: 0.75rem;
   outline: none;
   transition: border-color 0.2s;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   height: 25px;
 }
 
@@ -139,7 +139,7 @@
   font-size: 0.75rem;
   cursor: pointer;
   transition: all 0.2s;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   height: 25px;
   display: flex;
   align-items: center;
@@ -261,7 +261,7 @@
 .tracker-empty-content h4 {
   color: #ebedfe;
   font-size: 1.1rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .tracker-empty-content p {
@@ -269,7 +269,7 @@
   font-size: .9rem;
   margin: 0;
   line-height: 1.4;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .tracker-cta-button {
@@ -396,7 +396,7 @@
 .tracker-wallet-header-cell {
   color: rgba(255, 255, 255, .5);
   font-size: .75rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   font-weight: 300;
   display: flex;
   align-items: center;
@@ -481,7 +481,7 @@
 .tracker-wallet-name {
   color: #fff;
   font-size: .85rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -574,7 +574,7 @@
   width: auto;
   overflow: hidden;
   outline: none;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .tracker-wallet-name-input:focus {
@@ -681,7 +681,7 @@
   color: rgba(255, 255, 255, 0.5);
   font-size: .75rem;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -880,7 +880,7 @@
 }
 
 .tracker-live-trades .detail-trades-amount {
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   white-space: nowrap;
   font-size: 0.85rem;
   font-weight: normal;
@@ -925,7 +925,7 @@
 .tracker-trade-wallet-name {
   color: #90EE90;
   font-size: .85rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1271,7 +1271,7 @@
 
 .tracker-monitor-token-name-text {
   font-size: 1rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1424,7 +1424,7 @@
   white-space: nowrap;
   color: #fff;
   font-size: .85rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .tracker-monitor-buy-sell-section {
@@ -1554,7 +1554,7 @@
   color: #d8dbf5;
   font-size: 0.9rem;
   font-weight: 400;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0;
   padding: 0;
   pointer-events: none;
@@ -1661,7 +1661,7 @@
   color: rgba(255, 255, 255, 0.5);
   font-size: .75rem;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1753,7 +1753,7 @@
 .trade-pnl-col {
   font-size: .85rem;
   font-weight: 700;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .trade-pnl-col.positive {
@@ -1824,7 +1824,7 @@
   color: #ffffff;
   font-size: 1rem;
   margin: 0;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .tracker-modal-close {
@@ -1861,7 +1861,7 @@
   color: rgba(255, 255, 255, 0.8);
   font-size: .85rem;
   margin-bottom: 8px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .tracker-input {
@@ -1914,7 +1914,7 @@
   font-size: .85rem;
   cursor: pointer;
   transition: all .2s;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   box-shadow: inset 0 1px 1px rgb(255 255 255/35%), inset 0 -1px 1px rgb(0 0 0/55%), 0 2px 8px rgb(170 174 207/10%);
   flex: 1;
 }
@@ -1939,7 +1939,7 @@
 .tracker-delete-warning p {
   color: #e0e8fd73;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   font-size: 0.8rem;
 }
 
@@ -1953,7 +1953,7 @@
   padding: 6px 20px;
   transition: all 0.2s ease;
   flex: 1;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .tracker-delete-confirm-button:hover {
@@ -2054,7 +2054,7 @@
 }
 
 .detail-trade-type-badge {
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   white-space: nowrap;
   font-size: 0.85rem;
 }
@@ -2078,7 +2078,7 @@
 }
 
 .detail-trades-amount {
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   white-space: nowrap;
 }
 
@@ -2807,7 +2807,7 @@
   padding: var(--gap-xl);
   color: var(--c-muted);
   font-size: 0.85rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .tracker-loading-spinner {
@@ -2832,7 +2832,7 @@
 .tracker-monitor-subtitle {
   font-size: 0.75rem;
   color: var(--c-dim);
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   font-weight: 300;
 }
 
@@ -2903,7 +2903,7 @@
   font-size: 0.85rem;
 
   color: var(--c-text);
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3037,7 +3037,7 @@
 .tracker-empty-state p {
   margin: 4px 0;
   font-size: 0.85rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   line-height: 1.4;
 }
 
@@ -3133,7 +3133,7 @@
   color: rgba(255, 255, 255, 0.5);
   font-size: 0.75rem;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -3283,14 +3283,14 @@
 .monitor-amount.amount-buy {
   color: var(--c-buy);
   text-shadow: 0 0 10px color-mix(in srgb, var(--c-buy) 30%, transparent);
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   white-space: nowrap;
 }
 
 .monitor-amount.amount-sell {
   color: var(--c-sell);
   text-shadow: 0 0 10px color-mix(in srgb, var(--c-sell) 30%, transparent);
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   white-space: nowrap;
 }
 
@@ -3301,7 +3301,7 @@
 }
 
 .monitor-pnl {
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   white-space: nowrap;
   font-weight: 500;
 }
@@ -3317,11 +3317,11 @@
 .monitor-pnl-percentage {
   font-size: 0.75rem;
   color: rgba(255, 255, 255, 0.5);
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .monitor-remaining {
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   white-space: nowrap;
   color: var(--c-text);
 }
@@ -3504,7 +3504,7 @@
 }
 
 .tracker-monitor-card-expanded .detail-trade-type-badge {
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   white-space: nowrap;
   font-size: 0.85rem;
 }
@@ -3520,7 +3520,7 @@
 }
 
 .tracker-monitor-card-expanded .detail-trades-amount {
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   white-space: nowrap;
 }
 
@@ -3684,7 +3684,7 @@
   font-size: 0.95rem;
 
   color: #fff;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .tracker-monitor-column-first .explorer-token-name {
@@ -3916,7 +3916,7 @@
   display: inline-flex;
   font-size: 0.75rem;
   gap: 2px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: 4px 8px;
   height: 25px;
   transition: all 0.2s ease;
@@ -3962,7 +3962,7 @@
 .tracker-display-dropdown-title {
   color: #ffffff;
   font-size: 1rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0;
 }
 
@@ -3997,7 +3997,7 @@
 .tracker-display-section-title {
   color: rgba(205, 205, 211, 0.9);
   font-size: 0.85rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0 0 6px 0;
 }
 
@@ -4236,7 +4236,7 @@
   flex: 0 0 auto;
   gap: 8px;
   justify-content: center;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   min-width: 0;
   padding: 6px 8px;
   transition: all 0.2s ease;
@@ -4298,7 +4298,7 @@
 .tracker-style-toggle-label {
   color: rgba(255, 255, 255, 0.8);
   font-size: .9rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .tracker-style-toggle-buttons {
@@ -4504,7 +4504,7 @@
   cursor: pointer;
   flex: 1;
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: 4px 16px;
   transition: all 0.2s ease;
 }

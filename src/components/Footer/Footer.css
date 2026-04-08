@@ -159,7 +159,7 @@
   align-items: center;
   filter: brightness(0) saturate(100%) invert(54%) sepia(4%) saturate(755%) hue-rotate(201deg) brightness(87%) contrast(84%);
   gap: 4px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   font-weight: 300;
   cursor: pointer;
 }

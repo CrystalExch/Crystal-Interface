@@ -44,7 +44,7 @@
 .tracker-title {
   color: #f2f4ff;
   font-size: 0.95rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin: 0;
 }
 
@@ -499,7 +499,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 
@@ -507,7 +507,7 @@
   font-size: .9rem;
   color: #e0e8fd73;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .twitter-alerts-username-link:hover{
@@ -518,7 +518,7 @@
   font-size: 0.9rem;
   color: #e0e8fd73;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 
@@ -537,7 +537,7 @@
 
 
 .twitter-alerts-text{
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding-left: 44px;
   margin-top: -13px;
 }

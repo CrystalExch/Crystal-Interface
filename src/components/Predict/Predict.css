@@ -73,7 +73,7 @@
   color: #ffffffcf;
   font-size: 0.75rem;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-title {
@@ -83,7 +83,7 @@
   line-height: 1.3;
   color: #ffffffcf;
   word-wrap: break-word;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-title-row {
@@ -138,7 +138,7 @@
   font-size: 0.9rem;
   font-weight: 400;
   color: #ffffffcf;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-stat-label {
@@ -393,7 +393,7 @@
   font-size: 0.8rem;
   color: #ffffff7b;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   max-width: 280px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -404,7 +404,7 @@
   font-size: 0.8rem;
   font-weight: 400;
   color: #ffffffcf;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-chart-shell {
@@ -452,7 +452,7 @@
   font-weight: 300;
   cursor: pointer;
   transition: all 0.2s;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-interval-btn:hover {
@@ -574,7 +574,7 @@
   font-weight: 400;
   color: #ffffffcf;
   line-height: 1.3;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-outcome-volume {
@@ -582,14 +582,14 @@
   color: #ffffff7b;
   margin-top: 2px;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-probability-value {
   font-size: 1rem;
   font-weight: 500;
   color: #ffffffcf;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-buy-yes-btn,
@@ -602,7 +602,7 @@
   cursor: pointer;
   transition: all 0.2s;
   white-space: nowrap;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   background: transparent;
 }
 
@@ -673,7 +673,7 @@
   font-size: 0.9rem;
   font-weight: 400;
   color: #ffffffcf;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 /* Trade Header Row - wtw-tabs style */
@@ -738,7 +738,7 @@
   font-weight: 400;
   cursor: pointer;
   transition: all 0.2s;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-order-type-button:hover {
@@ -822,13 +822,13 @@
 .predict-event-outcome-btn-label {
   font-size: 0.85rem;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-outcome-btn-price {
   font-size: 1rem;
   font-weight: 400;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 /* Yes button */
@@ -894,14 +894,14 @@
   font-size: 0.85rem;
   font-weight: 300;
   color: #ffffffcf;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-balance-display {
   font-size: 0.8rem;
   color: #ffffff7b;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-amount-input-wrapper {
@@ -924,7 +924,7 @@
   font-weight: 300;
   color: #ffffff7b;
   padding-left: 10px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-amount-input {
@@ -936,7 +936,7 @@
   font-weight: 400;
   outline: none;
   min-width: 0;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   text-align: right;
   padding-right: 10px;
 }
@@ -962,7 +962,7 @@
   font-weight: 300;
   cursor: pointer;
   transition: all 0.2s;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-amount-presets button:hover {
@@ -991,7 +991,7 @@
   font-size: 0.85rem;
   font-weight: 300;
   color: #ffffffcf;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-limit-control {
@@ -1040,7 +1040,7 @@
   color: #ffffffcf;
   font-size: 0.95rem;
   font-weight: 400;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   text-align: right;
 }
 
@@ -1057,7 +1057,7 @@
   font-size: 0.95rem;
   font-weight: 400;
   color: #ffffff7b;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 /* Expiration Toggle Row */
@@ -1072,7 +1072,7 @@
   font-size: 0.85rem;
   font-weight: 300;
   color: #ffffffcf;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-expiration-dropdown-wrapper {
@@ -1091,7 +1091,7 @@
   font-size: 0.8rem;
   font-weight: 300;
   justify-content: space-between;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: 4px 8px;
   transition: border-color 0.2s ease;
   width: 100%;
@@ -1145,7 +1145,7 @@
   display: block;
   font-size: 0.8rem;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   padding: 8px 15px;
   text-align: left;
   transition: background 0.2s ease;
@@ -1213,14 +1213,14 @@
   font-size: 0.85rem;
   color: #ffffff7b;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-summary-value {
   font-size: 0.9rem;
   font-weight: 400;
   color: #ffffffcf;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-summary-value.to-win {
@@ -1240,7 +1240,7 @@
   cursor: pointer;
   transition: filter 0.2s ease;
   margin-bottom: 12px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   box-shadow: inset 0 1px 1px rgb(255 255 255/35%), inset 0 -1px 1px rgb(0 0 0/55%), 0 2px 8px rgb(170 174 207/10%);
 }
 
@@ -1276,7 +1276,7 @@
   text-align: center;
   margin: 0 0 20px 0;
   font-weight: 300;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .predict-event-terms-text a {

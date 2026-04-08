@@ -970,14 +970,14 @@
 
 .no-wallets-message h4 {
   color: #d5d7f179;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   line-height: 1.4;
   font-size: 0.9rem;
 }
 
 .no-wallets-message p {
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   line-height: 1.2;
   padding: 0 50px;
   color: #d5d7f179;
@@ -1269,7 +1269,7 @@
   color: #ffffff;
   font-size: 1rem;
   margin: 0;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .pk-modal-close {
@@ -1311,7 +1311,7 @@
   display: block;
   color: #e0e8fd90;
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin-bottom: 3px;
   margin-left: 4px;
 }
@@ -1474,7 +1474,7 @@
   cursor: pointer;
   margin-left: 10px;
   font-weight: 500;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .summary-item {
@@ -1647,7 +1647,7 @@
   transition: all.2s;
   background: none;
   padding: 5px 16px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   height: 28px;
 }
 
@@ -1709,7 +1709,7 @@
   color: #d8dcff;
   font-size: 0.9rem;
   font-weight: 500;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .custom-address-input:focus {
@@ -1735,7 +1735,7 @@
   display: block;
   color: #e0e8fd90;
   font-size: 0.7rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin-bottom: -1px;
 }
 
@@ -1832,7 +1832,7 @@
 .export-label {
   color: rgba(255, 255, 255, 0.6);
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .export-value {
@@ -1950,7 +1950,7 @@
   color: #ffffff;
   font-size: 1rem;
   margin: 0;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .export-private-key-modal-close {
@@ -1990,7 +1990,7 @@
   color: rgb(236, 189, 33);
   font-size: 0.75rem;
   line-height: 1.2;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .export-private-key-wallet-info {
@@ -2016,20 +2016,20 @@
 .export-private-key-label {
   color: #e0e8fd90;
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .export-private-key-value {
   color: rgba(255, 255, 255, 0.9);
   font-size: 0.85rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .export-private-key-pk-label {
   display: block;
   color: #e0e8fd90;
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   margin-bottom: 8px;
 }
 
@@ -2100,7 +2100,7 @@
   font-size: 0.85rem;
   cursor: pointer;
   transition: all 0.2s;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .export-private-key-close-button:hover {
@@ -2137,7 +2137,7 @@
 }
 
 .export-private-key-reveal-button span {
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .wallet-action-icon {
@@ -2248,7 +2248,7 @@
 .delete-confirmation-warning-text h4 {
   color: #ffffff;
   font-size: 0.85rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .delete-confirmation-warning-text p {
@@ -2256,7 +2256,7 @@
   font-size: 0.8rem;
   line-height: 1;
   margin: 0 0 12px 0;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .delete-wallet-info {
@@ -2519,7 +2519,7 @@
 .main-wallet-balance-label {
   color: rgba(177, 178, 202, 0.6);
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .main-wallet-balance-value {
@@ -2536,7 +2536,7 @@
 .main-wallet-balance-amount {
   color: rgba(177, 178, 202, 0.9);
   font-size: 0.75rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .deposit-amount-input-container .pk-input {
@@ -2554,7 +2554,7 @@
   transition: all 0.2s;
   background: none;
   padding: 6px 12px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   height: 28px;
   white-space: nowrap;
 }
@@ -2669,7 +2669,7 @@
 .trenches-balance-title {
   color: #e0e8fd90;
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .trenches-balance-item {
@@ -2705,7 +2705,7 @@
 .trenches-pnl-title {
   color: #e0e8fd90;
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .trenches-pnl-chart {
@@ -2733,7 +2733,7 @@
 .trenches-performance-title {
   color: #e0e8fd90;
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .trenches-performance-stat-row {
@@ -2901,7 +2901,7 @@
   padding: 6px 20px;
   font-size: 12px;
   color: #e0e3f473;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .trenches-table-content {
@@ -2926,7 +2926,7 @@
   color: rgba(217, 222, 243, 0.4);
   font-size: 0.9rem;
   text-align: center;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .trenches-table-row {
@@ -3114,7 +3114,7 @@
   color: #ffffff;
   font-size: 1rem;
   margin: 0;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .pnl-calendar-nav {
@@ -3159,7 +3159,7 @@
 .pnl-calendar-total-label {
   color: white;
   font-size: 1.1rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .pnl-calendar-close {
@@ -3307,7 +3307,7 @@
   align-items: center;
   font-size: 0.8rem;
   color: rgba(255, 255, 255, 0.4);
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .pnl-calendar-stats strong {
@@ -3358,7 +3358,7 @@
 .wallets-table-header>div {
   color: #e0e8fd90;
   font-size: 0.8rem;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   font-weight: 300;
 }
 
@@ -3438,7 +3438,7 @@
   align-items: center;
   margin-left: auto;
   color: #d8dcff;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   font-size: 0.9rem;
 }
 
@@ -3504,7 +3504,7 @@
   text-decoration: none;
   transition: opacity 0.2s, color 0.3s, text-shadow 0.3s;
   white-space: nowrap;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .trenches-main-content {
@@ -3551,7 +3551,7 @@
   font-size: 0.95rem;
   white-space: nowrap;
   cursor: pointer;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .meme-portfolio-pnl {
@@ -3758,7 +3758,7 @@
   gap: 4px;
   font-size: 0.8rem;
   color: #d8dcff;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
 }
 
 .meme-portfolio-actions {
