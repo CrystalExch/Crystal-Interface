@@ -1855,7 +1855,7 @@ body {
 .navlinkwrapper[data-active='scale'] .sliding-tab-indicator,
 .navlinkwrapper[data-active='send'] .trade-sliding-indicator,
 .navlinkwrapper[data-active='scale'] .trade-sliding-indicator {
-  transform: translateX(100%);
+  transform: translateX(200%);
 }
 
 .use-market-button {

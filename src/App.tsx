@@ -4625,6 +4625,10 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
     userOrders: any[],
     isBuyOrderList: boolean
   ) => {
+    if (orders.length == 0) {
+      return {roundedOrders: [], defaultOrders: []}
+    }
+
     const priceDecimals = Math.max(
       0,
       Math.floor(Math.log10(Number(activeMarket.priceFactor))) +
@@ -4634,7 +4638,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
     )
 
     const priceMap: { [key: string]: boolean } = {};
-    if (userOrders && userOrders.length > 0 && orders && orders.length > 0) {
+    if (userOrders && userOrders.length > 0) {
       const filteredUserOrders = userOrders.filter((order) => {
         return isBuyOrderList == (Number(order[3]) === 1) && String(order[4]) === ((activeMarket.baseAsset == wethticker ? ethticker : activeMarket.baseAsset) + (activeMarket.quoteAsset == wethticker ? ethticker : activeMarket.quoteAsset));
       });
@@ -4703,7 +4707,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
 
     const bids: any[] = [];
     const asks: any[] = [];
-    const MAX_LEVELS_PER_SIDE = 2000;
+    const MAX_LEVELS_PER_SIDE = 1000;
 
     {
       let tHere = pMid;
@@ -8965,13 +8969,6 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
           }
         }
 
-        const interval = localStorage.getItem(`${activeMarket.baseAsset}_ob_interval`)
-          ? Number(
-            localStorage.getItem(
-              `${activeMarket.baseAsset}_ob_interval`,
-            ),
-          )
-          : 1 / (activeMarket?.marketType != 0 && (Number(prevOrderData[0]) * Number(activeMarket.scaleFactor) / Number(prevOrderData[1]) / Number(activeMarket.priceFactor)) ? 10 ** Math.max(0, 5 - Math.floor(Math.log10((Number(prevOrderData[0]) * Number(activeMarket.scaleFactor) / Number(prevOrderData[1]) / Number(activeMarket.priceFactor)))) - 1) : Number(activeMarket.priceFactor))
         const { bids, asks } = v2ToOrderbook(prevOrderData[1], prevOrderData[0], Number(activeMarket.baseDecimals), Number(activeMarket.quoteDecimals), amountsQuote);
 
         setRoundedBuyOrders({ orders: roundedBuy.concat(bids as any), key: activeMarketKey, amountsQuote });
@@ -9234,10 +9231,10 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
               }
             }
 
-            const interval = localStorage.getItem(`${activeMarket.baseAsset}_ob_interval`)
+            const interval = localStorage.getItem(`${activeMarket.baseAsset == wethticker ? ethticker : activeMarket.baseAsset}_ob_interval`)
               ? Number(
                 localStorage.getItem(
-                  `${activeMarket.baseAsset}_ob_interval`,
+                  `${activeMarket.baseAsset == wethticker ? ethticker : activeMarket.baseAsset}_ob_interval`,
                 ),
               )
               : 1 / (activeMarket?.marketType != 0 && spread?.averagePrice ? 10 ** Math.max(0, 5 - Math.floor(Math.log10(spread?.averagePrice ?? 1)) - 1) : Number(activeMarket.priceFactor))
@@ -10746,7 +10743,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
 
       wsRef.current.onmessage = (event) => {
         const message = JSON.parse(event.data);
-        if (message?.params?.result && message?.params?.result?.commitState == "Voted") {
+        if (message?.params?.result && message?.params?.result?.commitState == "Proposed") {
           const log = message?.params?.result;
           let ordersChanged = false;
           let canceledOrdersChanged = false;
@@ -26684,15 +26681,37 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
             {simpleView ? t('swap') : t('market')}
           </Link>
           <Link
-            to="/send"
-            className={`navlink ${location.pathname.slice(1) === 'send' || location.pathname.slice(1) === 'scale' ? 'active' : ''}`}
-            onClick={() => {
-              setShowSendDropdown(false);
-              setCurrentProText('send');
+            to="/limit"
+            className={`navlink ${location.pathname.slice(1) === 'limit' ? 'active' : ''}`}
+          >
+            {t('limit')}
+          </Link>
+          <span
+            ref={(el: HTMLSpanElement | null) => {
+              sendButtonRef.current = el;
+            }}
+            className={`navlink ${location.pathname.slice(1) != 'swap' && location.pathname.slice(1) != 'limit' ? 'active' : ''}`}
+            onClick={(e: React.MouseEvent) => {
+              e.preventDefault();
+              setShowSendDropdown(!showSendDropdown);
             }}
           >
-            {t('send')}
-          </Link>
+            <span className="current-pro-text">{t(currentProText)}</span>
+            <svg
+              className={`dropdown-arrow ${showSendDropdown ? 'open' : ''}`}
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              width="12"
+              height="12"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </span>
 
           {showSendDropdown && (
             <div className="navlink-dropdown" ref={sendDropdownRef}>
@@ -28055,8 +28074,8 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                 onChange={(e) => {
                   if (
                     new RegExp(
-                      `^\\d*\\.?\\d{0,${Math.floor(Math.log10(activeMarket?.marketType != 0 ? 10 ** Math.max(0, 5 - Math.floor(Math.log10(Number(e.target.value) == 0 ? 1 : Number(e.target.value) ?? 1)) - 1) : Number(activeMarket.priceFactor)))}}$`
-                    ).test(e.target.value)
+                      `^\\d*\\.?\\d{0,${Math.floor(Math.log10(Number(activeMarket.priceFactor)))}}$`
+                    ).test(e.target.value) && (activeMarket?.marketType != 0 ? e.target.value.replace(/^0+|\.|e.*$/gi, '').replace(/^0+/, '').replace(/0+$/, match => '').length <= 5 : true)
                   ) {
                     setScaleStartString(e.target.value);
                     let price = BigInt(
@@ -28144,8 +28163,8 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                 onChange={(e) => {
                   if (
                     new RegExp(
-                      `^\\d*\\.?\\d{0,${Math.floor(Math.log10(activeMarket?.marketType != 0 ? 10 ** Math.max(0, 5 - Math.floor(Math.log10(Number(e.target.value) == 0 ? 1 : Number(e.target.value) ?? 1)) - 1) : Number(activeMarket.priceFactor)))}}$`
-                    ).test(e.target.value)
+                      `^\\d*\\.?\\d{0,${Math.floor(Math.log10(Number(activeMarket.priceFactor)))}}$`
+                    ).test(e.target.value) && (activeMarket?.marketType != 0 ? e.target.value.replace(/^0+|\.|e.*$/gi, '').replace(/^0+/, '').replace(/0+$/, match => '').length <= 5 : true)
                   ) {
                     setScaleEndString(e.target.value);
                     let price = BigInt(
@@ -28254,9 +28273,9 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                 inputMode="decimal"
                 className={`scale-bottom-input`}
                 onChange={(e) => {
-                  if (/^\d*\.?\d{0,2}$/.test(e.target.value) && Number(e.target.value) <= 100) {
+                  if (/^\d*\.?\d{0,2}$/.test(e.target.value) && (Number(e.target.value) <= 100 || e.target.value == ".")) {
                     setScaleSkewString(e.target.value);
-                    let skew = Number(e.target.value)
+                    let skew = Number(e.target.value) || 0
                     setScaleSkew(skew)
                     if (skew && scaleStart && scaleOrders && scaleEnd) {
                       if (!switched) {

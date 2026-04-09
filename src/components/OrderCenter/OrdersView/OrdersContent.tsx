@@ -136,7 +136,6 @@ const OrdersContent: React.FC<OrdersContentProps> = ({
             onClick={async () => {
               if (orders.length === 0) return;
               const orderbatch: Record<string, any> = {}
-
               orders.forEach(order => {
                 const k = markets[order[4]].address
                 if (!orderbatch[k]) orderbatch[k] = []
