@@ -66,15 +66,12 @@
 }
 
 .ob-tab:hover {
-  opacity: 0.7;
+  color: #b7bad8;
 }
 
 .ob-tab.ob-active {
   color: #b7bad8;
-  opacity: 1;
-  transition:
-    color 0.2s,
-    opacity 0.2s;
+  transition: color 0.2s;
 }
 
 .ob-sliding-indicator {

@@ -135,11 +135,26 @@ const OrdersContent: React.FC<OrdersContentProps> = ({
             className="cancel-all-label"
             onClick={async () => {
               if (orders.length === 0) return;
-              const orderbatch: Record<string, any> = {}
+              const orderbatch: Record<string, { market: `0x${string}`; actions: any[]; options: bigint }> = {}
               orders.forEach(order => {
-                const k = markets[order[4]].address
-                if (!orderbatch[k]) orderbatch[k] = []
-                orderbatch[k].push({
+                const marketData = markets[order[4]];
+                const marketAddress = marketData.address as `0x${string}`;
+                const isBuy = order[3] === 1;
+                const lockedTokenAddress = (isBuy ? marketData.quoteAddress : marketData.baseAddress)?.toLowerCase();
+                const isEthSide =
+                  lockedTokenAddress === settings.chainConfig[activechain].eth ||
+                  (isBuy ? marketData.quoteAsset : marketData.baseAsset) === settings.chainConfig[activechain].ethticker;
+                const batchKey = isEthSide ? `${marketAddress}-eth-side` : marketAddress;
+
+                if (!orderbatch[batchKey]) {
+                  orderbatch[batchKey] = {
+                    market: marketAddress,
+                    actions: [],
+                    options: isEthSide ? 1n << 44n : 0n,
+                  };
+                }
+
+                orderbatch[batchKey].actions.push({
                   isRequireSuccess: false,
                   action: 1n,
                   param1: order[0], // price
@@ -148,11 +163,12 @@ const OrdersContent: React.FC<OrdersContentProps> = ({
                 })
               })
 
-              const batches: any = Object.entries(orderbatch).map(([market, actions]) => ({
-                market: market as `0x${string}`,
+              const batches: any = Object.values(orderbatch).map(({ market, actions, options }) => ({
+                market,
                 actions,
-                options: BigInt(0)
+                options
               }))
+              
               try {
                 await setChain()
                 setIsSigning(true);

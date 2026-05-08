@@ -28,7 +28,7 @@
   bottom: 8px;
   align-items: flex-start;
   width: 47px;
-  padding-top: 12px;
+  padding-top: 10px;
   overflow: hidden;
 }
 
@@ -316,7 +316,7 @@ body.sidebar-hover-overlay::before {
   flex-direction: column;
   flex-grow: 1;
   width: 100%;
-  padding-top: 14px;
+  padding-top: 16px;
   max-height: calc(100% - 155px);
   overflow-y: auto;
 }

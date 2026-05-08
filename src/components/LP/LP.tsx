@@ -1086,6 +1086,16 @@ const LP: React.FC<LPProps> = ({
         setPoolsInitialized(true);
       } catch (e) {
         console.error('failed to fetch pools list', e);
+        setPoolsList(Object.values(markets).map((m: any) => ({
+          address: m.address,
+          poolAddress: m.address,
+          base: m.baseAddress,
+          quote: m.quoteAddress,
+          baseTicker: m.baseAsset,
+          quoteTicker: m.quoteAsset,
+          market: m.address,
+          id: m.marketKey
+        })))
         if (!cancelled) setPoolsInitialized(true);
       }
     };

@@ -311,7 +311,6 @@ html {
 .disconnected-wallet-close-button:hover,
 .eye-button.h .eye-slash,
 .limit-token-button:hover,
-.navlink:hover,
 .send-button1:hover,
 .send-usd-switch-wrapper:hover,
 .use-market-button:hover {
@@ -786,7 +785,10 @@ html {
 
 .navlink.active {
   color: #ffffffc4;
-  opacity: 1;
+}
+
+.navlink:hover {
+  color: #ffffffc4;
 }
 
 .current-pro-text {
@@ -2027,10 +2029,6 @@ body {
   overflow: hidden;
 }
 
-
-
-
-
 .layout-settings-background.simple {
   height: 90px;
   min-height: unset;
@@ -2045,6 +2043,8 @@ body {
   color: #fff;
   font-size: 1rem;
   font-weight: 300;
+  margin-top: 6px;
+  margin-bottom: -6px;
 }
 
 .layout-settings-close-button {
@@ -2105,7 +2105,6 @@ body {
   transition: all.2s ease;
   width: 50%;
 }
-
 
 .control-layout-name {
   font-size: 0.75rem;
@@ -2366,7 +2365,6 @@ body {
   letter-spacing: -0.2px;
   border: 1px solid #3a3a43;
 }
-
 
 .revert-settings-button {
   align-items: center;
@@ -3578,7 +3576,6 @@ body:has(.right-column.show) .blur-background-popups {
   top: calc(100% - 4px);
   left: 83.5%;
   border-radius: 8px;
-  padding: 2px 0;
   width: 33%;
   z-index: 5;
   background-color: rgb(9, 9, 9);
@@ -3604,22 +3601,25 @@ body:has(.right-column.show) .blur-background-popups {
 
 .dropdown-item {
   display: block;
-  padding: 2px 1px;
+  padding: 3px 1px;
   color: #ffffff96;
   text-decoration: none;
   font-size: 0.75rem;
   font-weight: 400;
   transition: background-color 0.2s, color 0.2s;
   text-align: center;
-
 }
 
 .dropdown-item:hover {
-  color: #ffffff90;
+  background-color: #2a2a2e8e;
 }
 
 .dropdown-item span {
   font-weight: 400 !important
+}
+
+.dropdown-item:last-child {
+  padding: 1px 1px 5px 1px;
 }
 
 

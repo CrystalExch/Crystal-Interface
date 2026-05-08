@@ -377,7 +377,7 @@
 .percentage-btn:hover {
   background-color: #ffffff05;
   border-color: #2a2a2f;
-  color: #fff
+  color: #d8dcff
 }
 
 .lp-filter-button.active,
@@ -422,20 +422,17 @@
 }
 
 .lp-tab:hover {
-  color: #fff;
+  color: #d8dcff;
 }
 
 .lp-tab.active {
-  color: #fff;
+  color: #d8dcff;
 }
 
 .lp-tab:focus {
   outline: 0;
 }
 
-
-.lp-tab:hover,
-.lp-tab.active,
 .breadcrumb-link:hover,
 .breadcrumb-current,
 .add-liquidity-breadcrumb .breadcrumb-link:hover,
