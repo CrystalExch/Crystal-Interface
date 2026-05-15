@@ -323,7 +323,7 @@ interface TrackedWallet {
 }
 
 const SUBGRAPH_URL = 'https://gateway.thegraph.com/api/95767afd668f34593027c5487b67523e/subgraphs/id/CbkzZ5sJ9sTMExCXGTxKkhZpd5CTUKGkNcuCxiNgiApx';
-const BACKEND_URL = 'http://localhost:8000';
+const BACKEND_URL = 'https://crystal-api.yellowfield-3f176fc9.japaneast.azurecontainerapps.io';
 
 const Loader = () => {
   const [ready, setReady] = useState(false);
