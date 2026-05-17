@@ -15,7 +15,7 @@ import { createPortal } from 'react-dom';
 import { settings as appSettings } from '../../settings';
 import { TokenRow } from '../TokenExplorer/TokenExplorer';
 
-const BACKEND_BASE_URL = 'https://api.crystal.exchange';
+const BACKEND_BASE_URL = 'https://crystal-api.yellowfield-3f176fc9.japaneast.azurecontainerapps.io';
 const TOTAL_SUPPLY = 1e9;
 
 interface SubWallet {
