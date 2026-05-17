@@ -20,9 +20,8 @@ import React, {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-
+import { settings } from '../../settings';
 import twitter from '../../assets/twitter-dark.svg';
-
 import './TwitterHover.css';
 
 type Media = {
@@ -124,7 +123,6 @@ const INFLIGHT = new Map<string, Promise<Response>>();
 CLIENT_CACHE.clear();
 INFLIGHT.clear();
 
-const ORIGIN_BASE = 'https://api.crystal.exchange';
 const PRIMARY_PATH = '/x';
 const FALLBACK_PATH = '/api/x';
 
@@ -333,7 +331,7 @@ const { refs, floatingStyles, context } = useFloating({
     abortRef.current = new AbortController();
 
     const makeUrl = (path: string) =>
-      `${joinUrl(ORIGIN_BASE, path)}?url=${encodeURIComponent(stableUrl)}`;
+      `${joinUrl(settings.backend, path)}?url=${encodeURIComponent(stableUrl)}`;
 
     try {
       // Try primary `/x` first

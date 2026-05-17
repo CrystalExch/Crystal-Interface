@@ -3353,16 +3353,6 @@
   --vault-skeleton-shimmer: rgba(226, 230, 247, 0.1)
 }
 
-@keyframes vault-shimmer {
-  0% {
-    transform: translateX(-100%)
-  }
-
-  100% {
-    transform: translateX(100%)
-  }
-}
-
 .vault-row.vault-loading {
   background: transparent;
   cursor: default;
@@ -3387,7 +3377,7 @@
 }
 
 .vault-skeleton::before {
-  animation: vault-shimmer 1.5s ease-in-out infinite;
+  animation: shimmer 1.5s ease-in-out infinite;
   background: linear-gradient(90deg, transparent, var(--vault-skeleton-shimmer), transparent);
   content: '';
   height: 100%;

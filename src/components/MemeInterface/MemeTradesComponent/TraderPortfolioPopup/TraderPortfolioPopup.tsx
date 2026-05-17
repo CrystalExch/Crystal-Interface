@@ -360,7 +360,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
     (async () => {
       try {
         const response = await fetch(
-          `https://api.crystal.exchange/user/${traderAddress}`,
+          `${settings.backend}/user/${traderAddress}`,
           {
             method: 'GET',
             headers: { 'content-type': 'application/json' },

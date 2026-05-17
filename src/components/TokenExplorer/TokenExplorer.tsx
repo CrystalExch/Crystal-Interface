@@ -5566,7 +5566,11 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                       </div>
                                     </div>
                                   </div>
-                                  <div className="explorer-holdings-section" />
+                                  <div className="explorer-holdings-section" >
+                                    <div className="explorer-holdings-value"/>
+                                    <div className="explorer-holdings-value"/>
+                                    <div className="explorer-holdings-value"/>
+                                  </div>
                                 </div>
                                 <div className="explorer-third-row">
                                   <div className="explorer-market-cap">
@@ -5805,7 +5809,11 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                       </div>
                                     </div>
                                   </div>
-                                  <div className="explorer-holdings-section" />
+                                  <div className="explorer-holdings-section" >
+                                    <div className="explorer-holdings-value"/>
+                                    <div className="explorer-holdings-value"/>
+                                    <div className="explorer-holdings-value"/>
+                                  </div>
                                 </div>
                                 <div className="explorer-third-row">
                                   <div className="explorer-market-cap">
@@ -6043,7 +6051,11 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                       </div>
                                     </div>
                                   </div>
-                                  <div className="explorer-holdings-section" />
+                                  <div className="explorer-holdings-section" >
+                                    <div className="explorer-holdings-value"/>
+                                    <div className="explorer-holdings-value"/>
+                                    <div className="explorer-holdings-value"/>
+                                  </div>
                                 </div>
                                 <div className="explorer-third-row">
                                   <div className="explorer-market-cap">

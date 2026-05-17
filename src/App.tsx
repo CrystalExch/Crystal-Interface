@@ -50,6 +50,7 @@ import {
 } from "@account-kit/react";
 import { Wallet, keccak256 } from 'ethers'
 import { useQuery } from '@tanstack/react-query';
+import { QRCodeSVG } from 'qrcode.react';
 
 // import css
 import './App.css';
@@ -80,6 +81,7 @@ import { formatTime } from './utils/formatTime.ts';
 import { formatCommas, formatSubscript } from './utils/numberDisplayFormat';
 import { formatDisplay, formatSig } from './components/OrderCenter/utils/formatDisplay.ts';
 import { loadBuyPresets, loadSellPresets, saveBuyPresets, updateBuyPreset, updateSellPreset } from './utils/presetManager';
+import { DEFAULT_GRAPH_URL, DEFAULT_RPC_URL, settings } from './settings.ts';
 
 // import abis
 import { CrystalDataHelperAbi } from './abis/CrystalDataHelperAbi';
@@ -90,6 +92,9 @@ import { shMonadAbi } from './abis/shMonadAbi.ts';
 import { CrystalVaultsAbi } from "./abis/CrystalVaultsAbi";
 import { zeroXAbi } from './abis/zeroXAbi.ts';
 import { zeroXActionsAbi } from './abis/zeroXActionsAbi.ts';
+import { sMonAbi } from './abis/sMonAbi.ts';
+import { NadFunAbi } from './abis/NadFun.ts';
+import { StorkAbi } from './abis/StorkAbi.ts';
 
 // import types
 import { DataPoint } from './components/Chart/utils/chartDataGenerator.ts';
@@ -135,6 +140,7 @@ import switchicon from './assets/switch.svg';
 import printr from './assets/printr.png';
 import flapsh from './assets/flapsh.png';
 import kaching from './assets/ka-ching.mp3';
+import { ChevronDown, Play, RotateCcw, SearchIcon, Volume2 } from 'lucide-react';
 
 //audio
 import stepaudio from './assets/step_audio.mp3';
@@ -185,17 +191,10 @@ import SpectraWidget from './components/SpectraWidget/SpectraWidget.tsx';
 import PNLWidget from './components/PNLWidget/PNLWidget.tsx';
 import WalletTrackerWidget from './components/WalletTrackerWidget/WalletTrackerWidget.tsx';
 import Footer from './components/Footer/Footer.tsx';
-// import config
-import { ChevronDown, Play, RotateCcw, SearchIcon, Volume2 } from 'lucide-react';
 import { usePortfolioData } from './components/Portfolio/PortfolioGraph/usePortfolioData.ts';
-import { settings } from './settings.ts';
 import { useSharedContext } from './contexts/SharedContext.tsx';
-import { QRCodeSVG } from 'qrcode.react';
 import CopyButton from './components/CopyButton/CopyButton.tsx';
-import { sMonAbi } from './abis/sMonAbi.ts';
 import { defaultMetrics } from './components/TokenExplorer/TokenData.ts';
-import { NadFunAbi } from './abis/NadFun.ts';
-import { StorkAbi } from './abis/StorkAbi.ts';
 
 type LaunchpadTrade = {
   id: string;
@@ -322,9 +321,6 @@ interface TrackedWallet {
   lastActiveAt?: number | null;
 }
 
-const SUBGRAPH_URL = 'https://gateway.thegraph.com/api/95767afd668f34593027c5487b67523e/subgraphs/id/CbkzZ5sJ9sTMExCXGTxKkhZpd5CTUKGkNcuCxiNgiApx';
-const BACKEND_URL = 'https://crystal-api.yellowfield-3f176fc9.japaneast.azurecontainerapps.io';
-
 const Loader = () => {
   const [ready, setReady] = useState(false);
   const [stateloading, setstateloading] = useState(true);
@@ -363,7 +359,7 @@ const Loader = () => {
             }
           }
         `;
-        const res = await fetch(SUBGRAPH_URL, {
+        const res = await fetch(settings.chainConfig[activechain].graphurl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ query }),
@@ -1374,8 +1370,8 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
   const [hideNotificationPopups, setHideNotificationPopups] = useState(() => {
     return JSON.parse(localStorage.getItem('crystal_hide_notification_popups') || 'false');
   });
-  const [rpcUrl, setRpcUrl] = useState(() => localStorage.getItem('crystal_rpc_url') || '')
-  const [graphUrl, setGraphUrl] = useState(() => localStorage.getItem('crystal_graph_url') || '')
+  const [rpcUrl, setRpcUrl] = useState(() => (settings.chainConfig[activechain].httpurl == DEFAULT_RPC_URL ? '' : settings.chainConfig[activechain].httpurl) || '')
+  const [graphUrl, setGraphUrl] = useState(() => (settings.chainConfig[activechain].graphurl == DEFAULT_GRAPH_URL ? '' : settings.chainConfig[activechain].graphurl) || '')
   const [notificationPosition, setNotificationPosition] = useState(() => {
     const saved = localStorage.getItem('crystal_notification_position');
     return saved || 'bottom-right';
@@ -1427,7 +1423,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
 
     try {
       const positionsPromises = walletAddresses.map(async (address) => {
-        const response = await fetch(`${BACKEND_URL}/user/${address}`);
+        const response = await fetch(`${settings.backend}/user/${address}`);
         const data = await response.json();
         return data.positions || [];
       });
@@ -2210,6 +2206,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
     if (action === 'approve') return 'approve';
     return 'swap';
   }
+
   // refs
   const popupref = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -2703,7 +2700,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
     const uaddr = (address ?? '0x0000000000000000000000000000000000000000').toLowerCase();
     try {
       const qs = new URLSearchParams({ user: uaddr });
-      const res = await fetch(`${BACKEND_URL}/vaults/${vaddr}/refresh-balance?${qs.toString()}`, {
+      const res = await fetch(`${settings.backend}/vaults/${vaddr}/refresh-balance?${qs.toString()}`, {
         method: 'POST',
       });
       if (!res.ok) return;
@@ -3246,7 +3243,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
             if (backendSearch.length > 0) {
               qs.set('search', backendSearch);
             }
-            const res = await fetch(`${BACKEND_URL}/vaults/list?${qs.toString()}`);
+            const res = await fetch(`${settings.backend}/vaults/list?${qs.toString()}`);
             if (!res.ok) throw new Error(`backend vaults list ${res.status}`);
             const j = await res.json();
             if (!j?.ok) throw new Error('backend vaults list invalid response');
@@ -3288,7 +3285,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
             }
           }
         `;
-        const payload = await fetchSubgraph(SUBGRAPH_URL, VAULT_LIST_QUERY);
+        const payload = await fetchSubgraph(settings.chainConfig[activechain].graphurl, VAULT_LIST_QUERY);
         const rows: any[] = Array.isArray(payload?.vaults) ? payload.vaults : [];
 
         const mappedBase = rows.map((v: any) => {
@@ -3427,8 +3424,8 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
 
         const tf = mapRangeToTf(vaultStrategyTimeRange);
         const userAddr = address ?? '0x0000000000000000000000000000000000000000';
-        const summaryUrl = `${BACKEND_URL}/vaults/${selectedVaultStrategy}/${userAddr}`;
-        const historyUrl = `${BACKEND_URL}/vaults/${selectedVaultStrategy}/history/${tf}`;
+        const summaryUrl = `${settings.backend}/vaults/${selectedVaultStrategy}/${userAddr}`;
+        const historyUrl = `${settings.backend}/vaults/${selectedVaultStrategy}/history/${tf}`;
 
         const [summaryRes, historyRes] = await Promise.all([
           fetch(summaryUrl, { method: 'GET' }),
@@ -3629,7 +3626,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
           }
         `;
 
-        const sgData = await fetchSubgraph(SUBGRAPH_URL, VAULT_DETAIL_QUERY, { acct: selectedVaultStrategy });
+        const sgData = await fetchSubgraph(settings.chainConfig[activechain].graphurl, VAULT_DETAIL_QUERY, { acct: selectedVaultStrategy });
         if (cancelled) return;
 
         const acct = sgData?.account ?? null;
@@ -3687,7 +3684,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
       setSeriesError(null);
       try {
         const tf = mapRangeToTf(vaultStrategyTimeRange);
-        const url = `${BACKEND_URL}/vaults/${selectedVaultStrategy}/history/${tf}`;
+        const url = `${settings.backend}/vaults/${selectedVaultStrategy}/history/${tf}`;
         const res = await fetch(url, { method: 'GET' });
         if (!res.ok) throw new Error(`backend ${res.status}`);
         const j = await res.json();
@@ -5266,7 +5263,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
 
     (async () => {
       try {
-        const res = await fetch(`${BACKEND_URL}/tokens`, {
+        const res = await fetch(`${settings.backend}/tokens`, {
           method: 'GET',
           headers: { 'content-type': 'application/json' },
         });
@@ -7300,7 +7297,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
             : "";
 
         const res = await fetch(
-          `${BACKEND_URL}/token/${id}/${chartRes}${trackedParam}`,
+          `${settings.backend}/token/${id}/${chartRes}${trackedParam}`,
           {
             method: "GET",
             headers: { "content-type": "application/json" },
@@ -7637,7 +7634,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
       try {
         const responses = await Promise.all(
           allAddresses.map((addr) =>
-            fetch(`${BACKEND_URL}/user/${addr}`, {
+            fetch(`${settings.backend}/user/${addr}`, {
               method: 'GET',
               headers: { 'content-type': 'application/json' },
             }),
@@ -9142,6 +9139,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
       }
       if (data?.[3]?.result) {
         const orderdata = data[3].result;
+        orderdata[6] = activeMarket.address;
         setReserveQuote(orderdata[0])
         setReserveBase(orderdata[1])
         let ammPrice = orderdata[1] == 0n ? 0 : ((BigInt(orderdata[0]) * activeMarket.scaleFactor * 9975n * 100000n + (BigInt(orderdata[1]) * 10000n * activeMarket.makerRebate - 1n)) / (BigInt(orderdata[1]) * 10000n * activeMarket.makerRebate));
@@ -9156,7 +9154,8 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
         if (orderdata && Array.isArray(orderdata) && orderdata.length >= 4 && !(orderdata[0] == prevOrderData[0] && orderdata[1] == prevOrderData[1] && orderdata[2] == prevOrderData[2] &&
           orderdata[3] == prevOrderData[3] &&
           orderdata[4]?.toLowerCase() == prevOrderData[4]?.toLowerCase() &&
-          orderdata[5]?.toLowerCase() == prevOrderData[5]?.toLowerCase())) {
+          orderdata[5]?.toLowerCase() == prevOrderData[5]?.toLowerCase() &&
+          orderdata[6]?.toLowerCase() == prevOrderData[6]?.toLowerCase())) {
           try {
             const buyOrdersRaw: bigint[] = [];
             const sellOrdersRaw: bigint[] = [];
@@ -10549,7 +10548,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
             }
           `;
 
-          const response = await fetch(SUBGRAPH_URL, {
+          const response = await fetch(settings.chainConfig[activechain].graphurl, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ query }),
@@ -11430,7 +11429,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
             }
           }
         `;
-        const res = await fetch(SUBGRAPH_URL, {
+        const res = await fetch(settings.chainConfig[activechain].graphurl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ query }),
@@ -16889,10 +16888,18 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                                 type="text"
                                 className="input-field"
                                 value={rpcUrl}
-                                placeholder="https://rpc.monad.xyz"
+                                placeholder={DEFAULT_RPC_URL}
                                 onChange={e => {
-                                  setRpcUrl(e.target.value)
-                                  localStorage.setItem('crystal_rpc_url', e.target.value)
+                                  const nextRpcUrl = e.target.value.trim() === '' ? DEFAULT_RPC_URL : e.target.value;
+                                  settings.chainConfig[activechain].httpurl = nextRpcUrl;
+                                  settings.chains[0].rpcUrls.default.http = [nextRpcUrl];
+                                  if (e.target.value.trim() === '') {
+                                    localStorage.removeItem('crystal_rpc_url')
+                                    setRpcUrl('')
+                                  } else {
+                                    localStorage.setItem('crystal_rpc_url', e.target.value)
+                                    setRpcUrl(nextRpcUrl)
+                                  }
                                 }}
                               />
                             </div>
@@ -16903,10 +16910,17 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                                 type="text"
                                 className="input-field"
                                 value={graphUrl}
-                                placeholder="https://gateway.thegraph.com/api/YOUR_API_KEY/subgraphs/id/..."
+                                placeholder={DEFAULT_GRAPH_URL}
                                 onChange={e => {
-                                  setGraphUrl(e.target.value)
-                                  localStorage.setItem('crystal_graph_url', e.target.value)
+                                  const nextGraphUrl = e.target.value.trim() === '' ? DEFAULT_GRAPH_URL : e.target.value;
+                                  settings.chainConfig[activechain].graphurl = nextGraphUrl;
+                                  if (e.target.value.trim() === '') {
+                                    localStorage.removeItem('crystal_graph_url')
+                                    setGraphUrl('')
+                                  } else {
+                                    localStorage.setItem('crystal_graph_url', e.target.value)
+                                    setGraphUrl(nextGraphUrl)
+                                  }
                                 }}
                               />
                             </div>
@@ -29519,7 +29533,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
               />
             }
           />
-          <Route path="/earn" element={<Navigate to="/earn/vaults" replace />} />
+          <Route path="/earn" element={<Navigate to="/earn/liquidity" replace />} />
           <Route path="/earn/*"
             element={
               <Earn

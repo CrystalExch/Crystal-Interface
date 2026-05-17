@@ -787,7 +787,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
     const fetchData = async () => {
       try {
         const response = await fetch(
-          `https://api.crystal.exchange/user/${spectatedAddress}`,
+          `${settings.backend}/user/${spectatedAddress}`,
           {
             method: 'GET',
             headers: { 'content-type': 'application/json' },

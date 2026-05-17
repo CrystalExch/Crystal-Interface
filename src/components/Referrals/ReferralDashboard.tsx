@@ -10,39 +10,7 @@ import Leaderboard from './Leaderboard';
 import customRound from '../../utils/customRound';
 import ReferralBackground from '../../assets/referrals_bg.png';
 import defaultPfp from '../../assets/leaderboard_default.png';
-const fetchTradingVolume = async (address: string): Promise<number> => {
-  try {
-    const url = `https://api.crystal.exchange/volume/${address}`;
-    // console.log('[volumeApi] Fetching volume for address:', address);
-
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      console.error('[volumeApi] HTTP error:', response.status, response.statusText);
-      throw new Error(`HTTP ${response.status}: Failed to fetch volume`);
-    }
-
-    const data = await response.json();
-    // console.log('[volumeApi] API response:', data);
-
-    const volumeWei = parseFloat(data.volume_native);
-    // console.log('[volumeApi] Parsed volume (wei):', volumeWei);
-
-    const volume = volumeWei / 1e18;
-    // console.log('[volumeApi] Converted volume (USD):', volume);
-
-    return isNaN(volume) ? 0 : volume;
-
-  } catch (error) {
-    console.error('[volumeApi] Error fetching trading volume:', error);
-    return 0;
-  }
-};
+import { settings } from '../../settings';
 
 interface ReferralDashboardProps {
   tokenList: any;
@@ -98,6 +66,40 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
   const [showFeeSchedule, setShowFeeSchedule] = useState(false);
   const [activeTab, setActiveTab] = useState<'rewards' | 'leaderboard'>('rewards');
   const [tradingVolume, setTradingVolume] = useState<number>(0);
+
+  const fetchTradingVolume = async (address: string): Promise<number> => {
+    try {
+      const url = `${settings.backend}/volume/${address}`;
+      // console.log('[volumeApi] Fetching volume for address:', address);
+
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        console.error('[volumeApi] HTTP error:', response.status, response.statusText);
+        throw new Error(`HTTP ${response.status}: Failed to fetch volume`);
+      }
+
+      const data = await response.json();
+      // console.log('[volumeApi] API response:', data);
+
+      const volumeWei = parseFloat(data.volume_native);
+      // console.log('[volumeApi] Parsed volume (wei):', volumeWei);
+
+      const volume = volumeWei / 1e18;
+      // console.log('[volumeApi] Converted volume (USD):', volume);
+
+      return isNaN(volume) ? 0 : volume;
+
+    } catch (error) {
+      console.error('[volumeApi] Error fetching trading volume:', error);
+      return 0;
+    }
+  };
 
   useEffect(() => {
     if (!address) {

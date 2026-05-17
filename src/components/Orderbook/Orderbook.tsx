@@ -23,11 +23,11 @@ interface OrderBookProps {
   updateLimitAmount: any;
   reserveQuote: any;
   reserveBase: any;
+  layoutMode: any;
+  setLayoutMode: any;
   isOrderbookLoading?: boolean;
   perps?: boolean;
 }
-
-type LayoutMode = 'tab' | 'stacked' | 'large';
 
 const OrderBook: React.FC<OrderBookProps> = ({
   trades,
@@ -47,6 +47,8 @@ const OrderBook: React.FC<OrderBookProps> = ({
   updateLimitAmount,
   reserveQuote,
   reserveBase,
+  layoutMode,
+  setLayoutMode,
   isOrderbookLoading,
   perps
 }) => {
@@ -56,23 +58,15 @@ const OrderBook: React.FC<OrderBookProps> = ({
   const tabsRef = useRef<(HTMLDivElement | null)[]>([]);
   const dropdownRef = useRef<HTMLDivElement>(null);
   
-  const [layoutMode, setLayoutMode] = useState<LayoutMode>('tab');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   const layoutOptions = [
-    { value: 'tab' as LayoutMode, label: 'Tab'},
-    { value: 'stacked' as LayoutMode, label: 'Stacked'},
-    { value: 'large' as LayoutMode, label: 'Large'},
+    { value: 'tab', label: 'Tab'},
+    { value: 'stacked', label: 'Stacked'},
+    { value: 'large', label: 'Large'},
   ];
 
-  const currentOption = layoutOptions.find(option => option.value === layoutMode);
-
-  useEffect(() => {
-    const savedLayoutMode = localStorage.getItem('ob_layout_mode') as LayoutMode;
-    if (savedLayoutMode && ['tab', 'stacked', 'large'].includes(savedLayoutMode)) {
-      setLayoutMode(savedLayoutMode);
-    }
-  }, []);
+  const currentOption = layoutOptions.find(option => option.value == layoutMode);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -103,7 +97,7 @@ const OrderBook: React.FC<OrderBookProps> = ({
     setTimeout(() => updateIndicator(), 0);
   };
 
-  const handleLayoutChange = (mode: LayoutMode) => {
+  const handleLayoutChange = (mode: string) => {
     setLayoutMode(mode);
     setIsDropdownOpen(false);
     localStorage.setItem('ob_layout_mode', mode);

@@ -868,7 +868,6 @@ const Header: React.FC<HeaderProps> = ({
   const [clipboardPermission, setClipboardPermission] = useState<boolean>(false);
 
   useEffect(() => {
-    const BACKEND_BASE_URL = 'https://api.crystal.exchange';
     const TOTAL_SUPPLY = 1e9;
 
     const mapBackendTokenToUi = (m: any): any => {
@@ -915,7 +914,7 @@ const Header: React.FC<HeaderProps> = ({
 
     const fetchTokenFromBackend = async (address: string) => {
       try {
-        const url = `${BACKEND_BASE_URL}/search/query?query=${encodeURIComponent(address)}&limit=1`;
+        const url = `${settings.backend}/search/query?query=${encodeURIComponent(address)}&limit=1`;
         const res = await fetch(url, {
           method: 'GET',
           headers: {

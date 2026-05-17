@@ -245,7 +245,7 @@
 
 .symbol-skeleton::after,
 .pair-skeleton::after {
-  animation: token-info-shimmer 2s infinite;
+  animation: shimmer 2s infinite;
   background-image: linear-gradient(
     90deg,
     rgb(255 255 255 / 0%) 0,
@@ -1143,7 +1143,7 @@
   height: 80px;
   background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
   background-size: 200px 100%;
-  animation: skeleton-token-info-shimmer 1.5s infinite linear;
+  animation: skeleton-shimmer 1.5s infinite linear;
   border-radius: 10px;
 }
 .skeleton-text, 
@@ -1169,7 +1169,7 @@
 .skeleton-text::after,
 .skeleton-button::after,
 .skeleton-circle::after {
-  animation: token-info-shimmer 2s infinite;
+  animation: shimmer 2s infinite;
   background-image: linear-gradient(
     90deg,
     rgb(255 255 255 / 0%) 0,
@@ -1192,7 +1192,7 @@
 }
 
 .meme-interface-token-icon.skeleton-circle::after {
-  animation: token-info-shimmer 2s infinite;
+  animation: shimmer 2s infinite;
   background-image: linear-gradient(
     90deg,
     rgb(255 255 255 / 0%) 0,
@@ -1712,7 +1712,7 @@
 }
 
 .perps-interface-token-info-container.loading .perps-interface-token-icon {
-  animation: token-info-shimmer 1.5s infinite linear;
+  animation: shimmer 1.5s infinite linear;
 }
 
 
@@ -1725,7 +1725,7 @@
 }
 
 .perps-skeleton-text::after {
-    animation: token-info-shimmer 2s infinite;
+    animation: shimmer 2s infinite;
     background-image: linear-gradient(
         90deg,
         rgb(255 255 255 / 0%) 0,
@@ -1739,16 +1739,6 @@
     transform: translateX(-100%);
 }
 
-
-
-@keyframes token-info-shimmer {
-  100% {
-    transform: translateX(100%);
-  }
-}
-
-
-
 .explorer-image-preview.show {
   opacity: 1;
 }
@@ -1757,8 +1747,6 @@
   border-radius: 6px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
-
-
 
 .token-info-trenches-pnl-button {
  display: flex;

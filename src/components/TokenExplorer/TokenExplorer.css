@@ -1422,7 +1422,6 @@
 }
 
 .skeleton {
-  animation: tokenExplorerPulse 1.5s ease-in-out infinite;
   background: var(--skeleton-bg);
   border-radius: 4px;
   overflow: hidden;
@@ -1430,15 +1429,32 @@
   visibility: visible !important;
 }
 
-@keyframes tokenExplorerPulse {
+.skeleton::after,
+.explorer-token-row.loading .explorer-token-image-container::after,
+.explorer-token-row.loading .explorer-contract-address::after,
+.explorer-token-row.loading .explorer-token-symbol::after,
+.explorer-token-row.loading .explorer-token-name::after,
+.explorer-token-row.loading .explorer-stat-value::after,
+.explorer-token-row.loading .explorer-holdings-value::after,
+.explorer-token-row.loading .explorer-market-cap::after,
+.explorer-token-row.loading .explorer-volume::after,
+.explorer-token-row.loading .explorer-quick-buy-btn::after,
+.explorer-token-row.loading .explorer-actions-section .explorer-quick-buy-btn::after {
+  animation: shimmer 2s infinite;
+  background-image: linear-gradient(90deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.05) 20%,
+      rgba(255, 255, 255, 0.1) 60%,
+      rgba(255, 255, 255, 0) 100%);
+  content: '';
+  inset: 0;
+  position: absolute;
+  transform: translateX(-100%);
+}
 
-  0%,
+@keyframes shimmer {
   100% {
-    opacity: 0.6;
-  }
-
-  50% {
-    opacity: 1;
+    transform: translateX(100%);
   }
 }
 
@@ -1455,7 +1471,6 @@
   position: relative !important;
   visibility: visible !important;
   width: 74px !important;
-  animation: tokenExplorerPulse 1.5s ease-in-out infinite;
 }
 
 .explorer-token-row.loading .explorer-progress-line {
@@ -1474,8 +1489,6 @@
   position: relative;
   visibility: visible !important;
   width: 60px;
-  animation: tokenExplorerPulse 1.5s ease-in-out infinite;
-
 }
 
 
@@ -1485,14 +1498,12 @@
   border-radius: 4px;
   color: transparent !important;
   display: inline-block !important;
-  height: 16px !important;
+  height: 20px !important;
   min-width: 80px;
   overflow: hidden;
   position: relative;
   visibility: visible !important;
-  width: 80px !important;
-  animation: tokenExplorerPulse 1.5s ease-in-out infinite;
-
+  width: 60px !important;
 }
 
 
@@ -1501,13 +1512,11 @@
   border-radius: 4px;
   color: transparent !important;
   display: inline-block !important;
-  height: 15px !important;
+  height: 20px !important;
   overflow: hidden;
   position: relative;
   visibility: visible !important;
-  width: 120px !important;
-  animation: tokenExplorerPulse 1.5s ease-in-out infinite;
-
+  width: 80px !important;
 }
 
 
@@ -1518,37 +1527,26 @@
   display: inline-block !important;
   height: 14px !important;
   margin-top: 2px;
-  min-width: 30px;
+  min-width: 200px;
   overflow: hidden;
   position: relative;
   visibility: visible !important;
-  width: 30px !important;
-  animation: tokenExplorerPulse 1.5s ease-in-out infinite;
-
+  width: 200px !important;
 }
 
-
-.explorer-token-row.loading .explorer-holdings-section {
-  min-height: 32px;
+.explorer-token-row.loading .explorer-holdings-value {
+  background: var(--skeleton-bg) !important;
+  border-radius: 4px;
+  color: transparent !important;
+  display: inline-block !important;
+  flex-direction: column;
+  min-height: 20px !important;
+  min-width: 70px;
   overflow: hidden;
   position: relative;
-}
-
-.explorer-token-row.loading .explorer-holdings-section::before {
-  background: var(--skeleton-bg);
-  border-radius: 20px;
-  content: '';
-  height: 20px;
-  left: 0;
-  overflow: hidden;
-  position: absolute;
-  top: 6px;
   visibility: visible !important;
-  width: 100%;
-  z-index: 2;
-  animation: tokenExplorerPulse 1.5s ease-in-out infinite;
+  width: 70px !important;
 }
-
 
 .explorer-token-row.loading .explorer-market-cap,
 .explorer-token-row.loading .explorer-volume {
@@ -1563,13 +1561,10 @@
   position: relative;
   visibility: visible !important;
   width: 50px !important;
-  animation: tokenExplorerPulse 1.5s ease-in-out infinite;
-
 }
 
 .explorer-token-row.loading .explorer-third-row-section {
   overflow: hidden;
-
   position: relative;
 }
 
@@ -1586,8 +1581,6 @@
   position: relative;
   visibility: visible !important;
   width: 80px !important;
-  animation: tokenExplorerPulse 1.5s ease-in-out infinite;
-
 }
 
 

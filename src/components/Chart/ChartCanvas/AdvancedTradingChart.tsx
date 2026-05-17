@@ -486,7 +486,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
       debug: false,
       theme: 'dark',
       supported_resolutions: ['1', '5', '15', '60', '240', '1D'],
-      auto_save_delay: 0.1,
+      auto_save_delay: 0.5,
       disabled_features: [
         'header_symbol_search',
         'symbol_search_hot_key',

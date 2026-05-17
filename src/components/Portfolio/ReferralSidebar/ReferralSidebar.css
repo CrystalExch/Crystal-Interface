@@ -374,12 +374,6 @@
   transform: translateX(-100%);
 }
 
-@keyframes shimmer {
-  100% {
-    transform: translateX(100%);
-  }
-}
-
 .skeleton-username {
   height: 20px;
   width: 100px;

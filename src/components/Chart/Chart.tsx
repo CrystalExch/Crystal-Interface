@@ -131,22 +131,7 @@ const ChartComponent: React.FC<ChartComponentProps> = ({
         if (showChartOutliers != data[2]) {
           setOverlayVisible(true);
         }
-        const seriesId = `${activeMarket.address}-${
-          selectedInterval === '1m'
-            ? 60
-            : selectedInterval === '5m'
-              ? 300
-              : selectedInterval === '15m'
-                ? 900
-                : selectedInterval === '1h'
-                  ? 3600
-                  : selectedInterval === '4h'
-                    ? 14400
-                    : 86400
-        }`.toLowerCase();
-        
-        const endpoint = 'https://gateway.thegraph.com/api/95767afd668f34593027c5487b67523e/subgraphs/id/CbkzZ5sJ9sTMExCXGTxKkhZpd5CTUKGkNcuCxiNgiApx';
-        
+                
         let allCandles: any[] = [];
         const query = `
           query {
@@ -196,7 +181,7 @@ const ChartComponent: React.FC<ChartComponentProps> = ({
         `;
 
         try {
-          let res1 = await fetch(endpoint, {
+          let res1 = await fetch(settings.chainConfig[activechain].graphurl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ query }),

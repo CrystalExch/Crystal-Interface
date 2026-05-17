@@ -143,7 +143,6 @@ interface MemeInterfaceProps {
   setSellToken: any;
 }
 
-const STATS_HTTP_BASE = 'https://api.crystal.exchange';
 const PAGE_SIZE = 100;
 
 const formatNumberWithCommas = (v: number, d = 2) => {
@@ -2230,8 +2229,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
     let disposed = false;
     let inFlight: AbortController | null = null;
 
-    const origin = STATS_HTTP_BASE.replace(/\/$/, '');
-    const url = `${origin}/stats/${token.id.toLowerCase()}`;
+    const url = `${settings.backend}/stats/${token.id.toLowerCase()}`;
 
     const tick = async () => {
       if (disposed) return;

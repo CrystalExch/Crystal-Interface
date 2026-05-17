@@ -2526,6 +2526,12 @@ body {
   transform: translateX(-100%);
 }
 
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
 .output-skeleton {
   flex: 1;
   margin-top: 2px;
@@ -4441,11 +4447,6 @@ input[type="email"] {
     transform: rotate(360deg);
   }
 }
-
-
-
-
-
 
 @keyframes cooldown-timer {
   0% {

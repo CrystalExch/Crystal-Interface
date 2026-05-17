@@ -92,7 +92,7 @@ const ReferralSidebar: React.FC<ReferralSidebarProps> = ({
     /* const fetchInfo = async () => {
       try {
         const res = await fetch(
-          `https://api.crystal.exchange/user_info/${address.toLowerCase()}`
+          `${settings.backend}/user_info/${address.toLowerCase()}`
         );
         const data = await res.json();
         setUsername(data.username || '');

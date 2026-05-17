@@ -12,10 +12,9 @@ import monadicon from '../../assets/monad.svg';
 import walleticon from '../../assets/wallet_icon.svg';
 import { showLoadingPopup, updatePopup } from '../MemeTransactionPopup/MemeTransactionPopupManager';
 import { createPortal } from 'react-dom';
-import { settings as appSettings } from '../../settings';
+import { settings } from '../../settings';
 import { TokenRow } from '../TokenExplorer/TokenExplorer';
 
-const BACKEND_BASE_URL = 'https://crystal-api.yellowfield-3f176fc9.japaneast.azurecontainerapps.io';
 const TOTAL_SUPPLY = 1e9;
 
 interface SubWallet {
@@ -719,7 +718,7 @@ const abortRef = useRef<AbortController | null>(null);
             const balances = walletTokenBalances[address];
             if (!balances) return 0;
 
-            const ethAddress = appSettings.chainConfig[activechain]?.eth;
+            const ethAddress = settings.chainConfig[activechain]?.eth;
             if (!ethAddress) return 0;
 
             const balance = balances[ethAddress];
@@ -1005,7 +1004,7 @@ const abortRef = useRef<AbortController | null>(null);
             setIsSearching(true);
             debounceTimerRef.current = setTimeout(async () => {
                 const searchQuery = searchTerm.trim();
-                const url = `${BACKEND_BASE_URL}/search/query?query=${encodeURIComponent(searchQuery)}&sort=${encodeURIComponent(sortType == 'time' ? 'recent' : sortType == 'volume' ? 'volume_1h' : sortType == 'marketCap' ? 'mc' : 'holders')}`;
+                const url = `${settings.backend}/search/query?query=${encodeURIComponent(searchQuery)}&sort=${encodeURIComponent(sortType == 'time' ? 'recent' : sortType == 'volume' ? 'volume_1h' : sortType == 'marketCap' ? 'mc' : 'holders')}`;
                 const res = await fetch(url, {
                     method: 'GET',
                     headers: {
@@ -1336,8 +1335,8 @@ const abortRef = useRef<AbortController | null>(null);
                                                         </div>
                                                         <div className="meme-search-wallet-dropdown-balance">
                                                             {(() => {
-                                                                const gasReserve = BigInt(appSettings.chainConfig[activechain].gasamount ?? 0);
-                                                                const balanceWei = walletTokenBalances[wallet.address]?.[appSettings.chainConfig[activechain]?.eth] || 0n;
+                                                                const gasReserve = BigInt(settings.chainConfig[activechain].gasamount ?? 0);
+                                                                const balanceWei = walletTokenBalances[wallet.address]?.[settings.chainConfig[activechain]?.eth] || 0n;
                                                                 const hasInsufficientGas = balanceWei > 0n && balanceWei <= gasReserve;
 
                                                                 return (

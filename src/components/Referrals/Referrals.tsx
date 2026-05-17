@@ -190,7 +190,7 @@ const Referrals: React.FC<ReferralProps> = ({
     const fetchInfo = async () => {
       try {
         const res = await fetch(
-          `https://api.crystal.exchange/user_info/${address.toLowerCase()}`
+          `${settings.backend}/user_info/${address.toLowerCase()}`
         )
 
         // Silently handle 404 for new users

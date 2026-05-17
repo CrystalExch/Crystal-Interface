@@ -15,10 +15,21 @@ import iconaprmon from './assets/iconaprmon.png';
 import iconxaut from './assets/iconxaut.png';
 import MonadLogo from './assets/monad.svg';
 
+export const DEFAULT_RPC_URL = 'https://rpc.monad.xyz';
+export const DEFAULT_GRAPH_URL = 'https://gateway.thegraph.com/api/95767afd668f34593027c5487b67523e/subgraphs/id/CbkzZ5sJ9sTMExCXGTxKkhZpd5CTUKGkNcuCxiNgiApx';
+
+const getCachedSetting = (key: string) => {
+  if (typeof window === 'undefined') return null;
+
+  const value = window.localStorage.getItem(key);
+  return value && value.trim() !== '' ? value : null;
+};
+
 export const settings: any = {
   useAdv: true,
-  graphKey: '976ed95a54cf8e4abcbdd954605a3a6e',
+  graphKey: '95767afd668f34593027c5487b67523e',
   perpsEndpoint: window.location.hostname == 'localhost' ? '' : 'https://pro.edgex.exchange',
+  backend: 'https://crystal-api.yellowfield-3f176fc9.japaneast.azurecontainerapps.io',
   chains: [
     {
       id: 143,
@@ -27,7 +38,7 @@ export const settings: any = {
       rpcUrls: {
         default: {
           http: [
-            'https://rpc.monad.xyz',
+            DEFAULT_RPC_URL,
           ],
         },
         alchemy: {
@@ -53,8 +64,9 @@ export const settings: any = {
   chainConfig: {
     143: {
       name: 'Monad',
-      httpurl: 'https://rpc.monad.xyz',
+      httpurl: DEFAULT_RPC_URL,
       wssurl: `wss://rpc-mainnet.monadinfra.com`,
+      graphurl: DEFAULT_GRAPH_URL,
       eth: '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',
       weth: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A',
       usdc: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603',
@@ -92,7 +104,7 @@ export const settings: any = {
           baseAddress: '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',
           quoteDecimals: BigInt(6),
           baseDecimals: BigInt(18),
-          address: '0x08C49D404BE8940822B24f208f49B3C5184c3869'.toLowerCase(),
+          address: '0x975c4885538ba5072C66F48d4c4C7253e388c3e0'.toLowerCase(),
           marketType: 2,
           precision: 5,
           scaleFactor: BigInt(10 ** 21),
@@ -116,7 +128,7 @@ export const settings: any = {
           baseAddress: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A',
           quoteDecimals: BigInt(6),
           baseDecimals: BigInt(18),
-          address: '0x08C49D404BE8940822B24f208f49B3C5184c3869'.toLowerCase(),
+          address: '0x975c4885538ba5072C66F48d4c4C7253e388c3e0'.toLowerCase(),
           marketType: 2,
           precision: 5,
           scaleFactor: BigInt(10 ** 21),
@@ -140,7 +152,7 @@ export const settings: any = {
           baseAddress: '0x00000000eFE302BEAA2b3e6e1b18d08D69a9012a',
           quoteDecimals: BigInt(6),
           baseDecimals: BigInt(6),
-          address: '0x66B0F15766caA0B025cCfd83668b7c7530c029Bb'.toLowerCase(),
+          address: '0x6E2B729cC45fF72Cb0aE83EaA90A2509E2D53f31'.toLowerCase(),
           marketType: 0,
           scaleFactor: BigInt(10 ** 4),
           priceFactor: BigInt(10000),
@@ -163,7 +175,7 @@ export const settings: any = {
           baseAddress: '0x01bFF41798a0BcF287b996046Ca68b395DbC1071',
           quoteDecimals: BigInt(6),
           baseDecimals: BigInt(6),
-          address: '0x9D313b93378F9E772c87BDCd22E155538be72443'.toLowerCase(),
+          address: '0xeb25Ea9D8C6170627c7E3cd1aAcdE27144cEE4B8'.toLowerCase(),
           marketType: 2,
           precision: 5,
           scaleFactor: BigInt(10 ** 9),
@@ -178,9 +190,9 @@ export const settings: any = {
         },
       },
       addresstomarket: Object.fromEntries([
-        ['0x08C49D404BE8940822B24f208f49B3C5184c3869', 'MONUSDC'],
-        ['0x66B0F15766caA0B025cCfd83668b7c7530c029Bb', 'AUSDUSDC'],
-        ['0x9D313b93378F9E772c87BDCd22E155538be72443', 'XAUt0USDC']
+        ['0x975c4885538ba5072C66F48d4c4C7253e388c3e0', 'MONUSDC'],
+        ['0x6E2B729cC45fF72Cb0aE83EaA90A2509E2D53f31', 'AUSDUSDC'],
+        ['0xeb25Ea9D8C6170627c7E3cd1aAcdE27144cEE4B8', 'XAUt0USDC']
       ].map(([key, value]) => [key.toLowerCase(), value])),
       tokendict: {
         '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE': {
@@ -240,3 +252,15 @@ export const settings: any = {
     },
   },
 };
+
+const cachedRpcUrl = getCachedSetting('crystal_rpc_url');
+const cachedGraphUrl = getCachedSetting('crystal_graph_url');
+
+if (cachedRpcUrl) {
+  settings.chainConfig[143].httpurl = cachedRpcUrl;
+  settings.chains[0].rpcUrls.default.http = [cachedRpcUrl];
+}
+
+if (cachedGraphUrl) {
+  settings.chainConfig[143].graphurl = cachedGraphUrl;
+}

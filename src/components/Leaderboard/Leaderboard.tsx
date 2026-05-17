@@ -8,7 +8,7 @@ import secondPlacePfp from '../../assets/leaderboard_second.png';
 import thirdPlacePfp from '../../assets/leaderboard_third.png';
 import LeaderboardImage from '../../assets/leaderboardbanner.png';
 import CopyButton from '../CopyButton/CopyButton';
-
+import { settings } from '../../settings';
 import './Leaderboard.css';
 
 interface DigitRollerProps {
@@ -226,7 +226,7 @@ const Leaderboard: React.FC<LeaderboardProps> = ({
     const fetchOverview = () => {
       return;
       fetch(
-        `https://api.crystal.exchange/points/${address}?index=${currentPage}`
+        `${settings.backend}/points/${address}?index=${currentPage}`
       )
         .then((res) => {
           if (!res.ok) throw new Error(`status ${res.status}`);
@@ -270,6 +270,7 @@ const Leaderboard: React.FC<LeaderboardProps> = ({
     const t = setInterval(calculate, 1000);
     return () => clearInterval(t);
   }, []);
+
   useEffect(() => {
     if (manualPaging && rowsRef.current) {
       const rows = rowsRef.current.querySelectorAll<HTMLElement>('.leaderboard-row');
@@ -277,8 +278,6 @@ const Leaderboard: React.FC<LeaderboardProps> = ({
       setManualPaging(false);
     }
   }, [manualPaging]);
-
-  const handleConnectWallet = () => setpopup(4);
 
   const totalPages = overview
     ? (() => {
@@ -342,8 +341,7 @@ const Leaderboard: React.FC<LeaderboardProps> = ({
     }
   };
 
-  const getDisplayAddress = (addr: string) =>
-    addr.startsWith('0x') ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : addr;
+  const getDisplayAddress = (addr: string) => addr.startsWith('0x') ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : addr;
     
   return (
     <div className={`leaderboard-container ${loading ? 'is-loading' : ''}`}>

@@ -9,9 +9,7 @@ import globe from '../../assets/globe.svg';
 import twitter from '../../assets/twitter.png';
 import monadsvg from '../../assets/monad.svg';
 import './PNLComponent.css';
-import { ref } from 'process';
-
-const SUBGRAPH_URL = 'https://gateway.thegraph.com/api/95767afd668f34593027c5487b67523e/subgraphs/id/CbkzZ5sJ9sTMExCXGTxKkhZpd5CTUKGkNcuCxiNgiApx';
+import { settings } from '../../settings';
 
 interface PNLData {
   balance: number;
@@ -157,7 +155,7 @@ const usePNLData = (tokenAddress: string, userAddress: string, days: number | nu
         const currentTime = Math.floor(Date.now() / 1000);
         const timeFilter = days ? currentTime - (days * 24 * 60 * 60) : 0;
 
-        const response = await fetch(SUBGRAPH_URL, {
+        const response = await fetch(settings.chainConfig[activechain].graphurl, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({

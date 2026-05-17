@@ -994,12 +994,6 @@
   transform: translateX(-100%);
 }
 
-@keyframes shimmer {
-  100% {
-    transform: translateX(100%);
-  }
-}
-
 .referrals-username-skeleton {
   height: 30px;
   width: 120px;
