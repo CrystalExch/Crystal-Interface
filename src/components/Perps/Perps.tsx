@@ -1204,7 +1204,7 @@ const Perps: React.FC<PerpsProps> = ({
       try {
         if (Object.keys(perpsMarketsData).length == 0) {
           const [metaRes, labelsRes] = await Promise.all([
-            fetch(`${settings.perpsEndpoint}/api/v1/public/meta/getMetaData`, { method: 'GET', headers: { 'Content-Type': 'application/json' } }).then(r => r.json()),
+            fetch(`${settings.perpsEndpoint}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ 'type' : 'allPerpMetas'}) }).then(r => r.json()),
             fetch(`${settings.perpsEndpoint}/api/v1/public/contract-labels`, { method: 'GET', headers: { 'Content-Type': 'application/json' } }).then(r => r.json())
           ])
           if (liveStreamCancelled) return;

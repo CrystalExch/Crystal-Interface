@@ -28,7 +28,7 @@ const getCachedSetting = (key: string) => {
 export const settings: any = {
   useAdv: true,
   graphKey: '95767afd668f34593027c5487b67523e',
-  perpsEndpoint: window.location.hostname == 'localhost' ? '' : 'https://pro.edgex.exchange',
+  perpsEndpoint: 'https://api.hyperliquid.xyz/info',
   backend: 'https://crystal-api.yellowfield-3f176fc9.japaneast.azurecontainerapps.io',
   chains: [
     {

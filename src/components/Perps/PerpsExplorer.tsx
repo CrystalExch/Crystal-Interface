@@ -25,6 +25,7 @@ import { encodeFunctionData } from 'viem';
 import { CrystalRouterAbi } from '../../abis/CrystalRouterAbi.ts';
 import { NadFunAbi } from '../../abis/NadFun.ts';
 import { settings as appSettings, settings } from '../../settings';
+import { formatHyperliquidPrice } from '../../utils/hyperliquidPrecision';
 import { loadBuyPresets } from '../../utils/presetManager';
 import {
   showLoadingPopup,
@@ -55,6 +56,7 @@ import { TwitterHover } from '../TwitterHover/TwitterHover';
 import './PerpsExplorer.css';
 import { formatCommas } from '../../utils/numberDisplayFormat.ts';
 import SortArrow from '../OrderCenter/SortArrow/SortArrow.tsx';
+import hyperliquid from '../../assets/hyperliquid.svg'
 
 interface Token {
   id: string;
@@ -89,7 +91,7 @@ interface Token {
   discordHandle: string;
   graduatedTokens: number;
   launchedTokens: number;
-  trades?: any;
+  impactSpreadPct?: number;
   bondingPercentage: number;
   source?: 'crystal' | 'nadfun';
   market?: string;
@@ -4113,61 +4115,186 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
   useEffect(() => {
     let liveStreamCancelled = false;
 
+    const toNumber = (value: any, fallback = 0) => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : fallback;
+    };
+
+    const getHyperliquidCoinIconUrl = (coin: string) => {
+      if (!coin) return '';
+      return `https://app.hyperliquid.xyz/coins/${encodeURIComponent(coin)}.svg`;
+    };
+
+    const calculatePriceChangePercent = (lastPrice: number, prevDayPx: number) => {
+      if (!(lastPrice > 0) || !(prevDayPx > 0)) return 0;
+      return (lastPrice - prevDayPx) / prevDayPx;
+    };
+
+    const buildPerpsMarket = (market: any, ctx: any = {}, fallback: any = {}) => {
+      const name = market?.name ?? market?.contractName ?? fallback?.contractName;
+      const assetId =
+        market?.asset ??
+        market?.assetId ??
+        fallback?.assetId ??
+        fallback?.contractId ??
+        name;
+      const impactBidPx = toNumber(
+        ctx?.impactPxs?.[0] ?? fallback?.impactBidPx,
+        0,
+      );
+      const impactAskPx = toNumber(
+        ctx?.impactPxs?.[1] ?? fallback?.impactAskPx,
+        0,
+      );
+
+      const lastPrice = toNumber(
+        ctx?.midPx ?? ctx?.markPx ?? fallback?.lastPrice,
+        0,
+      );
+
+      const prevDayPx = toNumber(
+        ctx?.prevDayPx ?? fallback?.prevDayPx,
+        0,
+      );
+
+      return {
+        ...market,
+        ...fallback,
+        ...ctx,
+        assetId,
+        contractId: market?.contractId ?? fallback?.contractId ?? String(assetId),
+        contractName: name,
+        baseAsset: fallback?.baseAsset ?? name,
+        quoteAsset: fallback?.quoteAsset ?? 'USD',
+        iconURL:
+          fallback?.iconURL ||
+          getHyperliquidCoinIconUrl(fallback?.baseAsset ?? name),
+        lastPrice,
+        midPx: toNumber(ctx?.midPx ?? fallback?.midPx, lastPrice),
+        markPx: toNumber(ctx?.markPx ?? fallback?.markPx, lastPrice),
+        oraclePrice: toNumber(
+          ctx?.oraclePx ?? fallback?.oraclePrice,
+          lastPrice,
+        ),
+        fundingRate: toNumber(
+          ctx?.funding ?? fallback?.fundingRate,
+          0,
+        ),
+        impactBidPx,
+        impactAskPx,
+        impactSpreadPct:
+          impactBidPx > 0 && impactAskPx > 0
+            ? ((impactAskPx - impactBidPx) /
+                ((impactAskPx + impactBidPx) / 2)) *
+              100
+            : 0,
+        openInterest: toNumber(
+          ctx?.openInterest ?? fallback?.openInterest,
+          0,
+        ),
+        value: toNumber(ctx?.dayNtlVlm ?? fallback?.value, 0),
+        prevDayPx,
+        priceChangePercent: calculatePriceChangePercent(lastPrice, prevDayPx),
+        displayMaxLeverage:
+          market?.maxLeverage ?? fallback?.displayMaxLeverage ?? 1,
+        stepSize:
+          fallback?.stepSize ??
+          (1 / 10 ** Number(market?.szDecimals ?? 0)).toString(),
+      };
+    };
+
+    const getPrimaryPerpMeta = (payload: any) => {
+      if (!Array.isArray(payload)) return null;
+
+      return (
+        payload.find(
+          (entry: any) =>
+            entry &&
+            Array.isArray(entry.universe) &&
+            entry.collateralToken === 0,
+        ) ??
+        payload.find((entry: any) => entry && Array.isArray(entry.universe)) ??
+        null
+      );
+    };
+
+    const getMarginTableMaxLeverage = (
+      meta: any,
+      market: any,
+      fallback = 1,
+    ) => {
+      const direct =
+        market?.maxLeverage ??
+        market?.onlyIsolatedMaxLeverage ??
+        market?.defaultLeverage;
+
+      if (direct != null) {
+        return toNumber(direct, fallback);
+      }
+
+      const marginTableId =
+        market?.marginTableId ??
+        market?.marginTable ??
+        market?.riskTableId;
+
+      if (marginTableId == null || !Array.isArray(meta?.marginTables)) {
+        return fallback;
+      }
+
+      const row = meta.marginTables.find(
+        (table: any) => Array.isArray(table) && table[0] === marginTableId,
+      );
+      const marginTiers = row?.[1]?.marginTiers;
+      const tierMaxLeverage = Array.isArray(marginTiers)
+        ? marginTiers[0]?.maxLeverage
+        : undefined;
+
+      return toNumber(tierMaxLeverage, fallback);
+    };
+
     const fetchData = async () => {
       try {
         if (Object.keys(perpsMarketsData).length == 0) {
-          const [metaRes, labelsRes] = await Promise.all([
-            fetch(`${settings.perpsEndpoint}/api/v1/public/meta/getMetaData`, {
-              method: 'GET',
-              headers: { 'Content-Type': 'application/json' },
-            }).then((r) => r.json()),
-            fetch(`${settings.perpsEndpoint}/api/v1/public/contract-labels`, {
-              method: 'GET',
-              headers: { 'Content-Type': 'application/json' },
-            }).then((r) => r.json()),
-          ]);
+          const metaRes = await fetch(`${settings.perpsEndpoint}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: 'allPerpMetas' }),
+          }).then((r) => r.json());
+
           if (liveStreamCancelled) return;
-          if (metaRes?.data) setExchangeConfig(metaRes.data);
-          if (labelsRes?.data) {
-            const categoriesMap: Record<string, string[]> = {
-              All: metaRes.data.contractList
-                .filter((c: any) => c.enableDisplay == true)
-                .flatMap((c: any) => c.contractName),
-              ...Object.fromEntries(
-                labelsRes.data.map((s: any) => [
-                  s.name,
-                  s.contracts.map((c: any) => c.contractName),
-                ]),
-              ),
-            };
-            if (metaRes?.data) {
-              const coinMap = Object.fromEntries(
-                metaRes.data.coinList.map((c: any) => [c.coinName, c.iconUrl]),
-              );
-              setPerpsMarketsData(
-                Object.fromEntries(
-                  metaRes.data.contractList
-                    .filter((c: any) =>
-                      categoriesMap.All.includes(c.contractName),
-                    )
-                    .map((c: any) => {
-                      const name = c.contractName.toUpperCase();
-                      const quote = name.endsWith('USD') ? 'USD' : '';
-                      const base = quote ? name.replace(quote, '') : name;
-                      return [
-                        c.contractName,
-                        {
-                          ...c,
-                          baseAsset: base,
-                          quoteAsset: quote,
-                          iconURL: coinMap[base],
-                        },
-                      ];
-                    }),
-                ),
-              );
-            }
-            setPerpsFilterOptions(categoriesMap);
+          const meta = getPrimaryPerpMeta(metaRes);
+
+          if (meta?.universe && Array.isArray(meta.universe)) {
+            const universe = meta.universe;
+            setExchangeConfig(meta);
+
+            const marketEntries = universe
+              .map((market: any, universeIndex: number) => ({
+                market,
+                universeIndex,
+              }))
+              .filter(({ market }: any) => !market?.isDelisted)
+              .map(({ market, universeIndex }: any) => {
+                const name = market.name;
+                const assetId =
+                  market?.asset ?? market?.assetId ?? universeIndex;
+                const built = buildPerpsMarket(market, {}, {
+                  assetId,
+                  contractId: String(assetId),
+                  contractName: name,
+                  baseAsset: name,
+                  quoteAsset: 'USD',
+                  iconURL: getHyperliquidCoinIconUrl(name),
+                  displayMaxLeverage: getMarginTableMaxLeverage(meta, market, 1),
+                });
+
+                return [String(assetId), built];
+              });
+
+            setPerpsMarketsData(Object.fromEntries(marketEntries));
+            setPerpsFilterOptions({
+              All: marketEntries.map(([assetId]: [string, any]) => assetId),
+            });
           }
         }
 
@@ -4204,7 +4331,7 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
     const connectWebSocket = () => {
       if (liveStreamCancelled) return;
       fetchData();
-      const endpoint = `wss://quote.edgex.exchange/api/v1/public/ws?timestamp=${Date.now()}`;
+      const endpoint = `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/api`;
       wsRef.current = new WebSocket(endpoint);
 
       wsRef.current.onopen = async () => {
@@ -4220,18 +4347,32 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
           }
         }, 15000);
 
-        const subs = ['ticker.all.1s'];
+        const subs = [
+          {
+            method: 'subscribe',
+            subscription: { type: 'allDexsAssetCtxs' },
+          },
+          {
+            method: 'subscribe',
+            subscription: { type: 'allMids' },
+          },
+        ];
 
-        subs.forEach((channel: any) => {
-          wsRef.current?.send(JSON.stringify({ type: 'subscribe', channel }));
+        subs.forEach((payload) => {
+          wsRef.current?.send(JSON.stringify(payload));
         });
       };
 
       wsRef.current.onmessage = (event) => {
         const message = JSON.parse(event.data);
-        if (message?.content?.data) {
-          const msg = message?.content?.data;
-          if (message.content.channel.startsWith('depth')) {
+        const channel = message?.channel ?? message?.content?.channel;
+        const msg = message?.data ?? message?.content?.data;
+
+        if (!channel || !msg || channel === 'subscriptionResponse') {
+          return;
+        }
+
+        if (channel.startsWith('depth')) {
             if (msg[0].depthType == 'SNAPSHOT') {
               setorderdata([
                 msg[0].bids.map((i: any) => ({
@@ -4289,9 +4430,9 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                 return temporders;
               });
             }
-          } else if (message.content.channel.startsWith('trades')) {
-          } else if (message.content.channel.startsWith('kline')) {
-            if (message.content.dataType == 'Snapshot') {
+          } else if (channel.startsWith('trades')) {
+          } else if (channel.startsWith('kline')) {
+            if (message.content?.dataType == 'Snapshot') {
               const key =
                 msg?.[0].contractName +
                 (msg?.[0].klineType === 'DAY_1'
@@ -4337,21 +4478,34 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                     low: Number(candle.low),
                     close: Number(candle.close),
                     volume: Number(candle.value),
-                  }));
+                }));
                 realtimeCallbackRef.current[key](mapKlines(msg.reverse())[0]);
               }
             }
-          } else if (message.content.channel.startsWith('ticker')) {
-            setPerpsMarketsData((prev: any) =>
-              Object.fromEntries(
-                Object.entries(prev).map(([name, market]: any) => {
-                  const update = message.content.data.find(
-                    (d: any) => d.contractName === name,
-                  );
-                  return [name, update ? { ...market, ...update } : market];
+          } else if (channel === 'allMids') {
+
+          } else if (channel === 'allDexsAssetCtxs') {
+            setPerpsMarketsData((prev: any) => {
+              const updatesByName = new Map<string, any>();
+              msg?.ctxs?.[0]?.[1].forEach((ctx: any, assetIndex: number) => {
+                updatesByName.set(String(assetIndex), ctx);
+              });
+
+              return Object.fromEntries(
+                Object.entries(prev).map(([assetId, market]: any) => {
+                  const ctx = updatesByName.get(assetId)
+
+                  if (!ctx) {
+                    return [assetId, market];
+                  }
+
+                  return [
+                    assetId,
+                    buildPerpsMarket(market, ctx, market),
+                  ];
                 }),
-              ),
-            );
+              );
+            });
           }
           /* let ordersChanged = false;
               let canceledOrdersChanged = false;
@@ -4377,7 +4531,6 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                 temptradehistory = [...tradehistory];
                 return tradehistory;
               }) */
-        }
       };
 
       wsRef.current.onclose = () => {
@@ -5693,10 +5846,10 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
     };
   }, [pausedColumn, newTokens, graduatingTokens, graduatedTokens]);
 
-  const [perpsSortField, setPerpsSortField] = useState<'market' | 'change' | 'volume' | 'openInterest' | 'funding' | 'trades' | null>('openInterest');
+  const [perpsSortField, setPerpsSortField] = useState<'market' | 'change' | 'volume' | 'openInterest' | 'funding' | 'impactSpread' | null>('openInterest');
   const [perpsSortDirection, setPerpsSortDirection] = useState<'asc' | 'desc' | undefined>('desc');
 
-  const handlePerpsSort = (field: 'market' | 'change' | 'volume' | 'openInterest' | 'funding' | 'trades') => {
+  const handlePerpsSort = (field: 'market' | 'change' | 'volume' | 'openInterest' | 'funding' | 'impactSpread') => {
     if (perpsSortField === field) {
       setPerpsSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
     } else {
@@ -5706,7 +5859,10 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
   };
 
   const trendingTokens = useMemo(() => {
-    const filtered = (Object.values(perpsMarketsData).filter((t: any) => !!t.priceChangePercent) as any[])
+    const filtered = Object.values(perpsMarketsData).filter((t: any) => {
+      if (!t?.baseAsset) return false;
+      return Number.isFinite(Number(t.lastPrice ?? t.midPx ?? t.markPx ?? 0));
+    }) as any[];
 
     if (perpsSortField && perpsSortDirection) {
       filtered.sort((a, b) => {
@@ -5734,9 +5890,9 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
             aValue = parseFloat((a.fundingRate || 0).toString());
             bValue = parseFloat((b.fundingRate || 0).toString());
             break;
-          case 'trades':
-            aValue = parseFloat((a.trades || 0).toString());
-            bValue = parseFloat((b.trades || 0).toString());
+          case 'impactSpread':
+            aValue = parseFloat((a.impactSpreadPct || 0).toString());
+            bValue = parseFloat((b.impactSpreadPct || 0).toString());
             break;
           default:
             return 0;
@@ -6396,9 +6552,9 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                               </div>
                             ))
                           ) : displayTokens.new.length ? (
-                            displayTokens.new.map((t) => (
+                            displayTokens.new.map((t, index) => (
                               <TokenRow
-                                key={t.id}
+                                key={`${columnType}-${t.id ?? (t as any).contractAddress ?? (t as any).address ?? t.name ?? t.symbol ?? index}`}
                                 token={t}
                                 quickbuyAmount={quickAmounts.new}
                                 quickbuyAmountSecond={quickAmountsSecond.new}
@@ -6643,9 +6799,9 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                               </div>
                             ))
                           ) : displayTokens.graduating.length ? (
-                            displayTokens.graduating.map((t) => (
+                            displayTokens.graduating.map((t, index) => (
                               <TokenRow
-                                key={t.id}
+                                key={`${columnType}-${t.id ?? (t as any).contractAddress ?? (t as any).address ?? t.name ?? t.symbol ?? index}`}
                                 token={t}
                                 quickbuyAmount={quickAmounts.graduating}
                                 quickbuyAmountSecond={quickAmountsSecond.new}
@@ -6889,9 +7045,9 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                               </div>
                             ))
                           ) : displayTokens.graduated.length ? (
-                            displayTokens.graduated.map((t) => (
+                            displayTokens.graduated.map((t, index) => (
                               <TokenRow
-                                key={t.id}
+                                key={`${columnType}-${t.id ?? (t as any).contractAddress ?? (t as any).address ?? t.name ?? t.symbol ?? index}`}
                                 token={t}
                                 quickbuyAmount={quickAmounts.graduated}
                                 quickbuyAmountSecond={quickAmountsSecond.new}
@@ -6988,13 +7144,13 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                   }}
                 />
               </div>
-              <div className="trending-header-cell perps" onClick={() => handlePerpsSort('trades')}>
-                Trades
+              <div className="trending-header-cell perps" onClick={() => handlePerpsSort('impactSpread')}>
+                Impact Spread
                 <SortArrow
-                  sortDirection={perpsSortField === 'trades' ? perpsSortDirection === 'asc' ? 'desc' : 'asc' : undefined}
+                  sortDirection={perpsSortField === 'impactSpread' ? perpsSortDirection === 'asc' ? 'desc' : 'asc' : undefined}
                   onClick={(e) => {
                       e.stopPropagation();
-                      handlePerpsSort('trades');
+                      handlePerpsSort('impactSpread');
                   }}
                 />
               </div>
@@ -7038,7 +7194,11 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                   <div
                     key={token.contractId}
                     className={`trending-row perps ${hidden.has(token.contractId) ? 'hidden-token' : ''} ${token.isBlacklisted ? 'blacklisted-token' : ''}`}
-                    onClick={() => handlePerpsMarketSelect(token.contractName)}
+                    onClick={() =>
+                      handlePerpsMarketSelect(
+                        String(token.assetId ?? token.contractId ?? token.contractName),
+                      )
+                    }
                   >
                     <div className="trending-cell pair-info-cell">
                       <div className="trending-token-actions">
@@ -7117,10 +7277,7 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                           <div
                             className={`trending-image-wrapper ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
                           >
-                            {token.iconURL &&
-                            token.iconURL.startsWith(
-                              'https://static',
-                            ) ? (
+                            {token.iconURL ? (
                               <img
                                 src={token.iconURL}
                                 className={`perps-trending-token-image ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
@@ -7136,46 +7293,15 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                           </div>
                         </div>
                         <div className="perps-token-explorer-launchpad-logo-container">
-                          {token.iconURL.startsWith(
-                              'https://static',
-                            ) ? (
-                            <Tooltip content="edgeX">
-                              <svg
-                                width="10"
-                                height="10"
-                                viewBox="0 0 32 32"
-                                fill="none"
-                                xmlns="http://www.w3.org/2000/svg"
-                                className="perps-token-explorer-launchpad-logo"
-                              >
-                                <defs>
-                                  <linearGradient
-                                    id="nadfun"
-                                    x1="0%"
-                                    y1="0%"
-                                    x2="100%"
-                                    y2="0%"
-                                  >
-                                    <stop
-                                      offset="0%"
-                                      stopColor="#7C55FF"
-                                      stopOpacity="1"
-                                    />
-                                    <stop
-                                      offset="100%"
-                                      stopColor="#AD5FFB"
-                                      stopOpacity="1"
-                                    />
-                                  </linearGradient>
-                                </defs>
-                                <path
-                                  fill="url(#nadfun)"
-                                  d="m29.202 10.664-4.655-3.206-3.206-4.653A6.48 6.48 0 0 0 16.004 0a6.48 6.48 0 0 0-5.337 2.805L7.46 7.458l-4.654 3.206a6.474 6.474 0 0 0 0 10.672l4.654 3.206 3.207 4.653A6.48 6.48 0 0 0 16.004 32a6.5 6.5 0 0 0 5.337-2.805l3.177-4.616 4.684-3.236A6.49 6.49 0 0 0 32 16.007a6.47 6.47 0 0 0-2.806-5.335zm-6.377 5.47c-.467 1.009-1.655.838-2.605 1.06-2.264.528-2.502 6.813-3.05 8.35-.424 1.484-1.916 1.269-2.272 0-.631-1.53-.794-6.961-2.212-7.993-.743-.542-2.502-.267-3.177-.95-.668-.675-.698-1.729-.023-2.412l5.3-5.298a1.734 1.734 0 0 1 2.45 0l5.3 5.298c.505.505.586 1.306.297 1.937z"
-                                />
-                              </svg>
+                          {token.iconURL ? (
+                            <Tooltip content="Hyperliquid">
+                              <img
+                                src={hyperliquid}
+                                className="token-explorer-launchpad-logo crystal"
+                              />   
                             </Tooltip>
                           ) : (
-                            <Tooltip content="crystal.fun">
+                            <Tooltip content="No icon">
                               <img
                                 src={crystal}
                                 className="token-explorer-launchpad-logo crystal"
@@ -7201,18 +7327,6 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                             marginTop: '-4px'
                           }}
                         >
-                          <span
-                            className="trending-time-created"
-                            style={{
-                              color:
-                                Math.floor(Date.now() / 1000) - (token.fundingTime / 1000) >
-                                21600
-                                  ? '#f77f7d'
-                                  : 'rgb(67, 254, 154)',
-                            }}
-                          >
-                            {formatTimeAgo(token.fundingTime / 1000)}
-                          </span>
                           <div className="token-socials-row">
                             {token.twitterHandle && (
                               <Tooltip content="Twitter">
@@ -7325,7 +7439,13 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
 
                     <div className="perps-trending-cell">
                       <div className="perps-trending-market-cap-text">
-                        ${formatCommas(Number(token.lastPrice).toFixed((token.lastPrice.toString().split(".")[1] || "").length))}
+                        ${formatCommas(
+                          formatHyperliquidPrice(
+                            Number(token.lastPrice),
+                            Number(token.szDecimals ?? 0),
+                            'perp',
+                          ),
+                        )}
                         <span
                           className={`trending-change ${token.priceChangePercent >= 0 ? 'positive' : 'negative'}`}
                         >
@@ -7350,37 +7470,16 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                     <div className="perps-trending-cell">
                       <div className="trending-txns">
                         <div className="trending-txns-numbers">
-                          {(() => {
-                            const totalTx =
-                              token.trades;
-                            return totalTx > 0 ? (
-                              <>
-                                <span
-                                  className="trending-buy-count"
-                                  style={{ color: '#28ed8a' }}
-                                >
-                                  {token.trades}
-                                </span>
-                                <span
-                                  style={{ color: 'rgba(255, 255, 255, 0.3)' }}
-                                >
-                                  /
-                                </span>
-                                <span
-                                  className="trending-sell-count"
-                                  style={{ color: '#f77f7d' }}
-                                >
-                                  {token.trades}
-                                </span>
-                              </>
-                            ) : (
-                              <span
-                                style={{ color: 'rgba(255, 255, 255, 0.3)' }}
-                              >
-                                0
-                              </span>
-                            );
-                          })()}
+                          <span
+                            style={{
+                              color:
+                                Number(token.impactSpreadPct || 0) > 0.1
+                                  ? '#f77f7d'
+                                  : 'rgba(255, 255, 255, 0.9)',
+                            }}
+                          >
+                            {`${Number(token.impactSpreadPct || 0).toFixed(3)}%`}
+                          </span>
                         </div>
                       </div>
                     </div>

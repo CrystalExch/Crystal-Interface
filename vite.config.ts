@@ -14,9 +14,10 @@ export default defineConfig({
         secure: true
       },
       '/api': {
-        target: 'https://pro.edgex.exchange',
+        target: 'wss://api-ui.hyperliquid.xyz',
+        ws: true,
         changeOrigin: true,
-        rewrite: path => path.replace(/^\/api/, '/api'),
+        rewrite: (path) => path.replace(/^\/api/, '/ws'),
         secure: true
       },
       '/predictapi': {
