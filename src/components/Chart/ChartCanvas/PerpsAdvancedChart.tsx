@@ -584,6 +584,48 @@ const PerpsAdvancedChart: React.FC<ChartCanvasProps> = ({
               resolution;
 
             await (async () => {
+              const isHyperliquidMarket =
+                activeMarketRef.current?.assetId != null &&
+                !activeMarketRef.current?.starkExResolution;
+
+              if (isHyperliquidMarket) {
+                const interval =
+                  resolution === '1D'
+                    ? '1d'
+                    : resolution === '240'
+                      ? '4h'
+                      : resolution === '60'
+                        ? '1h'
+                        : `${resolution}m`;
+                const candles = await fetch(`${settings.perpsEndpoint}`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    type: 'candleSnapshot',
+                    req: {
+                      coin:
+                        activeMarketRef.current?.baseAsset ??
+                        activeMarketRef.current?.contractName,
+                      interval,
+                      startTime: from * 1000,
+                      endTime: to * 1000,
+                    },
+                  }),
+                }).then((r) => r.json());
+
+                dataRef.current[key] = (Array.isArray(candles) ? candles : []).map(
+                  (candle: any) => ({
+                    time: Number(candle.t),
+                    open: Number(candle.o),
+                    high: Number(candle.h),
+                    low: Number(candle.l),
+                    close: Number(candle.c),
+                    volume: Number(candle.v),
+                  }),
+                );
+                return;
+              }
+
               let offset: string | undefined
               const all: any[] = []
 
@@ -627,7 +669,7 @@ const PerpsAdvancedChart: React.FC<ChartCanvasProps> = ({
                   volume: Number(candle.value),
                 }))
 
-                dataRef.current[key] = mapKlines(all.reverse())
+              dataRef.current[key] = mapKlines(all.reverse())
             })()
 
             let bars = dataRef.current[key];

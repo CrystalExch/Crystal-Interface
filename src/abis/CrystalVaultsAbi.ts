@@ -1,46 +1,5 @@
 export const CrystalVaultsAbi = [
     {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "_crystal",
-          "type": "address"
-        },
-        {
-          "internalType": "address",
-          "name": "_gov",
-          "type": "address"
-        },
-        {
-          "internalType": "address",
-          "name": "_weth",
-          "type": "address"
-        },
-        {
-          "internalType": "uint256",
-          "name": "_defaultQuoteMin",
-          "type": "uint256"
-        },
-        {
-          "internalType": "uint256",
-          "name": "_defaultBaseMin",
-          "type": "uint256"
-        },
-        {
-          "internalType": "uint256",
-          "name": "_maxOrderCap",
-          "type": "uint256"
-        },
-        {
-          "internalType": "uint256",
-          "name": "_lockup",
-          "type": "uint256"
-        }
-      ],
-      "stateMutability": "nonpayable",
-      "type": "constructor"
-    },
-    {
       "anonymous": false,
       "inputs": [
         {
@@ -423,9 +382,9 @@ export const CrystalVaultsAbi = [
     {
       "inputs": [
         {
-          "internalType": "uint256",
+          "internalType": "uint40",
           "name": "newLockup",
-          "type": "uint256"
+          "type": "uint40"
         }
       ],
       "name": "changeMaxLockup",
@@ -436,9 +395,9 @@ export const CrystalVaultsAbi = [
     {
       "inputs": [
         {
-          "internalType": "uint256",
+          "internalType": "uint16",
           "name": "newCap",
-          "type": "uint256"
+          "type": "uint16"
         }
       ],
       "name": "changeMaxOrderCap",
@@ -574,32 +533,6 @@ export const CrystalVaultsAbi = [
       "type": "function"
     },
     {
-      "inputs": [],
-      "name": "defaultBaseMin",
-      "outputs": [
-        {
-          "internalType": "uint256",
-          "name": "",
-          "type": "uint256"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function"
-    },
-    {
-      "inputs": [],
-      "name": "defaultQuoteMin",
-      "outputs": [
-        {
-          "internalType": "uint256",
-          "name": "",
-          "type": "uint256"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function"
-    },
-    {
       "inputs": [
         {
           "internalType": "address",
@@ -627,9 +560,9 @@ export const CrystalVaultsAbi = [
           "type": "uint256"
         },
         {
-          "internalType": "uint256",
+          "internalType": "uint40",
           "name": "lockup",
-          "type": "uint256"
+          "type": "uint40"
         },
         {
           "internalType": "bool",
@@ -756,7 +689,7 @@ export const CrystalVaultsAbi = [
       "inputs": [
         {
           "internalType": "address",
-          "name": "",
+          "name": "vault",
           "type": "address"
         }
       ],
@@ -896,10 +829,23 @@ export const CrystalVaultsAbi = [
       "type": "function"
     },
     {
+      "inputs": [],
+      "name": "minDeposit",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
       "inputs": [
         {
           "internalType": "address",
-          "name": "",
+          "name": "token",
           "type": "address"
         }
       ],

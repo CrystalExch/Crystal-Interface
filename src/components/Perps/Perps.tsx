@@ -193,7 +193,7 @@ const Perps: React.FC<PerpsProps> = ({
     left: number;
   }>({ width: 0, left: 0 });
   const [trades, setTrades] = useState<
-    [boolean, string, number, string, string][]
+    [boolean, string, string, string, string][]
   >([]);
   const [spreadData, setSpreadData] = useState<any>({});
   const [obTab, setOBTab] = useState<'orderbook' | 'trades'>(() => {
@@ -239,6 +239,204 @@ const Perps: React.FC<PerpsProps> = ({
   const klineTargetsRef = useRef<Record<string, any>>({});
   const klineCurrentRef = useRef<Record<string, any>>({});
   const klineRafRef = useRef<number | null>(null);
+  const perpsMarketsDataRef = useRef(perpsMarketsData);
+  const perpsActiveMarketKeyRef = useRef(perpsActiveMarketKey);
+
+  const isHyperliquidReadOnly = Object.keys(signer).length === 0;
+
+  const toNumber = (value: any, fallback = 0) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  };
+
+  const getHyperliquidCoinIconUrl = (coin: string) => {
+    if (!coin) return '';
+    return `https://app.hyperliquid.xyz/coins/${encodeURIComponent(coin)}.svg`;
+  };
+
+  const getNextHourTimestamp = () => {
+    const now = Date.now();
+    const hourMs = 60 * 60 * 1000;
+    return Math.ceil(now / hourMs) * hourMs;
+  };
+
+  const calculatePriceChangePercent = (lastPrice: number, prevDayPx: number) => {
+    if (!(lastPrice > 0) || !(prevDayPx > 0)) return 0;
+    return (lastPrice - prevDayPx) / prevDayPx;
+  };
+
+  const getHyperliquidPriceDecimals = (szDecimals: any) =>
+    Math.max(0, 6 - Math.max(0, Number(szDecimals ?? 0)));
+
+  const getHyperliquidTickSize = (szDecimals: any) =>
+    (1 / 10 ** getHyperliquidPriceDecimals(szDecimals)).toString();
+
+  const getPrimaryPerpMeta = (payload: any) => {
+    if (!Array.isArray(payload)) return null;
+
+    return (
+      payload.find(
+        (entry: any) =>
+          entry &&
+          Array.isArray(entry.universe) &&
+          entry.collateralToken === 0,
+      ) ??
+      payload.find((entry: any) => entry && Array.isArray(entry.universe)) ??
+      null
+    );
+  };
+
+  const getMarginTableMaxLeverage = (
+    meta: any,
+    market: any,
+    fallback = 1,
+  ) => {
+    const direct =
+      market?.maxLeverage ??
+      market?.onlyIsolatedMaxLeverage ??
+      market?.defaultLeverage;
+
+    if (direct != null) {
+      return toNumber(direct, fallback);
+    }
+
+    const marginTableId =
+      market?.marginTableId ??
+      market?.marginTable ??
+      market?.riskTableId;
+
+    if (marginTableId == null || !Array.isArray(meta?.marginTables)) {
+      return fallback;
+    }
+
+    const row = meta.marginTables.find(
+      (table: any) => Array.isArray(table) && table[0] === marginTableId,
+    );
+    const marginTiers = row?.[1]?.marginTiers;
+    const tierMaxLeverage = Array.isArray(marginTiers)
+      ? marginTiers[0]?.maxLeverage
+      : undefined;
+
+    return toNumber(tierMaxLeverage, fallback);
+  };
+
+  const buildHyperliquidPerpsMarket = (
+    market: any,
+    ctx: any = {},
+    fallback: any = {},
+  ) => {
+    const name = market?.name ?? market?.contractName ?? fallback?.contractName;
+    const assetId =
+      market?.asset ??
+      market?.assetId ??
+      fallback?.assetId ??
+      fallback?.contractId ??
+      name;
+    const lastPrice = toNumber(
+      ctx?.midPx ?? ctx?.markPx ?? fallback?.lastPrice,
+      0,
+    );
+    const prevDayPx = toNumber(ctx?.prevDayPx ?? fallback?.prevDayPx, 0);
+    const impactBidPx = toNumber(
+      ctx?.impactPxs?.[0] ?? fallback?.impactBidPx,
+      0,
+    );
+    const impactAskPx = toNumber(
+      ctx?.impactPxs?.[1] ?? fallback?.impactAskPx,
+      0,
+    );
+    const szDecimals = Number(
+      market?.szDecimals ?? fallback?.szDecimals ?? 0,
+    );
+    const tickSize =
+      fallback?.tickSize ?? getHyperliquidTickSize(szDecimals);
+    const stepSize =
+      fallback?.stepSize ?? (1 / 10 ** szDecimals).toString();
+    const fundingTime =
+      ctx?.fundingTime ?? fallback?.fundingTime ?? getNextHourTimestamp();
+    const bestBidPrice = toNumber(
+      fallback?.bestBidPrice ?? ctx?.impactPxs?.[0],
+      0,
+    );
+    const bestAskPrice = toNumber(
+      fallback?.bestAskPrice ?? ctx?.impactPxs?.[1],
+      0,
+    );
+    const displayMaxLeverage = toNumber(
+      market?.maxLeverage ??
+        fallback?.displayMaxLeverage ??
+        fallback?.defaultLeverage,
+      1,
+    );
+
+    return {
+      ...market,
+      ...fallback,
+      ...ctx,
+      assetId,
+      contractId: market?.contractId ?? fallback?.contractId ?? String(assetId),
+      contractName: name,
+      baseAsset: fallback?.baseAsset ?? name,
+      quoteAsset: fallback?.quoteAsset ?? 'USD',
+      iconURL:
+        fallback?.iconURL ||
+        getHyperliquidCoinIconUrl(fallback?.baseAsset ?? name),
+      lastPrice,
+      midPx: toNumber(ctx?.midPx ?? fallback?.midPx, lastPrice),
+      markPx: toNumber(ctx?.markPx ?? fallback?.markPx, lastPrice),
+      oraclePrice: toNumber(
+        ctx?.oraclePx ?? fallback?.oraclePrice,
+        lastPrice,
+      ),
+      fundingRate: toNumber(ctx?.funding ?? fallback?.fundingRate, 0),
+      fundingTime,
+      impactBidPx,
+      impactAskPx,
+      openInterest: toNumber(
+        ctx?.openInterest ?? fallback?.openInterest,
+        0,
+      ),
+      value: toNumber(ctx?.dayNtlVlm ?? fallback?.value, 0),
+      prevDayPx,
+      priceChangePercent: calculatePriceChangePercent(lastPrice, prevDayPx),
+      displayMaxLeverage,
+      defaultLeverage: String(displayMaxLeverage),
+      tickSize,
+      stepSize,
+      szDecimals,
+      minOrderSize: fallback?.minOrderSize ?? stepSize,
+      bestBidPrice,
+      bestAskPrice,
+    };
+  };
+
+  const hyperliquidIntervalFromSelected = (interval: string) =>
+    interval === '1d'
+      ? '1d'
+      : interval === '4h'
+        ? '4h'
+        : interval === '1h'
+          ? '1h'
+          : interval;
+
+  const chartResolutionFromHyperliquidInterval = (interval: string) =>
+    interval === '1d'
+      ? '1D'
+      : interval === '4h'
+        ? '240'
+        : interval === '1h'
+          ? '60'
+          : interval.endsWith('m')
+            ? interval.slice(0, -1)
+            : interval;
+
+  useEffect(() => {
+    perpsMarketsDataRef.current = perpsMarketsData;
+  }, [perpsMarketsData]);
+
+  useEffect(() => {
+    perpsActiveMarketKeyRef.current = perpsActiveMarketKey;
+  }, [perpsActiveMarketKey]);
 
   const starkPubFromPriv = (privHex: string) => {
     const P = BigInt("0x800000000000011000000000000000000000000000000000000000000000001"), A = 1n;
@@ -1151,7 +1349,12 @@ const Perps: React.FC<PerpsProps> = ({
   }, [])
   
   useEffect(() => {
-    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN || !activeMarket?.contractId) return
+    if (
+      !wsRef.current ||
+      wsRef.current.readyState !== WebSocket.OPEN ||
+      (!isHyperliquidReadOnly && !activeMarket?.contractId) ||
+      (isHyperliquidReadOnly && !activeMarket?.baseAsset)
+    ) return
     setPerpsIsLoaded(true)
     setInputString('')
     setSliderPercent(0);
@@ -1166,36 +1369,68 @@ const Perps: React.FC<PerpsProps> = ({
       (popup as HTMLElement).style.left = `${(rect.width - 15) * (0 / 100) + 15 / 2
         }px`;
     }
-    const subs = [
-      `depth.${activeMarket.contractId}.200`,
-      `trades.${activeMarket.contractId}`,
-      `kline.LAST_PRICE.${activeMarket.contractId}.${selectedInterval === '1d'
-        ? 'DAY_1'
-        : selectedInterval === '4h'
-          ? 'HOUR_4'
-          : selectedInterval === '1h'
-            ? 'HOUR_1'
-            : 'MINUTE_' + selectedInterval.slice(0, -1)}`
-    ]
+    const subs = isHyperliquidReadOnly
+      ? [
+          { type: 'l2Book', coin: activeMarket.baseAsset },
+          { type: 'trades', coin: activeMarket.baseAsset },
+          {
+            type: 'candle',
+            coin: activeMarket.baseAsset,
+            interval: hyperliquidIntervalFromSelected(selectedInterval),
+          },
+        ]
+      : [
+          `depth.${activeMarket.contractId}.200`,
+          `trades.${activeMarket.contractId}`,
+          `kline.LAST_PRICE.${activeMarket.contractId}.${selectedInterval === '1d'
+            ? 'DAY_1'
+            : selectedInterval === '4h'
+              ? 'HOUR_4'
+              : selectedInterval === '1h'
+                ? 'HOUR_1'
+                : 'MINUTE_' + selectedInterval.slice(0, -1)}`,
+        ];
 
-    const newSubs = new Set(subs)
-    const oldSubs = new Set(subRefs.current)
+    const serializeSub = (sub: any) =>
+      typeof sub === 'string' ? `edgeX:${sub}` : `hl:${JSON.stringify(sub)}`;
 
-    oldSubs.forEach((channel: any) => {
-      if (!newSubs.has(channel)) {
-        wsRef.current?.send(JSON.stringify({ type: 'unsubscribe', channel }))
+    const newSubs = new Map(subs.map((sub: any) => [serializeSub(sub), sub]));
+    const oldSubs = new Map(
+      (subRefs.current || []).map((sub: any) => [serializeSub(sub), sub]),
+    );
+
+    oldSubs.forEach((sub, key) => {
+      const serializedKey = String(key);
+      if (!newSubs.has(serializedKey)) {
+        if (typeof sub === 'string') {
+          wsRef.current?.send(
+            JSON.stringify({ type: 'unsubscribe', channel: sub }),
+          );
+        } else {
+          wsRef.current?.send(
+            JSON.stringify({ method: 'unsubscribe', subscription: sub }),
+          );
+        }
       }
-    })
+    });
 
-    newSubs.forEach((channel: any) => {
-      if (!oldSubs.has(channel)) {
-        wsRef.current?.send(JSON.stringify({ type: 'subscribe', channel }))
+    newSubs.forEach((sub: any, key: string) => {
+      if (!oldSubs.has(key)) {
+        if (typeof sub === 'string') {
+          wsRef.current?.send(
+            JSON.stringify({ type: 'subscribe', channel: sub }),
+          );
+        } else {
+          wsRef.current?.send(
+            JSON.stringify({ method: 'subscribe', subscription: sub }),
+          );
+        }
       }
-    })
+    });
 
     subRefs.current = subs
 
-  }, [activeMarket?.contractId, selectedInterval, wsReady])
+  }, [activeMarket?.contractId, activeMarket?.baseAsset, selectedInterval, wsReady, isHyperliquidReadOnly])
 
   useEffect(() => {
     let liveStreamCancelled = false;
@@ -1203,9 +1438,92 @@ const Perps: React.FC<PerpsProps> = ({
     const fetchData = async () => {
       try {
         if (Object.keys(perpsMarketsData).length == 0) {
+          if (isHyperliquidReadOnly) {
+            const metaRes = await fetch(`${settings.perpsEndpoint}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ type: 'allPerpMetas' }),
+            }).then((r) => r.json());
+
+            if (liveStreamCancelled) return;
+
+            const meta = getPrimaryPerpMeta(metaRes);
+
+            if (meta?.universe && Array.isArray(meta.universe)) {
+              const marketEntries = meta.universe
+                .map((market: any, universeIndex: number) => ({
+                  market,
+                  universeIndex,
+                }))
+                .filter(({ market }: any) => !market?.isDelisted)
+                .map(({ market, universeIndex }: any) => {
+                  const assetId =
+                    market?.asset ?? market?.assetId ?? universeIndex;
+                  const built = buildHyperliquidPerpsMarket(market, {}, {
+                    assetId,
+                    contractId: String(assetId),
+                    contractName: market.name,
+                    baseAsset: market.name,
+                    quoteAsset: 'USD',
+                    iconURL: getHyperliquidCoinIconUrl(market.name),
+                    displayMaxLeverage: getMarginTableMaxLeverage(
+                      meta,
+                      market,
+                      1,
+                    ),
+                    defaultLeverage: String(
+                      getMarginTableMaxLeverage(meta, market, 1),
+                    ),
+                  });
+
+                  return [String(assetId), built];
+                });
+
+              setExchangeConfig(meta);
+              setPerpsMarketsData(Object.fromEntries(marketEntries));
+              setPerpsFilterOptions({
+                All: marketEntries.map(([assetId]: [string, any]) => assetId),
+              });
+
+              const requestedKey = String(perpsActiveMarketKey ?? '').toUpperCase();
+              const requestedBase = requestedKey.replace(/USD$/, '');
+              const fallbackEntry =
+                marketEntries.find(
+                  ([assetId, market]: [string, any]) =>
+                    assetId === String(perpsActiveMarketKey) ||
+                    market?.baseAsset?.toUpperCase() === requestedBase,
+                ) ??
+                marketEntries.find(
+                  ([, market]: [string, any]) =>
+                    market?.baseAsset?.toUpperCase() === 'BTC',
+                ) ??
+                marketEntries[0];
+
+              if (
+                fallbackEntry &&
+                String(fallbackEntry[0]) !== String(perpsActiveMarketKey)
+              ) {
+                if (typeof handlePerpsMarketSelect === 'function') {
+                  handlePerpsMarketSelect(String(fallbackEntry[0]));
+                } else {
+                  setperpsActiveMarketKey(String(fallbackEntry[0]));
+                }
+              }
+            }
+
+            return;
+          }
+
+          const edgeXPublicEndpoint = 'https://pro.edgex.exchange';
           const [metaRes, labelsRes] = await Promise.all([
-            fetch(`${settings.perpsEndpoint}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ 'type' : 'allPerpMetas'}) }).then(r => r.json()),
-            fetch(`${settings.perpsEndpoint}/api/v1/public/contract-labels`, { method: 'GET', headers: { 'Content-Type': 'application/json' } }).then(r => r.json())
+            fetch(`${edgeXPublicEndpoint}/api/v1/public/meta/getMetaData`, {
+              method: 'GET',
+              headers: { 'Content-Type': 'application/json' },
+            }).then((r) => r.json()),
+            fetch(`${edgeXPublicEndpoint}/api/v1/public/contract-labels`, {
+              method: 'GET',
+              headers: { 'Content-Type': 'application/json' },
+            }).then((r) => r.json()),
           ])
           if (liveStreamCancelled) return;
           if (metaRes?.data) setExchangeConfig(metaRes.data)
@@ -1267,12 +1585,12 @@ const Perps: React.FC<PerpsProps> = ({
       Math.abs(value - target) <= Math.max(1e-12, Math.abs(target) * 1e-4);
 
     const toKlineBar = (candle: any) => ({
-      time: Number(candle.klineTime),
-      open: Number(candle.open),
-      high: Number(candle.high),
-      low: Number(candle.low),
-      close: Number(candle.close),
-      volume: Number(candle.value),
+      time: Number(candle.klineTime ?? candle.t),
+      open: Number(candle.open ?? candle.o),
+      high: Number(candle.high ?? candle.h),
+      low: Number(candle.low ?? candle.l),
+      close: Number(candle.close ?? candle.c),
+      volume: Number(candle.value ?? candle.v),
     });
 
     const stepKlineLerp = () => {
@@ -1372,31 +1690,198 @@ const Perps: React.FC<PerpsProps> = ({
     const connectWebSocket = () => {
       if (liveStreamCancelled) return;
       fetchData();
-      const endpoint = `wss://quote.edgex.exchange/api/v1/public/ws?timestamp=${Date.now()}`;
+      const endpoint = isHyperliquidReadOnly
+        ? `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/api`
+        : `wss://quote.edgex.exchange/api/v1/public/ws?timestamp=${Date.now()}`;
       wsRef.current = new WebSocket(endpoint);
 
       wsRef.current.onopen = async () => {
         setWsReady(true);
         pingIntervalRef.current = setInterval(() => {
           if (wsRef.current?.readyState === WebSocket.OPEN) {
-            wsRef.current.send(JSON.stringify({
-              type: 'pong',
-              time: Date.now().toString()
-            }));
+            wsRef.current.send(
+              JSON.stringify(
+                isHyperliquidReadOnly
+                  ? { method: 'ping' }
+                  : {
+                      type: 'pong',
+                      time: Date.now().toString(),
+                    },
+              ),
+            );
           }
         }, 15000);
 
-        const subs = [
-          'ticker.all.1s',
-        ]
-
-        subs.forEach((channel: any) => {
-          wsRef.current?.send(JSON.stringify({ type: 'subscribe', channel }));
-        });
+        if (isHyperliquidReadOnly) {
+          [
+            { type: 'allDexsAssetCtxs' },
+            { type: 'allMids' },
+          ].forEach((subscription) => {
+            wsRef.current?.send(
+              JSON.stringify({ method: 'subscribe', subscription }),
+            );
+          });
+        } else {
+          ['ticker.all.1s'].forEach((channel: any) => {
+            wsRef.current?.send(JSON.stringify({ type: 'subscribe', channel }));
+          });
+        }
       };
 
       wsRef.current.onmessage = (event) => {
         const message = JSON.parse(event.data);
+        if (isHyperliquidReadOnly) {
+          const channel = message?.channel;
+          const msg = message?.data;
+
+          if (!channel || channel === 'subscriptionResponse' || channel === 'pong') {
+            return;
+          }
+
+          if (channel === 'allMids') {
+            const mids = msg?.mids ?? {};
+            setPerpsMarketsData((prev: any) =>
+              Object.fromEntries(
+                Object.entries(prev).map(([assetId, market]: any) => {
+                  const nextMid = mids[market.baseAsset];
+                  if (nextMid == null) {
+                    return [assetId, market];
+                  }
+
+                  const lastPrice = toNumber(nextMid, market.lastPrice);
+                  return [
+                    assetId,
+                    {
+                      ...market,
+                      lastPrice,
+                      midPx: lastPrice,
+                      markPx: toNumber(market.markPx, lastPrice),
+                      priceChangePercent: calculatePriceChangePercent(
+                        lastPrice,
+                        toNumber(market.prevDayPx, 0),
+                      ),
+                    },
+                  ];
+                }),
+              ),
+            );
+            return;
+          }
+
+          if (channel === 'allDexsAssetCtxs') {
+            setPerpsMarketsData((prev: any) => {
+              const updatesByKey = new Map<string, any>();
+              const primaryCtxs = Array.isArray(msg?.ctxs?.[0]?.[1])
+                ? msg.ctxs[0][1]
+                : [];
+
+              primaryCtxs.forEach((ctx: any, assetIndex: number) => {
+                updatesByKey.set(String(assetIndex), ctx);
+                if (ctx?.coin) {
+                  updatesByKey.set(String(ctx.coin), ctx);
+                }
+              });
+
+              return Object.fromEntries(
+                Object.entries(prev).map(([assetId, market]: any) => {
+                  const ctx =
+                    updatesByKey.get(assetId) ??
+                    updatesByKey.get(market.baseAsset);
+
+                  if (!ctx) {
+                    return [assetId, market];
+                  }
+
+                  return [
+                    assetId,
+                    buildHyperliquidPerpsMarket(market, ctx, market),
+                  ];
+                }),
+              );
+            });
+            return;
+          }
+
+          if (channel === 'l2Book') {
+            const marketKey =
+              Object.entries(perpsMarketsDataRef.current).find(
+                ([, market]: any) => market?.baseAsset === msg?.coin,
+              )?.[0] ?? perpsActiveMarketKeyRef.current;
+            const bids = (msg?.levels?.[0] ?? []).map((level: any) => ({
+              price: Number(level.px),
+              size: Number(level.sz),
+            }));
+            const asks = (msg?.levels?.[1] ?? []).map((level: any) => ({
+              price: Number(level.px),
+              size: Number(level.sz),
+            }));
+
+            setorderdata([bids, asks, marketKey]);
+            setPerpsMarketsData((prev: any) =>
+              marketKey && prev?.[marketKey]
+                ? {
+                    ...prev,
+                    [marketKey]: {
+                      ...prev[marketKey],
+                      bestBidPrice:
+                        bids[0]?.price ?? prev[marketKey]?.bestBidPrice ?? 0,
+                      bestAskPrice:
+                        asks[0]?.price ?? prev[marketKey]?.bestAskPrice ?? 0,
+                    },
+                  }
+                : prev,
+            );
+            return;
+          }
+
+          if (channel === 'trades') {
+            const mappedTrades = (Array.isArray(msg) ? msg : [])
+              .map((trade: any) => {
+                const price = toNumber(trade?.px ?? trade?.price, 0);
+                const size = toNumber(trade?.sz ?? trade?.size, 0);
+                const isBuy = String(trade?.side ?? '')
+                  .toUpperCase()
+                  .startsWith('B');
+                const priceFormatted = formatCommas(price.toString());
+                const tradeValue = formatCommas((price * size).toFixed(0));
+                const time = formatTime(Number(trade?.time) / 1000);
+                return [
+                  isBuy,
+                  priceFormatted,
+                  tradeValue,
+                  time,
+                  String(trade?.hash ?? trade?.tid ?? ''),
+                ] as [boolean, string, string, string, string];
+              })
+              .filter((trade: any) => trade[1]);
+
+            setTrades((prev) =>
+              message?.isSnapshot
+                ? mappedTrades
+                : [...mappedTrades, ...prev].slice(0, 100),
+            );
+            return;
+          }
+
+          if (channel === 'candle') {
+            const candle = Array.isArray(msg) ? msg.at(-1) : msg;
+            const key =
+              candle?.s +
+              chartResolutionFromHyperliquidInterval(
+                candle?.i ?? hyperliquidIntervalFromSelected(selectedInterval),
+              );
+
+            if (key && candle) {
+              queueKlineUpdate(key, toKlineBar(candle), {
+                immediate: !!message?.isSnapshot,
+              });
+            }
+            return;
+          }
+
+          return;
+        }
+
         if (message?.content?.data) {
           const msg = message?.content?.data;
           if (message.content.channel.startsWith('depth')) {
@@ -1566,7 +2051,7 @@ const Perps: React.FC<PerpsProps> = ({
         wsRef.current = null;
       }
     };
-  }, []);
+  }, [isHyperliquidReadOnly, setperpsActiveMarketKey]);
 
   useEffect(() => {
     if (Object.keys(signer).length == 0) return;
@@ -2744,7 +3229,7 @@ const Perps: React.FC<PerpsProps> = ({
           address={address}
           trades={tradesByMarket}
           currentMarket={
-            perpsActiveMarketKey.replace(
+            `${activeMarket?.baseAsset ?? ''}${activeMarket?.quoteAsset ?? ''}`.replace(
               new RegExp(
                 `^${wethticker}|${wethticker}$`,
                 'g'

@@ -1202,8 +1202,8 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
 
   const [perpsActiveMarketKey, setperpsActiveMarketKey] = useState(
     location.pathname.startsWith("/perps")
-      ? location.pathname.split("/").pop()?.toUpperCase() == "PERPS" ? "BTCUSD" : location.pathname.split("/").pop()?.toUpperCase() || "BTCUSD"
-      : "BTCUSD"
+      ? location.pathname.split("/").pop()?.toUpperCase() == "PERPS" ? "BTC" : location.pathname.split("/").pop()?.toUpperCase() || "BTC"
+      : "BTC"
   );
   const [perpsMarketsData, setPerpsMarketsData] = useState<{ [key: string]: any }>({});
   const [perpsLimitChase, setPerpsLimitChase] = useState(true);
@@ -1226,11 +1226,59 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
     perpsLeverage || '10'
   );
 
+  const getPerpsRouteSlug = useCallback((marketKey: any) => {
+    const market = perpsMarketsData[String(marketKey)];
+    if (market?.baseAsset) {
+      return String(market.baseAsset).toUpperCase();
+    }
+
+    const rawKey = String(marketKey ?? '').toUpperCase();
+    if (!rawKey || rawKey === 'UNDEFINED') {
+      return 'BTC';
+    }
+
+    return rawKey.replace(/USD$/, '');
+  }, [perpsMarketsData]);
+
   const handlePerpsMarketSelect = useCallback((marketKey: any) => {
     setPerpsLimitChase(true);
     setperpsActiveMarketKey(marketKey);
-    navigate(`/perps/${marketKey}`);
-  }, [navigate]);
+    navigate(`/perps/${getPerpsRouteSlug(marketKey)}`);
+  }, [getPerpsRouteSlug, navigate]);
+
+  useEffect(() => {
+    if (!location.pathname.startsWith('/perps')) return;
+
+    const routeSegment = location.pathname.split('/').pop()?.toUpperCase() || '';
+    if (!routeSegment || routeSegment === 'PERPS') return;
+
+    const resolvedEntry = Object.entries(perpsMarketsData).find(
+      ([marketKey, market]: [string, any]) =>
+        marketKey.toUpperCase() === routeSegment ||
+        market?.baseAsset?.toUpperCase() === routeSegment ||
+        market?.contractName?.toUpperCase() === routeSegment ||
+        `${market?.baseAsset ?? ''}${market?.quoteAsset ?? ''}`.toUpperCase() === routeSegment,
+    );
+
+    if (!resolvedEntry) return;
+
+    const [resolvedKey] = resolvedEntry;
+
+    if (String(perpsActiveMarketKey) !== String(resolvedKey)) {
+      setperpsActiveMarketKey(resolvedKey);
+    }
+
+    const canonicalSlug = getPerpsRouteSlug(resolvedKey);
+    if (canonicalSlug !== routeSegment) {
+      navigate(`/perps/${canonicalSlug}`, { replace: true });
+    }
+  }, [
+    getPerpsRouteSlug,
+    location.pathname,
+    navigate,
+    perpsActiveMarketKey,
+    perpsMarketsData,
+  ]);
 
   // state vars
   const [showSendDropdown, setShowSendDropdown] = useState(false);
@@ -8855,7 +8903,9 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
         if (perpsMarketsData && perpsActiveMarketKey) {
           const perpsMarket = perpsMarketsData[perpsActiveMarketKey];
           if (perpsMarket && perpsMarket.lastPrice) {
-            const formattedPrice = formatSubscript(perpsMarket.lastPrice);
+            const formattedPrice = formatSubscript(
+              String(perpsMarket.lastPrice),
+            );
             title = `${formattedPrice} - ${perpsMarket.baseAsset} | Crystal`;
           } else {
             title = 'Perpetuals | Crystal';
@@ -20720,7 +20770,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                             amountQuote,
                             amountBase,
                             0n,
-                            0n,
+                            0,
                             true,
                             {
                               name: createVaultForm.name || 'Unnamed Vault',
@@ -29784,7 +29834,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                 trackedWalletsRef={trackedWalletsRef}
               />
             } />
-          <Route path="/perps" element={<Navigate to={`/perps/${perpsActiveMarketKey}`} replace />} />
+          <Route path="/perps" element={<Navigate to={`/perps/${getPerpsRouteSlug(perpsActiveMarketKey)}`} replace />} />
           <Route path="/perps/:marketKey"
             element={
               <Perps
