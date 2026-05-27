@@ -3430,7 +3430,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
     return () => {
       cancelled = true;
     };
-  }, [address, activechain, tokendict, vaultListSortBy, vaultListSortOrder, vaultRefreshNonce, !['earn'].includes(location.pathname.split('/')[1])]);
+  }, [address, activechain, tokendict, vaultListStatusFilter, vaultListSortBy, vaultListSortOrder, vaultRefreshNonce, !['earn'].includes(location.pathname.split('/')[1])]);
 
   // details when a vault is selected
   useEffect(() => {
@@ -10115,7 +10115,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                           low: Math.min(lastBar.low, Math.min(openPrice, closePrice)),
                           close: closePrice,
                           volume: lastBar.volume + rawVolume,
-                          lastClose: lastBar.close,
+                          lastClose: lastBar?.close ?? openPrice,
                         });
                       }
                     } else {
@@ -10135,7 +10135,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                           low: Math.min(lastBar?.close ?? openPrice, closePrice),
                           close: closePrice,
                           volume: rawVolume,
-                          lastClose: lastBar.close,
+                          lastClose: lastBar?.close ?? openPrice,
                         });
                       }
                     }
@@ -10970,7 +10970,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                             low: Math.min(lastBar.low, Math.min(openPrice, closePrice)),
                             close: closePrice,
                             volume: lastBar.volume + rawVolume,
-                            lastClose: lastBar.close,
+                            lastClose: lastBar?.close ?? openPrice,
                           });
                         }
                       } else {
@@ -10990,7 +10990,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                             low: Math.min(lastBar?.close ?? openPrice, closePrice),
                             close: closePrice,
                             volume: rawVolume,
-                            lastClose: lastBar.close,
+                            lastClose: lastBar?.close ?? openPrice,
                           });
                         }
                       }
