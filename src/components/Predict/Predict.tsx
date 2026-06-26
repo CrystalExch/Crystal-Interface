@@ -93,10 +93,12 @@ interface OutcomeData {
   name: string;
   probability: number;
   volume: number;
+  marketVolume24hr: number;
   yesPrice: number;
   noPrice: number;
   color: string;
   isConcluded?: boolean;
+  image?: string;
 }
 
 type IntervalType = '1H' | '24H' | '7D' | '30D' | 'ALL';
@@ -1516,7 +1518,8 @@ const Predict: React.FC<PredictProps> = ({
     const outcomeData = outcomeLabels.map((label: string, idx: number) => {
       const price = Number(outcomePrices[idx] ?? 0);
       const marketForOutcome = isMultiOutcome ? markets[idx] : markets[0];
-      const marketVolume = marketForOutcome?.volume24hr || marketForOutcome?.volume || 0;
+      const marketVolume =  marketForOutcome?.volume || 0;
+      const marketVolume24hr = marketForOutcome?.volume24hr || 0;
 
       const closedFlag = toBooleanFlag(
         marketForOutcome?.closed ??
@@ -1539,10 +1542,12 @@ const Predict: React.FC<PredictProps> = ({
         name: label,
         probability: price,
         volume: marketVolume || (activeMarket?.volume24hr || 0) / outcomeLabels.length,
+        marketVolume24hr: marketVolume24hr,
         yesPrice: price,
         noPrice: Math.max(0, Math.min(1, 1 - price)),
         color: OUTCOME_COLORS[idx % OUTCOME_COLORS.length],
         isConcluded,
+        image: marketForOutcome?.image || marketForOutcome?.icon || activeMarket?.iconURL || '',
       };
     });
 
@@ -2413,8 +2418,25 @@ const Predict: React.FC<PredictProps> = ({
                   onClick={() => setSelectedOutcome(outcome.name)}
                 >
                   <div className="predict-event-outcome-col predict-event-outcome-name-col">
-                    <span className="predict-event-outcome-label">{outcome.name}</span>
+                    <div className="predict-event-outcome-label-row">
+                      {outcome.image ? (
+                        <img
+                          className="predict-event-outcome-image"
+                          src={outcome.image}
+                          alt=""
+                          onError={(e) => {
+                            (e.currentTarget as HTMLImageElement).style.display = 'none';
+                          }}
+                        />
+                      ) : (
+                        <span className="predict-event-outcome-image predict-event-outcome-image-fallback">
+                          {outcome.name.charAt(0)}
+                        </span>
+                      )}
+                      <span className="predict-event-outcome-label">{outcome.name}</span>
+                    </div>
                     <span className="predict-event-outcome-volume">{formatVolume(outcome.volume)} Vol</span>
+                    <span className="predict-event-outcome-volume">{formatVolume(outcome.marketVolume24hr)} Vol</span>
                   </div>
                   <div className="predict-event-outcome-col predict-event-outcome-prob-col">
                     <span className="predict-event-probability-value">{(outcome.probability * 100).toFixed(0)}%</span>
@@ -2460,8 +2482,14 @@ const Predict: React.FC<PredictProps> = ({
           {selectedOutcomeData && (
             <div className="predict-event-selected-outcome-display">
               <div className="predict-event-selected-outcome-image">
-                {eventImage ? (
-                  <img src={eventImage} alt={selectedOutcomeData.name} />
+                {selectedOutcomeData.image ? (
+                  <img
+                    src={selectedOutcomeData.image}
+                    alt={selectedOutcomeData.name}
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).style.display = 'none';
+                    }}
+                  />
                 ) : (
                   <span>{selectedOutcomeData.name.charAt(0)}</span>
                 )}
