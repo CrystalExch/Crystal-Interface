@@ -2591,7 +2591,9 @@ const Predict: React.FC<PredictProps> = ({
               <div className="predict-event-order-summary">
                 <div className="predict-event-summary-row">
                   <span className="predict-event-summary-label">To win</span>
-                  <span className="predict-event-summary-value to-win">${toWin}</span>
+                  <span className="predict-event-summary-value to-win">
+                    ${(Number(toWin) + Number(amount || 0)).toFixed(2)}
+                  </span>
                 </div>
               </div>
             </>
@@ -2700,9 +2702,9 @@ const Predict: React.FC<PredictProps> = ({
               {/* Total */}
               <div className="predict-event-order-summary">
                 <div className="predict-event-summary-row">
-                  <span className="predict-event-summary-label">Total</span>
+                  <span className="predict-event-summary-label">Total Cost</span>
                   <span className="predict-event-summary-value">
-                    ${((Number(shares) || 0) * (limitPrice / 100)).toFixed(0)}
+                    ${((Number(shares) || 0) * (limitPrice / 100)).toFixed(2)}
                   </span>
                 </div>
                 <div className="predict-event-summary-row">
