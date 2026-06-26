@@ -1,4 +1,4 @@
-import { BarChart3, Play, RotateCcw, Search, Volume2 } from 'lucide-react';
+import { BarChart3, Check, Play, RotateCcw, Search, Volume2 } from 'lucide-react';
 import React, {
   useCallback,
   useEffect,
@@ -3893,6 +3893,24 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
   >({});
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [itemsPerPage, setItemsPerPage] = useState(40);
+  const [sortDropdownOpen, setSortDropdownOpen] = useState(false);
+  const sortDropdownRef = useRef<HTMLDivElement>(null);
+  const sortTriggerRef = useRef<HTMLButtonElement>(null);
+  const sortListRef = useRef<HTMLUListElement>(null);
+  const [sortListPos, setSortListPos] = useState<{
+    top: number;
+    left: number;
+    width: number;
+  } | null>(null);
+  const [sideFilterOpen, setSideFilterOpen] = useState(false);
+  const sideFilterRef = useRef<HTMLDivElement>(null);
+  const sideFilterTriggerRef = useRef<HTMLButtonElement>(null);
+  const sideFilterListRef = useRef<HTMLUListElement>(null);
+  const [sideFilterListPos, setSideFilterListPos] = useState<{
+    top: number;
+    left: number;
+    width: number;
+  } | null>(null);
   const MAX_LIVE_TRADES = 50;
   const LIVE_TRADES_WS_RECONNECT_MS = 1500;
   const LIVE_TRADES_WS_PING_MS = 10000;
@@ -4696,6 +4714,111 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
     setPerpsCurrentPage(1);
   };
 
+  const sortOptions = useMemo(
+    () =>
+      [
+        { value: 'volume', label: 'Highest Volume' },
+        { value: 'openInterest', label: 'Highest Liquidity' },
+        { value: 'change', label: 'Highest Probability' },
+        { value: 'priceChange', label: 'Highest Price Change' },
+        { value: 'trades', label: 'Most Traders' },
+        { value: 'endDate', label: 'Ending Soon' },
+      ] as const,
+    [],
+  );
+
+  const sortLabel = useMemo(() => {
+    if (perpsSortField === 'relevance') return 'Relevance';
+    const match = sortOptions.find((o) => o.value === perpsSortField);
+    return match?.label ?? 'Sort';
+  }, [perpsSortField, sortOptions]);
+
+  useEffect(() => {
+    if (!sortDropdownOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      const inTrigger = sortDropdownRef.current?.contains(target);
+      const inList = sortListRef.current?.contains(target);
+      if (!inTrigger && !inList) setSortDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [sortDropdownOpen]);
+
+  useEffect(() => {
+    if (!sortDropdownOpen) {
+      setSortListPos(null);
+      return;
+    }
+    const updatePos = () => {
+      const rect = sortTriggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setSortListPos({
+        top: rect.bottom + 5,
+        left: rect.right - rect.width,
+        width: rect.width,
+      });
+    };
+    updatePos();
+    window.addEventListener('scroll', updatePos, true);
+    window.addEventListener('resize', updatePos);
+    return () => {
+      window.removeEventListener('scroll', updatePos, true);
+      window.removeEventListener('resize', updatePos);
+    };
+  }, [sortDropdownOpen]);
+
+  useEffect(() => {
+    if (!sideFilterOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      const inTrigger = sideFilterRef.current?.contains(target);
+      const inList = sideFilterListRef.current?.contains(target);
+      if (!inTrigger && !inList) setSideFilterOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [sideFilterOpen]);
+
+  useEffect(() => {
+    if (!sideFilterOpen) {
+      setSideFilterListPos(null);
+      return;
+    }
+    const updatePos = () => {
+      const rect = sideFilterTriggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setSideFilterListPos({
+        top: rect.bottom + 5,
+        left: rect.right - Math.max(rect.width, 110),
+        width: Math.max(rect.width, 110),
+      });
+    };
+    updatePos();
+    window.addEventListener('scroll', updatePos, true);
+    window.addEventListener('resize', updatePos);
+    return () => {
+      window.removeEventListener('scroll', updatePos, true);
+      window.removeEventListener('resize', updatePos);
+    };
+  }, [sideFilterOpen]);
+
+  const sideFilterOptions = useMemo(
+    () =>
+      [
+        { value: 'all', label: 'All' },
+        { value: 'buy', label: 'Buy' },
+        { value: 'sell', label: 'Sell' },
+      ] as const,
+    [],
+  );
+
+  const sideFilterLabel = useMemo(
+    () =>
+      sideFilterOptions.find((o) => o.value === tradeSideFilter)?.label ?? 'All',
+    [sideFilterOptions, tradeSideFilter],
+  );
+
   // Fetch orderbook and series data on hover
   const fetchMarketHoverData = useCallback(
     async (conditionId: string, tokenId?: string) => {
@@ -5328,20 +5451,48 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                       }
                     />
                   </div>
-                  <div className="predict-trade-filter-group predict-trade-side-group">
-                    <select
+                  <div
+                    className="predict-trade-filter-group predict-trade-side-group"
+                    ref={sideFilterRef}
+                  >
+                    <button
+                      type="button"
+                      ref={sideFilterTriggerRef}
                       className="predict-trade-filter-select predict-trade-side-select"
-                      value={tradeSideFilter}
-                      onChange={(e) =>
-                        setTradeSideFilter(
-                          e.target.value as 'all' | 'buy' | 'sell',
-                        )
-                      }
+                      onClick={() => setSideFilterOpen((o) => !o)}
                     >
-                      <option value="all">All</option>
-                      <option value="buy">Buy</option>
-                      <option value="sell">Sell</option>
-                    </select>
+                      {sideFilterLabel}
+                    </button>
+                    {sideFilterOpen &&
+                      sideFilterListPos &&
+                      createPortal(
+                        <ul
+                          ref={sideFilterListRef}
+                          className="predict-sort-list predict-trade-side-list open"
+                          style={{
+                            top: sideFilterListPos.top,
+                            left: sideFilterListPos.left,
+                            width: sideFilterListPos.width,
+                          }}
+                        >
+                          {sideFilterOptions.map((opt) => (
+                            <li
+                              key={opt.value}
+                              className={`predict-sort-item ${tradeSideFilter === opt.value ? 'selected' : ''}`}
+                              onClick={() => {
+                                setTradeSideFilter(opt.value);
+                                setSideFilterOpen(false);
+                              }}
+                            >
+                              {opt.label}
+                              {tradeSideFilter === opt.value && (
+                                <Check size={11} />
+                              )}
+                            </li>
+                          ))}
+                        </ul>,
+                        document.body,
+                      )}
                   </div>
                 </div>
               </div>
@@ -5436,19 +5587,21 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
             {/* Filter and Sort Bar */}
             <div className="predict-filter-bar">
               {/* Category Filters */}
-              <div className="predict-category-filters">
-                {categoryList.map((category) => {
-                  const label = category === 'All' ? 'Trending' : category;
-                  return (
-                    <button
-                      key={category}
-                      className={`predict-category-btn ${selectedCategory === category ? 'active' : ''}`}
-                      onClick={() => handleCategoryClick(category)}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
+              <div className="predict-category-filters-wrap">
+                <div className="predict-category-filters">
+                  {categoryList.map((category) => {
+                    const label = category === 'All' ? 'Trending' : category;
+                    return (
+                      <button
+                        key={category}
+                        className={`predict-category-btn ${selectedCategory === category ? 'active' : ''}`}
+                        onClick={() => handleCategoryClick(category)}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="predict-search-container">
@@ -5502,61 +5655,75 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
               {/* Sort Dropdown */}
               <div className="predict-sort-container">
                 <label className="predict-sort-label">Sort by:</label>
-                <select
-                  value={perpsSortField || ''}
-                  onChange={(e) => handlePerpsSort(e.target.value as any)}
-                  className="predict-sort-select"
-                >
-                  {(hasActiveMarketSearch ||
-                    perpsSortField === 'relevance') && (
-                    <option value="relevance">Relevance</option>
-                  )}
-                  <option value="volume">Highest Volume</option>
-                  <option value="openInterest">Highest Liquidity</option>
-                  <option value="change">Highest Probability</option>
-                  <option value="priceChange">Highest Price Change</option>
-                  <option value="trades">Most Traders</option>
-                  <option value="endDate">Ending Soon</option>
-                </select>
-                <button
-                  className="predict-sort-direction-btn"
-                  onClick={() => {
-                    if (perpsSortField === 'relevance') return;
-                    setPerpsSortDirection((prev) =>
-                      prev === 'asc' ? 'desc' : 'asc',
-                    );
-                    setPerpsCurrentPage(1);
-                  }}
-                  disabled={perpsSortField === 'relevance'}
-                  title={
-                    perpsSortField === 'relevance'
-                      ? 'Relevance order'
-                      : perpsSortDirection === 'asc'
-                        ? 'Ascending'
-                        : 'Descending'
-                  }
-                >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    style={{
-                      transform:
-                        perpsSortField !== 'relevance' &&
-                        perpsSortDirection === 'asc'
-                          ? 'rotate(180deg)'
-                          : 'none',
-                      transition: 'transform 0.2s ease',
-                    }}
+                <div className="predict-sort-dropdown" ref={sortDropdownRef}>
+                  <button
+                    type="button"
+                    ref={sortTriggerRef}
+                    className="predict-sort-select"
+                    onClick={() => setSortDropdownOpen((o) => !o)}
                   >
-                    <path d="M12 5v14M19 12l-7 7-7-7" />
-                  </svg>
-                </button>
+                    <span>{sortLabel}</span>
+                    <svg
+                      className={`predict-sort-arrow ${sortDropdownOpen ? 'open' : ''}`}
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      width="14"
+                      height="14"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                  </button>
+                  {sortDropdownOpen &&
+                    sortListPos &&
+                    createPortal(
+                      <ul
+                        ref={sortListRef}
+                        className="predict-sort-list open"
+                        style={{
+                          top: sortListPos.top,
+                          left: sortListPos.left,
+                          width: sortListPos.width,
+                        }}
+                      >
+                        {(hasActiveMarketSearch ||
+                          perpsSortField === 'relevance') && (
+                          <li
+                            className={`predict-sort-item ${perpsSortField === 'relevance' ? 'selected' : ''}`}
+                            onClick={() => {
+                              handlePerpsSort('relevance');
+                              setSortDropdownOpen(false);
+                            }}
+                          >
+                            Relevance
+                            {perpsSortField === 'relevance' && (
+                              <Check size={11} />
+                            )}
+                          </li>
+                        )}
+                        {sortOptions.map((opt) => (
+                          <li
+                            key={opt.value}
+                            className={`predict-sort-item ${perpsSortField === opt.value ? 'selected' : ''}`}
+                            onClick={() => {
+                              handlePerpsSort(opt.value);
+                              setSortDropdownOpen(false);
+                            }}
+                          >
+                            {opt.label}
+                            {perpsSortField === opt.value && (
+                              <Check size={11} />
+                            )}
+                          </li>
+                        ))}
+                      </ul>,
+                      document.body,
+                    )}
+                </div>
               </div>
             </div>
             <div className="trending-list" ref={trendingListRef}>

@@ -528,6 +528,7 @@ const Predict: React.FC<PredictProps> = ({
   const [selectedSide, setSelectedSide] = useState<'Yes' | 'No'>('Yes');
   const [amount, setAmount] = useState('');
   const [orderType, setOrderType] = useState<'Market' | 'Limit'>('Market');
+  const [tradeAction, setTradeAction] = useState<'Buy' | 'Sell'>('Buy');
   const [isOrderTypeDropdownOpen, setIsOrderTypeDropdownOpen] = useState(false);
 
   // Limit order state
@@ -2501,8 +2502,22 @@ const Predict: React.FC<PredictProps> = ({
           {/* Buy/Sell Toggle + Order Type */}
           <div className="predict-event-trade-header-row">
             <div className="predict-event-trade-toggle">
-              <button className="predict-event-trade-toggle-btn buy active" disabled={isTradingDisabled}>Buy</button>
-              <button className="predict-event-trade-toggle-btn sell" disabled={isTradingDisabled}>Sell</button>
+              <button
+                type="button"
+                className={`predict-event-trade-toggle-btn buy ${tradeAction === 'Buy' ? 'active' : ''}`}
+                disabled={isTradingDisabled}
+                onClick={() => setTradeAction('Buy')}
+              >
+                Buy
+              </button>
+              <button
+                type="button"
+                className={`predict-event-trade-toggle-btn sell ${tradeAction === 'Sell' ? 'active' : ''}`}
+                disabled={isTradingDisabled}
+                onClick={() => setTradeAction('Sell')}
+              >
+                Sell
+              </button>
             </div>
             <div className="predict-event-order-type-dropdown">
               <button
