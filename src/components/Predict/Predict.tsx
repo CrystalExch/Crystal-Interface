@@ -2437,7 +2437,6 @@ const Predict: React.FC<PredictProps> = ({
                       <span className="predict-event-outcome-label">{outcome.name}</span>
                     </div>
                     <span className="predict-event-outcome-volume">{formatVolume(outcome.volume)} Vol</span>
-                    <span className="predict-event-outcome-volume">{formatVolume(outcome.marketVolume24hr)} Vol</span>
                   </div>
                   <div className="predict-event-outcome-col predict-event-outcome-prob-col">
                     <span className="predict-event-probability-value">{(outcome.probability * 100).toFixed(0)}%</span>
@@ -2543,6 +2542,16 @@ const Predict: React.FC<PredictProps> = ({
                         setOrderType(option);
                         setIsOrderTypeDropdownOpen(false);
                       }}
+                    >
+                      {option}
+                    </div>
+                  ))}
+                  <div className="predict-event-order-type-divider" />
+                  {(['Merge', 'Split'] as const).map((option) => (
+                    <div
+                      key={option}
+                      className="predict-event-order-type-option disabled"
+                      aria-disabled="true"
                     >
                       {option}
                     </div>
@@ -2742,7 +2751,15 @@ const Predict: React.FC<PredictProps> = ({
           </button>
 
           <p className="predict-event-terms-text">
-            By trading, you agree to the <a href="#">Terms of Use</a>.
+            By trading, you agree to the{' '}
+            <a
+              href="https://polymarket.com/tos"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Terms of Use
+            </a>
+            .
           </p>
 
           {/* Recent Activity */}
