@@ -679,6 +679,43 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
     setPnlShareData(shareData);
     setpopup(27);
   }, []); const { signTypedDataAsync } = useSignTypedData({ client })
+  const effectiveSignTypedDataAsync = useCallback(
+    async (typedData: any) => {
+      if (client) {
+        return await signTypedDataAsync(typedData);
+      }
+      const eth = (window as any).ethereum;
+      if (!eth?.request) {
+        throw new Error('No injected wallet (window.ethereum) is available to sign');
+      }
+      // Resolve the signer with the same priority order Predict.tsx uses so
+      // that the address embedded in the EIP-712 message matches the address
+      // that actually signs it. EOA from eth_accounts first, then prompt via
+      // eth_requestAccounts, then fall back to the Alchemy smart account.
+      let signerAddress: string | undefined;
+      const accounts = (await eth.request({
+        method: 'eth_accounts',
+      })) as string[] | undefined;
+      signerAddress = accounts?.[0];
+      if (!signerAddress) {
+        const requested = (await eth.request({
+          method: 'eth_requestAccounts',
+        })) as string[] | undefined;
+        signerAddress = requested?.[0];
+      }
+      if (!signerAddress) {
+        signerAddress = scaAddress;
+      }
+      if (!signerAddress) {
+        throw new Error('No wallet account available to sign with');
+      }
+      return (await eth.request({
+        method: 'eth_signTypedData_v4',
+        params: [signerAddress, JSON.stringify(typedData)],
+      })) as `0x${string}`;
+    },
+    [client, signTypedDataAsync, scaAddress],
+  );
   const { signMessageAsync } = useSignMessage({ client })
   const user = useUser();
   const { logout } = useLogout();
@@ -30061,6 +30098,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                 setIsMarksVisible={setIsMarksVisible}
                 scaAddress={scaAddress}
                 setTempLeverage={setTempLeverage}
+                signTypedDataAsync={effectiveSignTypedDataAsync}
               />
             } />
           <Route path="/predict"

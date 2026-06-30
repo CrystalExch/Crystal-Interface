@@ -3,6 +3,17 @@ import { useParams } from 'react-router-dom';
 import { createChart, ColorType, IChartApi, ISeriesApi } from 'lightweight-charts';
 import OrderbookView from '../Orderbook/OrderbookView/OrderbookView';
 import { formatCommas } from '../../utils/numberDisplayFormat';
+import { createWalletClient, custom } from 'viem';
+import { polygon } from 'viem/chains';
+import {
+  ClobClient,
+  Chain,
+  Side,
+  OrderType,
+  SignatureTypeV2,
+  type ApiKeyCreds,
+  type TickSize,
+} from '@polymarket/clob-client-v2';
 import './Predict.css';
 
 // Color palette for outcome lines
@@ -74,6 +85,7 @@ interface PredictProps {
   predictFilterOptions?: any;
   setPredictFilterOptions?: any;
   signMessageAsync?: any;
+  signTypedDataAsync?: any;
   leverage?: string;
   setLeverage?: (value: string) => void;
   signer?: any;
@@ -509,6 +521,7 @@ const Predict: React.FC<PredictProps> = ({
   setPredictMarketsData,
   address,
   setpopup,
+  signTypedDataAsync,
 }) => {
   const { marketSlug } = useParams<{ marketSlug?: string }>();
   const activeRequestRef = useRef<AbortController | null>(null);
@@ -530,6 +543,10 @@ const Predict: React.FC<PredictProps> = ({
   const [orderType, setOrderType] = useState<'Market' | 'Limit'>('Market');
   const [tradeAction, setTradeAction] = useState<'Buy' | 'Sell'>('Buy');
   const [isOrderTypeDropdownOpen, setIsOrderTypeDropdownOpen] = useState(false);
+
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const [orderSuccess, setOrderSuccess] = useState<string | null>(null);
 
   // Limit order state
   const [limitPrice, setLimitPrice] = useState(0);
@@ -2219,11 +2236,219 @@ const Predict: React.FC<PredictProps> = ({
     setAmount(prev => (Number(prev || 0) + value).toString());
   };
 
-  // Placeholder order submit handler (currently logs intent; real execution is TODO).
-  const handlePlaceOrder = () => {
-    if (!selectedOutcome || !amount || Number(amount) <= 0) return;
-    console.log('Place order:', { selectedOutcome, selectedSide, orderType, amount });
-    // TODO: Implement actual order placement
+  const handlePlaceOrder = async () => {
+    if (!selectedOutcome) return;
+    if (orderType === 'Market' && (!amount || Number(amount) <= 0)) return;
+    if (orderType === 'Limit' && (!shares || Number(shares) <= 0)) return;
+
+    const tokenID = orderbookInfo.tokenId;
+    if (!tokenID) {
+      setOrderError('No token ID found for this outcome');
+      return;
+    }
+
+    const eth = (window as any).ethereum;
+    if (!eth?.request) {
+      setOrderError(
+        'Install an EOA browser wallet (MetaMask, Rabby) to place predictions',
+      );
+      return;
+    }
+
+    setIsPlacingOrder(true);
+    setOrderError(null);
+    setOrderSuccess(null);
+
+    try {
+      // 1) Make sure the wallet is on Polygon (137 / 0x89). Polymarket's CLOB
+      //    only accepts signatures from chainId 137.
+      try {
+        await eth.request({
+          method: 'wallet_switchEthereumChain',
+          params: [{ chainId: '0x89' }],
+        });
+      } catch (switchErr: any) {
+        if (switchErr?.code === 4902) {
+          try {
+            await eth.request({
+              method: 'wallet_addEthereumChain',
+              params: [
+                {
+                  chainId: '0x89',
+                  chainName: 'Polygon',
+                  rpcUrls: ['https://polygon-rpc.com'],
+                  nativeCurrency: {
+                    name: 'MATIC',
+                    symbol: 'MATIC',
+                    decimals: 18,
+                  },
+                },
+              ],
+            });
+          } catch (addErr: any) {
+            const reason =
+              addErr?.shortMessage ?? addErr?.message ?? String(addErr);
+            throw new Error(`Could not add Polygon to your wallet: ${reason}`);
+          }
+        } else {
+          const reason =
+            switchErr?.shortMessage ?? switchErr?.message ?? String(switchErr);
+          throw new Error(`Could not switch wallet to Polygon: ${reason}`);
+        }
+      }
+
+      // 2) Resolve the active EOA from window.ethereum (Polymarket validates
+      //    the signature against this address — it must match the WalletClient).
+      const accounts = (await eth.request({
+        method: 'eth_accounts',
+      })) as string[] | undefined;
+      let signerAddress = accounts?.[0];
+      if (!signerAddress) {
+        const requested = (await eth.request({
+          method: 'eth_requestAccounts',
+        })) as string[] | undefined;
+        signerAddress = requested?.[0];
+      }
+      if (!signerAddress || !/^0x[a-fA-F0-9]{40}$/.test(signerAddress)) {
+        throw new Error('No valid wallet account available to sign with');
+      }
+
+      // 3) Build a viem WalletClient bound to the injected provider. This is
+      //    what the SDK expects as `signer`.
+      const walletClient = createWalletClient({
+        account: signerAddress as `0x${string}`,
+        chain: polygon,
+        transport: custom(eth),
+      });
+
+      // 4) Pull negRisk + tickSize off the active market. Fall back to
+      //    `minimum_tick_size` if the snake_case field is what came back from
+      //    Polymarket's API, and 0.01 as a safe ultimate default.
+      const marketForOutcome = activeMarket?.markets?.[0];
+      const negRisk = Boolean(marketForOutcome?.negRisk);
+      const rawTickSize =
+        marketForOutcome?.orderPriceMinTickSize ??
+        marketForOutcome?.minimum_tick_size ??
+        '0.01';
+      const tickSize = String(rawTickSize) as TickSize;
+
+      // 5) Get / cache the L2 API credentials. createOrDeriveApiKey prompts the
+      //    wallet once to sign the auth payload; we cache the result per wallet
+      //    so subsequent orders only require one signature (the order itself).
+      const credsKey = `polymarket_clob_creds_${signerAddress.toLowerCase()}`;
+      let creds: ApiKeyCreds | undefined;
+      const cachedRaw = localStorage.getItem(credsKey);
+      if (cachedRaw) {
+        try {
+          creds = JSON.parse(cachedRaw) as ApiKeyCreds;
+        } catch {
+          creds = undefined;
+        }
+      }
+
+      const HOST = import.meta.env.VITE_SERVER_URL;
+      let client = new ClobClient({
+        host: HOST,
+        chain: Chain.POLYGON,
+        signer: walletClient,
+        signatureType: SignatureTypeV2.EOA,
+        creds,
+        throwOnError: true,
+      });
+
+      if (!creds) {
+        try {
+          creds = await client.createOrDeriveApiKey();
+          localStorage.setItem(credsKey, JSON.stringify(creds));
+        } catch (apiErr: any) {
+          const reason =
+            apiErr?.shortMessage ?? apiErr?.message ?? String(apiErr);
+          throw new Error(`Could not derive Polymarket API key: ${reason}`);
+        }
+        // Re-instantiate with the freshly-derived creds so L2-authed endpoints
+        // (incl. order posting) carry them.
+        client = new ClobClient({
+          host: HOST,
+          chain: Chain.POLYGON,
+          signer: walletClient,
+          signatureType: SignatureTypeV2.EOA,
+          creds,
+          throwOnError: true,
+        });
+      }
+
+      // 6) Build price / side and dispatch via the SDK.
+      const price = orderType === 'Market'
+        ? (selectedSide === 'Yes'
+            ? selectedOutcomeData?.yesPrice
+            : selectedOutcomeData?.noPrice) ?? 0
+        : limitPrice / 100;
+      const side = tradeAction === 'Buy' ? Side.BUY : Side.SELL;
+
+      console.log('[Predict] placing order', {
+        signerAddress,
+        tokenID,
+        orderType,
+        side,
+        price,
+        amount,
+        shares,
+        tickSize,
+        negRisk,
+      });
+
+      let result: any;
+      try {
+        if (orderType === 'Market') {
+          // For BUY market orders `amount` is USDC notional; for SELL it's
+          // shares. We keep using the existing `amount` state for both since
+          // the UI already prompts the user accordingly.
+          result = await client.createAndPostMarketOrder(
+            {
+              tokenID,
+              price,
+              side,
+              amount: Number(amount),
+            },
+            { tickSize, negRisk },
+          );
+        } else {
+          result = await client.createAndPostOrder(
+            {
+              tokenID,
+              price,
+              side,
+              size: Number(shares),
+            },
+            { tickSize, negRisk },
+            OrderType.GTC,
+          );
+        }
+      } catch (postErr: any) {
+        // SDK throws ApiError with { message, status, data }
+        const reason =
+          postErr?.message ?? postErr?.shortMessage ?? String(postErr);
+        // If our cached creds went stale (rotated / revoked), drop them so the
+        // next attempt re-derives.
+        if (postErr?.status === 401 || /api[_ ]?key/i.test(String(reason))) {
+          localStorage.removeItem(credsKey);
+        }
+        throw new Error(`Order failed: ${reason}`);
+      }
+
+      if (result && result.success === false) {
+        throw new Error(result.errorMsg || 'Order rejected by CLOB');
+      }
+
+      setOrderSuccess('Order placed successfully');
+      setAmount('');
+      setShares('');
+    } catch (err: any) {
+      const msg = err?.message ?? 'Order failed';
+      setOrderError(msg);
+    } finally {
+      setIsPlacingOrder(false);
+    }
   };
 
   // Formats large volume figures into compact currency strings.
@@ -2233,6 +2458,15 @@ const Predict: React.FC<PredictProps> = ({
     if (numVol >= 1e6) return `$${(numVol / 1e6).toFixed(1)}M`;
     if (numVol >= 1e3) return `$${(numVol / 1e3).toFixed(1)}K`;
     return `$${numVol.toFixed(0)}`;
+  };
+
+  // Renders Yes/No prices as cents so they always sum to 100.0c.
+  // Rounding each side independently can overshoot (e.g. 0.0005 → "0.1c" + "100.0c").
+  const formatYesNoCents = (yesPrice: number) => {
+    const clamped = Math.max(0, Math.min(1, Number(yesPrice) || 0));
+    const yes = (clamped * 100).toFixed(1);
+    const no = (100 - parseFloat(yes)).toFixed(1);
+    return { yes, no };
   };
 
   // Formats event dates for header display.
@@ -2412,7 +2646,9 @@ const Predict: React.FC<PredictProps> = ({
               </div>
             </div>
             <div className="predict-event-outcomes-body">
-              {sortedOutcomes.map((outcome, idx) => (
+              {sortedOutcomes.map((outcome, idx) => {
+                const cents = formatYesNoCents(outcome.yesPrice);
+                return (
                 <div
                   key={`${outcome.chartKey}-${idx}`}
                   className={`predict-event-outcome-row ${selectedOutcome === outcome.name ? 'selected' : ''}`}
@@ -2455,7 +2691,7 @@ const Predict: React.FC<PredictProps> = ({
                         setSelectedSide('Yes');
                       }}
                     >
-                      Buy Yes {(outcome.yesPrice * 100).toFixed(1)}c
+                      Buy Yes {cents.yes}c
                     </button>
                     <button
                       type="button"
@@ -2467,11 +2703,12 @@ const Predict: React.FC<PredictProps> = ({
                         setSelectedSide('No');
                       }}
                     >
-                      Buy No {(outcome.noPrice * 100).toFixed(1)}c
+                      Buy No {cents.no}c
                     </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -2570,7 +2807,7 @@ const Predict: React.FC<PredictProps> = ({
             >
               <span className="predict-event-outcome-btn-label">Yes</span>
               {selectedOutcomeData && (
-                <span className="predict-event-outcome-btn-price">{(selectedOutcomeData.yesPrice * 100).toFixed(1)}c</span>
+                <span className="predict-event-outcome-btn-price">{formatYesNoCents(selectedOutcomeData.yesPrice).yes}c</span>
               )}
             </button>
             <button
@@ -2580,7 +2817,7 @@ const Predict: React.FC<PredictProps> = ({
             >
               <span className="predict-event-outcome-btn-label">No</span>
               {selectedOutcomeData && (
-                <span className="predict-event-outcome-btn-price">{(selectedOutcomeData.noPrice * 100).toFixed(1)}c</span>
+                <span className="predict-event-outcome-btn-price">{formatYesNoCents(selectedOutcomeData.yesPrice).no}c</span>
               )}
             </button>
           </div>
@@ -2741,13 +2978,31 @@ const Predict: React.FC<PredictProps> = ({
             </>
           )}
 
-          {/* Place Order Button */}
+          {orderError && (
+            <div className="predict-event-order-error">
+              {orderError}
+            </div>
+          )}
+          {orderSuccess && (
+            <div className="predict-event-order-success">
+              {orderSuccess}
+            </div>
+          )}
+
           <button
             className="predict-event-place-order-btn"
-            disabled={isTradingDisabled || !selectedOutcome || !amount || Number(amount) <= 0}
+            disabled={
+              isTradingDisabled ||
+              isPlacingOrder ||
+              !selectedOutcome ||
+              (orderType === 'Market' && (!amount || Number(amount) <= 0)) ||
+              (orderType === 'Limit' && (!shares || Number(shares) <= 0))
+            }
             onClick={handlePlaceOrder}
           >
-            Place {orderType} Buy
+            {isPlacingOrder
+              ? 'Placing...'
+              : `${tradeAction} ${selectedSide} ${orderType}`}
           </button>
 
           <p className="predict-event-terms-text">
