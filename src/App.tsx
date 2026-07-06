@@ -1800,6 +1800,39 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
     const saved = localStorage.getItem('crystal_add_liquidity_only');
     return saved !== null ? JSON.parse(saved) : false;
   });
+
+  const [limitTif, setLimitTif] = useState<'GTC' | 'ALO' | 'FOK' | 'FAK'>(() => {
+    const saved = localStorage.getItem('crystal_limit_tif');
+    if (saved === 'GTC' || saved === 'ALO' || saved === 'FOK' || saved === 'FAK') return saved;
+    return localStorage.getItem('crystal_add_liquidity_only') === 'true' ? 'ALO' : 'GTC';
+  });
+
+  const selectLimitTif = (mode: 'GTC' | 'ALO' | 'FOK' | 'FAK') => {
+    setLimitTif(mode);
+    localStorage.setItem('crystal_limit_tif', mode);
+    const alo = mode === 'ALO';
+    setAddLiquidityOnly(alo);
+    localStorage.setItem('crystal_add_liquidity_only', JSON.stringify(alo));
+  };
+
+  useEffect(() => {
+    if (location.pathname.slice(1) === 'limit') {
+      setAddLiquidityOnly(limitTif === 'ALO');
+    }
+  }, [location.pathname, limitTif]);
+
+  const [limitTifOpen, setLimitTifOpen] = useState(false);
+  const limitTifRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClick = (event: MouseEvent) => {
+      if (!limitTifRef.current?.contains(event.target as Node)) {
+        setLimitTifOpen(false);
+      }
+    };
+    if (limitTifOpen) document.addEventListener('click', handleClick);
+    return () => document.removeEventListener('click', handleClick);
+  }, [limitTifOpen]);
   const [tokenString, settokenString] = useState('');
   const [amountIn, setamountIn] = useState(() => {
     const amount = searchParams.get('amountIn');
@@ -16732,6 +16765,9 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                       'false',
                     );
 
+                    setLimitTif('GTC');
+                    localStorage.setItem('crystal_limit_tif', 'GTC');
+
                     setorderType(1);
                     localStorage.setItem('crystal_order_type', '1');
 
@@ -26497,6 +26533,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
           onClick={async () => {
             if (connected && userchain === activechain) {
               let hash;
+              const limitOrderType = limitTif === 'FAK' ? BigInt(0) : limitTif === 'FOK' ? BigInt(1) : BigInt(2);
               setIsSigning(true)
               if (client) {
                 txPending.current = true
@@ -26523,7 +26560,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                         eth,
                         tokenOut as `0x${string}`,
                         true,
-                        BigInt(2),
+                        limitOrderType,
                         amountIn,
                         limitPrice,
                         BigInt(Math.floor(Date.now() / 1000) + 900),
@@ -26557,7 +26594,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                           tokenIn as `0x${string}`,
                           tokenOut as `0x${string}`,
                           true,
-                          BigInt(2),
+                          limitOrderType,
                           amountIn,
                           limitPrice,
                           BigInt(Math.floor(Date.now() / 1000) + 900),
@@ -26625,7 +26662,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
                           tokenIn as `0x${string}`,
                           tokenOut as `0x${string}`,
                           true,
-                          BigInt(2),
+                          limitOrderType,
                           amountIn,
                           limitPrice,
                           BigInt(Math.floor(Date.now() / 1000) + 900),
@@ -26712,28 +26749,79 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
         <div className="trade-fee">
           <div className="label-container">
             <TooltipLabel
-              label={t('addLiquidityOnly')}
+              label="Order Type"
               tooltipText={
                 <div>
                   <div className="tooltip-description">
-                    {t('addLiquidityOnlySubtitle')}
+                    GTC: rests on the book until filled or cancelled.<br />
+                    ALO: post-only (maker), never takes liquidity.<br />
+                    FOK: fill the whole order now or cancel it.<br />
+                    FAK: fill what's available now, cancel the rest.
                   </div>
                 </div>
               }
               className="impact-label"
             />
           </div>
-          <ToggleSwitch
-            checked={addliquidityonly}
-            onChange={() => {
-              const newValue = !addliquidityonly;
-              setAddLiquidityOnly(newValue);
-              localStorage.setItem(
-                'crystal_add_liquidity_only',
-                JSON.stringify(newValue),
-              );
-            }}
-          />
+          <div className="interval-selector" ref={limitTifRef}>
+            <div
+              className="spread-select-wrapper"
+              onClick={(e) => {
+                e.stopPropagation();
+                setLimitTifOpen((o) => !o);
+              }}
+            >
+              <span className="spread-selected">{limitTif}</span>
+              <svg
+                className={`interval-arrow ${limitTifOpen ? 'open' : ''}`}
+                style={{ marginLeft: '8px' }}
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </div>
+            {limitTifOpen && (
+              <ul className="spread-options-list">
+                {(['GTC', 'ALO', 'FOK', 'FAK'] as const).map((mode) => (
+                  <li
+                    key={mode}
+                    className={`option ${limitTif === mode ? 'selected' : ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      selectLimitTif(mode);
+                      setLimitTifOpen(false);
+                    }}
+                  >
+                    <span>{mode}</span>
+                    <svg
+                      className="spread-checkmark"
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      <path
+                        d="M20 6L9 17L4 12"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
         <div className="trade-fee">
           <div className="label-container">

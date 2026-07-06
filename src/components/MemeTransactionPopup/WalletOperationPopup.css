@@ -94,9 +94,28 @@
   background: none; border: none; cursor: pointer;
   transition: opacity 0.2s ease;
   padding: 0;
-  margin-top: -15px;
+  margin-top: 0;
   margin-left: -5px;
   margin-right: -3px;
+}
+
+/* Restore top-aligned close only for the taller wallet-trade card layout */
+.wallet-popup-container:has(.wallet-popup-notification-toggle) .wallet-popup-close {
+  margin-top: -15px;
+}
+
+/* Own-trade success toast: extra breathing room around the text */
+.wallet-popup-container.trade-success .wallet-popup-wallet-section {
+  gap: 12px;
+}
+
+.wallet-popup-container.trade-success .wallet-popup-close {
+  margin-left: 12px;
+}
+
+/* Single-line trade toast: keep the subtitle vertically centered */
+.wallet-popup-container.trade-success .tracker-wallet-popup-subtitle {
+  margin-top: 0;
 }
 .wallet-popup-close img {
   width: 14px; 
