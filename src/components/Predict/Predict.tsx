@@ -2346,12 +2346,33 @@ const Predict: React.FC<PredictProps> = ({
         }
       }
 
+      // Resolve the user's Polymarket proxy wallet: orders are funded from
+      // the proxy wallet and signed by the EOA (POLY_PROXY signature type).
+      let proxyWallet: string | null = null;
+      try {
+        const profileRes = await fetch(
+          `https://gamma-api.polymarket.com/public-profile?address=${signerAddress}`,
+        );
+        if (profileRes.ok) {
+          const profile = await profileRes.json();
+          proxyWallet = profile?.proxyWallet || null;
+        }
+      } catch {
+        proxyWallet = null;
+      }
+      if (!proxyWallet) {
+        throw new Error(
+          'No Polymarket account found. Please create an account at polymarket.com first.',
+        );
+      }
+
       const HOST = import.meta.env.VITE_SERVER_URL;
       let client = new ClobClient({
         host: HOST,
         chain: Chain.POLYGON,
         signer: walletClient,
-        signatureType: SignatureTypeV2.EOA,
+        signatureType: SignatureTypeV2.POLY_1271,
+        funderAddress: proxyWallet,
         creds,
         throwOnError: true,
       });
@@ -2371,13 +2392,27 @@ const Predict: React.FC<PredictProps> = ({
           host: HOST,
           chain: Chain.POLYGON,
           signer: walletClient,
-          signatureType: SignatureTypeV2.EOA,
+          signatureType: SignatureTypeV2.POLY_1271,
+          funderAddress: proxyWallet,
           creds,
           throwOnError: true,
         });
       }
 
-      // 6) Build price / side and dispatch via the SDK.
+      // 6) Seed the SDK's market-info caches. createOrder/createMarketOrder
+      //    otherwise resolve tick size / neg-risk / fees via
+      //    /markets-by-token + /clob-markets, and the latter must return the
+      //    compact MarketDetails shape ({t: [...], mts, nr, fd}) or the SDK
+      //    throws "failed to fetch market info for condition id". Seeding
+      //    feeInfos short-circuits _ensureMarketInfoCached; zero fees are
+      //    safe because v2 signed orders carry no fee fields and fee info is
+      //    only consumed by balance-capped buys (userUSDCBalance), which we
+      //    never pass.
+      client.tickSizes[tokenID] = tickSize;
+      client.negRisk[tokenID] = negRisk;
+      client.feeInfos[tokenID] = { rate: 0, exponent: 0 };
+
+      // 7) Build price / side and dispatch via the SDK.
       const price = orderType === 'Market'
         ? (selectedSide === 'Yes'
             ? selectedOutcomeData?.yesPrice
@@ -2411,6 +2446,7 @@ const Predict: React.FC<PredictProps> = ({
               amount: Number(amount),
             },
             { tickSize, negRisk },
+            OrderType.FAK,
           );
         } else {
           result = await client.createAndPostOrder(
