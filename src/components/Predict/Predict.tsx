@@ -2367,7 +2367,7 @@ const Predict: React.FC<PredictProps> = ({
       }
 
       const HOST = import.meta.env.VITE_SERVER_URL;
-      let client = new ClobClient({
+      const client = new ClobClient({
         host: HOST,
         chain: Chain.POLYGON,
         signer: walletClient,
@@ -2386,17 +2386,10 @@ const Predict: React.FC<PredictProps> = ({
             apiErr?.shortMessage ?? apiErr?.message ?? String(apiErr);
           throw new Error(`Could not derive Polymarket API key: ${reason}`);
         }
-        // Re-instantiate with the freshly-derived creds so L2-authed endpoints
-        // (incl. order posting) carry them.
-        client = new ClobClient({
-          host: HOST,
-          chain: Chain.POLYGON,
-          signer: walletClient,
-          signatureType: SignatureTypeV2.POLY_1271,
-          funderAddress: proxyWallet,
-          creds,
-          throwOnError: true,
-        });
+        // Attach the freshly-derived creds so L2-authed endpoints (incl.
+        // order posting) carry them. `creds` is readonly in the SDK types
+        // but is a plain runtime property read at call time.
+        (client as { creds?: ApiKeyCreds }).creds = creds;
       }
 
       // 6) Seed the SDK's market-info caches. createOrder/createMarketOrder
@@ -2435,18 +2428,17 @@ const Predict: React.FC<PredictProps> = ({
       let result: any;
       try {
         if (orderType === 'Market') {
-          // For BUY market orders `amount` is USDC notional; for SELL it's
-          // shares. We keep using the existing `amount` state for both since
-          // the UI already prompts the user accordingly.
-          result = await client.createAndPostMarketOrder(
+          // "Market" orders are placed as GTC limit orders at the current
+          // market price; `amount` is USDC notional, converted to shares.
+          result = await client.createAndPostOrder(
             {
               tokenID,
               price,
               side,
-              amount: Number(amount),
+              size: Number(amount) / price,
             },
             { tickSize, negRisk },
-            OrderType.FAK,
+            OrderType.GTC,
           );
         } else {
           result = await client.createAndPostOrder(
