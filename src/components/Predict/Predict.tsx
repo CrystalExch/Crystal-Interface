@@ -2346,12 +2346,33 @@ const Predict: React.FC<PredictProps> = ({
         }
       }
 
+      // Resolve the user's Polymarket proxy wallet: orders are funded from
+      // the proxy wallet and signed by the EOA (POLY_PROXY signature type).
+      let proxyWallet: string | null = null;
+      try {
+        const profileRes = await fetch(
+          `https://gamma-api.polymarket.com/public-profile?address=${signerAddress}`,
+        );
+        if (profileRes.ok) {
+          const profile = await profileRes.json();
+          proxyWallet = profile?.proxyWallet || null;
+        }
+      } catch {
+        proxyWallet = null;
+      }
+      if (!proxyWallet) {
+        throw new Error(
+          'No Polymarket account found. Please create an account at polymarket.com first.',
+        );
+      }
+
       const HOST = import.meta.env.VITE_SERVER_URL;
-      let client = new ClobClient({
+      const client = new ClobClient({
         host: HOST,
         chain: Chain.POLYGON,
         signer: walletClient,
-        signatureType: SignatureTypeV2.EOA,
+        signatureType: SignatureTypeV2.POLY_1271,
+        funderAddress: proxyWallet,
         creds,
         throwOnError: true,
       });
@@ -2365,19 +2386,26 @@ const Predict: React.FC<PredictProps> = ({
             apiErr?.shortMessage ?? apiErr?.message ?? String(apiErr);
           throw new Error(`Could not derive Polymarket API key: ${reason}`);
         }
-        // Re-instantiate with the freshly-derived creds so L2-authed endpoints
-        // (incl. order posting) carry them.
-        client = new ClobClient({
-          host: HOST,
-          chain: Chain.POLYGON,
-          signer: walletClient,
-          signatureType: SignatureTypeV2.EOA,
-          creds,
-          throwOnError: true,
-        });
+        // Attach the freshly-derived creds so L2-authed endpoints (incl.
+        // order posting) carry them. `creds` is readonly in the SDK types
+        // but is a plain runtime property read at call time.
+        (client as { creds?: ApiKeyCreds }).creds = creds;
       }
 
-      // 6) Build price / side and dispatch via the SDK.
+      // 6) Seed the SDK's market-info caches. createOrder/createMarketOrder
+      //    otherwise resolve tick size / neg-risk / fees via
+      //    /markets-by-token + /clob-markets, and the latter must return the
+      //    compact MarketDetails shape ({t: [...], mts, nr, fd}) or the SDK
+      //    throws "failed to fetch market info for condition id". Seeding
+      //    feeInfos short-circuits _ensureMarketInfoCached; zero fees are
+      //    safe because v2 signed orders carry no fee fields and fee info is
+      //    only consumed by balance-capped buys (userUSDCBalance), which we
+      //    never pass.
+      client.tickSizes[tokenID] = tickSize;
+      client.negRisk[tokenID] = negRisk;
+      client.feeInfos[tokenID] = { rate: 0, exponent: 0 };
+
+      // 7) Build price / side and dispatch via the SDK.
       const price = orderType === 'Market'
         ? (selectedSide === 'Yes'
             ? selectedOutcomeData?.yesPrice
@@ -2400,17 +2428,17 @@ const Predict: React.FC<PredictProps> = ({
       let result: any;
       try {
         if (orderType === 'Market') {
-          // For BUY market orders `amount` is USDC notional; for SELL it's
-          // shares. We keep using the existing `amount` state for both since
-          // the UI already prompts the user accordingly.
-          result = await client.createAndPostMarketOrder(
+          // "Market" orders are placed as GTC limit orders at the current
+          // market price; `amount` is USDC notional, converted to shares.
+          result = await client.createAndPostOrder(
             {
               tokenID,
               price,
               side,
-              amount: Number(amount),
+              size: Number(amount) / price,
             },
             { tickSize, negRisk },
+            OrderType.GTC,
           );
         } else {
           result = await client.createAndPostOrder(
