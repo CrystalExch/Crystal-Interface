@@ -3013,7 +3013,7 @@ export const CrystalRouterAbi = [
           "type": "address"
         }
       ],
-      "name": "replaceOrder",
+      "name": "replaceLimitOrder",
       "outputs": [
         {
           "internalType": "uint256",

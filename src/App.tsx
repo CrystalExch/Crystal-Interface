@@ -73,7 +73,7 @@ import unwrapeth from './scripts/unwrapeth';
 import wrapeth from './scripts/wrapeth';
 import stake from './scripts/stake.ts';
 import { fetchLatestPrice } from './utils/getPrice.ts';
-import replaceOrder from './scripts/replaceOrder';
+import replaceLimitOrder from './scripts/replaceLimitOrder';
 
 // import utils
 import customRound from './utils/customRound';
@@ -2044,7 +2044,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
       const scaledPrice = Math.round(currentLimitPrice * Number(markets[editingOrder[4]].priceFactor));
 
       await sendUserOperationAsync({
-        uo: replaceOrder(
+        uo: replaceLimitOrder(
           router,
           BigInt(0),
           (editingOrder[3] == 1 ? markets[editingOrder[4]].quoteAsset : markets[editingOrder[4]].baseAsset) == settings.chainConfig[activechain].ethticker ? settings.chainConfig[activechain].weth : editingOrder[3] == 1 ? markets[editingOrder[4]].quoteAddress : markets[editingOrder[4]].baseAddress,
@@ -2089,7 +2089,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
         Math.round(currentOrderSize * 10 ** tokenDecimals)
       );
       await sendUserOperationAsync({
-        uo: replaceOrder(
+        uo: replaceLimitOrder(
           router,
           BigInt(0),
           (
@@ -4759,9 +4759,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
       });
 
       filteredUserOrders.forEach((order) => {
-        priceMap[Number(order[0]).toFixed(
-          Math.floor(Math.log10(Number(activeMarket.priceFactor)))
-        )] = true;
+        priceMap[String(Math.round(Number(order[0])))] = true;
       });
     }
 
@@ -4775,9 +4773,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
           ? Number((order.totalSize / order.price).toFixed(priceDecimals))
           : Number(order.totalSize.toFixed(2));
 
-      const userPrice = priceMap[Number(order.price * Number(activeMarket.priceFactor)).toFixed(
-        Math.floor(Math.log10(Number(activeMarket.priceFactor)))
-      )] == true;
+      const userPrice = priceMap[String(Math.round(order.price * Number(activeMarket.priceFactor)))] == true;
 
       return {
         price: Number(Number(order.price).toFixed(

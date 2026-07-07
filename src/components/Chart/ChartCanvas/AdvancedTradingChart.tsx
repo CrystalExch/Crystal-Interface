@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { LocalStorageSaveLoadAdapter } from './LocalStorageSaveLoadAdapter';
 
 import cancelOrder from '../../../scripts/cancelOrder';
-import replaceOrder from '../../../scripts/replaceOrder';
+import replaceLimitOrder from '../../../scripts/replaceLimitOrder';
 import { settings } from '../../../settings';
 import { formatSig } from '../../OrderCenter/utils';
 import customRound from '../../../utils/customRound';
@@ -363,7 +363,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
                   try {
                     await setChain();
                     await sendUserOperationAsync({
-                      uo: replaceOrder(
+                      uo: replaceLimitOrder(
                         router,
                         BigInt(0),
                         (order[3] == 1
@@ -1033,7 +1033,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
                       try {
                         await setChain();
                         await sendUserOperationAsync({
-                          uo: replaceOrder(
+                          uo: replaceLimitOrder(
                             router,
                             BigInt(0),
                             (order[3] == 1
