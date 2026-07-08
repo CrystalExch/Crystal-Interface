@@ -577,6 +577,27 @@ const Predict: React.FC<PredictProps> = ({
   const [localViewMode, setLocalViewMode] = useState<'both' | 'buy' | 'sell'>('both');
   const [localActiveTab, setLocalActiveTab] = useState<'orderbook' | 'trades'>('orderbook');
 
+
+  //User proxy wallet address
+  const [proxyWallet, setProxyWallet] = useState<string | null>(null);
+  const [polyCreds, setPolyCreds] = useState<any>(null);
+  const [userOrders, setUserOrders] = useState<any[]>([]);
+  const [userPositions, setUserPositions] = useState<any[]>([]);
+  useEffect(() => {
+    if (!polyCreds || !proxyWallet) return;
+    
+    // Get the condition ID for the current market
+    const conditionId = activeMarket?.markets?.[0]?.conditionId || 
+                        activeMarket?.conditionId;
+    if (!conditionId) return;
+
+    const ws = connectUserChannel(polyCreds, conditionId);
+    
+    return () => {
+      ws.close();
+    };
+  }, [polyCreds, proxyWallet]);
+
   // Chart refs
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -2335,19 +2356,10 @@ const Predict: React.FC<PredictProps> = ({
       // 5) Get / cache the L2 API credentials. createOrDeriveApiKey prompts the
       //    wallet once to sign the auth payload; we cache the result per wallet
       //    so subsequent orders only require one signature (the order itself).
-      const credsKey = `polymarket_clob_creds_${signerAddress.toLowerCase()}`;
-      let creds: ApiKeyCreds | undefined;
-      const cachedRaw = localStorage.getItem(credsKey);
-      if (cachedRaw) {
-        try {
-          creds = JSON.parse(cachedRaw) as ApiKeyCreds;
-        } catch {
-          creds = undefined;
-        }
-      }
+      let creds: ApiKeyCreds | undefined = readCachedClobCreds(signerAddress);
 
       // Resolve the user's Polymarket proxy wallet: orders are funded from
-      // the proxy wallet and signed by the EOA (POLY_PROXY signature type).
+      // and made by the proxy wallet (POLY_1271 signature type).
       let proxyWallet: string | null = null;
       try {
         const profileRes = await fetch(
@@ -2380,7 +2392,7 @@ const Predict: React.FC<PredictProps> = ({
       if (!creds) {
         try {
           creds = await client.createOrDeriveApiKey();
-          localStorage.setItem(credsKey, JSON.stringify(creds));
+          writeCachedClobCreds(signerAddress, creds);
         } catch (apiErr: any) {
           const reason =
             apiErr?.shortMessage ?? apiErr?.message ?? String(apiErr);
@@ -2391,6 +2403,9 @@ const Predict: React.FC<PredictProps> = ({
         // but is a plain runtime property read at call time.
         (client as { creds?: ApiKeyCreds }).creds = creds;
       }
+
+      setProxyWallet(proxyWallet);
+      setPolyCreds(creds);
 
       // 6) Seed the SDK's market-info caches. createOrder/createMarketOrder
       //    otherwise resolve tick size / neg-risk / fees via
@@ -2427,31 +2442,19 @@ const Predict: React.FC<PredictProps> = ({
 
       let result: any;
       try {
-        if (orderType === 'Market') {
-          // "Market" orders are placed as GTC limit orders at the current
-          // market price; `amount` is USDC notional, converted to shares.
-          result = await client.createAndPostOrder(
-            {
-              tokenID,
-              price,
-              side,
-              size: Number(amount) / price,
-            },
-            { tickSize, negRisk },
-            OrderType.GTC,
-          );
-        } else {
-          result = await client.createAndPostOrder(
-            {
-              tokenID,
-              price,
-              side,
-              size: Number(shares),
-            },
-            { tickSize, negRisk },
-            OrderType.GTC,
-          );
-        }
+        // "Market" orders are placed as GTC limit orders at the current
+        // market price; `amount` is USDC notional, converted to shares.
+        result = await client.createAndPostOrder(
+          {
+            tokenID,
+            price,
+            side,
+            size:
+              orderType === 'Market' ? Number(amount) / price : Number(shares),
+          },
+          { tickSize, negRisk },
+          OrderType.GTC,
+        );
       } catch (postErr: any) {
         // SDK throws ApiError with { message, status, data }
         const reason =
@@ -2459,7 +2462,7 @@ const Predict: React.FC<PredictProps> = ({
         // If our cached creds went stale (rotated / revoked), drop them so the
         // next attempt re-derives.
         if (postErr?.status === 401 || /api[_ ]?key/i.test(String(reason))) {
-          localStorage.removeItem(credsKey);
+          localStorage.removeItem(getClobCredsKey(signerAddress));
         }
         throw new Error(`Order failed: ${reason}`);
       }
@@ -2477,6 +2480,78 @@ const Predict: React.FC<PredictProps> = ({
     } finally {
       setIsPlacingOrder(false);
     }
+  };
+
+  const getClobCredsKey = (address: string) =>
+    `polymarket_clob_creds_${address.toLowerCase()}`;
+
+  const readCachedClobCreds = (address: string): ApiKeyCreds | undefined => {
+    const storageKey = getClobCredsKey(address);
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return undefined;
+      const parsed = JSON.parse(raw);
+      // Accept legacy caches that stored the raw `apiKey` field name.
+      const key = parsed?.key ?? parsed?.apiKey;
+      if (
+        typeof key === 'string' && key &&
+        typeof parsed?.secret === 'string' && parsed.secret &&
+        typeof parsed?.passphrase === 'string' && parsed.passphrase
+      ) {
+        return { key, secret: parsed.secret, passphrase: parsed.passphrase };
+      }
+    } catch {
+      // fall through to eviction
+    }
+    localStorage.removeItem(storageKey); // stale or malformed — drop it
+    return undefined;
+  };
+
+  const writeCachedClobCreds = (address: string, creds: ApiKeyCreds) => {
+    const { key, secret, passphrase } = creds;
+    if (!key || !secret || !passphrase) return; // don't cache partial creds
+    try {
+      localStorage.setItem(
+        getClobCredsKey(address),
+        JSON.stringify({ key, secret, passphrase }),
+      );
+    } catch {
+      // Storage full/blocked — safe to ignore, next order re-derives.
+    }
+  };
+
+  const connectUserChannel = (creds: any, conditionId: string) => {
+    const ws = new WebSocket('wss://ws-subscriptions-clob.polymarket.com/ws/user');
+    
+    ws.onopen = () => {
+      ws.send(JSON.stringify({
+        auth: {
+          apiKey: creds.key,
+          secret: creds.secret,
+          passphrase: creds.passphrase,
+        },
+        markets: [conditionId],
+        type: 'user',
+      }));
+    };
+
+    ws.onmessage = (event) => {
+      const messages = JSON.parse(event.data);
+      const arr = Array.isArray(messages) ? messages : [messages];
+      arr.forEach(msg => {
+        if (msg.type === 'TRADE') {
+          console.log('Trade:', msg.status, msg.size, msg.price);
+        }
+        if (msg.type === 'PLACEMENT' || msg.type === 'UPDATE' || msg.type === 'CANCELLATION') {
+          console.log('Order:', msg.type, msg.id);
+        }
+      });
+    };
+
+    ws.onerror = (err) => console.error('User WS error:', err);
+    ws.onclose = () => console.log('User WS closed');
+
+    return ws;
   };
 
   // Formats large volume figures into compact currency strings.
