@@ -244,7 +244,7 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
     if (!isOpen) return;
 
     console.log('🔌 Connecting WebSocket...');
-    const ws = new WebSocket('ws://127.0.0.1:8000/ws');
+    const ws = new WebSocket('wss://crystal-api.yellowfield-3f176fc9.japaneast.azurecontainerapps.io/ws');
     wsRef.current = ws;
 
     ws.onopen = () => {
@@ -287,7 +287,7 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
     if (!newUsername.trim()) return;
 
     try {
-      const response = await fetch('http://127.0.0.1:8000/track', {
+      const response = await fetch('https://crystal-api.yellowfield-3f176fc9.japaneast.azurecontainerapps.io/track', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ usernames: [newUsername.trim()] }),
@@ -304,7 +304,7 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
 
   const removeUser = async (username: string) => {
     try {
-      const response = await fetch('http://127.0.0.1:8000/track', {
+      const response = await fetch('https://crystal-api.yellowfield-3f176fc9.japaneast.azurecontainerapps.io/track', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ usernames: [username] }),
