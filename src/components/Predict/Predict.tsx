@@ -583,20 +583,67 @@ const Predict: React.FC<PredictProps> = ({
   const [polyCreds, setPolyCreds] = useState<any>(null);
   const [userOrders, setUserOrders] = useState<any[]>([]);
   const [userPositions, setUserPositions] = useState<any[]>([]);
+  const [portfolioValue, setPortfolioValue] = useState<number | null>(null);
+  const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
+  // The authed ClobClient built during order placement; reused for open-order
+  // fetching and cancellation. (The user-channel effect lives further down,
+  // after activeMarket is derived.)
+  const clobClientRef = useRef<ClobClient | null>(null);
+  // On address change, initialize the Polymarket session up front: resolve
+  // the proxy wallet, then load cached L2 creds (or derive them, which
+  // prompts one wallet signature). handlePlaceOrder keeps its own
+  // fetch/derive flow as a fallback for when this init hasn't run or failed.
   useEffect(() => {
-    if (!polyCreds || !proxyWallet) return;
-    
-    // Get the condition ID for the current market
-    const conditionId = activeMarket?.markets?.[0]?.conditionId || 
-                        activeMarket?.conditionId;
-    if (!conditionId) return;
+    if (!address) return;
+    let cancelled = false;
 
-    const ws = connectUserChannel(polyCreds, conditionId);
-    
-    return () => {
-      ws.close();
+    const init = async () => {
+      try {
+        const res = await fetch(
+          `https://gamma-api.polymarket.com/public-profile?address=${address}`,
+        );
+        if (!res.ok) return;
+        const profile = await res.json();
+        const wallet: string | null = profile?.proxyWallet || null;
+        if (!wallet || cancelled) return;
+        setProxyWallet(wallet);
+
+        const eth = (window as any).ethereum;
+        if (!eth?.request) return;
+        const walletClient = createWalletClient({
+          account: address as `0x${string}`,
+          chain: polygon,
+          transport: custom(eth),
+        });
+
+        let creds = readCachedClobCreds(address);
+        const client = new ClobClient({
+          host: import.meta.env.VITE_SERVER_URL,
+          chain: Chain.POLYGON,
+          signer: walletClient,
+          signatureType: SignatureTypeV2.POLY_1271,
+          funderAddress: wallet,
+          creds,
+          throwOnError: true,
+        });
+        if (!creds) {
+          creds = await client.createOrDeriveApiKey();
+          writeCachedClobCreds(address, creds);
+          (client as { creds?: ApiKeyCreds }).creds = creds;
+        }
+        if (cancelled) return;
+        clobClientRef.current = client;
+        setPolyCreds(creds);
+      } catch (err) {
+        console.error('[Predict] Polymarket session init failed:', err);
+      }
     };
-  }, [polyCreds, proxyWallet]);
+
+    void init();
+    return () => {
+      cancelled = true;
+    };
+  }, [address]);
 
   // Chart refs
   const chartContainerRef = useRef<HTMLDivElement>(null);
@@ -2404,6 +2451,7 @@ const Predict: React.FC<PredictProps> = ({
         (client as { creds?: ApiKeyCreds }).creds = creds;
       }
 
+      clobClientRef.current = client;
       setProxyWallet(proxyWallet);
       setPolyCreds(creds);
 
@@ -2420,13 +2468,27 @@ const Predict: React.FC<PredictProps> = ({
       client.negRisk[tokenID] = negRisk;
       client.feeInfos[tokenID] = { rate: 0, exponent: 0 };
 
-      // 7) Build price / side and dispatch via the SDK.
-      const price = orderType === 'Market'
-        ? (selectedSide === 'Yes'
-            ? selectedOutcomeData?.yesPrice
-            : selectedOutcomeData?.noPrice) ?? 0
-        : limitPrice / 100;
+      // 7) Build price / side and dispatch via the SDK. "Market" orders are
+      //    placed as GTC limit orders at the current market price with one
+      //    tick of slippage tolerance in the trade direction (buys bid a
+      //    tick above, sells offer a tick below) so small book moves between
+      //    quote and submission still fill.
       const side = tradeAction === 'Buy' ? Side.BUY : Side.SELL;
+      const tick = Number(tickSize);
+      const marketPrice =
+        (selectedSide === 'Yes'
+          ? selectedOutcomeData?.yesPrice
+          : selectedOutcomeData?.noPrice) ?? 0;
+      const price =
+        orderType === 'Market'
+          ? Math.min(
+              Math.max(
+                side === Side.BUY ? marketPrice + tick : marketPrice - tick,
+                tick,
+              ),
+              1 - tick,
+            )
+          : limitPrice / 100;
 
       console.log('[Predict] placing order', {
         signerAddress,
@@ -2474,6 +2536,9 @@ const Predict: React.FC<PredictProps> = ({
       setOrderSuccess('Order placed successfully');
       setAmount('');
       setShares('');
+      // The user-channel WS also delivers a PLACEMENT message, but it may
+      // not be connected yet on the very first order — refresh directly.
+      void fetchOpenOrders();
     } catch (err: any) {
       const msg = err?.message ?? 'Order failed';
       setOrderError(msg);
@@ -2520,9 +2585,81 @@ const Predict: React.FC<PredictProps> = ({
     }
   };
 
+  // Condition id of the market currently on screen — used to scope open
+  // orders, positions, and the user-channel subscription.
+  const activeConditionId =
+    activeMarket?.markets?.[0]?.conditionId || activeMarket?.conditionId || null;
+
+  // Open orders come from the CLOB's L2-authed GET /data/orders via the SDK
+  // (routed through VITE_SERVER_URL — direct clob.polymarket.com calls are
+  // Cloudflare-blocked in the browser). The maker is implicit in the auth.
+  const fetchOpenOrders = async () => {
+    const client = clobClientRef.current;
+    if (!client || !activeConditionId) return;
+    try {
+      const orders = await client.getOpenOrders({ market: activeConditionId });
+      setUserOrders(Array.isArray(orders) ? orders : []);
+    } catch (err) {
+      console.error('[Predict] failed to fetch open orders', err);
+    }
+  };
+
+  // data-api.polymarket.com is not Cloudflare-restricted, so no proxy needed.
+  const fetchUserPositions = async () => {
+    if (!proxyWallet) return;
+    try {
+      const params = new URLSearchParams({ user: proxyWallet });
+      if (activeConditionId) params.set('market', activeConditionId);
+      const res = await fetch(
+        `https://data-api.polymarket.com/positions?${params.toString()}`,
+      );
+      if (res.ok) {
+        const positions = await res.json();
+        setUserPositions(Array.isArray(positions) ? positions : []);
+      }
+    } catch (err) {
+      console.error('[Predict] failed to fetch positions', err);
+    }
+  };
+
+  // Total portfolio value in USDC, also from the unrestricted data API.
+  const fetchPortfolioValue = async () => {
+    if (!proxyWallet) return;
+    try {
+      const res = await fetch(
+        `https://data-api.polymarket.com/value?user=${proxyWallet}`,
+      );
+      if (res.ok) {
+        const rows = await res.json();
+        const value = Number(Array.isArray(rows) ? rows[0]?.value : rows?.value);
+        setPortfolioValue(Number.isFinite(value) ? value : null);
+      }
+    } catch (err) {
+      console.error('[Predict] failed to fetch portfolio value', err);
+    }
+  };
+
+  const handleCancelOrder = async (orderId: string) => {
+    const client = clobClientRef.current;
+    if (!client) {
+      setOrderError('Session expired — place an order to reconnect first');
+      return;
+    }
+    setCancellingOrderId(orderId);
+    setOrderError(null);
+    try {
+      await client.cancelOrder({ orderID: orderId });
+      await fetchOpenOrders();
+    } catch (err: any) {
+      setOrderError(`Cancel failed: ${err?.message ?? String(err)}`);
+    } finally {
+      setCancellingOrderId(null);
+    }
+  };
+
   const connectUserChannel = (creds: any, conditionId: string) => {
     const ws = new WebSocket('wss://ws-subscriptions-clob.polymarket.com/ws/user');
-    
+
     ws.onopen = () => {
       ws.send(JSON.stringify({
         auth: {
@@ -2536,14 +2673,43 @@ const Predict: React.FC<PredictProps> = ({
     };
 
     ws.onmessage = (event) => {
-      const messages = JSON.parse(event.data);
+      let messages: any;
+      try {
+        messages = JSON.parse(event.data);
+      } catch {
+        return; // e.g. PONG frames
+      }
       const arr = Array.isArray(messages) ? messages : [messages];
-      arr.forEach(msg => {
-        if (msg.type === 'TRADE') {
-          console.log('Trade:', msg.status, msg.size, msg.price);
+      arr.forEach((msg: any) => {
+        const eventType = String(msg?.event_type ?? msg?.type ?? '').toUpperCase();
+        const orderAction = String(msg?.type ?? '').toUpperCase();
+
+        if (eventType === 'TRADE') {
+          // A fill changes positions, portfolio value, and the remaining open
+          // size, and trade messages don't carry full state — refetch all.
+          void fetchUserPositions();
+          void fetchOpenOrders();
+          void fetchPortfolioValue();
+          return;
         }
-        if (msg.type === 'PLACEMENT' || msg.type === 'UPDATE' || msg.type === 'CANCELLATION') {
-          console.log('Order:', msg.type, msg.id);
+
+        // Order lifecycle messages carry the OpenOrder shape, so the list
+        // can be patched in place.
+        if (
+          orderAction === 'PLACEMENT' ||
+          orderAction === 'UPDATE' ||
+          orderAction === 'CANCELLATION'
+        ) {
+          const id = msg?.id ?? msg?.order_id;
+          if (!id) return;
+          setUserOrders(prev => {
+            const rest = prev.filter(o => o.id !== id);
+            if (orderAction === 'CANCELLATION') return rest;
+            const original = Number(msg?.original_size ?? 0);
+            const matched = Number(msg?.size_matched ?? 0);
+            if (original > 0 && matched >= original) return rest; // fully filled
+            return [...rest, { ...msg, id }];
+          });
         }
       });
     };
@@ -2553,6 +2719,32 @@ const Predict: React.FC<PredictProps> = ({
 
     return ws;
   };
+
+  // Connect the user channel once creds + proxy wallet exist (set after the
+  // first order placement) and resync whenever the active market changes.
+  useEffect(() => {
+    if (!polyCreds || !proxyWallet || !activeConditionId) return;
+
+    void fetchOpenOrders();
+    void fetchUserPositions();
+
+    const ws = connectUserChannel(polyCreds, activeConditionId);
+    return () => {
+      ws.close();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [polyCreds, proxyWallet, activeConditionId]);
+
+  // Portfolio value only needs the proxy wallet (no L2 creds), so it loads
+  // as soon as the session init resolves the wallet.
+  useEffect(() => {
+    if (!proxyWallet) {
+      setPortfolioValue(null);
+      return;
+    }
+    void fetchPortfolioValue();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [proxyWallet]);
 
   // Formats large volume figures into compact currency strings.
   const formatVolume = (vol: number | string | undefined | null) => {
@@ -2595,6 +2787,45 @@ const Predict: React.FC<PredictProps> = ({
     ? `${isResolved ? 'Resolved' : 'Ends'} ${formatDate(endDate)}`
     : statusLabel;
   const isTradingDisabled = isResolved;
+
+  // Positions are matched to outcome rows by token id. orderbookTokenIds is
+  // aligned with the original outcome index, which each outcome retains in
+  // its chartKey (`__index_${idx}`) even after filtering/sorting. Binary
+  // markets have a single [yesToken, noToken] group where the row index
+  // selects the side; multi-outcome markets have one group per outcome.
+  const getOutcomeTokenIds = (outcome: OutcomeData): string[] => {
+    const groups: string[][] = Array.isArray(activeMarket?.orderbookTokenIds)
+      ? activeMarket.orderbookTokenIds
+      : [];
+    const idx = Number(String(outcome.chartKey).replace('__index_', ''));
+    if ((activeMarket?.markets?.length || 0) > 1) {
+      return (groups[idx] || []).map(String);
+    }
+    const pair = (groups[0] || []).map(String);
+    return pair[idx] != null ? [pair[idx]] : pair;
+  };
+
+  const getOutcomePositions = (outcome: OutcomeData) => {
+    const tokenIds = getOutcomeTokenIds(outcome);
+    if (!tokenIds.length) return [];
+    return userPositions.filter(
+      (pos: any) => tokenIds.includes(String(pos?.asset)) && Number(pos?.size) > 0,
+    );
+  };
+
+  const formatShares = (size: number) =>
+    size.toLocaleString('en-US', { maximumFractionDigits: 1 });
+
+  // Only fills count here — resting limit orders are excluded.
+  const filledOrdersCount = userOrders.filter((order: any) => {
+    const status = String(order?.status ?? '').toUpperCase();
+    return status === 'MATCHED' || status === 'CONFIRMED';
+  }).length;
+
+  const selectedOutcomePosition = selectedOutcomeData
+    ? getOutcomePositions(selectedOutcomeData)[0] ?? null
+    : null;
+
   const commentsCount = Number(activeMarket?.commentCount ?? NaN);
   const holdersCount = Number(activeMarket?.holders ?? NaN);
   const commentsAvailable = Number.isFinite(commentsCount);
@@ -2650,13 +2881,35 @@ const Predict: React.FC<PredictProps> = ({
                 {statusLabel}
               </span>
             </div>
+            <span className="predict-event-header-volume">{formatVolume(volume24h)} Vol</span>
+            {(filledOrdersCount > 0 || selectedOutcomePosition) && (
+              <div className="predict-event-header-pills">
+                {filledOrdersCount > 0 && (
+                  <span className="predict-event-header-pill">
+                    {filledOrdersCount} filled order{filledOrdersCount === 1 ? '' : 's'}
+                  </span>
+                )}
+                {selectedOutcomePosition && (
+                  <span className="predict-event-header-pill">
+                    {selectedOutcomePosition.outcome || selectedOutcomeData?.name}{' '}
+                    {formatShares(Number(selectedOutcomePosition.size))}
+                    {' · '}
+                    {Math.round(Number(selectedOutcomePosition.avgPrice) * 100)}&cent;
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
         <div className="predict-event-header-stats">
-          <div className="predict-event-stat">
-            <span className="predict-event-stat-value">{formatVolume(volume24h)}</span>
-            <span className="predict-event-stat-label">Vol</span>
-          </div>
+          {portfolioValue != null && (
+            <div className="predict-event-stat">
+              <span className="predict-event-stat-value">
+                ${portfolioValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+              <span className="predict-event-stat-label">Balance</span>
+            </div>
+          )}
           <div className="predict-event-stat">
             <span className="predict-event-stat-value">{formatDate(endDate)}</span>
             <span className="predict-event-stat-label">End Date</span>
@@ -2751,6 +3004,7 @@ const Predict: React.FC<PredictProps> = ({
             <div className="predict-event-outcomes-body">
               {sortedOutcomes.map((outcome, idx) => {
                 const cents = formatYesNoCents(outcome.yesPrice);
+                const rowPositions = getOutcomePositions(outcome);
                 return (
                 <div
                   key={`${outcome.chartKey}-${idx}`}
@@ -2776,6 +3030,15 @@ const Predict: React.FC<PredictProps> = ({
                       <span className="predict-event-outcome-label">{outcome.name}</span>
                     </div>
                     <span className="predict-event-outcome-volume">{formatVolume(outcome.volume)} Vol</span>
+                    {rowPositions.length > 0 && (
+                      <span className="predict-event-outcome-position">
+                        {rowPositions
+                          .map((pos: any) =>
+                            `${formatShares(Number(pos.size))} ${pos.outcome ? `${pos.outcome} ` : ''}shares`,
+                          )
+                          .join(' · ')}
+                      </span>
+                    )}
                   </div>
                   <div className="predict-event-outcome-col predict-event-outcome-prob-col">
                     <span className="predict-event-probability-value">{(outcome.probability * 100).toFixed(0)}%</span>
@@ -3107,6 +3370,37 @@ const Predict: React.FC<PredictProps> = ({
               ? 'Placing...'
               : `${tradeAction} ${selectedSide} ${orderType}`}
           </button>
+
+          {userOrders.length > 0 && (
+            <div className="predict-event-open-orders">
+              <div className="predict-event-open-orders-title">Open Orders</div>
+              {userOrders.map((order: any) => {
+                const remaining =
+                  Number(order.original_size || 0) -
+                  Number(order.size_matched || 0);
+                return (
+                  <div key={order.id} className="predict-event-open-order-row">
+                    <span
+                      className={`predict-event-open-order-side ${String(order.side || '').toLowerCase()}`}
+                    >
+                      {order.side} {order.outcome}
+                    </span>
+                    <span className="predict-event-open-order-detail">
+                      {remaining.toFixed(2)} @{' '}
+                      {(Number(order.price) * 100).toFixed(1)}c
+                    </span>
+                    <button
+                      className="predict-event-open-order-cancel"
+                      disabled={cancellingOrderId === order.id}
+                      onClick={() => handleCancelOrder(order.id)}
+                    >
+                      {cancellingOrderId === order.id ? 'Cancelling…' : 'Cancel'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           <p className="predict-event-terms-text">
             By trading, you agree to the{' '}
