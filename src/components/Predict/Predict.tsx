@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react'
 import { useParams } from 'react-router-dom';
 import { createChart, ColorType, IChartApi, ISeriesApi } from 'lightweight-charts';
 import OrderbookView from '../Orderbook/OrderbookView/OrderbookView';
+import BridgeModal from './BridgeModal';
 import { formatCommas } from '../../utils/numberDisplayFormat';
 import { createWalletClient, custom } from 'viem';
 import { polygon } from 'viem/chains';
@@ -585,6 +586,7 @@ const Predict: React.FC<PredictProps> = ({
   const [userPositions, setUserPositions] = useState<any[]>([]);
   const [portfolioValue, setPortfolioValue] = useState<number | null>(null);
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
+  const [bridgeModalTab, setBridgeModalTab] = useState<'deposit' | 'withdraw' | null>(null);
   // The authed ClobClient built during order placement; reused for open-order
   // fetching and cancellation. (The user-channel effect lives further down,
   // after activeMarket is derived.)
@@ -3081,6 +3083,29 @@ const Predict: React.FC<PredictProps> = ({
 
         {/* RIGHT PANEL - Order Panel */}
         <div className="predict-event-right-panel">
+          {/* Deposit / Withdraw via the Polymarket bridge */}
+          <div className="predict-event-deposit-withdraw-section">
+            <button
+              className="predict-event-deposit-button"
+              onClick={() => setBridgeModalTab('deposit')}
+            >
+              Deposit
+            </button>
+            <button
+              className="predict-event-withdraw-button"
+              onClick={() => setBridgeModalTab('withdraw')}
+            >
+              Withdraw
+            </button>
+          </div>
+          {bridgeModalTab && (
+            <BridgeModal
+              proxyWallet={proxyWallet}
+              initialTab={bridgeModalTab}
+              onClose={() => setBridgeModalTab(null)}
+            />
+          )}
+
           {/* Selected Outcome */}
           {selectedOutcomeData && (
             <div className="predict-event-selected-outcome-display">

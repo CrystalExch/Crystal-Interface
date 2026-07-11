@@ -701,6 +701,36 @@
    ORDER PANEL (Right Sidebar)
    ========================================== */
 
+/* Deposit / Withdraw (styles copied from Perps.css) */
+.predict-event-deposit-withdraw-section {
+    display: flex;
+    width: 100%;
+    gap: 5px;
+    padding-bottom: 20px;
+}
+
+.predict-event-deposit-button {
+    color: #d8dcff;
+    border: 1px solid #d8dcff;
+    font-size: 0.8rem;
+    width: 100%;
+    padding: 3px 0;
+    letter-spacing: -0.2px;
+    border-radius: 4px;
+}
+
+.predict-event-withdraw-button {
+    color: #d8dcff;
+    border: 1px solid #d8dcff;
+    font-size: 0.8rem;
+    width: 100%;
+    padding: 3px 0;
+    letter-spacing: -0.2px;
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+}
+
 /* Selected Outcome Display */
 .predict-event-selected-outcome-display {
   display: flex;
