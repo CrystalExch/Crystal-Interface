@@ -111,7 +111,14 @@ function AddressCard({ address }: { address: string }) {
   return (
     <div className="predict-bridge-address-card">
       <div className="predict-bridge-qr">
-        <QRCodeSVG value={address} size={148} marginSize={1} />
+        <QRCodeSVG
+          value={address}
+          size={170}
+          level="H"
+          marginSize={2}
+          bgColor="#000000"
+          fgColor="#ffffff"
+        />
       </div>
       <div className="predict-bridge-address-row">
         <span className="predict-bridge-address" title={address}>

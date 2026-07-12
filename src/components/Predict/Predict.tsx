@@ -12,6 +12,7 @@ import {
   Side,
   OrderType,
   SignatureTypeV2,
+  AssetType,
   type ApiKeyCreds,
   type TickSize,
 } from '@polymarket/clob-client-v2';
@@ -584,6 +585,7 @@ const Predict: React.FC<PredictProps> = ({
   const [polyCreds, setPolyCreds] = useState<any>(null);
   const [userOrders, setUserOrders] = useState<any[]>([]);
   const [userPositions, setUserPositions] = useState<any[]>([]);
+  const [usdcBalance, setUsdcBalance] = useState<number | null>(null);
   const [portfolioValue, setPortfolioValue] = useState<number | null>(null);
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
   const [bridgeModalTab, setBridgeModalTab] = useState<'deposit' | 'withdraw' | null>(null);
@@ -2624,7 +2626,26 @@ const Predict: React.FC<PredictProps> = ({
     }
   };
 
-  // Total portfolio value in USDC, also from the unrestricted data API.
+  // Spendable USDC collateral from the CLOB's L2-authed balance-allowance
+  // endpoint (the SDK builds the POLY_* headers and appends signature_type,
+  // and requests route through VITE_SERVER_URL). The server-side cache is
+  // synced via /balance-allowance/update before reading.
+  const fetchUsdcBalance = async () => {
+    const client = clobClientRef.current;
+    if (!client) return;
+    try {
+      const params = { asset_type: AssetType.COLLATERAL };
+      await client.updateBalanceAllowance(params);
+      const res = await client.getBalanceAllowance(params);
+      console.log('[Predict] balance-allowance response:', res);
+      const balance = Number(res?.balance);
+      setUsdcBalance(Number.isFinite(balance) ? balance / 1e6 : null);
+    } catch (err) {
+      console.error('[Predict] failed to fetch USDC balance', err);
+    }
+  };
+
+  // Total value of open positions, from the unrestricted data API.
   const fetchPortfolioValue = async () => {
     if (!proxyWallet) return;
     try {
@@ -2687,10 +2708,11 @@ const Predict: React.FC<PredictProps> = ({
         const orderAction = String(msg?.type ?? '').toUpperCase();
 
         if (eventType === 'TRADE') {
-          // A fill changes positions, portfolio value, and the remaining open
-          // size, and trade messages don't carry full state — refetch all.
+          // A fill changes positions, spendable balance, and the remaining
+          // open size, and trade messages don't carry full state — refetch all.
           void fetchUserPositions();
           void fetchOpenOrders();
+          void fetchUsdcBalance();
           void fetchPortfolioValue();
           return;
         }
@@ -2737,16 +2759,19 @@ const Predict: React.FC<PredictProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [polyCreds, proxyWallet, activeConditionId]);
 
-  // Portfolio value only needs the proxy wallet (no L2 creds), so it loads
-  // as soon as the session init resolves the wallet.
+  // Position value loads as soon as the proxy wallet resolves; the cash
+  // balance additionally needs the L2-authed client, which is ready once
+  // polyCreds is set by the session init.
   useEffect(() => {
     if (!proxyWallet) {
+      setUsdcBalance(null);
       setPortfolioValue(null);
       return;
     }
     void fetchPortfolioValue();
+    if (polyCreds && clobClientRef.current) void fetchUsdcBalance();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [proxyWallet]);
+  }, [proxyWallet, polyCreds]);
 
   // Formats large volume figures into compact currency strings.
   const formatVolume = (vol: number | string | undefined | null) => {
@@ -2904,12 +2929,20 @@ const Predict: React.FC<PredictProps> = ({
           </div>
         </div>
         <div className="predict-event-header-stats">
+          {usdcBalance != null && (
+            <div className="predict-event-stat">
+              <span className="predict-event-stat-value">
+                ${usdcBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+              <span className="predict-event-stat-label">Cash</span>
+            </div>
+          )}
           {portfolioValue != null && (
             <div className="predict-event-stat">
               <span className="predict-event-stat-value">
                 ${portfolioValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
-              <span className="predict-event-stat-label">Balance</span>
+              <span className="predict-event-stat-label">Positions</span>
             </div>
           )}
           <div className="predict-event-stat">
