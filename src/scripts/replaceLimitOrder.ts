@@ -1,7 +1,7 @@
 import { CrystalRouterAbi } from '../abis/CrystalRouterAbi';
 import { encodeFunctionData } from 'viem';
 
-const replaceOrder = (
+const replaceLimitOrder = (
   address: `0x${string}`,
   value: bigint,
   tokenIn: `0x${string}`,
@@ -19,7 +19,7 @@ const replaceOrder = (
     target: address,
     data: encodeFunctionData({
       abi: CrystalRouterAbi,
-      functionName: 'replaceOrder',
+      functionName: 'replaceLimitOrder',
       args: [
         postOnly,
         isDecrease,
@@ -37,4 +37,4 @@ const replaceOrder = (
   }
 };
 
-export default replaceOrder;
+export default replaceLimitOrder;

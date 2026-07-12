@@ -147,6 +147,15 @@ const WalletOperationPopup: React.FC<WalletOperationPopupProps> = ({
     return <span>{subtitle}</span>;
   };
 
+  const isOwnTradeSuccess =
+    !isLoading &&
+    !(walletEmoji && walletName) &&
+    variant === 'success' &&
+    (actionType === 'buy' ||
+      actionType === 'sell' ||
+      /buy completed|sell completed/i.test(title) ||
+      /\b(?:bought|sold)\b/i.test(subtitle || ''));
+
   if (!shouldRender) return null;
 
   return (
@@ -156,7 +165,7 @@ const WalletOperationPopup: React.FC<WalletOperationPopupProps> = ({
       aria-live="polite"
     >
       <div
-        className={`wallet-popup-container ${exiting ? 'slide-out' : 'slide-in'} variant-${variant} ${isClickable ? 'clickable' : ''}`}
+        className={`wallet-popup-container ${exiting ? 'slide-out' : 'slide-in'} variant-${variant} ${isClickable ? 'clickable' : ''} ${isOwnTradeSuccess ? 'trade-success' : ''}`}
         onClick={isClickable && onClick ? () => {
           onClick();
         } : undefined}
@@ -235,6 +244,41 @@ const WalletOperationPopup: React.FC<WalletOperationPopupProps> = ({
                   </div>
                 </div>
               </>
+            ) : isOwnTradeSuccess ? (
+              <div className="wallet-popup-wallet-section">
+                <div className="wallet-popup-emoji-avatar">
+                  {tokenImage ? (
+                    <div className="wallet-popup-token-icon-wrapper">
+                      <img src={tokenImage} alt="Token" className="wallet-popup-token-icon" />
+                    </div>
+                  ) : (
+                    <span className={`wallet-popup-status-icon status-${variant}`} aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <path d="M20 6L9 17l-5-5" />
+                      </svg>
+                    </span>
+                  )}
+                </div>
+                <div className="wallet-popup-wallet-info">
+                  {subtitle && (() => {
+                    const firstSpace = subtitle.indexOf(' ');
+                    const firstWord = firstSpace === -1 ? subtitle : subtitle.slice(0, firstSpace);
+                    const rest = firstSpace === -1 ? '' : subtitle.slice(firstSpace);
+                    const colorClass = /^sold/i.test(firstWord)
+                      ? 'action-sell'
+                      : /^bought/i.test(firstWord)
+                        ? 'action-buy'
+                        : '';
+                    return (
+                      <div className="wallet-popup-subtitle-row">
+                        <p className="tracker-wallet-popup-subtitle">
+                          <span className={colorClass}>{firstWord}</span>{rest}
+                        </p>
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
             ) : (
               <>
                 {!isLoading && !walletEmoji && (

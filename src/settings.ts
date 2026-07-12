@@ -29,7 +29,7 @@ export const settings: any = {
   useAdv: true,
   graphKey: '95767afd668f34593027c5487b67523e',
   perpsEndpoint: 'https://api.hyperliquid.xyz/info',
-  backend: 'http://127.0.0.1:8000',
+  backend: 'https://crystal-api.yellowfield-3f176fc9.japaneast.azurecontainerapps.io',
   chains: [
     {
       id: 143,

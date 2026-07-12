@@ -399,8 +399,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
     return new Set();
   });
   const getWalletWithMostMon = () => {
-    if (subWallets.length === 0) return null;
-
     let maxBalance = 0;
     let topWallet = subWallets[0]?.address || null;
 
@@ -412,7 +410,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
       }
     });
 
-    return topWallet;
+    return topWallet || getActiveAddress() || null;
   };
   const [showHiddenTokens, setShowHiddenTokens] = useState(false);
   const [isTrenchesWalletDropdownOpen, setIsTrenchesWalletDropdownOpen] = useState(false);
@@ -2633,6 +2631,35 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     Hide Balances
                   </button>
 
+                  {getActiveAddress() && (
+                    <button
+                      className="control-button"
+                      onClick={() => {
+                        window.open(
+                          `${settings.chainConfig[activechain].explorer}/address/${getActiveAddress()}`,
+                          '_blank',
+                          'noopener,noreferrer',
+                        );
+                      }}
+                    >
+                      <svg
+                        className="control-icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        xmlns="http://www.w3.org/2000/svg"
+                      >
+                        <path d="M15 3h6v6" />
+                        <path d="M10 14 21 3" />
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                      </svg>
+                    View on MonadScan
+                  </button>
+                  )}
+
                   <button
                     className="control-button"
                     onClick={() => {
@@ -4703,6 +4730,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
               Trenches
             </span>
             <span
+              className={`portfolio-tab-title ${activeTab === 'spot' ? 'active' : 'nonactive'}`}
+              onClick={() => setActiveTab('spot')}
+            >
+              Spot
+            </span>
+            <span
               className={`portfolio-tab-title ${activeTab === 'wallets' ? 'active' : 'nonactive'}`}
               onClick={() => setActiveTab('wallets')}
             >
@@ -4745,12 +4778,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
             >
               Trenches
             </span>
-            {/* <span
+            <span
               className={`portfolio-tab-title ${activeTab === 'spot' ? 'active' : 'nonactive'}`}
               onClick={() => setActiveTab('spot')}
             >
               Spot
-            </span> */}
+            </span>
             <span
               className={`portfolio-tab-title ${activeTab === 'wallets' ? 'active' : 'nonactive'}`}
               onClick={() => setActiveTab('wallets')}

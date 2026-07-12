@@ -160,6 +160,36 @@
   color: #F59E0B !important;
 }
 
+.predict-event-header-volume {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.8rem;
+  font-weight: 300;
+  color: #ffffff7b;
+  letter-spacing: -0.2px;
+}
+
+.predict-event-header-pills {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.predict-event-header-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: -0.1px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffffcf;
+}
+
 /* ==========================================
    MAIN CONTENT LAYOUT
    ========================================== */
@@ -595,7 +625,7 @@
 }
 
 .predict-event-outcome-label {
-  font-size: 0.9rem;
+  font-size: 0.7rem;
   font-weight: 400;
   color: #ffffffcf;
   line-height: 1.3;
@@ -608,6 +638,16 @@
   margin-top: 2px;
   font-weight: 300;
   letter-spacing: -0.2px;
+}
+
+.predict-event-outcome-position {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.55);
+  letter-spacing: -0.1px;
+  text-align: left;
 }
 
 .predict-event-probability-value {
@@ -660,6 +700,36 @@
 /* ==========================================
    ORDER PANEL (Right Sidebar)
    ========================================== */
+
+/* Deposit / Withdraw (styles copied from Perps.css) */
+.predict-event-deposit-withdraw-section {
+    display: flex;
+    width: 100%;
+    gap: 5px;
+    padding-bottom: 20px;
+}
+
+.predict-event-deposit-button {
+    color: #d8dcff;
+    border: 1px solid #d8dcff;
+    font-size: 0.8rem;
+    width: 100%;
+    padding: 3px 0;
+    letter-spacing: -0.2px;
+    border-radius: 4px;
+}
+
+.predict-event-withdraw-button {
+    color: #d8dcff;
+    border: 1px solid #d8dcff;
+    font-size: 0.8rem;
+    width: 100%;
+    padding: 3px 0;
+    letter-spacing: -0.2px;
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+}
 
 /* Selected Outcome Display */
 .predict-event-selected-outcome-display {
@@ -1307,6 +1377,71 @@
   border: 1.5px solid rgba(235, 112, 112, 0.5);
   color: rgb(235, 112, 112);
   box-shadow: inset 0 0 4px 2px rgba(235, 112, 112, 0.2);
+}
+
+/* Open Orders */
+.predict-event-open-orders {
+  padding: 12px 15px;
+  margin-bottom: 12px;
+  border: 1px solid #ffffff14;
+  border-radius: 12px;
+}
+
+.predict-event-open-orders-title {
+  font-size: 0.8rem;
+  color: #ffffff7b;
+  font-weight: 400;
+  letter-spacing: -0.2px;
+  margin-bottom: 8px;
+}
+
+.predict-event-open-order-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.predict-event-open-order-side {
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: -0.2px;
+}
+
+.predict-event-open-order-side.buy {
+  color: rgb(67, 254, 154);
+}
+
+.predict-event-open-order-side.sell {
+  color: rgb(235, 112, 112);
+}
+
+.predict-event-open-order-detail {
+  font-size: 0.8rem;
+  color: #ffffffcf;
+  letter-spacing: -0.2px;
+  margin-left: auto;
+}
+
+.predict-event-open-order-cancel {
+  padding: 3px 10px;
+  border-radius: 10px;
+  border: 1px solid #ffffff2e;
+  background: transparent;
+  color: #ffffffcf;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: filter 0.2s ease;
+}
+
+.predict-event-open-order-cancel:hover:not(:disabled) {
+  filter: brightness(1.3);
+}
+
+.predict-event-open-order-cancel:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 /* Terms Text */
