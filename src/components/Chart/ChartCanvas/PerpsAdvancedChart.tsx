@@ -81,6 +81,16 @@ const PerpsAdvancedChart: React.FC<ChartCanvasProps> = ({
 
   const previewOrderLineRef = useRef<any>(null);
 
+  const getRealtimeKeys = (symbolName: string, resolution: string) => {
+    const [base = '', quote = ''] = String(symbolName || '').split('/');
+    const keys = [
+      `${base}${quote}${resolution}`,
+      `${base}${resolution}`,
+    ].filter(Boolean);
+
+    return Array.from(new Set(keys));
+  };
+
   const updatePreviewOrderLine = () => {
     if (!chartReady || !widgetRef.current?.activeChart()) {
       return;
@@ -749,15 +759,17 @@ const PerpsAdvancedChart: React.FC<ChartCanvasProps> = ({
           resolution: any,
           onRealtimeCallback: any,
         ) => {
-          const key = symbolInfo.name.split('/')[0] +
-          symbolInfo.name.split('/')[1] +
-          resolution
-          realtimeCallbackRef.current[key] = onRealtimeCallback;
-          const pendingBars = pendingBarsRef.current[key]
-          if (pendingBars) {
-            pendingBars.forEach(onRealtimeCallback)
-            delete pendingBarsRef.current[key]
-          }
+          const keys = getRealtimeKeys(symbolInfo.name, resolution);
+
+          keys.forEach((key) => {
+            realtimeCallbackRef.current[key] = onRealtimeCallback;
+
+            const pendingBars = pendingBarsRef.current[key];
+            if (pendingBars) {
+              pendingBars.forEach(onRealtimeCallback);
+              delete pendingBarsRef.current[key];
+            }
+          });
         },
 
         unsubscribeBars: () => {},

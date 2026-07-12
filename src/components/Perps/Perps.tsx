@@ -241,6 +241,8 @@ const Perps: React.FC<PerpsProps> = ({
   const klineRafRef = useRef<number | null>(null);
   const perpsMarketsDataRef = useRef(perpsMarketsData);
   const perpsActiveMarketKeyRef = useRef(perpsActiveMarketKey);
+  const activeMarketRef = useRef(activeMarket);
+  const lastL2TimeRef = useRef<Record<string, number>>({});
 
   const isHyperliquidReadOnly = Object.keys(signer).length === 0;
 
@@ -437,6 +439,10 @@ const Perps: React.FC<PerpsProps> = ({
   useEffect(() => {
     perpsActiveMarketKeyRef.current = perpsActiveMarketKey;
   }, [perpsActiveMarketKey]);
+
+  useEffect(() => {
+    activeMarketRef.current = activeMarket;
+  }, [activeMarket]);
 
   const starkPubFromPriv = (privHex: string) => {
     const P = BigInt("0x800000000000011000000000000000000000000000000000000000000000001"), A = 1n;
@@ -1249,7 +1255,16 @@ const Perps: React.FC<PerpsProps> = ({
   }, [activeMarket?.contractId, userLeverage])
 
   useEffect(() => {
-    if (!orderdata || !Array.isArray(orderdata) || orderdata.length < 3 || orderdata[2] != perpsActiveMarketKey) return
+    if (!orderdata || !Array.isArray(orderdata) || orderdata.length < 3) return
+
+    const orderMarketKey = orderdata[2];
+    const orderCoin = orderdata[3];
+    const activeCoin = activeMarket?.baseAsset;
+    if (
+      orderMarketKey != perpsActiveMarketKey &&
+      orderMarketKey != activeCoin &&
+      orderCoin != activeCoin
+    ) return
 
     try {
       const [bids, asks] = orderdata
@@ -1332,7 +1347,7 @@ const Perps: React.FC<PerpsProps> = ({
     } catch (e) {
       console.error(e)
     }
-  }, [orderdata, amountsQuote])
+  }, [orderdata, amountsQuote, perpsActiveMarketKey, activeMarket?.baseAsset])
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -1371,7 +1386,7 @@ const Perps: React.FC<PerpsProps> = ({
     }
     const subs = isHyperliquidReadOnly
       ? [
-          { type: 'l2Book', coin: activeMarket.baseAsset },
+          { type: 'l2', c: activeMarket.baseAsset, s: 5 },
           { type: 'trades', coin: activeMarket.baseAsset },
           {
             type: 'candle',
@@ -1593,6 +1608,91 @@ const Perps: React.FC<PerpsProps> = ({
       volume: Number(candle.value ?? candle.v),
     });
 
+    const decodeBase64DeflateRawJson = async (payload: string) => {
+      const binary = atob(payload);
+      const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+      const DecompressionStreamCtor = (window as any).DecompressionStream;
+
+      if (typeof DecompressionStreamCtor !== 'function') {
+        throw new Error('deflate-raw websocket payloads require DecompressionStream support');
+      }
+
+      const stream = new DecompressionStreamCtor('deflate-raw');
+      const writer = stream.writable.getWriter();
+      await writer.write(bytes);
+      await writer.close();
+
+      const decompressed = await new Response(stream.readable).arrayBuffer();
+      return JSON.parse(new TextDecoder().decode(decompressed));
+    };
+
+    const unwrapL2Payload = (payload: any) => {
+      if (payload?.levels) return payload;
+      if (payload?.s?.levels) return payload.s;
+      if (payload?.book?.levels) return payload.book;
+      if (payload?.data?.levels) return payload.data;
+      return payload;
+    };
+
+    const getCompressedL2Payload = (payload: any) => {
+      if (typeof payload === 'string') return payload;
+      if (typeof payload?.c === 'string') return payload.c;
+      if (typeof payload?.s === 'string') return payload.s;
+      if (typeof payload?.data === 'string') return payload.data;
+      return undefined;
+    };
+
+    const resolveL2Payload = async (payload: any) => {
+      const unwrappedPayload = unwrapL2Payload(payload);
+      if (unwrappedPayload?.levels) return unwrappedPayload;
+
+      const compressedPayload = getCompressedL2Payload(payload);
+      if (!compressedPayload) return payload;
+
+      const decoded = await decodeBase64DeflateRawJson(compressedPayload);
+      const unwrappedDecoded = unwrapL2Payload(decoded);
+      if (unwrappedDecoded?.levels) return unwrappedDecoded;
+
+      const activeBase = activeMarketRef.current?.baseAsset;
+      if (activeBase && decoded?.[activeBase]) {
+        return { coin: activeBase, ...decoded[activeBase] };
+      }
+
+      const firstEntry = Object.entries(decoded ?? {})[0];
+      if (firstEntry) {
+        const [coin, book] = firstEntry as [string, any];
+        return { coin, ...book };
+      }
+
+      return decoded;
+    };
+
+    const mapL2Level = (level: any) => {
+      if (Array.isArray(level)) {
+        return {
+          price: Number(level[0]),
+          size: Number(level[1]),
+        };
+      }
+
+      return {
+        price: Number(level?.px ?? level?.p ?? level?.price),
+        size: Number(level?.sz ?? level?.s ?? level?.size),
+      };
+    };
+
+    const getL2Sides = (payload: any) => {
+      const levels = payload?.levels;
+      if (Array.isArray(levels)) {
+        return [levels[0] ?? [], levels[1] ?? []];
+      }
+
+      return [
+        payload?.bids ?? payload?.bid ?? payload?.b ?? [],
+        payload?.asks ?? payload?.ask ?? payload?.a ?? [],
+      ];
+    };
+
     const stepKlineLerp = () => {
       let hasActive = false;
       const targets = klineTargetsRef.current;
@@ -1728,7 +1828,7 @@ const Perps: React.FC<PerpsProps> = ({
         }
       };
 
-      wsRef.current.onmessage = (event) => {
+      wsRef.current.onmessage = async (event) => {
         const message = JSON.parse(event.data);
         if (isHyperliquidReadOnly) {
           const channel = message?.channel;
@@ -1802,31 +1902,63 @@ const Perps: React.FC<PerpsProps> = ({
             return;
           }
 
-          if (channel === 'l2Book') {
-            const marketKey =
-              Object.entries(perpsMarketsDataRef.current).find(
-                ([, market]: any) => market?.baseAsset === msg?.coin,
-              )?.[0] ?? perpsActiveMarketKeyRef.current;
-            const bids = (msg?.levels?.[0] ?? []).map((level: any) => ({
-              price: Number(level.px),
-              size: Number(level.sz),
-            }));
-            const asks = (msg?.levels?.[1] ?? []).map((level: any) => ({
-              price: Number(level.px),
-              size: Number(level.sz),
-            }));
+          if (channel === 'l2') {
+            let l2Payload;
+            try {
+              l2Payload = await resolveL2Payload(msg);
+            } catch (error) {
+              console.error('Failed to decode l2 payload', error);
+              return;
+            }
 
-            setorderdata([bids, asks, marketKey]);
+            const [bidLevels, askLevels] = getL2Sides(l2Payload);
+            const payloadCoin = l2Payload?.coin ?? l2Payload?.c ?? l2Payload?.symbol;
+            const payloadTime = Number(l2Payload?.time ?? l2Payload?.t ?? 0);
+            const activeBase = activeMarketRef.current?.baseAsset;
+            const resolvedMarketKey =
+              Object.entries(perpsMarketsDataRef.current).find(
+                ([, market]: any) =>
+                  market?.baseAsset === payloadCoin,
+              )?.[0] ?? perpsActiveMarketKeyRef.current;
+            const marketKey =
+              payloadCoin === activeBase
+                ? perpsActiveMarketKeyRef.current
+                : resolvedMarketKey;
+            const l2TimeKey = payloadCoin ?? marketKey;
+            if (
+              l2TimeKey &&
+              payloadTime &&
+              lastL2TimeRef.current[l2TimeKey] &&
+              payloadTime < lastL2TimeRef.current[l2TimeKey]
+            ) {
+              return;
+            }
+            const bids = bidLevels.map(mapL2Level).filter(
+              (level: any) => Number.isFinite(level.price) && Number.isFinite(level.size),
+            );
+            const asks = askLevels.map(mapL2Level).filter(
+              (level: any) => Number.isFinite(level.price) && Number.isFinite(level.size),
+            );
+
+            if (!bids.length && !asks.length) {
+              console.warn('Decoded l2 payload did not contain book levels', l2Payload);
+              return;
+            }
+
+            setorderdata([bids, asks, marketKey, payloadCoin]);
+            if (l2TimeKey && payloadTime) {
+              lastL2TimeRef.current[l2TimeKey] = payloadTime;
+            }
             setPerpsMarketsData((prev: any) =>
-              marketKey && prev?.[marketKey]
+              resolvedMarketKey && prev?.[resolvedMarketKey]
                 ? {
                     ...prev,
-                    [marketKey]: {
-                      ...prev[marketKey],
+                    [resolvedMarketKey]: {
+                      ...prev[resolvedMarketKey],
                       bestBidPrice:
-                        bids[0]?.price ?? prev[marketKey]?.bestBidPrice ?? 0,
+                        bids[0]?.price ?? prev[resolvedMarketKey]?.bestBidPrice ?? 0,
                       bestAskPrice:
-                        asks[0]?.price ?? prev[marketKey]?.bestAskPrice ?? 0,
+                        asks[0]?.price ?? prev[resolvedMarketKey]?.bestAskPrice ?? 0,
                     },
                   }
                 : prev,
