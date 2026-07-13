@@ -22,6 +22,7 @@ import { showLoadingPopup, updatePopup } from '../MemeTransactionPopup/MemeTrans
 import './Portfolio.css'
 import circle from '../../assets/circle_handle.png'
 import PortfolioBalance from './PortfolioBalance';
+import PredictPortfolio from './PredictPortfolio';
 import { useNavigate } from 'react-router-dom';
 
 
@@ -297,7 +298,7 @@ interface PortfolioProps {
 
 }
 
-type PortfolioTab = 'spot' | 'Perpetuals' | 'wallets' | 'trenches';
+type PortfolioTab = 'spot' | 'Perpetuals' | 'wallets' | 'trenches' | 'predict';
 
 const Portfolio: React.FC<PortfolioProps> = ({
   orders,
@@ -710,7 +711,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
     const tabParam = urlParams.get('tab');
 
     if (tabParam) {
-      const validTabs: PortfolioTab[] = ['spot', 'Perpetuals', 'wallets', 'trenches'];
+      const validTabs: PortfolioTab[] = ['spot', 'Perpetuals', 'wallets', 'trenches', 'predict'];
       if (validTabs.includes(tabParam as PortfolioTab)) {
         setActiveTab(tabParam as PortfolioTab);
       }
@@ -3306,6 +3307,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
             )}
           </div>
         );
+      case 'predict':
+        return <PredictPortfolio address={address} />;
       case 'trenches':
         return (
           <div className="trenches-container">
@@ -4742,6 +4745,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
               Wallets
             </span>
             <span
+              className={`portfolio-tab-title ${activeTab === 'predict' ? 'active' : 'nonactive'}`}
+              onClick={() => setActiveTab('predict')}
+            >
+              Predict
+            </span>
+            <span
               className="portfolio-tab-title perpetuals"
             >
               Perpetuals
@@ -4789,6 +4798,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
               onClick={() => setActiveTab('wallets')}
             >
               Wallets
+            </span>
+            <span
+              className={`portfolio-tab-title ${activeTab === 'predict' ? 'active' : 'nonactive'}`}
+              onClick={() => setActiveTab('predict')}
+            >
+              Predict
             </span>
             <span
               className="portfolio-tab-title perpetuals"
