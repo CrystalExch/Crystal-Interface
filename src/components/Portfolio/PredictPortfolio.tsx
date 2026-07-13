@@ -29,6 +29,18 @@ interface PredictActivity {
   outcome?: string;
 }
 
+interface BuilderTrade {
+  id: string;
+  side?: string;
+  size?: string;
+  sizeUsdc?: string;
+  price?: string;
+  outcome?: string;
+  status?: string;
+  matchTime?: string;
+  market?: string;
+}
+
 interface PredictPortfolioProps {
   address: string;
 }
@@ -57,6 +69,7 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address }) => {
   const [positionsValue, setPositionsValue] = useState<number | null>(null);
   const [positions, setPositions] = useState<PredictPosition[]>([]);
   const [activity, setActivity] = useState<PredictActivity[]>([]);
+  const [builderTrades, setBuilderTrades] = useState<BuilderTrade[]>([]);
   const [loading, setLoading] = useState(false);
   const [listTab, setListTab] = useState<'positions' | 'activity'>('positions');
   const [bridgeModalTab, setBridgeModalTab] = useState<'deposit' | 'withdraw' | null>(null);
@@ -83,6 +96,24 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address }) => {
       cancelled = true;
     };
   }, [address]);
+
+  // Builder attribution is site-wide, not tied to the connected wallet.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${import.meta.env.VITE_SERVER_URL}/builder-trades`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && Array.isArray(data?.trades)) setBuilderTrades(data.trades);
+      } catch (err) {
+        console.error('[PredictPortfolio] failed to fetch builder trades', err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!proxyWallet) {
@@ -296,6 +327,44 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address }) => {
         </>
         )}
       </div>
+
+      {builderTrades.length > 0 && (
+        <div className="predict-portfolio-card predict-portfolio-builder-card">
+          <div className="predict-portfolio-builder-header">
+            <span className="predict-portfolio-list-tab active">Builder Trades</span>
+            <span className="predict-portfolio-builder-volume">
+              {formatUsd(builderTrades.reduce((sum, t) => sum + (Number(t.sizeUsdc) || 0), 0))} attributed volume
+            </span>
+          </div>
+          {[...builderTrades]
+            .sort((a, b) => Number(b.matchTime) - Number(a.matchTime))
+            .slice(0, 10)
+            .map((trade) => (
+              <div className="predict-portfolio-row predict-portfolio-activity-row" key={trade.id}>
+                <div className="predict-portfolio-market-col">
+                  <div className="predict-portfolio-market-info">
+                    <div className="predict-portfolio-market-meta">
+                      <span className={`predict-portfolio-side-badge ${String(trade.side).toUpperCase() === 'SELL' ? 'sell' : 'buy'}`}>
+                        {String(trade.side).toUpperCase() === 'SELL' ? 'Sold' : 'Bought'} {trade.outcome ?? ''} at {formatCents(Number(trade.price) || 0)}
+                      </span>
+                      {Number(trade.size) > 0 && (
+                        <span className="predict-portfolio-shares">
+                          {formatShares(Number(trade.size))} shares
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <span className="predict-portfolio-cell">
+                  {Number.isFinite(Number(trade.sizeUsdc)) ? formatUsd(Number(trade.sizeUsdc)) : '—'}
+                </span>
+                <span className="predict-portfolio-cell predict-portfolio-activity-time">
+                  {Number(trade.matchTime) > 0 ? formatTimestamp(Number(trade.matchTime)) : '—'}
+                </span>
+              </div>
+            ))}
+        </div>
+      )}
 
       {bridgeModalTab && (
         <BridgeModal

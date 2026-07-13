@@ -278,6 +278,23 @@
   font-size: 0.72rem;
 }
 
+.predict-portfolio-builder-card {
+  gap: 6px;
+}
+
+.predict-portfolio-builder-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.predict-portfolio-builder-volume {
+  font-size: 0.78rem;
+  font-weight: 300;
+  color: rgba(255, 255, 255, 0.7);
+}
+
 .predict-portfolio-empty {
   padding: 24px 0;
   text-align: center;

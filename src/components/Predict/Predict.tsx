@@ -2508,15 +2508,21 @@ const Predict: React.FC<PredictProps> = ({
 
       let result: any;
       try {
-        // "Market" orders are placed as GTC limit orders at the current
-        // market price; `amount` is USDC notional, converted to shares.
+        // "Market" orders are placed as GTC limit orders; `amount` is USDC
+        // notional, converted to shares at the unadjusted market price so the
+        // slippage tolerance only widens the limit price, not the size.
         result = await client.createAndPostOrder(
           {
             tokenID,
             price,
             side,
             size:
-              orderType === 'Market' ? Number(amount) / price : Number(shares),
+              orderType === 'Market'
+                ? Number(amount) / (marketPrice || price)
+                : Number(shares),
+            ...(import.meta.env.VITE_BUILDER_CODE
+              ? { builderCode: import.meta.env.VITE_BUILDER_CODE }
+              : {}),
           },
           { tickSize, negRisk },
           OrderType.GTC,
