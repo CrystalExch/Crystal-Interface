@@ -260,10 +260,12 @@ const WalletOperationPopup: React.FC<WalletOperationPopupProps> = ({
                   )}
                 </div>
                 <div className="wallet-popup-wallet-info">
-                  {subtitle && (() => {
-                    const firstSpace = subtitle.indexOf(' ');
-                    const firstWord = firstSpace === -1 ? subtitle : subtitle.slice(0, firstSpace);
-                    const rest = firstSpace === -1 ? '' : subtitle.slice(firstSpace);
+                  {(() => {
+                    const line = subtitle || title;
+                    if (!line) return null;
+                    const firstSpace = line.indexOf(' ');
+                    const firstWord = firstSpace === -1 ? line : line.slice(0, firstSpace);
+                    const rest = firstSpace === -1 ? '' : line.slice(firstSpace);
                     const colorClass = /^sold/i.test(firstWord)
                       ? 'action-sell'
                       : /^bought/i.test(firstWord)

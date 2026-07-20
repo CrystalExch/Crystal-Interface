@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 
 import { LocalStorageSaveLoadAdapter } from './LocalStorageSaveLoadAdapter';
 import { memeOverrides } from './memeOverrides';
+import { settings } from '../../../settings';
 
 interface MemeAdvancedChartProps {
   data: any;
@@ -104,7 +105,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
   trackedAddresses,
   subWalletAddresses,
   selectedIntervalRef,
-  trackedWallets
+  trackedWallets = []
 }) => {
   const chartRef = useRef<HTMLDivElement>(null);
   const [chartReady, setChartReady] = useState(false);
@@ -206,8 +207,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
           const includeCaller = (raw: string | undefined) => {
             const c = String(raw || '').toLowerCase();
             if (!c) return false;
-            if (tracked.length === 0) return c === you || c === dev;
-            return tracked.includes(c);
+            return c === you || c === dev || tracked.includes(c);
           };
 
           const labelFor = (caller: string, isBuy: boolean) => {
@@ -215,7 +215,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             const dev = String(devAddressRef.current || '').toLowerCase();
             const you = String(addressRef.current || '').toLowerCase();
 
-            if (c === dev) return isBuy ? 'DB' : 'DS';
+            if (c === dev && c !== you) return isBuy ? 'DB' : 'DS';
             
             const trackedWallet = trackedWalletsMap.get(c);
             if (trackedWallet && trackedWallet.emoji) {
@@ -291,8 +291,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
           const includeCaller = (raw: string | undefined) => {
             const c = String(raw || '').toLowerCase();
             if (!c) return false;
-            if (tracked.length === 0) return c === you || c === dev;
-            return tracked.includes(c);
+            return c === you || c === dev || tracked.includes(c);
           };
 
           const labelFor = (caller: string, isBuy: boolean) => {
@@ -301,7 +300,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             const you = String(addressRef.current || '').toLowerCase();
 
             // Check if this is the dev wallet
-            if (c === dev) return isBuy ? 'DB' : 'DS';
+            if (c === dev && c !== you) return isBuy ? 'DB' : 'DS';
             
             // Check if this is a tracked wallet with an emoji
             const trackedWallet = trackedWalletsMap.get(c);
@@ -370,6 +369,19 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
       }
     } catch (e) {}
   }, [tradehistory.length, trackedWalletsMap]);
+
+  useEffect(() => {
+    if (!chartReady || !isMarksVisible) return;
+    const timer = setTimeout(() => {
+      try {
+        const chart = widgetRef.current?.activeChart?.();
+        if (chart && typeof chart.refreshMarks === 'function') {
+          chart.refreshMarks();
+        }
+      } catch { }
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [tradehistory.length, chartReady, isMarksVisible]);
 
   useEffect(() => {
     dataRef.current[data[1]] = enforceOpenEqualsPrevClose(data[0]);
@@ -499,6 +511,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               has_seconds: true,
               seconds_multipliers: ['1', '5', '15'],
               has_volume: true,
+              volume_precision: 4,
               supported_resolutions: [
                 '1S',
                 '5S',
@@ -592,8 +605,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             const includeCaller = (raw: string | undefined) => {
               const c = String(raw || '').toLowerCase();
               if (!c) return false;
-              if (tracked.length === 0) return c === you || c === dev;
-              return tracked.includes(c);
+              return c === you || c === dev || tracked.includes(c);
             };
 
             const labelFor = (caller: string, isBuy: boolean) => {
@@ -602,7 +614,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               const you = String(addressRef.current || '').toLowerCase();
 
               // Check if this is the dev wallet
-              if (c === dev) return isBuy ? 'DB' : 'DS';
+              if (c === dev && c !== you) return isBuy ? 'DB' : 'DS';
               
               // Check if this is a tracked wallet with an emoji
               const trackedWallet = trackedWalletsMap.get(c);
@@ -616,7 +628,41 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               return isBuy ? 'B' : 'S';
             };
 
-            const rows = (tradeHistoryRef.current ?? [])
+            const fetchRangeTrades = async () => {
+              const tokenId = String(token?.id ?? '').toLowerCase();
+              if (!tokenId) return null;
+              const callers = [you, dev, ...tracked].filter(Boolean);
+              const uniqueCallers = Array.from(new Set(callers));
+              if (uniqueCallers.length === 0) return [];
+              const params = new URLSearchParams({
+                from: String(Math.floor(from)),
+                to: String(Math.ceil(to)),
+                limit: '1000',
+                callers: uniqueCallers.join(','),
+              });
+              const res = await fetch(`${settings.backend}/token/${tokenId}/trades?${params}`);
+              if (!res.ok) return null;
+              const body = await res.json();
+              const list = Array.isArray(body?.trades) ? body.trades : [];
+              return list.map((t: any) => ({
+                timestamp: Number(t.time ?? 0),
+                isBuy: !!t.isBuy,
+                price: Number(t.price ?? 0) / 1e9,
+                nativeAmount: Number(t.nativeAmount ?? 0) / 1e18,
+                tokenAmount: Number(t.tokenAmount ?? 0) / 1e18,
+                caller: String(t.caller ?? ''),
+              }));
+            };
+
+            let source: any[] | null = null;
+            try {
+              source = await fetchRangeTrades();
+            } catch {
+              source = null;
+            }
+            if (!source) source = tradeHistoryRef.current ?? [];
+
+            const rows = source
               .map((t: any) => ({
                 ...t,
                 tsSec: toSec(Number(t.timestamp ?? t.blockTimestamp ?? t.time ?? 0)),

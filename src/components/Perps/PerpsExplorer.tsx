@@ -2882,7 +2882,7 @@ export const TokenRow = React.memo<{
                   className={`explorer-image-wrapper ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
                 >
                   {token.image &&
-                  token.image.startsWith('https://storage.nadapp.net/coin/') &&
+                  token.image.startsWith('https://') &&
                   !imageError ? (
                     <img
                       src={token.image}

@@ -828,7 +828,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
             lastPrice,
             remainingPct,
             pnlNative,
-            source: 'nadfun'
+            source: p.source === 1 ? 'nadfun' : 'crystal'
           };
         });
 

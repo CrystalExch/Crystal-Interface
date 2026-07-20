@@ -49,6 +49,7 @@ interface QuickBuyWidgetProps {
   token: any;
   tokenPrice?: number;
   buySlippageValue: string;
+  launchpadFeeKeep?: bigint;
   buyPriorityFee: string;
   sellSlippageValue: string;
   sellPriorityFee: string;
@@ -243,6 +244,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
   token,
   tokenPrice = 0,
   buySlippageValue,
+  launchpadFeeKeep = 99000n,
   buyPriorityFee,
   sellSlippageValue,
   sellPriorityFee,
@@ -1230,11 +1232,11 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
             };
           }
           else {
-            const fee = 99000n;
+            const fee = launchpadFeeKeep;
             const iva = partWei * fee / 100000n;
             const vNative = token.reserveQuote + iva;
             const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
-            const output = Number(token.reserveBase - vToken) * (1 / (1 + (Number(buySlippageValue) / 100)));
+            const output = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + Number(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
 
             const actions: any = []
             actions.push(encodeFunctionData({
@@ -1271,11 +1273,11 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
             };
           }
         } else {
-          const fee = 99000n;
+          const fee = launchpadFeeKeep;
           const iva = partWei * fee / 100000n;
           const vNative = token.reserveQuote + iva;
           const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
-          const output = Number(token.reserveBase - vToken) * (1 / (1 + (Number(buySlippageValue) / 100)));
+          const output = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + Number(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
 
           uo = {
             target: contractAddress as `0x${string}`,

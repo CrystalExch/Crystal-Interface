@@ -11,10 +11,6 @@ import { createPortal } from 'react-dom';
 import SortArrow from '../../../OrderCenter/SortArrow/SortArrow';
 import PriceDisplay from '../PriceDisplay/PriceDisplay';
 import TokenIcons from '../TokenIcons/TokenIcons';
-import telegram from '../../../../assets/telegram.png';
-import discord from '../../../../assets/discord1.svg';
-import avatar from '../../../../assets/avatar.png';
-import tweet from '../../../../assets/tweet.png';
 import { TwitterHover } from '../../../TwitterHover/TwitterHover';
 import { useSharedContext } from '../../../../contexts/SharedContext';
 import {
@@ -1770,11 +1766,9 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                         target="_blank"
                         rel="noreferrer"
                       >
-                        <img
-                          src={memeTokenData.twitterHandle.includes('/status/') ? tweet : avatar}
-                          className={memeTokenData.twitterHandle.includes('/status/') ? 'tweet-icon' : 'avatar-icon'}
-                          style={{ width: '18px', height: '18px' }}
-                        />
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                        </svg>
                       </a>
                     </TwitterHover>
                   )}
@@ -1786,8 +1780,9 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                         target="_blank"
                         rel="noreferrer"
                       >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.94-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                          <circle cx="12" cy="12" r="9" />
+                          <path d="M3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18" />
                         </svg>
                       </a>
                     </Tooltip>
@@ -1801,7 +1796,9 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                         target="_blank"
                         rel="noreferrer"
                       >
-                        <img src={telegram} alt="telegram" style={{ width: '16px', height: '16px' }} />
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                          <path d="M21.94 4.6l-3.02 14.24c-.23 1-.83 1.25-1.67.78l-4.62-3.4-2.23 2.14c-.25.25-.45.45-.92.45l.33-4.66 8.5-7.68c.37-.33-.08-.51-.57-.18L7.24 13.2 2.7 11.78c-.99-.31-1-.99.21-1.46l17.75-6.84c.82-.3 1.54.2 1.28 1.12z" />
+                        </svg>
                       </a>
                     </Tooltip>
                   )}
@@ -1814,7 +1811,9 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                         target="_blank"
                         rel="noreferrer"
                       >
-                        <img src={discord} alt="discord" style={{ width: '14px', height: '14px' }} />
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                          <path d="M20.317 4.369a19.79 19.79 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.864-.608 1.249a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.617-1.25.077.077 0 00-.079-.036A19.736 19.736 0 003.677 4.37a.07.07 0 00-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 00.031.057 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 00-.041-.106 13.107 13.107 0 01-1.872-.892.077.077 0 01-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 01.077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 01.078.009c.12.099.246.198.373.292a.077.077 0 01-.006.127c-.598.35-1.22.645-1.873.891a.077.077 0 00-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 00.084.028 19.839 19.839 0 006.002-3.03.077.077 0 00.032-.056c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.028zM8.02 15.331c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.955-2.42 2.157-2.42 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.955 2.419-2.157 2.419zm7.975 0c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.955-2.42 2.157-2.42 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.419-2.157 2.419z" />
+                        </svg>
                       </a>
                     </Tooltip>
                   )}
@@ -1868,7 +1867,14 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
               <div className="meme-interface-token-metric">
                 <span className="meme-interface-metric-label">Liquidity</span>
                 {(() => {
-                  const liquidityValue = Number(memeTokenData?.reserveQuote || 0) * 2 * monUsdPrice / 10 ** 18;
+                  const nativeReserve = Number(memeTokenData?.reserveQuote || 0);
+                  const tokenReserve = Number(memeTokenData?.reserveBase || 0);
+                  const isCurve = memeTokenData?.status !== 'graduated' && nativeReserve > 0 && tokenReserve > 0;
+                  // On a bonding curve reserveQuote is virtual and includes V0, which is not withdrawable.
+                  // V0 = k / 1e27, so real exit liquidity is reserveQuote - V0.
+                  const v0 = isCurve ? (nativeReserve * tokenReserve) / 1e27 : 0;
+                  const withdrawable = isCurve ? Math.max(0, nativeReserve - v0) : nativeReserve * 2;
+                  const liquidityValue = withdrawable * monUsdPrice / 10 ** 18;
                   const isLowLiquidity = liquidityValue < 8000;
                   const liquidityContent = (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1px' }}>
@@ -1933,12 +1939,6 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                 </div>
 
               )}
-              <div className="meme-interface-token-metric">
-                <span className="meme-interface-metric-label">Supply</span>
-                <span className="meme-interface-metric-value meme-price-large">
-                  1B
-                </span>
-              </div>
               <Tooltip content="Dev Migrations">
                 <div className="meme-interface-token-metric"
                   onClick={() => window.open(`${settings.chainConfig[activechain].explorer}/address/${memeTokenData.dev}`, '_blank', 'noopener,noreferrer')

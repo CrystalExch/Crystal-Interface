@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import './SidebarNav.css';
 import { useLanguage } from '../../contexts/LanguageContext';
 import candlestick from '../../assets/candlestick.png';
+import fun from '../../assets/fun.png';
 import portfolio from '../../assets/wallet_icon.svg';
 import leaderboard from '../../assets/leaderboard.png';
 import referrals from '../../assets/referrals.png';
@@ -158,7 +159,7 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
               <img src={explorer} className="sidebar-icon" />
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('Spectra')}</span>
             </Link>
-            {/* !isMobile && (
+            {!isMobile && (
               <Link
                 to="/board"
                 className={`page-mode-button ${path === '/board' ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
@@ -167,7 +168,7 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
                 <img src={fun} className="sidebar-icon" />
                 <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('crystal.fun')}</span>
               </Link>
-            ) */}
+            )}
             {<Link
               to="/swap"
               className={`view-mode-button ${path === '/swap' || (isTradingPage && simpleView) ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}

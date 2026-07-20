@@ -2838,7 +2838,7 @@ export const TokenRow = React.memo<{
               <div
                 className={`explorer-image-wrapper ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
               >
-                {token.image && token.image.startsWith("https://storage.nadapp.net/coin/") && !imageError ? (
+                {token.image && token.image.startsWith("https://") && !imageError ? (
                   <img
                     src={token.image}
                     className={`explorer-token-image ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
@@ -6200,7 +6200,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                       >
                         <div className={`trending-progress-spacer ${!displaySettings.squareImages ? 'circle-mode' : ''}`}>
                           <div className={`trending-image-wrapper ${!displaySettings.squareImages ? 'circle-mode' : ''}`}>
-                            {token.image && token.image.startsWith("https://storage.nadapp.net/coin/") ? (
+                            {token.image && token.image.startsWith("https://") ? (
                               <img
                                 src={token.image}
                                 className={`trending-token-image ${!displaySettings.squareImages ? 'circle-mode' : ''}`}

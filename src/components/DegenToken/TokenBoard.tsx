@@ -75,8 +75,8 @@ const getBondingColor = (percentage: number) => {
   return '#43e17dff';
 };
 
-const calculateBondingPercentage = (marketCap: number) => {
-  return Math.min((marketCap / 25000) * 100, 100);
+const calculateBondingPercentage = (token: any) => {
+  return Math.min(Math.max(Number(token?.bondingPercentage ?? 0), 0) * 100, 100);
 };
 
 const SkeletonCard: React.FC = () => (
@@ -115,7 +115,7 @@ const TokenCard: React.FC<{
   animationsEnabled: boolean;
   isNew?: boolean;
 }> = ({ token, onClick, animationsEnabled, isNew = false }) => {
-  const bondingPercentage = calculateBondingPercentage(token.marketCap);
+  const bondingPercentage = calculateBondingPercentage(token);
   const bondingColor = getBondingColor(bondingPercentage);
   const changeColor = token.change24h >= 0 ? '#43e17dff' : '#ef4444';
   const changeSign = token.change24h >= 0 ? '+' : '';
@@ -194,10 +194,10 @@ const TokenCard: React.FC<{
           <div className="board-token-creator">
             <div className="board-creator-info">
               <span className="board-creator-address">
-                {token.creator ?
-                  `${token.creator.slice(0, 6)}...${token.creator.slice(-4)}` :
-                  '0x0000...0000'
-                }
+                {(() => {
+                  const c = typeof token.creator === 'string' ? token.creator : (token.creator as any)?.id;
+                  return c ? `${c.slice(0, 6)}...${c.slice(-4)}` : '0x0000...0000';
+                })()}
               </span>
               <span className="board-time-ago">{formatTimeAgo(token.created)}</span>
             </div>
@@ -344,7 +344,7 @@ const TokenBoard: React.FC<TokenBoardProps> = ({
         (token.name ?? '').toLowerCase().includes(term) ||
         (token.symbol ?? '').toLowerCase().includes(term) ||
         (token.description ?? '').toLowerCase().includes(term) ||
-        (token.creator ?? '').toLowerCase().includes(term)
+        String((typeof token.creator === 'string' ? token.creator : (token.creator as any)?.id) ?? '').toLowerCase().includes(term)
       );
     }
 

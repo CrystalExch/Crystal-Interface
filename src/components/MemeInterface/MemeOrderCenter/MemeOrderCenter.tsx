@@ -709,6 +709,13 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
       tags: h.tags,
     }));
 
+  const sortedPositions = useMemo(
+    () => [...(positions?.length ? positions : [])]
+      .sort((a: any, b: any) => (b.pnlNative ?? 0) - (a.pnlNative ?? 0))
+      .filter((p: any) => p.remainingTokens > 0n),
+    [positions],
+  );
+
   const devTokensToShow: DevToken[] = useMemo(() => {
     const src =
       devTokens && devTokens.length > 0
@@ -764,6 +771,16 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
       )
       .slice(0, 100);
   }, [topTraders, currentPrice]);
+
+  const sortedHolderRows = useMemo(
+    () => [...holderRows].sort((a: any, b: any) => (b.balance ?? 0) - (a.balance ?? 0)),
+    [holderRows],
+  );
+
+  const sortedTopTraderRows = useMemo(
+    () => [...topTraderRows].sort((a: any, b: any) => (b.valueNet ?? 0) - (a.valueNet ?? 0)),
+    [topTraderRows],
+  );
 
   const availableTabs = [
     ...(isTradesTabVisible ? [{ key: 'trades', label: `Trades` }] : []),
@@ -976,9 +993,8 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
               <div className="meme-oc-header-cell">Actions</div>
             </div>
             <div className="meme-oc-items">
-              {[...(positions?.length ? positions : [])]
-                .sort((a, b) => (b.pnlNative ?? 0) - (a.pnlNative ?? 0)).filter(p => p.remainingTokens > 0n)
-                .map((p, _) => {
+              {sortedPositions
+                .map((p: any, _: any) => {
                   const tokenShort =
                     p.symbol ||
                     `${p.tokenId.slice(0, 6)}…${p.tokenId.slice(-4)}`;
@@ -1212,9 +1228,8 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
               <div className="meme-oc-header-cell">Filter</div>
             </div>
             <div className="meme-oc-items">
-              {[...holderRows]
-                .sort((a, b) => (b.balance ?? 0) - (a.balance ?? 0))
-                .map((row) => {
+              {sortedHolderRows
+                .map((row: any) => {
                   const walletDisplay = formatWalletDisplay(row.wallet);
 
                   return (
@@ -1456,9 +1471,8 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
             </div>
 
             <div className="meme-oc-items">
-              {[...topTraderRows]
-                .sort((a, b) => (b.valueNet ?? 0) - (a.valueNet ?? 0))
-                .map((row, index) => {
+              {sortedTopTraderRows
+                .map((row: any, index: number) => {
                   const remainingPct =
                     row.amountBought === 0
                       ? 100

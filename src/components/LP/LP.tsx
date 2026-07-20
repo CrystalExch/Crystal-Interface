@@ -184,6 +184,20 @@ const LP: React.FC<LPProps> = ({
     }));
   }, [tokendict]);
 
+  const tokenImageByLower = useMemo(() => {
+    const m: Record<string, string> = {};
+    for (const [k, v] of Object.entries(tokendict || {})) {
+      const img = (v as any)?.image;
+      if (img) {
+        m[k.toLowerCase()] = img;
+        const a = (v as any)?.address;
+        if (a) m[String(a).toLowerCase()] = img;
+      }
+    }
+    return m;
+  }, [tokendict]);
+  const imgFor = (addr: any) => tokenImageByLower[String(addr || '').toLowerCase()];
+
   const [selectedVaultData, setSelectedVaultData] = useState<any>(undefined);
   const [poolsList, setPoolsList] = useState<any[]>([]);
   const [poolsInitialized, setPoolsInitialized] = useState(false);
@@ -553,8 +567,8 @@ const LP: React.FC<LPProps> = ({
 
         const marketInfo = markets[marketKey];
         const poolAddressRaw = String(pool.address || pool.poolAddress || pool.market || marketInfo?.address || '');
-        const baseAddressRaw = String(marketInfo?.baseAddress || pool.base || pool.baseAddress || '');
-        const quoteAddressRaw = String(marketInfo?.quoteAddress || pool.quote || pool.quoteAddress || '');
+        const baseAddressRaw = String(marketInfo?.baseAddress || pool.baseAsset || pool.base?.address || pool.baseAddress || '');
+        const quoteAddressRaw = String(marketInfo?.quoteAddress || pool.quoteAsset || pool.quote?.address || pool.quoteAddress || '');
         const poolAddress = poolAddressRaw.toLowerCase();
         if (!poolAddress || !baseAddressRaw || !quoteAddressRaw) return null;
 
@@ -1303,7 +1317,7 @@ const LP: React.FC<LPProps> = ({
                           onChange={(e) => handleVaultDepositAmountChange('base', e.target.value)}
                         />
                         <div className="deposit-token-badge">
-                          <img src={tokendict[selectedVaultData.baseAddress]?.image} className="deposit-token-icon" />
+                          <img src={imgFor(selectedVaultData.baseAddress)} className="deposit-token-icon" />
                           <span>{selectedVaultData.baseAsset}</span>
                         </div>
                       </div>
@@ -1343,7 +1357,7 @@ const LP: React.FC<LPProps> = ({
                           onChange={(e) => handleVaultDepositAmountChange('quote', e.target.value)}
                         />
                         <div className="deposit-token-badge">
-                          <img src={tokendict[selectedVaultData.quoteAddress]?.image} className="deposit-token-icon" />
+                          <img src={imgFor(selectedVaultData.quoteAddress)} className="deposit-token-icon" />
                           <span>{selectedVaultData.quoteAsset}</span>
                         </div>
                       </div>
@@ -1670,12 +1684,14 @@ const LP: React.FC<LPProps> = ({
                       <div className="lp-col lp-asset-col">
                         <div className="lp-token-pair-icons">
                           <img
-                            src={tokendict[vault.baseAddress]?.image}
+                            src={imgFor(vault.baseAddress)}
                             className="lp-token-icon lp-token-icon-first"
+                            onError={(e) => { (e.target as HTMLImageElement).style.visibility = 'hidden'; }}
                           />
                           <img
-                            src={tokendict[vault.quoteAddress]?.image}
+                            src={imgFor(vault.quoteAddress)}
                             className="lp-token-icon lp-token-icon-second"
+                            onError={(e) => { (e.target as HTMLImageElement).style.visibility = 'hidden'; }}
                           />
                         </div>
                         <div className="lp-asset-info">
@@ -1824,11 +1840,11 @@ const LP: React.FC<LPProps> = ({
                       <div className="lp-detail-asset">
                         <div className="lp-detail-token-pair">
                           <img
-                            src={tokendict[selectedVaultData.baseAddress]?.image}
+                            src={imgFor(selectedVaultData.baseAddress)}
                             className="lp-detail-token-icon lp-first-token"
                           />
                           <img
-                            src={tokendict[selectedVaultData.quoteAddress]?.image}
+                            src={imgFor(selectedVaultData.quoteAddress)}
                             className="lp-detail-token-icon lp-second-token"
                           />
                         </div>
@@ -1946,7 +1962,7 @@ const LP: React.FC<LPProps> = ({
                                   onChange={(e) => handleVaultDepositAmountChange('base', e.target.value)}
                                 />
                                 <div className="deposit-token-badge">
-                                  <img src={tokendict[selectedVaultData.baseAddress]?.image} alt="" className="deposit-token-icon" />
+                                  <img src={imgFor(selectedVaultData.baseAddress)} alt="" className="deposit-token-icon" />
                                   <span>{selectedVaultData.baseAsset}</span>
                                 </div>
                               </div>
@@ -1986,7 +2002,7 @@ const LP: React.FC<LPProps> = ({
                                   onChange={(e) => handleVaultDepositAmountChange('quote', e.target.value)}
                                 />
                                 <div className="deposit-token-badge">
-                                  <img src={tokendict[selectedVaultData.quoteAddress]?.image} alt="" className="deposit-token-icon" />
+                                  <img src={imgFor(selectedVaultData.quoteAddress)} alt="" className="deposit-token-icon" />
                                   <span>{selectedVaultData.quoteAsset}</span>
                                 </div>
                               </div>
@@ -2205,7 +2221,7 @@ const LP: React.FC<LPProps> = ({
                                 <div className="withdraw-token-item">
                                   <div className="deposit-token-info">
                                     <img
-                                      src={tokendict[selectedVaultData.quoteAddress]?.image}
+                                      src={imgFor(selectedVaultData.quoteAddress)}
                                       className="withdraw-token-icon"
                                     />
                                     <span className="token-symbol">
@@ -2230,7 +2246,7 @@ const LP: React.FC<LPProps> = ({
                                 <div className="withdraw-token-item">
                                   <div className="deposit-token-info">
                                     <img
-                                      src={tokendict[selectedVaultData.baseAddress]?.image}
+                                      src={imgFor(selectedVaultData.baseAddress)}
                                       className="withdraw-token-icon"
                                     />
                                     <span className="token-symbol">

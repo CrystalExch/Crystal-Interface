@@ -1195,11 +1195,13 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
       }
     };
 
+    if (!isOpen) return;
+
     fetchAllBalances();
     const interval = setInterval(fetchAllBalances, 30000);
 
     return () => clearInterval(interval);
-  }, [localWallets]);
+  }, [localWallets, isOpen]);
   useEffect(() => {
     if (hasInitiallyLoaded) {
       saveWidgetState({ position, size, isSnapped, activeTab, isOpen });

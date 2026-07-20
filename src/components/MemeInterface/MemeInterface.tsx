@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { encodeFunctionData } from 'viem';
+import { encodeFunctionData, createPublicClient, http } from 'viem';
 import { NadFunAbi } from '../../abis/NadFun.ts';
+import NadFunRouterV2Abi from '../../abi/NadFunRouterV2.json';
 
 import {
   showLoadingPopup,
@@ -22,6 +23,7 @@ import { CrystalLaunchpadToken } from '../../abis/CrystalLaunchpadToken';
 import { CrystalRouterAbi } from '../../abis/CrystalRouterAbi';
 import { useSharedContext } from '../../contexts/SharedContext';
 import { settings } from '../../settings';
+import { subscribeBackendChannel } from '../../utils/backendSocket';
 import closebutton from '../../assets/close_button.png';
 import contract from '../../assets/contract.svg';
 import editicon from '../../assets/edit.svg';
@@ -866,6 +868,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
   );
   const [tempPresetValue, setTempPresetValue] = useState('');
   const [statsRaw, setStatsRaw] = useState<Record<string, any> | null>(null);
+  const [launchpadFeeKeep, setLaunchpadFeeKeep] = useState<bigint>(99000n);
   const presetInputRef = useRef<HTMLInputElement>(null);
   const [isWidgetOpen, setIsWidgetOpen] = useState(() => {
     try {
@@ -889,7 +892,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
   const [sellInputMode, setSellInputMode] = useState<'percentage' | 'token'>('percentage');
   const [sliderPercent, setSliderPercent] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  const [settingsExpanded, setSettingsExpanded] = useState(false);
+  const [settingsExpanded, setSettingsExpanded] = useState(true);
   const sliderRef = useRef<HTMLInputElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const [orderCenterHeight, setOrderCenterHeight] = useState<number>(() => {
@@ -1038,7 +1041,14 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
   const [mobileWalletNames, setMobileWalletNames] = useState<{
     [address: string]: string;
   }>({});
-  const [showUSD, setShowUSD] = useState(false);
+  const [showUSD, setShowUSD] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem('meme_chart_showUSD');
+      return raw ? JSON.parse(raw) === true : true;
+    } catch {
+      return true;
+    }
+  });
   const [isWalletDropdownOpen, setIsWalletDropdownOpen] = useState(false);
   const [walletNames, setWalletNames] = useState<{ [address: string]: string }>({});
   const walletDropdownRef = useRef<HTMLDivElement>(null);
@@ -1047,6 +1057,29 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
   const [isSplitting, setIsSplitting] = useState(false);
 
   const { activechain } = useSharedContext();
+
+  useEffect(() => {
+    let cancelled = false;
+    const cfg = settings.chainConfig[activechain];
+    if (!cfg?.router || !cfg?.httpurl) return;
+    const pc = createPublicClient({ transport: http(cfg.httpurl) });
+    const load = async () => {
+      try {
+        const res: any = await pc.readContract({
+          address: cfg.router as `0x${string}`,
+          abi: CrystalRouterAbi as any,
+          functionName: 'launchpadParams',
+        } as any);
+        const raw = Array.isArray(res) ? res[1] : undefined;
+        if (raw === undefined || raw === null) return;
+        const v = BigInt(raw);
+        if (!cancelled && v >= 90000n && v <= 100000n) setLaunchpadFeeKeep(v);
+      } catch { }
+    };
+    load();
+    const id = setInterval(load, 300000);
+    return () => { cancelled = true; clearInterval(id); };
+  }, [activechain]);
 
   const routerAddress = settings.chainConfig[activechain]?.router;
   const explorer = settings.chainConfig[activechain]?.explorer;
@@ -1163,7 +1196,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
         setBuyPriorityFee(presets[preset].priority);
       }
     },
-    [],
+    [buyPresets],
   );
 
   const handleSellPresetSelect = useCallback(
@@ -1175,7 +1208,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
         setSellPriorityFee(presets[preset].priority);
       }
     },
-    [],
+    [sellPresets],
   );
 
   const handleAdvancedOrderAdd = (
@@ -1205,7 +1238,11 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
   };
 
   const handleToggleCurrency = () => {
-    setShowUSD(!showUSD);
+    const next = !showUSD;
+    setShowUSD(next);
+    try {
+      localStorage.setItem('meme_chart_showUSD', JSON.stringify(next));
+    } catch { }
   };
 
   const updateSimilarTokenPreviewPosition = useCallback((tokenId: string) => {
@@ -1396,7 +1433,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           return;
         }
 
-        const isNadFun = true;
+        const isNadFun = position.source === 'nadfun';
         const sellContractAddress = isNadFun
           ? false ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
           : routerAddress;
@@ -1427,7 +1464,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             let sellUo;
             if (isNadFun) {
               const actions: any = []
-              let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (position.lastPrice || 1) * (1 + Number(sellSlippageValue) / 100)))
+              let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (position.lastPrice || 1) * (1 + safePct(sellSlippageValue) / 100)))
               const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
               const sellToken = position.tokenId as `0x${string}`
               const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
@@ -1532,7 +1569,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                     true,
                     position.tokenId as `0x${string}`,
                     amountTokenWei,
-                    0n,
+                    await crystalSellMinOut(position.tokenId, amountTokenWei, position.lastPrice, undefined),
                   ],
                 }),
                 value: 0n,
@@ -1543,7 +1580,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             const params = [
               { uo: sellUo },
               0n,
-              0n,
+              BigInt(Math.round(safeGwei(sellPriorityFee) * 1e9)),
               false,
               wallet.privateKey,
               walletNonce?.nonce, false, false, 1, walletAddr
@@ -1584,14 +1621,14 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
 
             const walletBalance = walletTokenBalances?.[walletAddr]?.[position.tokenId] || 0n;
 
-            let amountTokenWei = BigInt(pct) >= 100n ? walletBalance : (walletBalance * pct) / 100n
+            let amountTokenWei = pct >= 10000n ? walletBalance : (walletBalance * pct) / 10000n
 
             if (amountTokenWei <= 0n) continue;
 
             let sellUo;
             if (isNadFun) {
               const actions: any = []
-              let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * position.lastPrice * (1 - Number(sellSlippageValue) / 100)))
+              let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * (Number(position.lastPrice) || 0) * (1 - safePct(sellSlippageValue) / 100)))
               const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
               const sellToken = position.tokenId as `0x${string}`
               const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
@@ -1696,7 +1733,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                     true,
                     position.tokenId as `0x${string}`,
                     amountTokenWei,
-                    0n,
+                    await crystalSellMinOut(position.tokenId, amountTokenWei, position.lastPrice, undefined),
                   ],
                 }),
                 value: 0n,
@@ -1707,7 +1744,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             const params = [
               { uo: sellUo },
               0n,
-              0n,
+              BigInt(Math.round(safeGwei(sellPriorityFee) * 1e9)),
               false,
               wallet.privateKey,
               walletNonce?.nonce, false, false, 1, walletAddr
@@ -1773,7 +1810,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
         if (currentBalance <= 0n) {
           throw new Error(walletPopup.texts.INSUFFICIENT_TOKEN_BALANCE);
         }
-        const isNadFun = true;
+        const isNadFun = position.source === 'nadfun';
         const sellContractAddress = isNadFun
           ? false ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
           : routerAddress;
@@ -1787,7 +1824,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
         let sellUo;
         if (isNadFun && !isPercent) {
           const actions: any = []
-          let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (position.lastPrice || 1) * (1 + Number(sellSlippageValue) / 100)))
+          let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (position.lastPrice || 1) * (1 + safePct(sellSlippageValue) / 100)))
           const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
           const sellToken = position.tokenId as `0x${string}`
           const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
@@ -1885,7 +1922,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
         }
         else if (isNadFun) {
           const actions: any = []
-          let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * position.lastPrice * (1 - Number(sellSlippageValue) / 100)))
+          let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * (Number(position.lastPrice) || 0) * (1 - safePct(sellSlippageValue) / 100)))
           const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
           const sellToken = position.tokenId as `0x${string}`
           const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
@@ -1990,14 +2027,18 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 isExactInput,
                 position.tokenId as `0x${string}`,
                 amountTokenWei,
-                0n,
+                await crystalSellMinOut(position.tokenId, amountTokenWei, position.lastPrice, undefined),
               ],
             }),
             value: 0n,
           };
         }
 
-        await sendUserOperationAsync({ uo: sellUo });
+        await sendUserOperationAsync(
+          { uo: sellUo },
+          0n,
+          BigInt(Math.round(safeGwei(sellPriorityFee) * 1e9)),
+        );
 
         walletPopup.updateTransactionSuccess(txId, {
           tokenAmount: Number(monAmount),
@@ -2222,6 +2263,18 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
     setTimeout(() => setNotif(null), 300);
   }, []);
 
+  useEffect(() => {
+    if (!token.id) return;
+    return subscribeBackendChannel(token.id, 'stats', (msg) => {
+      const normalized: Record<string, any> = {};
+      for (const [k, v] of Object.entries(msg)) {
+        if (k === 'op' || k === 'channel') continue;
+        normalized[k] = v;
+      }
+      setStatsRaw(normalized);
+    });
+  }, [token.id]);
+
   // backend stats
   useEffect(() => {
     if (!token.id) return;
@@ -2250,16 +2303,15 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
 
         const normalized: Record<string, any> = {};
         for (const [k, v] of Object.entries(src)) {
-          normalized[k] =
-            typeof v === 'number' && /volume/i.test(k) ? (v as number) / 1e18 : v;
+          normalized[k] = v;
         }
 
         setStatsRaw(normalized);
       } catch { }
     };
 
-    const handle = setInterval(tick, 3000);
     tick();
+    const handle = setInterval(tick, 15000);
 
     return () => {
       disposed = true;
@@ -2387,7 +2439,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               let uo;
               if (isNadFun) {
                 if (token.migrated) {
-                  let minOutput = BigInt(Math.floor(Number(value) / (token.price || 1) * (1 - Number(buySlippageValue) / 100)))
+                  let minOutput = BigInt(Math.floor(Number(value) / (token.price || 1) * (1 - safePct(buySlippageValue) / 100)))
                   const actions: any = []
                   actions.push(encodeFunctionData({
                     abi: zeroXActionsAbi,
@@ -2423,11 +2475,11 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                   };
                 }
                 else {
-                  const fee = 99000n;
+                  const fee = launchpadFeeKeep;
                   const iva = value * fee / 100000n;
                   const vNative = token.reserveQuote + iva;
                   const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
-                  const output = Math.floor(Number(token.reserveBase - vToken) * (1 / (1 + (Number(buySlippageValue) / 100))));
+                  const output = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
 
                   const actions: any = []
                   actions.push(encodeFunctionData({
@@ -2464,11 +2516,11 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                   };
                 }
               } else {
-                const fee = 99000n;
+                const fee = launchpadFeeKeep;
                 const iva = value * fee / 100000n;
                 const vNative = token.reserveQuote + iva;
                 const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
-                const output = Math.floor(Number(token.reserveBase - vToken) * (1 / (1 + (Number(buySlippageValue) / 100))));
+                const output = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
 
                 uo = {
                   target: contractAddress as `0x${string}`,
@@ -2538,8 +2590,11 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           }
         } else {
           const isNadFun = token.source === 'nadfun';
+          const isV2 = isNadFun && token.nadfunVersion === 2;
           const contractAddress = isNadFun
-            ? token.migrated ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
+            ? (isV2
+              ? settings.chainConfig[activechain].nadFunV2Router
+              : token.migrated ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter)
             : routerAddress;
 
           txId = walletPopup.showBuyTransaction(
@@ -2554,8 +2609,27 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
 
           let uo;
           if (isNadFun) {
-            if (token.migrated) {
-              let minOutput = BigInt(Math.floor(Number(value) / (token.price || 1) * (1 - Number(buySlippageValue) / 100)))
+            if (isV2) {
+              const cfg = settings.chainConfig[activechain];
+              let expOut = 0n;
+              try {
+                const pc = createPublicClient({ transport: http(cfg.httpurl) });
+                expOut = await pc.readContract({ address: cfg.nadFunV2Router as `0x${string}`, abi: NadFunRouterV2Abi as any, functionName: 'getAmountOut', args: [token.id as `0x${string}`, value, true] }) as bigint;
+              } catch (e) {}
+              const slipBps = BigInt(Math.max(1, Math.floor((100 - safePct(buySlippageValue)) * 100)));
+              const minOut = expOut > 0n ? (expOut * slipBps / 10000n) : 1n;
+              const deadline = BigInt(Math.floor(Date.now() / 1000) + 1200);
+              uo = {
+                target: cfg.nadFunV2Router as `0x${string}`,
+                data: encodeFunctionData({
+                  abi: NadFunRouterV2Abi as any,
+                  functionName: 'buyWithNative',
+                  args: [{ amountOutMin: minOut, token: token.id as `0x${string}`, to: account.address as `0x${string}`, deadline }],
+                }),
+                value,
+              };
+            } else if (token.migrated) {
+              let minOutput = BigInt(Math.floor(Number(value) / (token.price || 1) * (1 - safePct(buySlippageValue) / 100)))
               const actions: any = []
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
@@ -2591,11 +2665,11 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               };
             }
             else {
-              const fee = 99000n;
+              const fee = launchpadFeeKeep;
               const iva = value * fee / 100000n;
               const vNative = token.reserveQuote + iva;
               const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
-              const output = Math.floor(Number(token.reserveBase - vToken) * (1 / (1 + (Number(buySlippageValue) / 100))));
+              const output = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
 
               const actions: any = []
               actions.push(encodeFunctionData({
@@ -2632,11 +2706,11 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               };
             }
           } else {
-            const fee = 99000n;
+            const fee = launchpadFeeKeep;
             const iva = value * fee / 100000n;
             const vNative = token.reserveQuote + iva;
             const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
-            const output = Number(token.reserveBase - vToken) * (1 / (1 + (Number(buySlippageValue) / 100)));
+            const output = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
 
             uo = {
               target: contractAddress as `0x${string}`,
@@ -2711,7 +2785,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               let sellUo;
               if (isNadFun) {
                 const actions: any = []
-                let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (token.price || 1) * (1 + Number(sellSlippageValue) / 100)))
+                let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (token.price || 1) * (1 + safePct(sellSlippageValue) / 100)))
                 const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
                 const sellToken = token.id as `0x${string}`
                 const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
@@ -2816,7 +2890,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       true,
                       token.id as `0x${string}`,
                       amountTokenWei,
-                      0n,
+                      await crystalSellMinOut(token.id, amountTokenWei, token.price, { native: token.reserveQuote, tokens: token.reserveBase }),
                     ],
                   }),
                   value: 0n,
@@ -2827,7 +2901,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               const params = [
                 { uo: sellUo },
                 0n,
-                0n,
+                BigInt(Math.round(safeGwei(sellPriorityFee) * 1e9)),
                 false,
                 wallet.privateKey,
                 walletNonce?.nonce, false, false, 1, walletAddr
@@ -2854,7 +2928,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             }
           }
           else {
-            const pct = BigInt(parseInt(tradeAmount));
+            const pct = BigInt(Math.max(0, Math.min(10000, Math.round((parseFloat(tradeAmount) || 0) * 100))));
             showLoadingPopup?.(txId, {
               title: `Selling ${token.symbol}`,
               subtitle: `${walletsWithTokens.length} wallet${walletsWithTokens.length > 1 ? 's' : ''} • ${formatNumberWithCommas(parseFloat(tradeAmount), 2)}%`,
@@ -2875,7 +2949,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               let sellUo;
               if (isNadFun) {
                 const actions: any = []
-                let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * token.price * (1 - Number(sellSlippageValue) / 100)))
+                let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * (Number(token.price) || 0) * (1 - safePct(sellSlippageValue) / 100)))
                 const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
                 const sellToken = token.id as `0x${string}`
                 const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
@@ -2980,7 +3054,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       true,
                       token.id as `0x${string}`,
                       amountTokenWei,
-                      0n,
+                      await crystalSellMinOut(token.id, amountTokenWei, token.price, { native: token.reserveQuote, tokens: token.reserveBase }),
                     ],
                   }),
                   value: 0n,
@@ -2991,7 +3065,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               const params = [
                 { uo: sellUo },
                 0n,
-                0n,
+                BigInt(Math.round(safeGwei(sellPriorityFee) * 1e9)),
                 false,
                 wallet.privateKey,
                 walletNonce?.nonce, false, false, 1, walletAddr
@@ -3058,6 +3132,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             throw new Error(walletPopup.texts.INSUFFICIENT_TOKEN_BALANCE);
           }
           const isNadFun = token.source === 'nadfun';
+          const isV2 = isNadFun && token.nadfunVersion === 2;
           const sellContractAddress = isNadFun
             ? token.migrated ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
             : routerAddress;
@@ -3069,9 +3144,73 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             token.symbol,
           );
           let sellUo;
-          if (isNadFun && sellInputMode != 'percentage') {
+          if (isV2) {
+            const cfg = settings.chainConfig[activechain];
+            const router = cfg.nadFunV2Router as `0x${string}`;
+            const sellToken = token.id as `0x${string}`;
+            const owner = account.address as `0x${string}`;
+            const to = account.address as `0x${string}`;
+            const deadline = BigInt(Math.floor(Date.now() / 1000) + 1200);
+            const slipBps = BigInt(Math.max(1, Math.floor((100 - safePct(sellSlippageValue)) * 100)));
+            const MAX_UINT = 115792089237316195423570985008687907853269984665640564039457584007913129639935n;
+            const erc20MinAbi = [
+              { name: 'allowance', type: 'function', stateMutability: 'view', inputs: [{ name: 'o', type: 'address' }, { name: 's', type: 'address' }], outputs: [{ type: 'uint256' }] },
+              { name: 'nonces', type: 'function', stateMutability: 'view', inputs: [{ name: 'o', type: 'address' }], outputs: [{ type: 'uint256' }] },
+            ] as const;
+            const pc = createPublicClient({ transport: http(cfg.httpurl) });
+            let amountIn: bigint;
+            let amountOutMin: bigint;
+            if (sellInputMode !== 'percentage') {
+              const desiredOut = amountTokenWei;
+              let expIn = 0n;
+              try {
+                expIn = await pc.readContract({ address: router, abi: NadFunRouterV2Abi as any, functionName: 'getAmountIn', args: [sellToken, desiredOut, false] }) as bigint;
+              } catch (e) { }
+              amountIn = expIn > 0n ? expIn : (walletTokenBalances?.[userAddr]?.[token.id] || 0n);
+              amountOutMin = desiredOut * slipBps / 10000n;
+            } else {
+              amountIn = amountTokenWei;
+              let expOut = 0n;
+              try {
+                expOut = await pc.readContract({ address: router, abi: NadFunRouterV2Abi as any, functionName: 'getAmountOut', args: [sellToken, amountIn, false] }) as bigint;
+              } catch (e) { }
+              amountOutMin = expOut > 0n ? (expOut * slipBps / 10000n) : 1n;
+            }
+            let allowance = 0n;
+            try {
+              allowance = await pc.readContract({ address: sellToken, abi: erc20MinAbi, functionName: 'allowance', args: [owner, router] }) as bigint;
+            } catch (e) { }
+            if (allowance >= amountIn) {
+              sellUo = {
+                target: router,
+                data: encodeFunctionData({ abi: NadFunRouterV2Abi as any, functionName: 'sellToNative', args: [{ amountIn, amountOutMin, token: sellToken, to, deadline }] }),
+                value: 0n,
+              };
+            } else {
+              let nonce = 0n;
+              try {
+                nonce = await pc.readContract({ address: sellToken, abi: erc20MinAbi, functionName: 'nonces', args: [owner] }) as bigint;
+              } catch (e) { }
+              const signature = await signTypedDataAsync({
+                domain: { name: token.name, version: '1', chainId: activechain, verifyingContract: sellToken },
+                types: { Permit: [{ name: 'owner', type: 'address' }, { name: 'spender', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] },
+                primaryType: 'Permit',
+                message: { owner, spender: router, value: MAX_UINT, nonce, deadline },
+              });
+              const sigHex = signature.slice(2);
+              const r = (`0x${sigHex.slice(0, 64)}`) as `0x${string}`;
+              const s = (`0x${sigHex.slice(64, 128)}`) as `0x${string}`;
+              const v = Number(`0x${sigHex.slice(128, 130)}`);
+              sellUo = {
+                target: router,
+                data: encodeFunctionData({ abi: NadFunRouterV2Abi as any, functionName: 'sellToNativeWithPermit', args: [{ amountIn, amountOutMin, amountAllowance: MAX_UINT, token: sellToken, to, deadline, v, r, s }] }),
+                value: 0n,
+              };
+            }
+          }
+          else if (isNadFun && sellInputMode != 'percentage') {
             const actions: any = []
-            let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (token.price || 1) * (1 + Number(sellSlippageValue) / 100)))
+            let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (token.price || 1) * (1 + safePct(sellSlippageValue) / 100)))
             const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
             const sellToken = token.id as `0x${string}`
             const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
@@ -3169,7 +3308,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           }
           else if (isNadFun) {
             const actions: any = []
-            let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * token.price * (1 - Number(sellSlippageValue) / 100)))
+            let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * (Number(token.price) || 0) * (1 - safePct(sellSlippageValue) / 100)))
             const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
             const sellToken = token.id as `0x${string}`
             const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
@@ -3274,14 +3413,18 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                   isExactInput,
                   token.id as `0x${string}`,
                   amountTokenWei,
-                  0n,
+                  await crystalSellMinOut(token.id, amountTokenWei, token.price, { native: token.reserveQuote, tokens: token.reserveBase }),
                 ],
               }),
               value: 0n,
             };
           }
 
-          await sendUserOperationAsync({ uo: sellUo });
+          await sendUserOperationAsync(
+            { uo: sellUo },
+            0n,
+            BigInt(Math.round(safeGwei(sellPriorityFee) * 1e9)),
+          );
 
           walletPopup.updateTransactionSuccess(txId, {
             tokenAmount: Number(tradeAmount),
@@ -3328,6 +3471,81 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
     if (!tradeAmount) return true;
     if (activeOrderType === 'Limit' && !limitPrice) return true;
     return false;
+  };
+
+  const formatUsdSmall = (n: number, decimals = 1) => {
+    const v = Number(n);
+    if (!Number.isFinite(v)) return '$0';
+    const abs = Math.abs(v);
+    if (abs > 0 && abs < 0.01) return `${v < 0 ? '-' : ''}<$0.01`;
+    return `$${formatNumberWithCommas(v, decimals)}`;
+  };
+
+  const liveDevHolding = useMemo(() => {
+    const dev = String(token?.dev ?? '').toLowerCase();
+    if (!dev || !Array.isArray(holders) || holders.length === 0) {
+      return Number(token?.devHolding ?? 0);
+    }
+    const row = holders.find(
+      (h: any) => String(h?.address ?? '').toLowerCase() === dev,
+    );
+    if (!row) return 0;
+    return Number(row.balance ?? row.tokenNet ?? 0) / 1e9;
+  }, [holders, token?.dev, token?.devHolding]);
+
+  const safePct = (v: any) => {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < 0) return 0;
+    return Math.min(n, 100);
+  };
+
+  const safeGwei = (v: any) => {
+    const n = parseFloat(v);
+    if (!Number.isFinite(n) || n < 0) return 0;
+    return Math.min(n, 10000);
+  };
+
+  const crystalSellMinOut = async (
+    tokenId: string,
+    amountTokenWei: bigint,
+    fallbackPrice: number,
+    reserves?: { native: any; tokens: any },
+  ): Promise<bigint> => {
+    if (amountTokenWei <= 0n) return 0n;
+    const slip = safePct(sellSlippageValue);
+    const scale = BigInt(Math.max(1, Math.round((1 / (1 + slip / 100)) * 1e9)));
+
+    const n = reserves?.native;
+    const t = reserves?.tokens;
+    if (typeof n === 'bigint' && typeof t === 'bigint' && n > 0n && t > 0n) {
+      const newTokens = t + amountTokenWei;
+      const newNative = ((n * t) + newTokens - 1n) / newTokens;
+      if (newNative < n) {
+        const gross = n - newNative;
+        const afterFee = (gross * launchpadFeeKeep) / 100000n;
+        if (afterFee > 0n) return (afterFee * scale) / 1000000000n;
+      }
+    }
+
+    try {
+      const cfg = settings.chainConfig[activechain];
+      const pc = createPublicClient({ transport: http(cfg.httpurl) });
+      const res: any = await pc.simulateContract({
+        address: cfg.router as `0x${string}`,
+        abi: CrystalRouterAbi as any,
+        functionName: 'quoteSell',
+        args: [true, tokenId as `0x${string}`, amountTokenWei, 0n],
+      });
+      const out = Array.isArray(res?.result) ? res.result[1] : undefined;
+      if (typeof out === 'bigint' && out > 0n) return (out * scale) / 1000000000n;
+    } catch { }
+
+    const px = Number(fallbackPrice);
+    if (Number.isFinite(px) && px > 0) {
+      const est = Math.floor(Number(amountTokenWei) * px * (1 - slip / 100));
+      if (Number.isFinite(est) && est > 0) return BigInt(est);
+    }
+    return 0n;
   };
 
   const readTf = (tf: '5m' | '1h' | '6h' | '24h') => {
@@ -3722,7 +3940,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
         <div className="meme-trade-inputs-row">
           <div className="meme-order-type-container">
             <span>Market</span>
-            <Tooltip content="Limit orders coming soon">
+            <Tooltip content="Limit orders are only available on graduated markets">
               <span style={{ color: '#e0e8fd73', cursor: 'not-allowed', marginTop: '0.5px' }}>Limit</span>
             </Tooltip>
           </div>
@@ -4156,13 +4374,8 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       {(subWallets.length < 10 || !activeWalletPrivateKey) && (
                         <div
                           className="quickbuy-add-wallet-button"
-                          onClick={async () => {
-                            let isSuccess = await createSubWallet(true, !activeWalletPrivateKey);
-                            if (isSuccess) {
-                              setOneCTDepositAddress(isSuccess);
-                              setpopup(25);
-                            }
-                          }}
+                          title="1CT — Coming Soon!"
+                          style={{ opacity: 0.4, cursor: 'not-allowed', pointerEvents: 'none' }}
                         >
                           <svg
                             width="16"
@@ -4177,7 +4390,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                             <line x1="12" y1="5" x2="12" y2="19"></line>
                             <line x1="5" y1="12" x2="19" y2="12"></line>
                           </svg>
-                          <span>{!activeWalletPrivateKey ? 'Enable 1CT' : 'Add Wallet'}</span>
+                          <span>{!activeWalletPrivateKey ? '1CT — Coming Soon!' : 'Add Wallet — Coming Soon!'}</span>
                         </div>
                       )}
                     </>
@@ -4487,12 +4700,11 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       Advanced Trading Strategy
                     </span>
                   </div>
-                  <ToggleSwitch
-                    checked={advancedTradingEnabled}
-                    onChange={() =>
-                      setAdvancedTradingEnabled(!advancedTradingEnabled)
-                    }
-                  />
+                  <Tooltip content="Advanced Trading Strategy — Coming Soon!">
+                    <span style={{ display: 'inline-flex', opacity: 0.4, cursor: 'not-allowed' }}>
+                      <ToggleSwitch checked={false} onChange={() => { }} />
+                    </span>
+                  </Tooltip>
                 </div>
 
                 {advancedTradingEnabled && (
@@ -4851,11 +5063,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               <div className="meme-portfolio-value bought">
                 {showUSD ? (
                   <>
-                    <span>$</span>
-                    {formatNumberWithCommas(
-                      userStats.valueBought * monUsdPrice,
-                      1,
-                    )}
+                    {formatUsdSmall(userStats.valueBought * monUsdPrice, 1)}
                   </>
                 ) : (
                   <>
@@ -4874,11 +5082,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               <div className="meme-portfolio-value sold">
                 {showUSD ? (
                   <>
-                    <span>$</span>
-                    {formatNumberWithCommas(
-                      userStats.valueSold * monUsdPrice,
-                      1,
-                    )}
+                    {formatUsdSmall(userStats.valueSold * monUsdPrice, 1)}
                   </>
                 ) : (
                   <>
@@ -4897,11 +5101,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               <div className="meme-portfolio-value holding">
                 {showUSD ? (
                   <>
-                    <span>$</span>
-                    {formatNumberWithCommas(
-                      userStats.balance * currentPrice * monUsdPrice,
-                      3,
-                    )}
+                    {formatUsdSmall(userStats.balance * currentPrice * monUsdPrice, 3)}
                   </>
                 ) : (
                   <>
@@ -4926,11 +5126,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 {showUSD ? (
                   <>
                     {userStats.valueNet >= 0 ? '+' : '-'}
-                    <span>$</span>
-                    {formatNumberWithCommas(
-                      Math.abs(userStats.valueNet * monUsdPrice),
-                      1,
-                    )}
+                    {formatUsdSmall(Math.abs(userStats.valueNet * monUsdPrice), 1)}
                   </>
                 ) : (
                   <>
@@ -5007,13 +5203,13 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                     className={`meme-settings-mode-btn ${settingsMode === 'buy' ? 'active' : ''}`}
                     onClick={() => setSettingsMode('buy')}
                   >
-                    Buy settings
+                    Buy Settings
                   </button>
                   <button
                     className={`meme-settings-mode-btn ${settingsMode === 'sell' ? 'active' : ''}`}
                     onClick={() => setSettingsMode('sell')}
                   >
-                    Sell settings
+                    Sell Settings
                   </button>
                 </div>
                 <div className="meme-settings-grid">
@@ -5150,9 +5346,9 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       height="16"
                       viewBox="0 0 32 32"
                       fill={
-                        token.devHolding > .5
+                        liveDevHolding > .5
                           ? '#eb7070ff'
-                          : token.devHolding > .3
+                          : liveDevHolding > .3
                             ? '#eb7070ff'
                             : 'rgb(67 254 154)'
                       }
@@ -5164,14 +5360,14 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       className="meme-token-info-value"
                       style={{
                         color:
-                          token.devHolding > .5
+                          liveDevHolding > .5
                             ? '#eb7070ff'
-                            : token.devHolding > .3
+                            : liveDevHolding > .3
                               ? '#eb7070ff'
                               : 'rgb(67 254 154)',
                       }}
                     >
-                      {(token.devHolding*100).toFixed(2)}%
+                      {(liveDevHolding * 100).toFixed(2)}%
                     </span>
                   </div>
                   <span className="meme-token-info-label">Dev H.</span>
@@ -5208,7 +5404,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                   </div>
                   <span className="meme-token-info-label">Sniper H.</span>
                 </div>
-                <div className="meme-token-info-item">
+                <div className="meme-token-info-item" title="Coming Soon!" style={{ opacity: 0.4, cursor: 'not-allowed' }}>
                   <div className="meme-token-info-icon-container">
                     <svg
                       className="meme-token-info-icon"
@@ -5237,7 +5433,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                               : 'rgb(67 254 154)',
                       }}
                     >
-                      {token.insiderHolding.toFixed(2)}%
+                      —
                     </span>
                   </div>
                   <span className="meme-token-info-label">Insiders</span>
@@ -5265,7 +5461,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                   </div>
                   <span className="meme-token-info-label">Holders</span>
                 </div>
-                <div className="meme-token-info-item">
+                <div className="meme-token-info-item" title="Coming Soon!" style={{ opacity: 0.4, cursor: 'not-allowed' }}>
                   <div className="meme-token-info-icon-container">
                     <svg
                       width="16"
@@ -5283,7 +5479,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                         color: '#ced0df',
                       }}
                     >
-                      {token.proTraders}
+                      —
                     </span>
                   </div>
                   <span className="meme-token-info-label">Pro Traders</span>
@@ -5418,6 +5614,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             </div>
           )}
         </div>
+        {/* Similar Tokens — temporarily disabled, see memory: meme-similar-tokens-deferred
         <div className="meme-similar-tokens-container">
           <div className="meme-token-info-header" onClick={() => setSimilarTokensExpanded((v) => !v)}>
             <h3 className="meme-token-info-title">Similar Tokens</h3>
@@ -5564,6 +5761,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               <div className="meme-similar-token-empty">No similar tokens</div>
             ))}
         </div>
+        */}
       </div>
 
       <div className="meme-mobile-quickbuy mobile-only">
@@ -6162,6 +6360,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
         token={token}
         tokenPrice={currentPrice}
         buySlippageValue={buySlippageValue}
+        launchpadFeeKeep={launchpadFeeKeep}
         buyPriorityFee={buyPriorityFee}
         sellSlippageValue={sellSlippageValue}
         sellPriorityFee={sellPriorityFee}

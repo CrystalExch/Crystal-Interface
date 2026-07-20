@@ -966,7 +966,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                         {BigInt(vault.maxShares) === 0n ? (
                           <span>None</span>
                         ) : (
-                          `$${formatDisplayValue(BigInt(vault.maxShares), 0)}`
+                          `${formatDisplayValue(BigInt(vault.maxShares), 0)} shares`
                         )}
                       </span>
                     </div>
@@ -1088,8 +1088,8 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                             disabled={!!stableSelectedVault?.closed}
                           >
                             {stableSelectedVault?.locked
-                              ? t('Enable Deposits (Unlock)')
-                              : t('Disable Deposits (Lock)')}
+                              ? 'Enable Deposits (Unlock)'
+                              : 'Disable Deposits (Lock)'}
                           </button>
                           <button
                             className={`vault-management-option ${stableSelectedVault?.closed ? 'disabled' : ''}`}
@@ -1097,8 +1097,8 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                             disabled={!!stableSelectedVault?.closed}
                           >
                             {stableSelectedVault?.decreaseOnWithdraw
-                              ? t('Disable Decrease On Withdraw')
-                              : t('Enable Decrease On Withdraw')}
+                              ? 'Disable Decrease On Withdraw'
+                              : 'Enable Decrease On Withdraw'}
                           </button>
                           <div className={`vault-close-lock-wrapper ${stableSelectedVaultCloseLockedByTimer ? 'locked' : ''}`}>
                             <button
@@ -1157,7 +1157,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       {BigInt(stableSelectedVault.maxShares) === 0n ? (
                         <span>None</span>
                       ) : (
-                        `$${formatDisplayValue(BigInt(stableSelectedVault.maxShares), 0)}`
+                        `${formatDisplayValue(BigInt(stableSelectedVault.maxShares), 0)} shares`
                       )}
                     </span>
                   </div>
@@ -1256,7 +1256,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                           className={`chart-type-btn ${vaultStrategyChartType === 'pnl' ? 'active' : ''}`}
                           onClick={() => setVaultStrategyChartType('pnl')}
                         >
-                          PnL
+                          Change
                         </button>
                       </div>
                       <div
@@ -1834,6 +1834,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                                       markets?.[
                                       addresstomarket?.[o.market?.id]
                                       ];
+                                    if (!m) return String(o.market?.id ?? '-');
                                     return `${m.baseAsset} / ${m.quoteAsset}`;
                                   })()}
                                 </div>

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { Search, Trash2, Clock, TrendingUp, BarChart3, Droplet, Users, ChevronDown, ChevronUp } from 'lucide-react';
+import { Search, Trash2, Clock, TrendingUp, BarChart3, Droplet, Users } from 'lucide-react';
 import './MemeSearch.css';
 import { TwitterHover } from '../TwitterHover/TwitterHover';
 import telegram from '../../assets/telegram.png';
@@ -631,6 +631,7 @@ const MemeSearch: React.FC<MemeSearchProps> = ({
     type SortType = 'time' | 'marketCap' | 'volume' | 'liquidity' | 'holders';
     type SortDirection = 'asc' | 'desc';
     const [sortType, setSortType] = useState<SortType>('volume');
+    const [searchTotal, setSearchTotal] = useState(0);
     const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
 
     const isWalletActive = (privateKey: string) => {
@@ -1004,7 +1005,13 @@ const abortRef = useRef<AbortController | null>(null);
             setIsSearching(true);
             debounceTimerRef.current = setTimeout(async () => {
                 const searchQuery = searchTerm.trim();
-                const url = `${settings.backend}/search/query?query=${encodeURIComponent(searchQuery)}&sort=${encodeURIComponent(sortType == 'time' ? 'recent' : sortType == 'volume' ? 'volume_1h' : sortType == 'marketCap' ? 'mc' : 'holders')}`;
+                const sortParam = sortType == 'time' ? 'recent'
+                    : sortType == 'volume' ? 'volume_1h'
+                    : sortType == 'marketCap' ? 'mc'
+                    : 'holders';
+                const params = new URLSearchParams({ sort: sortParam, limit: '50' });
+                if (searchQuery) params.set('query', searchQuery);
+                const url = `${settings.backend}/search/query?${params}`;
                 const res = await fetch(url, {
                     method: 'GET',
                     headers: {
@@ -1017,6 +1024,7 @@ const abortRef = useRef<AbortController | null>(null);
     
                 const json = await res.json();
                 const rows = json?.tokens ?? json?.results ?? json ?? [];
+                setSearchTotal(Number(json?.total ?? 0) || 0);
     
                 const processedTokens = Array.isArray(rows)
                     ? rows.map((row: any) => mapBackendTokenToUi(row))
@@ -1155,11 +1163,6 @@ const abortRef = useRef<AbortController | null>(null);
                                 onClick={() => handleSortChange('volume')}
                             >
                                 <BarChart3 size={14} />
-                                {sortType === 'volume' && (
-                                    sortDirection === 'desc' ?
-                                    <ChevronDown size={11} className="sort-direction-icon" /> :
-                                    <ChevronUp size={11} className="sort-direction-icon" />
-                                )}
                             </button>
                         </Tooltip>
                         <Tooltip content="Time">
@@ -1168,11 +1171,6 @@ const abortRef = useRef<AbortController | null>(null);
                                 onClick={() => handleSortChange('time')}
                             >
                                 <Clock size={14} />
-                                {sortType === 'time' && (
-                                    sortDirection === 'desc' ?
-                                    <ChevronDown size={11} className="sort-direction-icon" /> :
-                                    <ChevronUp size={11} className="sort-direction-icon" />
-                                )}
                             </button>
                         </Tooltip>
                         <Tooltip content="Market Cap">
@@ -1181,11 +1179,6 @@ const abortRef = useRef<AbortController | null>(null);
                                 onClick={() => handleSortChange('marketCap')}
                             >
                                 <TrendingUp size={14} />
-                                {sortType === 'marketCap' && (
-                                    sortDirection === 'desc' ?
-                                    <ChevronDown size={11} className="sort-direction-icon" /> :
-                                    <ChevronUp size={11} className="sort-direction-icon" />
-                                )}
                             </button>
                         </Tooltip>
                         <Tooltip content="Holders">
@@ -1194,11 +1187,6 @@ const abortRef = useRef<AbortController | null>(null);
                                 onClick={() => handleSortChange('holders')}
                             >
                                 <Users size={14} />
-                                {sortType === 'holders' && (
-                                    sortDirection === 'desc' ?
-                                    <ChevronDown size={11} className="sort-direction-icon" /> :
-                                    <ChevronUp size={11} className="sort-direction-icon" />
-                                )}
                             </button>
                         </Tooltip>
                     </div>
