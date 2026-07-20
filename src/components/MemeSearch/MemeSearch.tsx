@@ -31,6 +31,7 @@ interface Token {
     price: number;
     marketCap: number;
     change24h: number;
+    changeSinceLaunch: number;
     volume24h: number;
     mini: any;
     holders: number;
@@ -965,6 +966,7 @@ const abortRef = useRef<AbortController | null>(null);
             price,
             marketCap: Number(m.marketcap_native_raw ?? 0),
             change24h: 0,
+            changeSinceLaunch: NaN,
             buyTransactions: Number(m.tx?.buy ?? 0),
             sellTransactions: Number(m.tx?.sell ?? 0),
             volume24h: Number(m.native_volume ?? 0) / 1e18,
@@ -973,7 +975,7 @@ const abortRef = useRef<AbortController | null>(null);
             graduatedTokens: Number(m.developer_tokens_graduated ?? 0),
             holders: holdersRaw,
             proTraders: 0,
-            devHolding: devHoldingRaw / 1e27,
+            devHolding: devHoldingRaw / 1e25,
             top10Holding: top10HoldingRaw / 1e25,
             bondingPercentage: m.graduationPercentageBps ?? progress,
             progress,

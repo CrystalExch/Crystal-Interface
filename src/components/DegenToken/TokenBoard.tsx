@@ -117,8 +117,9 @@ const TokenCard: React.FC<{
 }> = ({ token, onClick, animationsEnabled, isNew = false }) => {
   const bondingPercentage = calculateBondingPercentage(token);
   const bondingColor = getBondingColor(bondingPercentage);
-  const changeColor = token.change24h >= 0 ? '#43e17dff' : '#ef4444';
-  const changeSign = token.change24h >= 0 ? '+' : '';
+  const hasChange = Number.isFinite(token.change24h);
+  const changeColor = !hasChange ? 'rgba(255,255,255,0.5)' : token.change24h >= 0 ? '#43e17dff' : '#ef4444';
+  const changeSign = hasChange && token.change24h >= 0 ? '+' : '';
   const isHighVolume = token.volume24h > 10000;
 
   // Animation logic for Pump.fun style pop
@@ -222,7 +223,7 @@ const TokenCard: React.FC<{
               </div>
             </div>
             <div className="board-price-change" style={{ color: changeColor }}>
-              {changeSign}{token.change24h.toFixed(2)}%
+              {hasChange ? `${changeSign}${token.change24h.toFixed(2)}%` : '—'}
             </div>
           </div>
         </div>
@@ -304,7 +305,7 @@ const TokenBoard: React.FC<TokenBoardProps> = ({
         image: t.image ?? t.metadataCID ?? '',
         price,
         marketCap,
-        change24h: Number(t.change24h ?? 0),
+        change24h: Number.isFinite(Number(t.change24h)) ? Number(t.change24h) : NaN,
         volume24h,
         holders: Number(t.holders ?? 0),
         proTraders: Number(t.proTraders ?? 0),

@@ -32,7 +32,6 @@ import {
 } from '../MemeTransactionPopup/MemeTransactionPopupManager';
 import { settings } from '../../settings';
 
-import avatar from '../../assets/avatar.png';
 import camera from '../../assets/camera.svg';
 import closebutton from '../../assets/close_button.png';
 import communities from '../../assets/community.png';
@@ -65,6 +64,7 @@ interface Token {
   price: number;
   marketCap: number;
   change24h: number;
+  changeSinceLaunch: number;
   volume24h: number;
   mini: any;
   holders: number;
@@ -265,7 +265,7 @@ const InteractiveTooltip: React.FC<{
   );
 };
 
-const Tooltip: React.FC<{
+export const Tooltip: React.FC<{
   content: string | React.ReactNode;
   children: React.ReactNode;
   position?: 'top' | 'bottom' | 'left' | 'right';
@@ -422,11 +422,29 @@ interface BlacklistSettings {
   items: Array<{
     id: string;
     text: string;
-    type: 'dev' | 'ca' | 'keyword' | 'website' | 'handle';
+    type: 'dev' | 'ca' | 'website' | 'handle';
   }>;
 }
 
-type BlacklistTab = 'all' | 'dev' | 'ca' | 'keyword' | 'website' | 'handle';
+const normaliseHost = (v: string): string => {
+  const raw = String(v ?? '').toLowerCase().trim();
+  if (!raw) return '';
+  try {
+    const u = new URL(/^https?:\/\//.test(raw) ? raw : `https://${raw}`);
+    return u.hostname.replace(/^www\./, '');
+  } catch {
+    return raw.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+  }
+};
+
+const normaliseHandle = (v: string): string => {
+  const raw = String(v ?? '').toLowerCase().trim();
+  if (!raw) return '';
+  const m = raw.match(/(?:x\.com|twitter\.com)\/(?:#!\/)?@?([^/?#]+)/);
+  return (m ? m[1] : raw.replace(/^@/, '')).split('?')[0];
+};
+
+type BlacklistTab = 'all' | 'dev' | 'ca' | 'website' | 'handle';
 const crystal = '/CrystalLogo.png';
 
 const BlacklistPopup: React.FC<{
@@ -436,15 +454,15 @@ const BlacklistPopup: React.FC<{
   onSettingsChange: (settings: BlacklistSettings) => void;
   onCopyToClipboard: (
     text: string,
-    type?: 'dev' | 'ca' | 'keyword' | 'website' | 'handle',
+    type?: 'dev' | 'ca' | 'website' | 'handle',
   ) => void;
 }> = ({ isOpen, onClose, settings, onSettingsChange, onCopyToClipboard }) => {
   const [activeTab, setActiveTab] = useState<BlacklistTab>('all');
   const [inputValue, setInputValue] = useState('');
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<
-    'dev' | 'ca' | 'keyword' | 'website' | 'handle'
-  >('keyword');
+    'dev' | 'ca' | 'website' | 'handle'
+  >('handle');
 
   const isValidEthAddress = (address: string) => {
     return /^0x[a-fA-F0-9]{40}$/.test(address);
@@ -495,7 +513,7 @@ const BlacklistPopup: React.FC<{
   };
 
   const addToBlacklist = (
-    category: 'dev' | 'ca' | 'keyword' | 'website' | 'handle',
+    category: 'dev' | 'ca' | 'website' | 'handle',
   ) => {
     if (!inputValue.trim()) return;
 
@@ -585,7 +603,7 @@ const BlacklistPopup: React.FC<{
               <input
                 type="text"
                 className="blacklist-input"
-                placeholder="Enter twitter handle, dev address, contract address or keyword"
+                placeholder="Enter twitter handle, dev address, contract address or website"
                 value={inputValue}
                 onChange={(e) => {
                   setInputValue(e.target.value);
@@ -644,16 +662,6 @@ const BlacklistPopup: React.FC<{
                       <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zM6 20V4h7v5h5v11H6z" />
                     </svg>
                     Contract Address
-                  </button>
-                  <button
-                    className={`blacklist-category-option ${selectedCategory === 'keyword' ? 'active' : ''}`}
-                    onClick={() => {
-                      setSelectedCategory('keyword');
-                      addToBlacklist('keyword');
-                    }}
-                  >
-                    <Search size={16} />
-                    Keyword
                   </button>
                   <button
                     className={`blacklist-category-option ${selectedCategory === 'website' ? 'active' : ''}`}
@@ -722,7 +730,6 @@ const BlacklistPopup: React.FC<{
                   'all',
                   'dev',
                   'ca',
-                  'keyword',
                   'website',
                   'handle',
                 ] as BlacklistTab[]
@@ -738,7 +745,7 @@ const BlacklistPopup: React.FC<{
                     className={`blacklist-tab ${activeTab === tab ? 'active' : ''}`}
                     onClick={() => setActiveTab(tab)}
                   >
-                    {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                    {tab === 'ca' ? 'CA' : tab.charAt(0).toUpperCase() + tab.slice(1)}
                     {count > 0 && (
                       <span className="blacklist-tab-count">{count}</span>
                     )}
@@ -823,21 +830,6 @@ const BlacklistPopup: React.FC<{
               {settings.items.length} / 1000 blacklists
             </span>
             <div className="blacklist-actions">
-              <label className="blacklist-import-btn">
-                Import
-                <input
-                  type="file"
-                  accept=".json"
-                  style={{ display: 'none' }}
-                  onChange={importBlacklist}
-                />
-              </label>
-              <button
-                className="blacklist-export-btn"
-                onClick={exportBlacklist}
-              >
-                Export
-              </button>
               <button className="blacklist-delete-all-btn" onClick={deleteAll}>
                 Delete All
               </button>
@@ -869,6 +861,10 @@ const AlertsPopup: React.FC<{
   const [openDropdowns, setOpenDropdowns] = useState<Record<string, boolean>>(
     {},
   );
+
+  const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
+  const setUploadError = (k: string, msg: string) =>
+    setUploadErrors((prev) => ({ ...prev, [k]: msg }));
 
   const sliderRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -967,22 +963,14 @@ const AlertsPopup: React.FC<{
   const playSound = (soundType: keyof AlertSettings['sounds']) => {
     if (!audioRef.current) return;
 
-    const soundUrl = settings.sounds[soundType];
+    const raw = settings.sounds[soundType];
+    const dead = typeof raw === 'string' && raw.startsWith('blob:');
+    const soundUrl = !raw || raw === 'Default' || dead ? stepaudio : raw;
 
-    if (
-      soundUrl === stepaudio ||
-      soundUrl === kaching ||
-      soundUrl === 'Default'
-    ) {
-      const audio = new Audio(soundUrl === 'Default' ? stepaudio : soundUrl);
-      audio.volume = settings.volume / 100;
-      audio.currentTime = 0;
-      audio.play().catch(console.error);
-    } else {
-      const customAudio = new Audio(soundUrl);
-      customAudio.volume = settings.volume / 100;
-      customAudio.play().catch(console.error);
-    }
+    const audio = new Audio(soundUrl);
+    audio.volume = settings.volume / 100;
+    audio.currentTime = 0;
+    audio.play().catch(() => { });
   };
 
   const handleFileUpload = (
@@ -990,11 +978,28 @@ const AlertsPopup: React.FC<{
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
     const file = event.target.files?.[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      updateSoundSetting(soundType, url);
-    }
     event.target.value = '';
+    if (!file) return;
+
+    // an object URL dies with the document, so a custom sound saved that way played
+    // nothing after a refresh. a data URL survives, at the cost of a size limit.
+    const MAX_BYTES = 1024 * 1024;
+    if (file.size > MAX_BYTES) {
+      setUploadError(soundType, 'File too large (max 1MB)');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (!result) {
+        setUploadError(soundType, 'Could not read that file');
+        return;
+      }
+      setUploadError(soundType, '');
+      updateSoundSetting(soundType, result);
+    };
+    reader.onerror = () => setUploadError(soundType, 'Could not read that file');
+    reader.readAsDataURL(file);
   };
 
   const selectSound = (
@@ -1170,6 +1175,9 @@ const AlertsPopup: React.FC<{
                               )}
                             </div>
                           </div>
+                          {uploadErrors[key] && (
+                            <div className="sound-upload-error">{uploadErrors[key]}</div>
+                          )}
                         </div>
                       </div>
                     ),
@@ -1216,7 +1224,7 @@ interface DisplaySettings {
     tx: boolean;
     socials: boolean;
     holders: boolean;
-    proTraders: boolean;
+    change24h: boolean;
     devMigrations: boolean;
     top10Holders: boolean;
     devHolding: boolean;
@@ -1269,7 +1277,7 @@ const DISPLAY_DEFAULTS: DisplaySettings = {
     tx: true,
     socials: true,
     holders: true,
-    proTraders: true,
+    change24h: true,
     devMigrations: true,
     top10Holders: true,
     devHolding: true,
@@ -1519,7 +1527,7 @@ const DisplayDropdown: React.FC<{
     const [isOpen, setIsOpen] = useState(false);
     const [isVisible, setIsVisible] = useState(false);
     const [activeTab, setActiveTab] = useState<
-      'layout' | 'metrics' | 'row' | 'extras'
+      'layout' | 'metrics' | 'extras'
     >('layout');
     const dropdownRef = useRef<HTMLDivElement>(null);
     const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
@@ -1868,12 +1876,6 @@ const DisplayDropdown: React.FC<{
                 Metrics
               </button>
               <button
-                className={`display-tab ${activeTab === 'row' ? 'active' : ''}`}
-                onClick={() => setActiveTab('row')}
-              >
-                Row
-              </button>
-              <button
                 className={`display-tab ${activeTab === 'extras' ? 'active' : ''}`}
                 onClick={() => setActiveTab('extras')}
               >
@@ -1956,11 +1958,10 @@ const DisplayDropdown: React.FC<{
                         [
                           ['marketCap', 'Market Cap'],
                           ['volume', 'Volume'],
-                          ['fees', 'Fees'],
                           ['tx', 'TX'],
                           ['socials', 'Socials'],
                           ['holders', 'Holders'],
-                          ['proTraders', 'Pro Traders'],
+                          ['change24h', '24h Change'],
                           ['devMigrations', 'Dev Migrations'],
                           ['top10Holders', 'Top 10 Holders'],
                           ['devHolding', 'Dev Holding'],
@@ -2099,29 +2100,6 @@ const DisplayDropdown: React.FC<{
                       </div>
                     </div>
                   ))}
-                </div>
-              )}
-
-              {activeTab === 'row' && (
-                <div>
-                  <div className="display-section">
-                    <div className="display-toggles">
-                      <div className="toggle-item">
-                        <label className="toggle-label">
-                          <BarChart3 size={16} />
-                          Color Rows
-                        </label>
-                        <div
-                          className={`toggle-switch ${settings.colorRows ? 'active' : ''}`}
-                          onClick={() =>
-                            updateSetting('colorRows', !settings.colorRows)
-                          }
-                        >
-                          <div className="toggle-slider" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
                 </div>
               )}
 
@@ -3036,27 +3014,22 @@ export const TokenRow = React.memo<{
                           rel="noreferrer"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <img
-                            src={
-                              token.twitterHandle.includes('/i/communities/')
-                                ? communities
-                                : token.twitterHandle.includes('/status/')
-                                  ? tweet
-                                  : avatar
-                            }
-                            alt={
-                              token.twitterHandle.includes('/i/communities/')
-                                ? 'Community'
-                                : 'Twitter'
-                            }
-                            className={
-                              token.twitterHandle.includes('/i/communities/')
-                                ? 'community-icon'
-                                : token.twitterHandle.includes('/status/')
-                                  ? 'tweet-icon'
-                                  : 'avatar-icon'
-                            }
-                          />
+                          {token.twitterHandle.includes('/i/communities/') ? (
+                            <img src={communities} alt="Community" className="community-icon" />
+                          ) : token.twitterHandle.includes('/status/') ? (
+                            <img src={tweet} alt="Twitter" className="tweet-icon" />
+                          ) : (
+                            <svg
+                              className="avatar-icon"
+                              width="13"
+                              height="13"
+                              viewBox="0 0 24 24"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                            </svg>
+                          )}
                         </a>
                       </TwitterHover>
                     )}
@@ -3167,25 +3140,36 @@ export const TokenRow = React.memo<{
                   </Tooltip>
                 )}
 
-                {displaySettings.visibleRows.proTraders && (
-                  <Tooltip content="Pro Traders">
-                    <div className="explorer-stat-item">
-                      <svg
-                        className="traders-icon"
-                        width="20"
-                        height="20"
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
-                        xmlns="http://www.w3.org/2000/svg"
-                      >
-                        <path d="M 12 2 L 12 4 L 11 4 C 10.4 4 10 4.4 10 5 L 10 10 C 10 10.6 10.4 11 11 11 L 12 11 L 12 13 L 14 13 L 14 11 L 15 11 C 15.6 11 16 10.6 16 10 L 16 5 C 16 4.4 15.6 4 15 4 L 14 4 L 14 2 L 12 2 z M 4 9 L 4 11 L 3 11 C 2.4 11 2 11.4 2 12 L 2 17 C 2 17.6 2.4 18 3 18 L 4 18 L 4 20 L 6 20 L 6 18 L 7 18 C 7.6 18 8 17.6 8 17 L 8 12 C 8 11.4 7.6 11 7 11 L 6 11 L 6 9 L 4 9 z M 18 11 L 18 13 L 17 13 C 16.4 13 16 13.4 16 14 L 16 19 C 16 19.6 16.4 20 17 20 L 18 20 L 18 22 L 20 22 L 20 20 L 21 20 C 21.6 20 22 19.6 22 19 L 22 14 C 22 13.4 21.6 13 21 13 L 20 13 L 20 11 L 18 11 z M 4 13 L 6 13 L 6 16 L 4 16 L 4 13 z" />
-                      </svg>{' '}
-                      <span className="pro-explorer-stat-value">
-                        {token.proTraders.toLocaleString()}
-                      </span>
-                    </div>
-                  </Tooltip>
-                )}
+                {displaySettings.visibleRows.change24h && (() => {
+                  // a token younger than 24h has no 24h baseline, so it falls back to
+                  // change since launch. the marker and tooltip say which is shown so a
+                  // mixed column is not misleading.
+                  const has24h = Number.isFinite(token.change24h);
+                  const val = has24h ? token.change24h : token.changeSinceLaunch;
+                  const show = Number.isFinite(val);
+                  return (
+                    <Tooltip content={has24h ? '24h Change' : show ? 'Change since launch' : '24h Change'}>
+                      <div className="explorer-stat-item">
+                        <svg
+                          className="traders-icon"
+                          width="20"
+                          height="20"
+                          viewBox="0 0 24 24"
+                          fill="currentColor"
+                          xmlns="http://www.w3.org/2000/svg"
+                        >
+                          <path d="M 12 2 L 12 4 L 11 4 C 10.4 4 10 4.4 10 5 L 10 10 C 10 10.6 10.4 11 11 11 L 12 11 L 12 13 L 14 13 L 14 11 L 15 11 C 15.6 11 16 10.6 16 10 L 16 5 C 16 4.4 15.6 4 15 4 L 14 4 L 14 2 L 12 2 z M 4 9 L 4 11 L 3 11 C 2.4 11 2 11.4 2 12 L 2 17 C 2 17.6 2.4 18 3 18 L 4 18 L 4 20 L 6 20 L 6 18 L 7 18 C 7.6 18 8 17.6 8 17 L 8 12 C 8 11.4 7.6 11 7 11 L 6 11 L 6 9 L 4 9 z M 18 11 L 18 13 L 17 13 C 16.4 13 16 13.4 16 14 L 16 19 C 16 19.6 16.4 20 17 20 L 18 20 L 18 22 L 20 22 L 20 20 L 21 20 C 21.6 20 22 19.6 22 19 L 22 14 C 22 13.4 21.6 13 21 13 L 20 13 L 20 11 L 18 11 z M 4 13 L 6 13 L 6 16 L 4 16 L 4 13 z" />
+                        </svg>{' '}
+                        <span
+                          className="pro-explorer-stat-value"
+                          style={show ? { color: val >= 0 ? 'rgb(67, 254, 154)' : '#eb7070ff' } : undefined}
+                        >
+                          {show ? `${val >= 0 ? '+' : ''}${val.toFixed(2)}%${has24h ? '' : ' ·L'}` : '—'}
+                        </span>
+                      </div>
+                    </Tooltip>
+                  );
+                })()}
 
                 {displaySettings.visibleRows.devMigrations && (
                   <Tooltip content="Dev Migrations ">
@@ -3223,24 +3207,6 @@ export const TokenRow = React.memo<{
               </div>
             </div>
           </div>
-          {token.twitterHandle && !token.twitterHandle.includes('/i/communities/') && (() => {
-            const username = extractTwitterUsername(token.twitterHandle);
-            return username ? (
-              <a
-                href={`https://x.com/${username}`}
-                target="_blank"
-                rel="noreferrer"
-                className="explorer-twitter-username"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <Tooltip content={`@${username} on X`}>
-
-                  @{username}
-                </Tooltip>
-
-              </a>
-            ) : null;
-          })()}
           <div className="explorer-holdings-section">
             {displaySettings.visibleRows.devHolding && (
               <InteractiveTooltip
@@ -3286,7 +3252,7 @@ export const TokenRow = React.memo<{
                     height="16"
                     viewBox="0 0 30 30"
                     fill={
-                      token.devHolding * 100 > 25
+                      token.devHolding > 25
                         ? '#eb7070ff'
                         : 'rgb(67, 254, 154)'
                     }
@@ -3298,12 +3264,12 @@ export const TokenRow = React.memo<{
                     className="explorer-holding-value"
                     style={{
                       color:
-                        token.devHolding * 100 > 25
+                        token.devHolding > 25
                           ? '#eb7070ff'
                           : 'rgb(67, 254, 154)',
                     }}
                   >
-                    {(token.devHolding * 100).toFixed(2)}%
+                    {token.devHolding.toFixed(2)}%
                   </span>
                 </div>
               </InteractiveTooltip>
@@ -3422,6 +3388,11 @@ export const TokenRow = React.memo<{
                 e.stopPropagation();
                 if (isLoadingSecondary) return;
                 onQuickBuy(token, quickbuyAmountSecond, 'secondary');
+                if (displaySettings.quickBuyClickBehavior === 'openPage') {
+                  onTokenClick(token);
+                } else if (displaySettings.quickBuyClickBehavior === 'openNewTab') {
+                  window.open(`/meme/${token.id}`, '_blank');
+                }
               }}
               onMouseMove={(e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
@@ -3527,20 +3498,6 @@ export const TokenRow = React.memo<{
           </div>
 
           <div className="explorer-third-row-section">
-            {displaySettings.visibleRows.fees && (
-              <Tooltip content="Global Fees Paid">
-                <div className="explorer-stat-item">
-                  <span className="explorer-fee-label">F</span>
-                  <span className="explorer-fee-total">
-                    {formatPrice(
-                      (token.volume24h * monUsdPrice) / 100,
-                      displaySettings.noDecimals,
-                    )}
-                  </span>
-                </div>
-              </Tooltip>
-            )}
-
             {displaySettings.visibleRows.tx && (
               <Tooltip content="Transactions">
                 <div className="explorer-tx-bar">
@@ -3592,6 +3549,14 @@ export const TokenRow = React.memo<{
                   onClick={(e) => {
                     e.stopPropagation();
                     onQuickBuy(token, quickbuyAmountSecond, 'secondary');
+
+                    if (displaySettings.quickBuyClickBehavior === 'openPage') {
+                      onTokenClick(token);
+                    } else if (
+                      displaySettings.quickBuyClickBehavior === 'openNewTab'
+                    ) {
+                      window.open(`/meme/${token.id}`, '_blank');
+                    }
                   }}
                   disabled={isLoadingSecondary}
                 >
@@ -3718,17 +3683,9 @@ const wasTokenHovered = prevProps.hoveredToken === prevProps.token.id;
     prevProps.quickbuyAmountSecond !== nextProps.quickbuyAmountSecond
   ) return false;
 
-  const prevDS = prevProps.displaySettings;
-  const nextDS = nextProps.displaySettings;
-  if (
-    prevDS.quickBuySize !== nextDS.quickBuySize ||
-    prevDS.metricSize !== nextDS.metricSize ||
-    prevDS.progressBar !== nextDS.progressBar ||
-    prevDS.squareImages !== nextDS.squareImages ||
-    prevDS.noDecimals !== nextDS.noDecimals ||
-    prevDS.metricColoring !== nextDS.metricColoring
-  ) return false;
-  if (prevDS.visibleRows !== nextDS.visibleRows) return false;
+  // whitelisting individual keys here meant any setting not listed needed a page
+  // refresh to take effect; the object identity only changes when a setting changes
+  if (prevProps.displaySettings !== nextProps.displaySettings) return false;
 
   return true;
 });
@@ -3736,6 +3693,8 @@ const wasTokenHovered = prevProps.hoveredToken === prevProps.token.id;
 interface TokenExplorerProps {
   setpopup: (popup: number) => void;
   appliedFilters?: TabFilters;
+  serverFilteredTokens?: Record<string, { tokens: Token[]; total: number } | null>;
+  onBlacklistChange?: (items: Array<{ text: string; type: string }>) => void;
   onOpenFiltersForColumn: (c: Token['status']) => void;
   activeFilterTab?: Token['status'];
   sendUserOperationAsync: any;
@@ -3782,6 +3741,8 @@ interface TokenExplorerProps {
 
 const TokenExplorer: React.FC<TokenExplorerProps> = ({
   appliedFilters,
+  serverFilteredTokens,
+  onBlacklistChange,
   // activeFilterTab,
   onOpenFiltersForColumn,
   sendUserOperationAsync,
@@ -4099,6 +4060,11 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
       }
     },
   );
+  // the fetches live in App, so the blacklist has to travel up to be applied server-side
+  useEffect(() => {
+    onBlacklistChange?.(blacklistSettings.items ?? []);
+  }, [blacklistSettings.items, onBlacklistChange]);
+
   const [showAlertsPopup, setShowAlertsPopup] = useState(false);
   const [showBlacklistPopup, setShowBlacklistPopup] = useState(false);
 
@@ -4208,7 +4174,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
   const copyToClipboard = useCallback(
     async (
       text: string,
-      type?: 'dev' | 'ca' | 'keyword' | 'website' | 'handle',
+      type?: 'dev' | 'ca' | 'website' | 'handle',
     ) => {
       const txId = `copy-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       try {
@@ -4223,9 +4189,6 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
           } else if (type === 'ca') {
             title = 'Contract address copied';
             subtitle = `${text.slice(0, 6)}...${text.slice(-4)} copied to clipboard`;
-          } else if (type === 'keyword') {
-            title = 'Keyword copied';
-            subtitle = `"${text}" copied to clipboard`;
           } else if (type === 'website') {
             title = 'Website copied';
             subtitle = `${text} copied to clipboard`;
@@ -4711,132 +4674,103 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
     }
   }, [blacklistSettings]);
 
+  const FILTER_RANGES: Array<[string, keyof Token, number]> = [
+    ['price', 'price', 1],
+    ['marketCap', 'marketCap', 0],
+    ['volume24h', 'volume24h', 0],
+    ['holders', 'holders', 1],
+    ['proTraders', 'proTraders', 1],
+    ['top10Holding', 'top10Holding', 1],
+    ['devHolding', 'devHolding', 1],
+    ['sniperHolding', 'sniperHolding', 1],
+    ['insiderHolding', 'insiderHolding', 1],
+    ['globalFees', 'globalFeesPaid', 1],
+    ['buyTransactions', 'buyTransactions', 1],
+    ['sellTransactions', 'sellTransactions', 1],
+  ];
+
+  const applySourceFilter = useCallback((list: Token[], fil: any) => {
+    const wantCrystal = !!fil?.sourceCrystal;
+    const wantNadfun = !!fil?.sourceNadfun;
+    if (wantCrystal === wantNadfun) return list;
+    return list.filter((t) => (t.source === 'nadfun') === wantNadfun);
+  }, []);
+
   const applyFilters = useCallback((list: Token[], fil: any) => {
     if (!fil) return list;
+    const num = (v: any) => (v === undefined || v === null || v === '' ? null : Number(v));
     return list.filter((t) => {
-      if (
-        fil.priceMin !== undefined &&
-        fil.priceMin !== '' &&
-        t.price < +fil.priceMin
-      )
-        return false;
-      if (
-        fil.priceMax !== undefined &&
-        fil.priceMax !== '' &&
-        t.price > +fil.priceMax
-      )
-        return false;
-
-      if (
-        fil.marketCapMin !== undefined &&
-        fil.marketCapMin !== '' &&
-        t.marketCap < +fil.marketCapMin
-      )
-        return false;
-      if (
-        fil.marketCapMax !== undefined &&
-        fil.marketCapMax !== '' &&
-        t.marketCap > +fil.marketCapMax
-      )
-        return false;
-
-      if (
-        fil.volumeMin !== undefined &&
-        fil.volumeMin !== '' &&
-        t.volume24h < +fil.volumeMin
-      )
-        return false;
-      if (
-        fil.volumeMax !== undefined &&
-        fil.volumeMax !== '' &&
-        t.volume24h > +fil.volumeMax
-      )
-        return false;
-
-      if (
-        fil.holdersMin !== undefined &&
-        fil.holdersMin !== '' &&
-        t.holders < +fil.holdersMin
-      )
-        return false;
-      if (
-        fil.holdersMax !== undefined &&
-        fil.holdersMax !== '' &&
-        t.holders > +fil.holdersMax
-      )
-        return false;
-
-      if (fil.ageMin !== undefined && fil.ageMin !== '') {
-        const ageHours = (Date.now() / 1000 - t.created) / 3600;
-        if (ageHours < +fil.ageMin) return false;
-      }
-      if (fil.ageMax !== undefined && fil.ageMax !== '') {
-        const ageHours = (Date.now() / 1000 - t.created) / 3600;
-        if (ageHours > +fil.ageMax) return false;
+      for (const [key, field, scale] of FILTER_RANGES) {
+        const min = num(fil[`${key}Min`]);
+        const max = num(fil[`${key}Max`]);
+        if (min === null && max === null) continue;
+        // scale 0 means the field is native but the card and the filter box are USD
+        const factor = scale === 0 ? monUsdPrice : scale;
+        const raw = Number((t as any)[field]) * factor;
+        if (!Number.isFinite(raw)) continue;
+        if (min !== null && Number.isFinite(min) && raw < min) return false;
+        if (max !== null && Number.isFinite(max) && raw > max) return false;
       }
 
-      if (fil.searchKeywords && fil.searchKeywords.trim()) {
-        const keywords = fil.searchKeywords
-          .toLowerCase()
-          .split(',')
-          .map((x: string) => x.trim())
-          .filter(Boolean);
-        const searchText =
-          `${t.name} ${t.symbol} ${t.description}`.toLowerCase();
-        if (!keywords.some((keyword: string) => searchText.includes(keyword)))
-          return false;
+      const ageMin = num(fil.ageMin);
+      const ageMax = num(fil.ageMax);
+      if (ageMin !== null || ageMax !== null) {
+        const ageHours = (Date.now() / 1000 - Number(t.created ?? 0)) / 3600;
+        if (ageMin !== null && Number.isFinite(ageMin) && ageHours < ageMin) return false;
+        if (ageMax !== null && Number.isFinite(ageMax) && ageHours > ageMax) return false;
+      }
+
+      const search = String(fil.searchKeywords ?? '').trim().toLowerCase();
+      if (search) {
+        const haystack = `${t.name ?? ''} ${t.symbol ?? ''} ${t.description ?? ''} ${t.id ?? ''}`.toLowerCase();
+        if (!haystack.includes(search)) return false;
+      }
+
+      const wantCrystal = !!fil.sourceCrystal;
+      const wantNadfun = !!fil.sourceNadfun;
+      if (wantCrystal !== wantNadfun) {
+        const isNadfun = t.source === 'nadfun';
+        if (wantCrystal && isNadfun) return false;
+        if (wantNadfun && !isNadfun) return false;
       }
 
       if (fil.hasTwitter && !t.twitterHandle) return false;
       if (fil.hasWebsite && !t.website) return false;
       if (fil.hasTelegram && !t.telegramHandle) return false;
       if (fil.hasDiscord && !t.discordHandle) return false;
-      if (
-        fil.sniperHoldingMax !== undefined &&
-        fil.sniperHoldingMax !== '' &&
-        t.sniperHolding > +fil.sniperHoldingMax
-      )
-        return false;
-      if (
-        fil.devHoldingMax !== undefined &&
-        fil.devHoldingMax !== '' &&
-        t.devHolding > +fil.devHoldingMax
-      )
-        return false;
-      if (
-        fil.insiderHoldingMax !== undefined &&
-        fil.insiderHoldingMax !== '' &&
-        t.insiderHolding > +fil.insiderHoldingMax
-      )
-        return false;
-      if (
-        fil.top10HoldingMax !== undefined &&
-        fil.top10HoldingMax !== '' &&
-        t.top10Holding > +fil.top10HoldingMax
-      )
-        return false;
-      if (
-        fil.proTradersMin !== undefined &&
-        fil.proTradersMin !== '' &&
-        t.proTraders < +fil.proTradersMin
-      )
-        return false;
       return true;
     });
-  }, []);
+  }, [monUsdPrice]);
 
-  const { blacklistedDevs, blacklistedCAs } = useMemo(() => {
+  const { blacklistedDevs, blacklistedCAs, blacklistedSites, blacklistedHandles } = useMemo(() => {
     const devs = new Set<string>();
     const cas = new Set<string>();
+    const sites = new Set<string>();
+    const handles = new Set<string>();
 
     for (const item of blacklistSettings.items) {
-      const lowerText = item.text.toLowerCase();
+      const lowerText = String(item.text ?? '').toLowerCase().trim();
+      if (!lowerText) continue;
       if (item.type === 'dev') devs.add(lowerText);
       else if (item.type === 'ca') cas.add(lowerText);
+      else if (item.type === 'website') sites.add(normaliseHost(lowerText));
+      else if (item.type === 'handle') handles.add(normaliseHandle(lowerText));
     }
 
-    return { blacklistedDevs: devs, blacklistedCAs: cas };
+    return { blacklistedDevs: devs, blacklistedCAs: cas, blacklistedSites: sites, blacklistedHandles: handles };
   }, [blacklistSettings.items]);
+
+  const isTokenBlacklisted = useCallback((token: Token) => {
+    if (blacklistedDevs.has(String(token.dev ?? '').toLowerCase())) return true;
+    if (blacklistedCAs.has(String(token.id ?? '').toLowerCase())) return true;
+    if (blacklistedSites.size > 0 && token.website) {
+      if (blacklistedSites.has(normaliseHost(token.website))) return true;
+    }
+    if (blacklistedHandles.size > 0 && token.twitterHandle) {
+      if (blacklistedHandles.has(normaliseHandle(token.twitterHandle))) return true;
+    }
+    return false;
+  }, [blacklistedDevs, blacklistedCAs, blacklistedSites, blacklistedHandles]);
 
   const visibleTokens = useMemo(() => {
     const processTokens = (tokens: Token[], status: Token['status']) => {
@@ -4846,9 +4780,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
       let result = tokens;
 
       result = tokens.filter((token) => {
-        const isBlacklisted =
-          blacklistedDevs.has(token.dev.toLowerCase()) ||
-          blacklistedCAs.has(token.id.toLowerCase());
+        const isBlacklisted = isTokenBlacklisted(token);
 
         if (hideHidden && (hidden.has(token.id) || isBlacklisted)) {
           return false;
@@ -4857,12 +4789,24 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
         return true;
       }).map((token) => ({
         ...token,
-        isBlacklisted: blacklistedDevs.has(token.dev.toLowerCase()) ||
-          blacklistedCAs.has(token.id.toLowerCase())
+        isBlacklisted: isTokenBlacklisted(token)
       }));
 
       if (hasFilters) {
-        result = applyFilters(result, appliedFilters[status]);
+        // the server filters the whole index; the client pass over one page is only a
+        // fallback for when that request failed or dropped a param
+        const fromServer = serverFilteredTokens?.[status];
+        if (fromServer) {
+          // server rows are mostly tokens not present locally, so they have to go
+          // through the same hidden/blacklist predicate rather than a set derived
+          // from the local page
+          result = fromServer.tokens
+            .filter((t) => !(hideHidden && (hidden.has(t.id) || isTokenBlacklisted(t))))
+            .map((t) => ({ ...t, isBlacklisted: isTokenBlacklisted(t) }));
+          result = applySourceFilter(result, appliedFilters[status]);
+        } else {
+          result = applyFilters(result, appliedFilters[status]);
+        }
       }
 
       return result;
@@ -4880,8 +4824,8 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
     hidden,
     appliedFilters,
     displaySettings.hideHiddenTokens,
-    blacklistedDevs,
-    blacklistedCAs
+    isTokenBlacklisted,
+    serverFilteredTokens
   ]);
 
   const newTokens = visibleTokens.new;
@@ -4956,11 +4900,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
 
     return allTokens
       .filter((token) => {
-        const isBlacklisted =
-          blacklistedDevs.has(token.dev.toLowerCase()) ||
-          blacklistedCAs.has(token.id.toLowerCase());
-
-        if (displaySettings.hideHiddenTokens && (hidden.has(token.id) || isBlacklisted)) {
+        if (displaySettings.hideHiddenTokens && (hidden.has(token.id) || isTokenBlacklisted(token))) {
           return false;
         }
         return true;
@@ -4969,8 +4909,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
       .slice(0, 50)
       .map((token) => ({
         ...token,
-        isBlacklisted: blacklistedDevs.has(token.dev.toLowerCase()) ||
-          blacklistedCAs.has(token.id.toLowerCase())
+        isBlacklisted: isTokenBlacklisted(token)
       }));
   }, [
     tokensByStatus.new,
@@ -5009,13 +4948,14 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
           >
             Trenches
           </h1>
-          <h1
-            className={`explorer-app-title ${activeView === 'trending' ? '' : 'inactive'}`}
-            onClick={() => setActiveView('trending')}
-            style={{ cursor: 'pointer' }}
-          >
-            Trending
-          </h1>
+          <Tooltip content="Coming Soon!">
+            <h1
+              className="explorer-app-title inactive"
+              style={{ cursor: 'not-allowed', opacity: 0.4 }}
+            >
+              Trending
+            </h1>
+          </Tooltip>
         </div>
 
         <div className="explorer-header-right">
@@ -5114,7 +5054,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
               <Bell size={18} />
             </button>
           </Tooltip>
-          <Tooltip content="Blacklist dev, handle, keywords">
+          <Tooltip content="Blacklist dev, handle, website, contract">
 
             <button
               className="alerts-popup-trigger"
@@ -5499,14 +5439,13 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                               </div>
                             </div>
 
-                            {alertSettings.soundAlertsEnabled && (
-                              <Tooltip content="Alerts">
-                                <button
-                                  className="alerts-popup-trigger"
-                                  onClick={() => setShowAlertsPopup(true)}
-                                >
-                                  <Bell size={18} />
-                                </button>
+                            {appliedFilters?.new && serverFilteredTokens?.new && (
+                              <Tooltip content={`${serverFilteredTokens.new.total.toLocaleString()} tokens match this filter across the whole index`}>
+                                <span className="filter-result-count">
+                                  {serverFilteredTokens.new.total > serverFilteredTokens.new.tokens.length
+                                    ? `${serverFilteredTokens.new.tokens.length} of ${serverFilteredTokens.new.total.toLocaleString()}`
+                                    : `${serverFilteredTokens.new.total.toLocaleString()}`}
+                                </span>
                               </Tooltip>
                             )}
                             <Tooltip content="Filters">
@@ -5739,15 +5678,13 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                 ))}
                               </div>
                             </div>
-                            {alertSettings.soundAlertsEnabled && (
-                              <Tooltip content="Alerts">
-
-                                <button
-                                  className="alerts-popup-trigger"
-                                  onClick={() => setShowAlertsPopup(true)}
-                                >
-                                  <Bell size={18} />
-                                </button>
+                            {appliedFilters?.graduating && serverFilteredTokens?.graduating && (
+                              <Tooltip content={`${serverFilteredTokens.graduating.total.toLocaleString()} tokens match this filter across the whole index`}>
+                                <span className="filter-result-count">
+                                  {serverFilteredTokens.graduating.total > serverFilteredTokens.graduating.tokens.length
+                                    ? `${serverFilteredTokens.graduating.tokens.length} of ${serverFilteredTokens.graduating.total.toLocaleString()}`
+                                    : `${serverFilteredTokens.graduating.total.toLocaleString()}`}
+                                </span>
                               </Tooltip>
                             )}
                             <Tooltip content="Filters">
@@ -5834,7 +5771,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                 key={t.id}
                                 token={t}
                                 quickbuyAmount={quickAmounts.graduating}
-                                quickbuyAmountSecond={quickAmountsSecond.new}
+                                quickbuyAmountSecond={quickAmountsSecond.graduating}
                                 onHideToken={hideToken}
                                 onBlacklistToken={handleBlacklistToken}
                                 isLoadingPrimary={loading.has(`${t.id}-primary`)}
@@ -5982,14 +5919,13 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                 ))}
                               </div>
                             </div>
-                            {alertSettings.soundAlertsEnabled && (
-                              <Tooltip content="Alerts">
-                                <button
-                                  className="alerts-popup-trigger"
-                                  onClick={() => setShowAlertsPopup(true)}
-                                >
-                                  <Bell size={18} />
-                                </button>
+                            {appliedFilters?.graduated && serverFilteredTokens?.graduated && (
+                              <Tooltip content={`${serverFilteredTokens.graduated.total.toLocaleString()} tokens match this filter across the whole index`}>
+                                <span className="filter-result-count">
+                                  {serverFilteredTokens.graduated.total > serverFilteredTokens.graduated.tokens.length
+                                    ? `${serverFilteredTokens.graduated.tokens.length} of ${serverFilteredTokens.graduated.total.toLocaleString()}`
+                                    : `${serverFilteredTokens.graduated.total.toLocaleString()}`}
+                                </span>
                               </Tooltip>
                             )}
                             <Tooltip content="Filters">
@@ -6076,7 +6012,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                 key={t.id}
                                 token={t}
                                 quickbuyAmount={quickAmounts.graduated}
-                                quickbuyAmountSecond={quickAmountsSecond.new}
+                                quickbuyAmountSecond={quickAmountsSecond.graduated}
                                 onHideToken={hideToken}
                                 onBlacklistToken={handleBlacklistToken}
                                 isLoadingPrimary={loading.has(`${t.id}-primary`)}
@@ -6283,27 +6219,22 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                     rel="noreferrer"
                                     onClick={(e) => e.stopPropagation()}
                                   >
-                                    <img
-                                      src={
-                                        token.twitterHandle.includes('/i/communities/')
-                                          ? communities
-                                          : token.twitterHandle.includes('/status/')
-                                            ? tweet
-                                            : avatar
-                                      }
-                                      alt={
-                                        token.twitterHandle.includes('/i/communities/')
-                                          ? 'Community'
-                                          : 'Twitter'
-                                      }
-                                      className={
-                                        token.twitterHandle.includes('/i/communities/')
-                                          ? 'community-icon'
-                                          : token.twitterHandle.includes('/status/')
-                                            ? 'tweet-icon'
-                                            : 'avatar-icon'
-                                      }
-                                    />
+                                    {token.twitterHandle.includes('/i/communities/') ? (
+                                      <img src={communities} alt="Community" className="community-icon" />
+                                    ) : token.twitterHandle.includes('/status/') ? (
+                                      <img src={tweet} alt="Twitter" className="tweet-icon" />
+                                    ) : (
+                                      <svg
+                                        className="avatar-icon"
+                                        width="13"
+                                        height="13"
+                                        viewBox="0 0 24 24"
+                                        fill="currentColor"
+                                        aria-hidden="true"
+                                      >
+                                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                                      </svg>
+                                    )}
                                   </a>
                                 </TwitterHover>
                               </Tooltip>
@@ -6375,8 +6306,10 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                     <div className="trending-cell">
                       <div className="trending-market-cap-text">
                         {formatPrice(token.marketCap * monUsdPrice, displaySettings.noDecimals)}
-                        <span className={`trending-change ${token.change24h >= 0 ? 'positive' : 'negative'}`}>
-                          {token.change24h >= 0 ? '+' : ''}{token.change24h.toFixed(2)}%
+                        <span className={`trending-change ${!Number.isFinite(token.change24h) ? '' : token.change24h >= 0 ? 'positive' : 'negative'}`}>
+                          {Number.isFinite(token.change24h)
+                            ? `${token.change24h >= 0 ? '+' : ''}${token.change24h.toFixed(2)}%`
+                            : '—'}
                         </span>
                       </div>
                     </div>
@@ -6428,14 +6361,14 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                         {displaySettings.visibleRows.devHolding && (
                           <Tooltip content="Dev Holding">
                             <div className="trending-stat-badge" style={{
-                              color: token.devHolding * 100 > 25 ? '#eb7070ff' : 'rgb(67, 254, 154)'
+                              color: token.devHolding > 25 ? '#eb7070ff' : 'rgb(67, 254, 154)'
                             }}>
                               <svg className="trending-stat-icon" width="14" height="14" viewBox="0 0 30 30" fill="currentColor" style={{
                                 color: token.sniperHolding > 20 ? '#eb7070ff' : 'rgb(67, 254, 154)'
                               }}>
                                 <path d="M 15 3 C 12.922572 3 11.153936 4.1031436 10.091797 5.7207031 A 1.0001 1.0001 0 0 0 9.7578125 6.0820312 C 9.7292571 6.1334113 9.7125605 6.1900515 9.6855469 6.2421875 C 9.296344 6.1397798 8.9219965 6 8.5 6 C 5.4744232 6 3 8.4744232 3 11.5 C 3 13.614307 4.2415721 15.393735 6 16.308594 L 6 21.832031 A 1.0001 1.0001 0 0 0 6 22.158203 L 6 26 A 1.0001 1.0001 0 0 0 7 27 L 23 27 A 1.0001 1.0001 0 0 0 24 26 L 24 22.167969 A 1.0001 1.0001 0 0 0 24 21.841797 L 24 16.396484 A 1.0001 1.0001 0 0 0 24.314453 16.119141 C 25.901001 15.162328 27 13.483121 27 11.5 C 27 8.4744232 24.525577 6 21.5 6 C 21.050286 6 20.655525 6.1608623 20.238281 6.2636719 C 19.238779 4.3510258 17.304452 3 15 3 z M 15 5 C 16.758645 5 18.218799 6.1321075 18.761719 7.703125 A 1.0001 1.0001 0 0 0 20.105469 8.2929688 C 20.537737 8.1051283 21.005156 8 21.5 8 C 23.444423 8 25 9.5555768 25 11.5 C 25 13.027915 24.025062 14.298882 22.666016 14.78125 A 1.0001 1.0001 0 0 0 22.537109 14.839844 C 22.083853 14.980889 21.600755 15.0333 21.113281 14.978516 A 1.0004637 1.0004637 0 0 0 20.888672 16.966797 C 21.262583 17.008819 21.633549 16.998485 22 16.964844 L 22 21 L 19 21 L 19 20 A 1.0001 1.0001 0 0 0 17.984375 18.986328 A 1.0001 1.0001 0 0 0 17 20 L 17 21 L 13 21 L 13 18 A 1.0001 1.0001 0 0 0 11.984375 16.986328 A 1.0001 1.0001 0 0 0 11 18 L 11 21 L 8 21 L 8 15.724609 A 1.0001 1.0001 0 0 0 7.3339844 14.78125 C 5.9749382 14.298882 5 13.027915 5 11.5 C 5 9.5555768 6.5555768 8 8.5 8 C 8.6977911 8 8.8876373 8.0283871 9.0761719 8.0605469 C 8.9619994 8.7749993 8.9739615 9.5132149 9.1289062 10.242188 A 1.0003803 1.0003803 0 1 0 11.085938 9.8261719 C 10.942494 9.151313 10.98902 8.4619936 11.1875 7.8203125 A 1.0001 1.0001 0 0 0 11.238281 7.703125 C 11.781201 6.1321075 13.241355 5 15 5 z M 8 23 L 11.832031 23 A 1.0001 1.0001 0 0 0 12.158203 23 L 17.832031 23 A 1.0001 1.0001 0 0 0 18.158203 23 L 22 23 L 22 25 L 8 25 L 8 23 z" />
                               </svg>
-                              <span>{(token.devHolding * 100).toFixed(1)}%</span>
+                              <span>{token.devHolding.toFixed(1)}%</span>
                             </div>
                           </Tooltip>
                         )}

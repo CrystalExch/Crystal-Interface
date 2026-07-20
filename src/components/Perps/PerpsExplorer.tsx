@@ -3394,7 +3394,7 @@ export const TokenRow = React.memo<{
                       height="16"
                       viewBox="0 0 30 30"
                       fill={
-                        token.devHolding * 100 > 25
+                        token.devHolding > 25
                           ? '#eb7070ff'
                           : 'rgb(67, 254, 154)'
                       }
@@ -3406,12 +3406,12 @@ export const TokenRow = React.memo<{
                       className="explorer-holding-value"
                       style={{
                         color:
-                          token.devHolding * 100 > 25
+                          token.devHolding > 25
                             ? '#eb7070ff'
                             : 'rgb(67, 254, 154)',
                       }}
                     >
-                      {(token.devHolding * 100).toFixed(2)}%
+                      {token.devHolding.toFixed(2)}%
                     </span>
                   </div>
                 </InteractiveTooltip>

@@ -2,6 +2,7 @@ export const defaultMetrics = {
   price: 0.000083878,
   mini: [],
   change24h: 0,
+  changeSinceLaunch: NaN,
   volume24h: 0,
   holders: 0,
   proTraders: 0,

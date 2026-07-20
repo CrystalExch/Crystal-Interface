@@ -123,6 +123,7 @@ import walletsafe from './assets/walletsafe.png'
 import wallettomo from './assets/wallettomo.jpg'
 import wallethaha from './assets/wallethaha.png'
 import crystalxp from './assets/CrystalX.png';
+import crystallogo from './assets/CrystalSVG.svg';
 import part1image from './assets/part1intro.png';
 import topright from './assets/topright.png';
 import veryleft from './assets/veryleft.png';
@@ -170,7 +171,7 @@ import SimpleOrdersContainer from './components/SimpleOrdersContainer/SimpleOrde
 import SidebarNav from './components/SidebarNav/SidebarNav';
 import Lending from './components/Lending/Lending.tsx';
 import Launchpad from './components/Launchpad/Launchpad.tsx';
-import TokenExplorer from './components/TokenExplorer/TokenExplorer.tsx';
+import TokenExplorer, { Tooltip } from './components/TokenExplorer/TokenExplorer.tsx';
 import MemeInterface from './components/MemeInterface/MemeInterface.tsx';
 import MemeTransactionPopupManager from './components/MemeTransactionPopup/MemeTransactionPopupManager';
 import TokenBoard from './components/DegenToken/TokenBoard';
@@ -227,6 +228,7 @@ interface Token {
   price: number;
   marketCap: number;
   change24h: number;
+  changeSinceLaunch: number;
   volume24h: number;
   mini: any;
   holders: number;
@@ -567,7 +569,7 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
   useEffect(() => {
     const stored = localStorage.getItem('tracked_wallets_data');
     try {
-      const v = stored ? JSON.parse(stored) : [];
+      const v = safeParse(stored, []);
       trackedWalletsRef.current = v;
       setTrackedWallets(v);
     } catch {
@@ -791,6 +793,187 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
 
 const LEGACY_STATE_WRITES = false;
 const TOTAL_SUPPLY = 1e9;
+
+// filter panel units are what the card shows; server units differ per field, so every
+// conversion happens here and nowhere else
+const playAlertSound = (cfg: any, kind: 'newPairs' | 'pairMigrating' | 'migrated') => {
+  try {
+    if (!cfg?.soundAlertsEnabled) return;
+    const raw = cfg?.sounds?.[kind];
+    // blob: URLs were saved by an older build and are dead after a reload, so they
+    // fall back rather than silently playing nothing
+    const dead = typeof raw === 'string' && raw.startsWith('blob:');
+    const src = !raw || raw === 'Default' || dead ? stepaudio : raw;
+    const audio = new Audio(src);
+    audio.volume = Math.max(0, Math.min(1, Number(cfg?.volume ?? 100) / 100));
+    audio.play().catch(() => { });
+  } catch { }
+};
+
+// a corrupt localStorage value thrown from a useState initialiser blanks the whole app
+// with no way back except clearing storage by hand, so every read goes through here
+const safeParse = <T,>(raw: string | null | undefined, fallback: T): T => {
+  if (raw === null || raw === undefined || raw === '') return fallback;
+  try {
+    const v = JSON.parse(raw);
+    return v === null || v === undefined ? fallback : (v as T);
+  } catch {
+    return fallback;
+  }
+};
+
+const buildExclusions = (items: Array<{ text: string; type: string }> | null | undefined) => {
+  const out: Record<string, string[]> = {
+    exclude_dev: [], exclude_ca: [], exclude_website: [], exclude_twitter: [],
+  };
+  (items ?? []).forEach((it) => {
+    const raw = String(it?.text ?? '').trim().toLowerCase();
+    if (!raw) return;
+    if (it.type === 'dev') out.exclude_dev.push(raw);
+    else if (it.type === 'ca') out.exclude_ca.push(raw);
+    else if (it.type === 'website') out.exclude_website.push(raw);
+    else if (it.type === 'handle') out.exclude_twitter.push(raw);
+  });
+  return out;
+};
+
+const exclusionCount = (ex: Record<string, string[]>) =>
+  Object.values(ex).reduce((n, v) => n + v.length, 0);
+
+const buildFilterParams = (fil: any, tab: string): URLSearchParams | null => {
+  if (!fil) return null;
+  const q = new URLSearchParams();
+  const put = (key: string, raw: any, scale: (n: number) => number) => {
+    if (raw === '' || raw === null || raw === undefined) return;
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return;
+    q.set(key, String(scale(n)));
+  };
+  const id = (n: number) => n;
+
+  put('price_min', fil.priceMin, id);
+  put('price_max', fil.priceMax, id);
+  put('marketcap_min', fil.marketCapMin, id);
+  put('marketcap_max', fil.marketCapMax, id);
+  put('volume_24h_min', fil.volume24hMin, id);
+  put('volume_24h_max', fil.volume24hMax, id);
+  put('holders_min', fil.holdersMin, id);
+  put('holders_max', fil.holdersMax, id);
+  put('top10_min', fil.top10HoldingMin, id);
+  put('top10_max', fil.top10HoldingMax, id);
+  put('dev_holding_min', fil.devHoldingMin, id);
+  put('dev_holding_max', fil.devHoldingMax, id);
+  put('sniper_holding_min', fil.sniperHoldingMin, id);
+  put('sniper_holding_max', fil.sniperHoldingMax, id);
+  put('pro_traders_min', fil.proTradersMin, id);
+  put('pro_traders_max', fil.proTradersMax, id);
+  put('insider_holding_min', fil.insiderHoldingMin, id);
+  put('insider_holding_max', fil.insiderHoldingMax, id);
+  put('fees_min', fil.globalFeesMin, id);
+  put('fees_max', fil.globalFeesMax, id);
+  put('buy_tx_min', fil.buyTransactionsMin, id);
+  put('buy_tx_max', fil.buyTransactionsMax, id);
+  put('sell_tx_min', fil.sellTransactionsMin, id);
+  put('sell_tx_max', fil.sellTransactionsMax, id);
+  // panel collects hours, server expects minutes
+  put('age_min', fil.ageMin, (n) => Math.round(n * 60));
+  put('age_max', fil.ageMax, (n) => Math.round(n * 60));
+
+  // both unchecked or both checked means no preference, so nothing is sent
+  const wantCrystal = !!fil.sourceCrystal;
+  const wantNadfun = !!fil.sourceNadfun;
+  if (wantCrystal !== wantNadfun) q.set('source', wantCrystal ? '0' : '1');
+
+  if (fil.hasWebsite) q.set('has_website', 'true');
+  if (fil.hasTwitter) q.set('has_twitter', 'true');
+  if (fil.hasTelegram) q.set('has_telegram', 'true');
+  const search = String(fil.searchKeywords ?? '').trim();
+  if (search) q.set('query', search);
+  q.set('phase', tab);
+  if (Array.from(q.keys()).length <= 1) return null;
+  return q;
+};
+
+const normalizeTokenRow = (m: any, status: Token['status']): Token => {
+const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
+  const price = marketCapNativeRaw / TOTAL_SUPPLY;
+
+  let createdTimestamp = Number(m.migrated_at ?? m.created_ts ?? 0);
+  const volume = Number(m.native_volume / 1e18);
+  const holdersRaw = Number(m.holders ?? 0);
+  const devHoldingRaw = Number(m.developer_holding ?? 0);
+  const top10HoldingRaw = Number(m.top10_holding ?? 0);
+  const launchpad = m.source === 1 ? 'nadfun' : 'crystal';
+  const socialsRaw = [m.social1, m.social2, m.social3, m.social4];
+  const socials = socialsRaw.map((s) =>
+    s ? (/^https?:\/\//.test(s) ? s : `https://${s}`) : s,
+  );
+
+  const twitter = socials.find(
+    (s) =>
+      s?.startsWith("https://x.com") ||
+      s?.startsWith("https://twitter.com"),
+  );
+  if (twitter) socials.splice(socials.indexOf(twitter), 1);
+
+  const telegram = socials.find((s) => s?.startsWith("https://t.me"));
+  if (telegram) socials.splice(socials.indexOf(telegram), 1);
+
+  const discord = socials.find(
+    (s) =>
+      s?.startsWith("https://discord.gg") ||
+      s?.startsWith("https://discord.com"),
+  );
+  if (discord) socials.splice(socials.indexOf(discord), 1);
+  const website = socials[0];
+  const token: Token = {
+    ...defaultMetrics,
+    id: (m.token as string).toLowerCase(),
+    dev: (m.creator as string) || '',
+    name: (m.name as string) || '',
+    symbol: (m.symbol as string) || '',
+    image: (m.metadata_cid as string) || '',
+    description: '',
+    status,
+    created: createdTimestamp,
+    price,
+    marketCap: price * TOTAL_SUPPLY,
+    buyTransactions: Number(m.tx?.buy ?? 0),
+    sellTransactions: Number(m.tx?.sell ?? 0),
+    volume24h: volume,
+    volumeDelta: 0,
+    launchedTokens: Number(m.developer_tokens_created ?? 0),
+    graduatedTokens: Number(m.developer_tokens_graduated ?? 0),
+    holders: holdersRaw,
+    devHolding: devHoldingRaw / 1e25,
+    top10Holding: top10HoldingRaw / 1e25,
+    bondingPercentage: Number(m.graduationPercentageBps ?? (Number(m.circulating_supply || 0) / (m.source === 1 ? 793100000 : 800000000))),
+    source: launchpad,
+    nadfunVersion: m.source === 1 ? Number(m.nadfunVersion ?? 1) : 0,
+    market: m.market,
+    discordHandle: discord ?? "",
+    telegramHandle: telegram ?? "",
+    twitterHandle: twitter ?? "",
+    website: website ?? "",
+    sniperHolding: Number(m.snipers?.holdingShare ?? 0),
+    insiderHolding: Number(m.insider_holding ?? 0) / 1e25,
+    proTraders: Number(m.pro_traders ?? 0),
+    globalFeesPaid: Number(m.fees_usd ?? 0),
+    // NaN marks "backend has not sent one" so the card can show a dash instead of a fake 0%
+    change24h: m.change_pct_24h === undefined || m.change_pct_24h === null
+      ? NaN
+      : Number(m.change_pct_24h),
+    // for tokens younger than 24h there is no 24h baseline, so the card falls back to
+    // this. backend has to supply it - launch price depends on V0 and cannot be derived
+    // client-side without hardcoding a constant that breaks when V0 changes.
+    changeSinceLaunch: m.change_pct_since_launch === undefined || m.change_pct_since_launch === null
+      ? NaN
+      : Number(m.change_pct_since_launch),
+    circulatingSupply: Number(m.circulating_supply),
+  };
+  return token;
+};
+
   const nadFunBondingCurve = settings.chainConfig[activechain].nadFunBondingCurve;
   const HTTP_URL = settings.chainConfig[activechain].httpurl;
   const WS_URL = settings.chainConfig[activechain].wssurl;
@@ -1265,7 +1448,7 @@ const TOTAL_SUPPLY = 1e9;
   const [perpsKeystore, setPerpsKeystore] = useState<any>(() => {
     const signatureKey = `crystal_perps_signer_${scaAddress?.toLowerCase() || 'default'}`;
     const saved = localStorage.getItem(signatureKey);
-    return saved !== null ? JSON.parse(saved) : {};
+    return safeParse<any>(saved, {});
   })
   const [perpsDepositAmount, setPerpsDepositAmount] = useState('');
   const [perpsWithdrawAmount, setPerpsWithdrawAmount] = useState('');
@@ -1362,7 +1545,7 @@ const TOTAL_SUPPLY = 1e9;
   const [trenchesSliderIncrement, setTrenchesSliderIncrement] = useState(5);
   const [spotSliderPresets, setSpotSliderPresets] = useState<number[]>(() => {
     const saved = localStorage.getItem('crystal_spot_slider_presets');
-    return saved ? JSON.parse(saved) : [25, 50, 75];
+    return safeParse(saved, [25, 50, 75]);
   });
   const [spotSliderIncrement, setSpotSliderIncrement] = useState<number>(() => {
     const saved = localStorage.getItem('crystal__spot_slider_increment');
@@ -1467,7 +1650,7 @@ const TOTAL_SUPPLY = 1e9;
   );
   const [simpleView, setSimpleView] = useState(() => location.pathname.slice(1) == 'swap');
   const [hideNotificationPopups, setHideNotificationPopups] = useState(() => {
-    return JSON.parse(localStorage.getItem('crystal_hide_notification_popups') || 'false');
+    return safeParse(localStorage.getItem('crystal_hide_notification_popups'), false);
   });
   const [rpcUrl, setRpcUrl] = useState(() => (settings.chainConfig[activechain].httpurl == DEFAULT_RPC_URL ? '' : settings.chainConfig[activechain].httpurl) || '')
   const [graphUrl, setGraphUrl] = useState(() => (settings.chainConfig[activechain].graphurl == DEFAULT_GRAPH_URL ? '' : settings.chainConfig[activechain].graphurl) || '')
@@ -1654,7 +1837,7 @@ const TOTAL_SUPPLY = 1e9;
     }
   };
   const [hiddenPopupTypes, setHiddenPopupTypes] = useState(() => {
-    return JSON.parse(localStorage.getItem('crystal_hidden_popup_types') || '{}');
+    return safeParse<any>(localStorage.getItem('crystal_hidden_popup_types'), {});
   });
   const updateHiddenPopupType = (actionType: string, hide: boolean) => {
     const newHiddenTypes = { ...hiddenPopupTypes, [actionType]: hide };
@@ -1679,19 +1862,19 @@ const TOTAL_SUPPLY = 1e9;
   };
   const [isMarksVisible, setIsMarksVisible] = useState(() => {
     const saved = localStorage.getItem('crystal_marks_visible');
-    return saved !== null ? JSON.parse(saved) : true;
+    return safeParse(saved, true);
   });
   const [isOrdersVisible, setIsOrdersVisible] = useState(() => {
     const saved = localStorage.getItem('crystal_orders_visible');
-    return saved !== null ? JSON.parse(saved) : true;
+    return safeParse(saved, true);
   });
   const [isOrderbookVisible, setIsOrderbookVisible] = useState(() => {
     const saved = localStorage.getItem('crystal_orderbook_visible');
-    return saved !== null ? JSON.parse(saved) : true;
+    return safeParse(saved, true);
   });
   const [isOrderCenterVisible, setIsOrderCenterVisible] = useState(() => {
     const saved = localStorage.getItem('crystal_ordercenter_visible');
-    return saved !== null ? JSON.parse(saved) : true;
+    return safeParse(saved, true);
   });
   const [orderbookWidth, setOrderbookWidth] = useState<number>(() => {
     const saved = localStorage.getItem('orderbookWidth');
@@ -1733,16 +1916,16 @@ const TOTAL_SUPPLY = 1e9;
     return '5m'
   });
   const [showChartOutliers, setShowChartOutliers] = useState(() => {
-    return JSON.parse(localStorage.getItem('crystal_show_chart_outliers') || 'false');
+    return safeParse(localStorage.getItem('crystal_show_chart_outliers'), false);
   });
   const [isAudioEnabled, setIsAudioEnabled] = useState(() => {
-    return JSON.parse(localStorage.getItem('crystal_audio_notifications') || 'false');
+    return safeParse(localStorage.getItem('crystal_audio_notifications'), false);
   });
   const [obInterval, setOBInterval] = useState<number>(() => {
     const stored = localStorage.getItem(
       `${activeMarket.baseAsset}_ob_interval`,
     );
-    return stored !== null ? JSON.parse(stored) : 0.1;
+    return safeParse(stored, 0.1);
   });
   // Spot settings
   const [spotOrderbookPosition, setSpotOrderbookPosition] = useState(() => {
@@ -1805,14 +1988,14 @@ const TOTAL_SUPPLY = 1e9;
   });
   const [orderType, setorderType] = useState(() => {
     const saved = localStorage.getItem('crystal_order_type');
-    return saved !== null ? JSON.parse(saved) : 1;
+    return safeParse(saved, 1);
   });
   const [isStake, setIsStake] = useState(() => {
     return true
   })
   const [addliquidityonly, setAddLiquidityOnly] = useState(() => {
     const saved = localStorage.getItem('crystal_add_liquidity_only');
-    return saved !== null ? JSON.parse(saved) : false;
+    return safeParse(saved, false);
   });
 
   const [limitTif, setLimitTif] = useState<'GTC' | 'ALO' | 'FOK' | 'FAK'>(() => {
@@ -2183,7 +2366,7 @@ const TOTAL_SUPPLY = 1e9;
   });
   const [onlyThisMarket, setOnlyThisMarket] = useState<boolean>(() => {
     const only = localStorage.getItem('crystal_only_this_market');
-    return only !== null ? JSON.parse(only) : false;
+    return safeParse(only, false);
   });
   const [baseInterval, setBaseInterval] = useState<number>(0.1);
   const [viewMode, setViewMode] = useState<'both' | 'buy' | 'sell'>(() => {
@@ -2229,7 +2412,7 @@ const TOTAL_SUPPLY = 1e9;
   const [duplicateKeybind, setDuplicateKeybind] = useState<string | null>(null);
   const [keybinds, setKeybinds] = useState(() => {
     const saved = localStorage.getItem('crystal_keybinds');
-    return saved ? JSON.parse(saved) : {
+    return safeParse<any>(saved, {
       submitTransaction: 'Enter',
       switchTokens: 'KeyZ',
       maxAmount: 'KeyA',
@@ -2243,7 +2426,7 @@ const TOTAL_SUPPLY = 1e9;
       toggleFavorite: 'KeyM',
       toggleSimpleView: 'KeyV',
       refreshQuote: 'KeyR',
-    };
+    });
   });
   const [editingKeybind, setEditingKeybind] = useState<string | null>(null);
   const [isListeningForKey, setIsListeningForKey] = useState(false);
@@ -2320,7 +2503,7 @@ const TOTAL_SUPPLY = 1e9;
 
   const [audioGroups, setAudioGroups] = useState<AudioGroupSettings>(() => {
     const saved = localStorage.getItem('crystal_audio_groups');
-    return saved ? JSON.parse(saved) : defaultGroups;
+    return safeParse(saved, defaultGroups);
   });
 
   const toggleAudioGroup = (group: AudioGroups) => {
@@ -4968,7 +5151,7 @@ const TOTAL_SUPPLY = 1e9;
             return [{
               ...t,
               twitterHandle: t.twitterHandle || twitterHandle,
-              discordHandle: t.discordHandle || twitterHandle,
+              discordHandle: t.discordHandle || discordHandle,
               telegramHandle: t.telegramHandle || telegramHandle,
               website: t.website || website,
               image: t.image || image,
@@ -5014,7 +5197,7 @@ const TOTAL_SUPPLY = 1e9;
                 circulatingSupply: buyTransactions > 0 ? t.circulatingSupply + otherVolumeDelta : t.circulatingSupply - otherVolumeDelta,
                 status: status,
                 bondingPercentage: bondingPercentage,
-                devHolding: Math.max(0, trader == t.dev ? (buyTransactions > 0 ? t.devHolding + (otherVolumeDelta / TOTAL_SUPPLY) : t.devHolding - (otherVolumeDelta / TOTAL_SUPPLY)) : t.devHolding),
+                devHolding: Math.max(0, trader == t.dev ? (buyTransactions > 0 ? t.devHolding + (otherVolumeDelta / TOTAL_SUPPLY * 100) : t.devHolding - (otherVolumeDelta / TOTAL_SUPPLY * 100)) : t.devHolding),
               }
               return []
             }
@@ -5027,7 +5210,7 @@ const TOTAL_SUPPLY = 1e9;
               circulatingSupply: buyTransactions > 0 ? t.circulatingSupply + otherVolumeDelta : t.circulatingSupply - otherVolumeDelta,
               status: status,
               bondingPercentage: bondingPercentage,
-              devHolding: Math.max(0, trader == t.dev ? (buyTransactions > 0 ? t.devHolding + (otherVolumeDelta / TOTAL_SUPPLY) : t.devHolding - (otherVolumeDelta / TOTAL_SUPPLY)) : t.devHolding),
+              devHolding: Math.max(0, trader == t.dev ? (buyTransactions > 0 ? t.devHolding + (otherVolumeDelta / TOTAL_SUPPLY * 100) : t.devHolding - (otherVolumeDelta / TOTAL_SUPPLY * 100)) : t.devHolding),
             }];
           });
         });
@@ -5150,7 +5333,8 @@ const TOTAL_SUPPLY = 1e9;
         twitterHandle: twitter ?? '',
         website: website ?? '',
         status: 'new',
-        marketCap: defaultMetrics.price * TOTAL_SUPPLY,
+        price: 0,
+        marketCap: 0,
         created: Math.floor(Date.now() / 1000),
         volumeDelta: 0,
         telegramHandle: telegram ?? '',
@@ -5165,15 +5349,7 @@ const TOTAL_SUPPLY = 1e9;
         pausedTokenQueueRef.current[token.status].push(args.token);
       }
       dispatch({ type: 'ADD_MARKET', token });
-      if (alertSettingsRef.current.soundAlertsEnabled) {
-        try {
-          const audio = new Audio(alertSettingsRef.current.sounds.newPairs);
-          audio.volume = alertSettingsRef.current.volume / 100;
-          audio.play().catch(console.error);
-        } catch (error) {
-          console.error('Failed to play new pairs sound:', error);
-        }
-      }
+      playAlertSound(alertSettingsRef.current, 'newPairs');
     },
     [],
   );
@@ -5335,6 +5511,58 @@ const TOTAL_SUPPLY = 1e9;
     tokensByStatusRef.current = tokensByStatus;
   }, [tokensByStatus]);
 
+  // pairMigrating and migrated had no trigger at all - only newPairs ever played.
+  // edge-triggered off an id -> status map, seeded on first pass so a page load does
+  // not fire one sound per token already on screen
+  const alertStatusSeenRef = useRef<Map<string, string> | null>(null);
+  const alertFiredRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const next = new Map<string, string>();
+    (['new', 'graduating', 'graduated'] as const).forEach((bucket) => {
+      (tokensByStatus?.[bucket] ?? []).forEach((t: any) => {
+        const id = String(t?.id ?? '').toLowerCase();
+        if (id) next.set(id, bucket);
+      });
+    });
+
+    const prev = alertStatusSeenRef.current;
+
+    // buckets are rolling windows, so a token can be pruned and come back later. if the
+    // map were rebuilt from scratch its prior status would be lost and a real
+    // graduation would go unannounced, so prior entries are carried forward.
+    const merged = prev === null ? next : new Map(prev);
+    if (prev !== null) next.forEach((status, id) => merged.set(id, status));
+    if (merged.size > 5000) {
+      const trimmed = Array.from(merged).slice(-4000);
+      alertStatusSeenRef.current = new Map(trimmed);
+    } else {
+      alertStatusSeenRef.current = merged;
+    }
+    if (prev === null) return;
+
+    const cfg = alertSettingsRef.current;
+    if (!cfg?.soundAlertsEnabled) return;
+
+    let migrating = 0;
+    let migrated = 0;
+    next.forEach((status, id) => {
+      const before = prev.get(id);
+      if (before === undefined || before === status) return;
+      // status is recomputed from bonding % with no hysteresis, so a token hovering on
+      // the threshold flips back and forth. announce each milestone once per token.
+      const key = `${id}:${status}`;
+      if (alertFiredRef.current.has(key)) return;
+      if (status === 'graduating') { migrating += 1; alertFiredRef.current.add(key); }
+      else if (status === 'graduated') { migrated += 1; alertFiredRef.current.add(key); }
+    });
+
+    // one play per transition type per tick, not per token, so a batch of
+    // graduations does not stack a dozen overlapping clips
+    if (migrating > 0) playAlertSound(cfg, 'pairMigrating');
+    if (migrated > 0) playAlertSound(cfg, 'migrated');
+  }, [tokensByStatus]);
+
   const tokenAddress = (matchPath('/meme/:tokenAddress', location.pathname) || matchPath('/board/:tokenAddress', location.pathname))?.params?.tokenAddress?.toLowerCase();
   const [wsReady, setWsReady] = useState(false);
   const explorerWsRef = useRef<WebSocket | null>(null);
@@ -5355,7 +5583,7 @@ const TOTAL_SUPPLY = 1e9;
   const trackedWalletsRef = useRef<any>(
     (() => {
       try {
-        return JSON.parse(localStorage.getItem('tracked_wallets_data') || '[]');
+        return safeParse(localStorage.getItem('tracked_wallets_data'), []);
       } catch {
         return [];
       }
@@ -5435,9 +5663,18 @@ const TOTAL_SUPPLY = 1e9;
 
     const loadTokens = async (sinceBlock?: number) => {
       try {
-        const tokensUrl = sinceBlock && sinceBlock > 0
-          ? `${settings.backend}/tokens?since_block=${sinceBlock}`
-          : `${settings.backend}/tokens`;
+        const tokensQuery = new URLSearchParams();
+        if (sinceBlock && sinceBlock > 0) tokensQuery.set('since_block', String(sinceBlock));
+        // /tokens is GET-only; past ~300 entries the URL is rejected by ingress, so we
+        // fall back to filtering those out client-side rather than losing the request
+        const tokensExclusions = buildExclusions(blacklistItemsRef.current);
+        if (exclusionCount(tokensExclusions) <= 300) {
+          Object.entries(tokensExclusions).forEach(([k, v]) => {
+            if (v.length) tokensQuery.set(k, v.join(','));
+          });
+        }
+        const qs = tokensQuery.toString();
+        const tokensUrl = qs ? `${settings.backend}/tokens?${qs}` : `${settings.backend}/tokens`;
         const res = await fetch(tokensUrl, {
           method: 'GET',
           headers: { 'content-type': 'application/json' },
@@ -5459,71 +5696,7 @@ const TOTAL_SUPPLY = 1e9;
 
         for (const bucket of buckets) {
           for (const m of bucket.list) {
-            const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
-            const price = marketCapNativeRaw / TOTAL_SUPPLY || defaultMetrics.price;
-
-            let createdTimestamp = Number(m.migrated_at ?? m.created_ts ?? 0);
-            const volume = Number(m.native_volume / 1e18);
-            const holdersRaw = Number(m.holders ?? 0);
-            const devHoldingRaw = Number(m.developer_holding ?? 0);
-            const top10HoldingRaw = Number(m.top10_holding ?? 0);
-            const launchpad = m.source === 1 ? 'nadfun' : 'crystal';
-            const socialsRaw = [m.social1, m.social2, m.social3, m.social4];
-            const socials = socialsRaw.map((s) =>
-              s ? (/^https?:\/\//.test(s) ? s : `https://${s}`) : s,
-            );
-
-            const twitter = socials.find(
-              (s) =>
-                s?.startsWith("https://x.com") ||
-                s?.startsWith("https://twitter.com"),
-            );
-            if (twitter) socials.splice(socials.indexOf(twitter), 1);
-
-            const telegram = socials.find((s) => s?.startsWith("https://t.me"));
-            if (telegram) socials.splice(socials.indexOf(telegram), 1);
-
-            const discord = socials.find(
-              (s) =>
-                s?.startsWith("https://discord.gg") ||
-                s?.startsWith("https://discord.com"),
-            );
-            if (discord) socials.splice(socials.indexOf(discord), 1);
-            const website = socials[0];
-            const token: Token = {
-              ...defaultMetrics,
-              id: (m.token as string).toLowerCase(),
-              dev: (m.creator as string) || '',
-              name: (m.name as string) || '',
-              symbol: (m.symbol as string) || '',
-              image: (m.metadata_cid as string) || '',
-              description: '',
-              status: bucket.status,
-              created: createdTimestamp,
-              price,
-              marketCap: price * TOTAL_SUPPLY,
-              buyTransactions: Number(m.tx?.buy ?? 0),
-              sellTransactions: Number(m.tx?.sell ?? 0),
-              volume24h: volume,
-              volumeDelta: 0,
-              launchedTokens: Number(m.developer_tokens_created ?? 0),
-              graduatedTokens: Number(m.developer_tokens_graduated ?? 0),
-              holders: holdersRaw,
-              devHolding: devHoldingRaw / 1e27,
-              top10Holding: top10HoldingRaw / 1e25,
-              bondingPercentage: Number(m.graduationPercentageBps ?? (Number(m.circulating_supply || 0) / (m.source === 1 ? 793100000 : 800000000))),
-              source: launchpad,
-              nadfunVersion: m.source === 1 ? Number(m.nadfunVersion ?? 1) : 0,
-              market: m.market,
-              discordHandle: discord ?? "",
-              telegramHandle: telegram ?? "",
-              twitterHandle: twitter ?? "",
-              website: website ?? "",
-              sniperHolding: Number(m.snipers?.holdingShare ?? 0) / 1e18,
-              circulatingSupply: Number(m.circulating_supply),
-            };
-
-            tokens.push(token);
+            tokens.push(normalizeTokenRow(m, bucket.status));
           }
         }
 
@@ -5534,7 +5707,11 @@ const TOTAL_SUPPLY = 1e9;
         } else {
           dispatch({ type: 'INIT', tokens });
         }
-        const nextBlock = Number(json?.as_of_block ?? 0) || 0;
+        let nextBlock = Number(json?.as_of_block ?? 0) || 0;
+        if (!nextBlock) {
+          const head = Number(blockNumber.current ?? 0n) || 0;
+          if (head > 0) nextBlock = Math.max(1, head - 50);
+        }
         if (nextBlock > tokensSinceBlockRef.current) tokensSinceBlockRef.current = nextBlock;
       } catch (err) {
         console.error('initial launchpad api fetch failed', err);
@@ -6351,7 +6528,7 @@ const TOTAL_SUPPLY = 1e9;
                 dev: creatorAddress,
                 name: name || 'Token',
                 symbol: symbol || 'TKN',
-                image: '',
+                image: /^https?:\/\//.test(metadataURI) ? metadataURI : '',
                 description: '',
                 twitterHandle: '',
                 telegramHandle: '',
@@ -7363,6 +7540,7 @@ const TOTAL_SUPPLY = 1e9;
       price: 0,
       marketCap: 0,
       change24h: 0,
+      changeSinceLaunch: NaN,
       volume24h: 0,
       mini: [],
       holders: 0,
@@ -7554,7 +7732,15 @@ const TOTAL_SUPPLY = 1e9;
           status: !!t.migrated,
         };
       });
-      setMemeDevTokens(mapped);
+      setMemeDevTokens((prev: any) => {
+        const prior = new Map(
+          (Array.isArray(prev) ? prev : []).map((t: any) => [String(t?.id ?? '').toLowerCase(), t]),
+        );
+        return mapped.map((t: any) => {
+          const before = prior.get(t.id);
+          return before ? { ...before, ...t } : t;
+        });
+      });
       memeDevTokenIdsRef.current = new Set(mapped.map((t: any) => t.id));
     }));
 
@@ -7892,7 +8078,7 @@ const TOTAL_SUPPLY = 1e9;
           nadfunVersion: m.source === 1 ? Number(m.nadfunVersion ?? 1) : 0,
           market: m.market ?? null,
           circulatingSupply: Number(m.circulating_supply),
-          sniperHolding: Number(m.snipers?.holdingShare ?? 0) / 1e18,
+          sniperHolding: Number(m.snipers?.holdingShare ?? 0),
         }))
 
         if (Array.isArray(m.holders)) {
@@ -7999,7 +8185,9 @@ const TOTAL_SUPPLY = 1e9;
             };
           });
 
-          if (!socketFedRef.current.dev_tokens) setMemeDevTokens(devtokenout);
+          if (!socketFedRef.current.dev_tokens) {
+            setMemeDevTokens(devtokenout);
+          }
           memeDevTokenIdsRef.current = new Set(
             devtokenout.map((t: any) => String(t.id || "").toLowerCase()),
           );
@@ -8629,7 +8817,7 @@ const TOTAL_SUPPLY = 1e9;
         setTokenData((prev: any) => ({
           ...prev, migrated: token.source === "nadfun" ? reservesData[2] : prev?.migrated, reserveQuote: token.source === "nadfun" ? reservesData[0] : reservesData[0], reserveBase: token.source === "nadfun" ? reservesData[1] : reservesData[1], allowances: Object.fromEntries(
             [scaAddress, ...subWallets.map(w => w.address)].map((wallet, i) => [
-              wallet.toLowerCase(),
+              String(wallet ?? '').toLowerCase(),
               {
                 allowance: reservesData[3]?.[i] ?? 0n,
                 nonce: reservesData[4]?.[i] ?? 0n
@@ -8644,7 +8832,7 @@ const TOTAL_SUPPLY = 1e9;
         setSellToken((prev: any) => ({
           ...prev, migrated: true ? reservesData[2] : prev?.migrated, reserveQuote: true ? reservesData[0] : reservesData[0], reserveBase: true ? reservesData[1] : reservesData[1], allowances: Object.fromEntries(
             [scaAddress, ...subWallets.map(w => w.address)].map((wallet, i) => [
-              wallet.toLowerCase(),
+              String(wallet ?? '').toLowerCase(),
               {
                 allowance: reservesData[3]?.[i] ?? 0n,
                 nonce: reservesData[4]?.[i] ?? 0n
@@ -8677,10 +8865,11 @@ const TOTAL_SUPPLY = 1e9;
     sellTransactionsMin: '', sellTransactionsMax: '',
     priceMin: '', priceMax: '',
     searchKeywords: '',
-    excludeKeywords: '',
     hasWebsite: false,
     hasTwitter: false,
-    hasTelegram: false
+    hasTelegram: false,
+    sourceCrystal: false,
+    sourceNadfun: false
   };
 
   const [explorerFiltersActiveTab, setExplorerFiltersActiveTab] = useState<'new' | 'graduating' | 'graduated'>(() => {
@@ -8694,30 +8883,37 @@ const TOTAL_SUPPLY = 1e9;
   });
 
   const [explorerFilters, setExplorerFilters] = useState(() => {
-    const saved = localStorage.getItem('crystal_explorer_filters');
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      // Handle migration from old single filter to per-tab filters
-      if (!parsed.new && !parsed.graduating && !parsed.graduated) {
-        return {
-          new: parsed,
-          graduating: initialExplorerFilters,
-          graduated: initialExplorerFilters
-        };
-      }
-      return parsed;
-    }
-    return {
+    const fresh = {
       new: initialExplorerFilters,
       graduating: initialExplorerFilters,
-      graduated: initialExplorerFilters
+      graduated: initialExplorerFilters,
     };
+    const saved = localStorage.getItem('crystal_explorer_filters');
+    if (!saved) return fresh;
+    try {
+      const parsed = JSON.parse(saved);
+      // filters added after a user last saved would otherwise hydrate as undefined,
+      // so every tab is merged over the current defaults
+      const merge = (v: any) => ({ ...initialExplorerFilters, ...(v && typeof v === 'object' ? v : {}) });
+      if (!parsed?.new && !parsed?.graduating && !parsed?.graduated) {
+        return { ...fresh, new: merge(parsed) };
+      }
+      return {
+        new: merge(parsed.new),
+        graduating: merge(parsed.graduating),
+        graduated: merge(parsed.graduated),
+      };
+    } catch {
+      // a corrupt entry used to throw straight out of the initialiser and blank the app
+      return fresh;
+    }
   });
 
   const [appliedExplorerFilters, setAppliedExplorerFilters] = useState(() => {
     const saved = localStorage.getItem('crystal_applied_explorer_filters');
     if (saved) {
-      const parsed = JSON.parse(saved);
+      const parsed = safeParse<any>(saved, null);
+      if (!parsed) return { new: null, graduating: null, graduated: null };
       // Handle migration from old single filter to per-tab filters
       if (!parsed.new && !parsed.graduating && !parsed.graduated) {
         return {
@@ -8756,31 +8952,23 @@ const TOTAL_SUPPLY = 1e9;
   }, [explorerFiltersActiveTab]);
 
   const handleExplorerFiltersReset = useCallback(() => {
-    setExplorerFilters({
-      new: initialExplorerFilters,
-      graduating: initialExplorerFilters,
-      graduated: initialExplorerFilters
+    // the reset control sits inside the tab row, so it clears the tab you are looking
+    // at rather than silently wiping the other two columns' filters
+    const tab = explorerFiltersActiveTab;
+    setExplorerFilters((prev: any) => {
+      const next = { ...prev, [tab]: initialExplorerFilters };
+      localStorage.setItem('crystal_explorer_filters', JSON.stringify(next));
+      return next;
     });
-    localStorage.setItem('crystal_explorer_filters', JSON.stringify({
-      new: initialExplorerFilters,
-      graduating: initialExplorerFilters,
-      graduated: initialExplorerFilters
-    }));
-    setAppliedExplorerFilters({
-      new: null,
-      graduating: null,
-      graduated: null
+    setAppliedExplorerFilters((prev: any) => {
+      const next = { ...prev, [tab]: null };
+      const anyLeft = Object.values(next).some((v) => v !== null);
+      if (anyLeft) localStorage.setItem('crystal_applied_explorer_filters', JSON.stringify(next));
+      else localStorage.removeItem('crystal_applied_explorer_filters');
+      return next;
     });
-    localStorage.removeItem('crystal_applied_explorer_filters');
-    setExplorerFiltersActiveTab('new');
-    localStorage.setItem('crystal_explorer_active_tab', 'new');
-    setExplorerFiltersActiveSection('audit');
-    localStorage.setItem('crystal_explorer_active_section', 'audit');
-    localStorage.removeItem('crystal_explorer_filters');
-    localStorage.removeItem('crystal_applied_explorer_filters');
-    localStorage.setItem('crystal_explorer_active_tab', 'new');
-    localStorage.setItem('crystal_explorer_active_section', 'audit');
-  }, []);
+  }, [explorerFiltersActiveTab]);
+
 
   const handleExplorerFiltersImport = useCallback(() => {
     const input = document.createElement('input');
@@ -8841,6 +9029,86 @@ const TOTAL_SUPPLY = 1e9;
     setAppliedExplorerFilters(newAppliedFilters);
     setpopup(0);
   }, [explorerFilters, appliedExplorerFilters]);
+
+  const [blacklistItems, setBlacklistItems] = useState<Array<{ text: string; type: string }>>([]);
+  const blacklistItemsRef = useRef<Array<{ text: string; type: string }>>([]);
+  const handleBlacklistChange = useCallback((items: Array<{ text: string; type: string }>) => {
+    blacklistItemsRef.current = items;
+    setBlacklistItems(items);
+  }, []);
+
+  const [serverFilteredTokens, setServerFilteredTokens] = useState<Record<string, { tokens: Token[]; total: number } | null>>({
+    new: null, graduating: null, graduated: null,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    const tabs = ['new', 'graduating', 'graduated'] as const;
+
+    const run = async () => {
+      const next: Record<string, { tokens: Token[]; total: number } | null> = {
+        new: null, graduating: null, graduated: null,
+      };
+      await Promise.all(tabs.map(async (tab) => {
+        const params = buildFilterParams((appliedExplorerFilters as any)?.[tab], tab);
+        if (!params) return;
+        params.set('limit', '200');
+        const exclusions = buildExclusions(blacklistItems);
+        const exCount = exclusionCount(exclusions);
+        try {
+          // a long blacklist blows past the ingress URL limit around 400 entries,
+          // so anything sizeable goes as a POST body instead
+          let res: Response;
+          const sentKeys = new Set<string>();
+          if (exCount > 300) {
+            const body: Record<string, any> = {};
+            params.forEach((v, k) => { body[k] = v; sentKeys.add(k); });
+            Object.entries(exclusions).forEach(([k, v]) => {
+              if (v.length) { body[k] = v; sentKeys.add(k); }
+            });
+            res = await fetch(`${settings.backend}/search/query`, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+          } else {
+            Object.entries(exclusions).forEach(([k, v]) => {
+              if (v.length) params.set(k, v.join(','));
+            });
+            params.forEach((_v, k) => sentKeys.add(k));
+            res = await fetch(`${settings.backend}/search/query?${params.toString()}`, {
+              headers: { 'content-type': 'application/json' },
+            });
+          }
+          if (!res.ok) throw new Error(`search returned ${res.status}`);
+          const json = await res.json();
+
+          // an unrecognised param is ignored server-side and comes back as a full
+          // unfiltered page that looks filtered, so refuse the result unless every
+          // filter we sent is echoed
+          const echoed = new Set<string>(Array.isArray(json?.applied_filters) ? json.applied_filters : []);
+          const unecho = new Set(['limit', 'offset']);
+          const dropped = Array.from(sentKeys).filter(
+            (k) => !unecho.has(k) && !echoed.has(k),
+          );
+          if (dropped.length > 0) {
+            console.error('server ignored filters, falling back to client-side', dropped);
+            return;
+          }
+
+          const rows: any[] = Array.isArray(json?.results) ? json.results : [];
+          const tokens = rows.map((m: any) => normalizeTokenRow(m, tab as Token['status']));
+          next[tab] = { tokens, total: Number(json?.total ?? tokens.length) };
+        } catch (err) {
+          console.error('filter search failed', err);
+        }
+      }));
+      if (!cancelled) setServerFilteredTokens(next);
+    };
+
+    run();
+    return () => { cancelled = true; };
+  }, [appliedExplorerFilters, blacklistItems]);
 
   const handleExplorerTabSwitch = useCallback((newTab: 'new' | 'graduating' | 'graduated') => {
     setExplorerFiltersActiveTab(newTab);
@@ -19763,11 +20031,31 @@ const TOTAL_SUPPLY = 1e9;
             <div className="protocols-section">
               <span className="keyword-label">Protocols</span>
               <div className="protocols-content">
-                {/* <div className="protocol-crystal-container">
-                  <img className="protocol-crystal" src={crystal} />
-                  <span className="protocol-crystal">crystal.fun</span>
-                </div> */}
-                <div className="protocol-nadfun-container">
+                <div
+                  className={`protocol-crystal-container ${explorerFilters[explorerFiltersActiveTab]?.sourceCrystal ? 'active' : ''}`}
+                  onClick={() => handleExplorerFilterInputChange(
+                    'sourceCrystal',
+                    !explorerFilters[explorerFiltersActiveTab]?.sourceCrystal,
+                  )}
+                  style={{
+                    cursor: 'pointer',
+                    opacity: explorerFilters[explorerFiltersActiveTab]?.sourceCrystal ? 1 : 0.55,
+                  }}
+                >
+                  <img className="protocol-crystal" src={crystallogo} style={{ width: 15, height: 15 }} />
+                  <span className="protocol-crystal" style={{ color: '#aaaecf' }}>crystal.fun</span>
+                </div>
+                <div
+                  className={`protocol-nadfun-container ${explorerFilters[explorerFiltersActiveTab]?.sourceNadfun ? 'active' : ''}`}
+                  onClick={() => handleExplorerFilterInputChange(
+                    'sourceNadfun',
+                    !explorerFilters[explorerFiltersActiveTab]?.sourceNadfun,
+                  )}
+                  style={{
+                    cursor: 'pointer',
+                    opacity: explorerFilters[explorerFiltersActiveTab]?.sourceNadfun ? 1 : 0.55,
+                  }}
+                >
                   <svg width="15" height="15" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <defs>
                       <linearGradient id="nadfun" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -19779,34 +20067,28 @@ const TOTAL_SUPPLY = 1e9;
                   </svg>
                   <span className="protocol-nadfun">nad.fun</span>
                 </div>
-                <div className="protocol-printr-container">
-                  <img className="protocol-printr" src={printr} />
-                  <span className="protocol-printr-text">Printr</span>
-                </div>
-                <div className="protocol-flapsh-container">
-                  <img className="protocol-flapsh" src={flapsh} />
-                  <span className="protocol-flapsh-text">Flap</span>
-                </div>
+                <Tooltip content="Coming Soon!">
+                  <div className="protocol-printr-container" style={{ opacity: 0.4, cursor: 'not-allowed' }}>
+                    <img className="protocol-printr" src={printr} />
+                    <span className="protocol-printr-text">Printr</span>
+                  </div>
+                </Tooltip>
+                <Tooltip content="Coming Soon!">
+                  <div className="protocol-flapsh-container" style={{ opacity: 0.4, cursor: 'not-allowed' }}>
+                    <img className="protocol-flapsh" src={flapsh} />
+                    <span className="protocol-flapsh-text">Flap</span>
+                  </div>
+                </Tooltip>
               </div>
             </div>
             <div className="keywords-section">
               <div className="keyword-group">
-                <div className="keyword-label">Search Keywords</div>
+                <div className="keyword-label">Search</div>
                 <input
                   type="text"
-                  placeholder="keyword1, keyword2..."
+                  placeholder="Search..."
                   value={explorerFilters[explorerFiltersActiveTab]?.searchKeywords || ''}
                   onChange={(e) => handleExplorerFilterInputChange('searchKeywords', e.target.value)}
-                  className="keyword-input"
-                />
-              </div>
-              <div className="keyword-group">
-                <div className="keyword-label">Exclude Keywords</div>
-                <input
-                  type="text"
-                  placeholder="keyword1, keyword2..."
-                  value={explorerFilters[explorerFiltersActiveTab]?.excludeKeywords || ''}
-                  onChange={(e) => handleExplorerFilterInputChange('excludeKeywords', e.target.value)}
                   className="keyword-input"
                 />
               </div>
@@ -20155,14 +20437,6 @@ const TOTAL_SUPPLY = 1e9;
             </div>
 
             <div className="filters-actions">
-              <div className="action-buttons-left">
-                <button className="import-button" onClick={handleExplorerFiltersImport}>
-                  Import
-                </button>
-                <button className="export-button" onClick={handleExplorerFiltersExport}>
-                  Export
-                </button>
-              </div>
               <div className="action-buttons-right">
                 <button className="apply-button" onClick={handleExplorerFiltersApply}>
                   Apply All
@@ -29937,6 +30211,8 @@ const TOTAL_SUPPLY = 1e9;
               <TokenExplorer
                 setpopup={setpopup}
                 appliedFilters={appliedExplorerFilters}
+                serverFilteredTokens={serverFilteredTokens}
+                onBlacklistChange={handleBlacklistChange}
                 onOpenFiltersForColumn={handleOpenFiltersForColumn}
                 sendUserOperationAsync={sendUserOperationAsync}
                 terminalQueryData={terminalQueryData}

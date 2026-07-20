@@ -567,8 +567,14 @@
 }
 
 .avatar-icon {
-  height: 20px;
-  width: 20px;
+  color: rgba(255, 255, 255, 0.5);
+  height: 13px;
+  transition: color 0.2s ease;
+  width: 13px;
+}
+
+.explorer-avatar-btn:hover .avatar-icon {
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .tweet-icon {
@@ -1716,7 +1722,7 @@
   .explorer-holdings-section {
     position: absolute;
     bottom: 5px;
-    left: 10px;
+    left: calc(0.75rem + 73px + 0.75rem);
   }
 
   .explorer-token-row.loading .explorer-holdings-section {
@@ -1744,7 +1750,7 @@
   .explorer-holdings-section {
     position: relative;
     bottom: -15px;
-    left: 0;
+    left: calc(73px + 0.75rem);
     margin-top: 0;
   }
 
@@ -1790,7 +1796,7 @@
   .explorer-holdings-section {
     position: absolute;
     bottom: 5px;
-    left: 10px;
+    left: calc(0.75rem + 73px + 0.75rem);
   }
 
 }
@@ -5387,4 +5393,18 @@
 .trending-header-cell.action-cell{
   display: flex;
   justify-content: center;
+}
+
+.filter-result-count {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.7rem;
+  font-weight: 400;
+  margin-right: 4px;
+  white-space: nowrap;
+}
+
+.sound-upload-error {
+  color: #eb7070;
+  font-size: 0.7rem;
+  margin-top: 4px;
 }

@@ -5380,7 +5380,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       height="16"
                       viewBox="0 0 24 24"
                       fill={
-                        token.sniperHolding > .5
+                        token.sniperHolding > 50
                           ? '#eb7070ff'
                           : 'rgb(67, 254, 154)'
                       }
@@ -5392,14 +5392,14 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       className="meme-token-info-value"
                       style={{
                         color:
-                          token.sniperHolding > .5
+                          token.sniperHolding > 50
                             ? '#eb7070ff'
-                            : token.sniperHolding > .3
+                            : token.sniperHolding > 30
                               ? '#eb7070ff'
                               : 'rgb(67 254 154)',
                       }}
                     >
-                      {(token.sniperHolding * 100).toFixed(2)}%
+                      {token.sniperHolding.toFixed(2)}%
                     </span>
                   </div>
                   <span className="meme-token-info-label">Sniper H.</span>

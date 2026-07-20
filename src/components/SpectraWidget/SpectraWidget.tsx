@@ -103,7 +103,7 @@ interface DisplaySettings {
     tx: boolean;
     socials: boolean;
     holders: boolean;
-    proTraders: boolean;
+    change24h: boolean;
     devMigrations: boolean;
     top10Holders: boolean;
     devHolding: boolean;
@@ -145,7 +145,7 @@ const DISPLAY_DEFAULTS: DisplaySettings = {
     tx: true,
     socials: true,
     holders: true,
-    proTraders: true,
+    change24h: true,
     devMigrations: true,
     top10Holders: true,
     devHolding: true,
@@ -1058,6 +1058,121 @@ const bondingPercentage = useMemo(
                   </span>
                   {displaySettings.visibleRows.socials && (
                     <>
+                    {token.source === 'nadfun' && (
+                      <Tooltip content="View on nad.fun">
+                        <a
+                          className="token-info-meme-interface-social-btn"
+                          href={`https://nad.fun/tokens/${token.id}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <svg width="13" height="13" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                              <linearGradient id="nadfun" x1="0%" y1="0%" x2="100%" y2="0%">
+
+                              </linearGradient>
+                            </defs>
+                            <path fill="url(#nadfun)" d="m29.202 10.664-4.655-3.206-3.206-4.653A6.48 6.48 0 0 0 16.004 0a6.48 6.48 0 0 0-5.337 2.805L7.46 7.458l-4.654 3.206a6.474 6.474 0 0 0 0 10.672l4.654 3.206 3.207 4.653A6.48 6.48 0 0 0 16.004 32a6.5 6.5 0 0 0 5.337-2.805l3.177-4.616 4.684-3.236A6.49 6.49 0 0 0 32 16.007a6.47 6.47 0 0 0-2.806-5.335zm-6.377 5.47c-.467 1.009-1.655.838-2.605 1.06-2.264.528-2.502 6.813-3.05 8.35-.424 1.484-1.916 1.269-2.272 0-.631-1.53-.794-6.961-2.212-7.993-.743-.542-2.502-.267-3.177-.95-.668-.675-.698-1.729-.023-2.412l5.3-5.298a1.734 1.734 0 0 1 2.45 0l5.3 5.298c.505.505.586 1.306.297 1.937z" />
+                          </svg>                       </a>
+                      </Tooltip>
+                    )}
+
+                      <a
+                        className="spectra-telegram-btn"
+                        href={`https://twitter.com/search?q=${token.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Tooltip content="Search CA Twitter">
+                          <Search size={14} />
+                        </Tooltip>
+                      </a>
+
+                  {displaySettings.visibleRows.holders && (
+                    <Tooltip content="Holders">
+                      <div className="spectra-stat-item">
+                        <svg
+                          className="spectra-traders-icon"
+                          width="20"
+                          height="20"
+                          viewBox="0 0 24 24"
+                          fill="currentColor"
+                          xmlns="http://www.w3.org/2000/svg"
+                        >
+                          <path d="M 8.8007812 3.7890625 C 6.3407812 3.7890625 4.3496094 5.78 4.3496094 8.25 C 4.3496094 9.6746499 5.0287619 10.931069 6.0703125 11.748047 C 3.385306 12.836193 1.4902344 15.466784 1.4902344 18.550781 C 1.4902344 18.960781 1.8202344 19.300781 2.2402344 19.300781 C 2.6502344 19.300781 2.9902344 18.960781 2.9902344 18.550781 C 2.9902344 15.330781 5.6000781 12.720703 8.8300781 12.720703 L 8.8203125 12.710938 C 8.9214856 12.710938 9.0168776 12.68774 9.1054688 12.650391 C 9.1958823 12.612273 9.2788858 12.556763 9.3476562 12.488281 C 9.4163056 12.41992 9.4712705 12.340031 9.5097656 12.25 C 9.5480469 12.160469 9.5703125 12.063437 9.5703125 11.960938 C 9.5703125 11.540938 9.2303125 11.210938 8.8203125 11.210938 C 7.1903125 11.210938 5.8691406 9.8897656 5.8691406 8.2597656 C 5.8691406 6.6297656 7.1900781 5.3105469 8.8300781 5.3105469 L 8.7890625 5.2890625 C 9.2090625 5.2890625 9.5507812 4.9490625 9.5507812 4.5390625 C 9.5507812 4.1190625 9.2107813 3.7890625 8.8007812 3.7890625 z M 14.740234 3.8007812 C 12.150234 3.8007812 10.060547 5.9002344 10.060547 8.4902344 L 10.039062 8.4707031 C 10.039063 10.006512 10.78857 11.35736 11.929688 12.212891 C 9.0414704 13.338134 7 16.136414 7 19.429688 C 7 19.839688 7.33 20.179688 7.75 20.179688 C 8.16 20.179688 8.5 19.839688 8.5 19.429688 C 8.5 15.969687 11.29 13.179688 14.75 13.179688 L 14.720703 13.160156 C 14.724012 13.160163 14.727158 13.160156 14.730469 13.160156 C 16.156602 13.162373 17.461986 13.641095 18.519531 14.449219 C 18.849531 14.709219 19.320078 14.640313 19.580078 14.320312 C 19.840078 13.990313 19.769219 13.519531 19.449219 13.269531 C 18.873492 12.826664 18.229049 12.471483 17.539062 12.205078 C 18.674662 11.350091 19.419922 10.006007 19.419922 8.4804688 C 19.419922 5.8904687 17.320234 3.8007812 14.740234 3.8007812 z M 14.730469 5.2890625 C 16.490469 5.2890625 17.919922 6.7104688 17.919922 8.4804688 C 17.919922 10.240469 16.500234 11.669922 14.740234 11.669922 C 12.980234 11.669922 11.560547 10.250234 11.560547 8.4902344 C 11.560547 6.7302344 12.98 5.3105469 14.75 5.3105469 L 14.730469 5.2890625 z M 21.339844 16.230469 C 21.24375 16.226719 21.145781 16.241797 21.050781 16.279297 L 21.039062 16.259766 C 20.649063 16.409766 20.449609 16.840469 20.599609 17.230469 C 20.849609 17.910469 20.990234 18.640156 20.990234 19.410156 C 20.990234 19.820156 21.320234 20.160156 21.740234 20.160156 C 22.150234 20.160156 22.490234 19.820156 22.490234 19.410156 C 22.490234 18.470156 22.319766 17.560703 22.009766 16.720703 C 21.897266 16.428203 21.628125 16.241719 21.339844 16.230469 z" />
+                        </svg>{' '}
+                        <span className="spectra-stat-value">
+                          {totalTraders.toLocaleString()}
+                        </span>
+                      </div>
+                    </Tooltip>
+                  )}
+
+                  {displaySettings.visibleRows.devMigrations && (
+                    <Tooltip content="Dev Migrations">
+                      <div className="spectra-stat-item">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="spectra-graduated-icon"
+                          style={
+                            (token.graduatedTokens || 0) > 0
+                              ? { color: 'rgba(255, 251, 0, 1)' }
+                              : undefined
+                          }
+                        >
+                          <path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" />
+                          <path d="M5 21h14" />
+                        </svg>
+                        <div className="spectra-dev-migrations-container">
+                          <span className="spectra-dev-migrations">
+                            {(token.graduatedTokens || 0).toLocaleString()}
+                          </span>{' '}
+                          <span className="spectra-dev-migrations-slash">/</span>
+                          <span className="spectra-dev-migrations">
+                            {(token.launchedTokens || 0).toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+                    </Tooltip>
+                  )}
+
+                      {displaySettings.visibleRows.holders && (
+                        <Tooltip content="24h Change">
+                          <div className="spectra-stat-item">
+                            <svg
+                              className="spectra-traders-icon"
+                              width="20"
+                              height="20"
+                              viewBox="0 0 24 24"
+                              fill="currentColor"
+                              xmlns="http://www.w3.org/2000/svg"
+                            >
+                              <path d="M 12 2 L 12 4 L 11 4 C 10.4 4 10 4.4 10 5 L 10 10 C 10 10.6 10.4 11 11 11 L 12 11 L 12 13 L 14 13 L 14 11 L 15 11 C 15.6 11 16 10.6 16 10 L 16 5 C 16 4.4 15.6 4 15 4 L 14 4 L 14 2 L 12 2 z M 4 9 L 4 11 L 3 11 C 2.4 11 2 11.4 2 12 L 2 17 C 2 17.6 2.4 18 3 18 L 4 18 L 4 20 L 6 20 L 6 18 L 7 18 C 7.6 18 8 17.6 8 17 L 8 12 C 8 11.4 7.6 11 7 11 L 6 11 L 6 9 L 4 9 z M 18 11 L 18 13 L 17 13 C 16.4 13 16 13.4 16 14 L 16 19 C 16 19.6 16.4 20 17 20 L 18 20 L 18 22 L 20 22 L 20 20 L 21 20 C 21.6 20 22 19.6 22 19 L 22 14 C 22 13.4 21.6 13 21 13 L 20 13 L 20 11 L 18 11 z M 4 13 L 6 13 L 6 16 L 4 16 L 4 13 z" />
+                            </svg>{' '}
+                            <span
+                              className="spectra-stat-value"
+                              style={{
+                                color: !Number.isFinite(token.change24h)
+                                  ? 'rgba(255,255,255,0.5)'
+                                  : token.change24h >= 0 ? 'rgb(67, 254, 154)' : '#eb7070ff',
+                              }}
+                            >
+                              {Number.isFinite(token.change24h)
+                                ? `${token.change24h >= 0 ? '+' : ''}${token.change24h.toFixed(2)}%`
+                                : '—'}
+                            </span>
+                          </div>
+                        </Tooltip>
+                      )}
+
                       {!!token.twitterHandle && (
                         <TwitterHover url={token.twitterHandle}>
                           <a
@@ -1067,27 +1182,16 @@ const bondingPercentage = useMemo(
                             rel="noreferrer"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <img
-                              src={
-                                token.twitterHandle.includes('/i/communities/')
-                                  ? communities
-                                  : token.twitterHandle.includes('/status/')
-                                    ? tweet
-                                    : avatar
-                              }
-                              alt={
-                                token.twitterHandle.includes('/i/communities/')
-                                  ? 'Community'
-                                  : 'Twitter'
-                              }
-                              className={
-                                token.twitterHandle.includes('/i/communities/')
-                                  ? 'spectra-community-icon'
-                                  : token.twitterHandle.includes('/status/')
-                                    ? 'spectra-tweet-icon'
-                                    : 'spectra-avatar-icon'
-                              }
-                            />
+                            <svg
+                              className="spectra-avatar-icon"
+                              width="13"
+                              height="13"
+                              viewBox="0 0 24 24"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                            </svg>
                           </a>
                         </TwitterHover>
                       )}
@@ -1141,174 +1245,15 @@ const bondingPercentage = useMemo(
                         </a>
                       )}
 
-                      <a
-                        className="spectra-telegram-btn"
-                        href={`https://twitter.com/search?q=${token.id}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <Tooltip content="Search CA Twitter">
-                          <Search size={14} />
-                        </Tooltip>
-                      </a>
-                      
-                    {token.source === 'nadfun' && (
-                      <Tooltip content="View on nad.fun">
-                        <a
-                          className="token-info-meme-interface-social-btn"
-                          href={`https://nad.fun/tokens/${token.id}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <svg width="13" height="13" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <defs>
-                              <linearGradient id="nadfun" x1="0%" y1="0%" x2="100%" y2="0%">
-
-                              </linearGradient>
-                            </defs>
-                            <path fill="url(#nadfun)" d="m29.202 10.664-4.655-3.206-3.206-4.653A6.48 6.48 0 0 0 16.004 0a6.48 6.48 0 0 0-5.337 2.805L7.46 7.458l-4.654 3.206a6.474 6.474 0 0 0 0 10.672l4.654 3.206 3.207 4.653A6.48 6.48 0 0 0 16.004 32a6.5 6.5 0 0 0 5.337-2.805l3.177-4.616 4.684-3.236A6.49 6.49 0 0 0 32 16.007a6.47 6.47 0 0 0-2.806-5.335zm-6.377 5.47c-.467 1.009-1.655.838-2.605 1.06-2.264.528-2.502 6.813-3.05 8.35-.424 1.484-1.916 1.269-2.272 0-.631-1.53-.794-6.961-2.212-7.993-.743-.542-2.502-.267-3.177-.95-.668-.675-.698-1.729-.023-2.412l5.3-5.298a1.734 1.734 0 0 1 2.45 0l5.3 5.298c.505.505.586 1.306.297 1.937z" />
-                          </svg>                       </a>
-                      </Tooltip>
-                    )}
                     </>
-                  )}
-                </div>
-
-                <div className="spectra-additional-data">
-                  {displaySettings.visibleRows.holders && (
-                    <Tooltip content="Holders">
-                      <div className="spectra-stat-item">
-                        <svg
-                          className="spectra-traders-icon"
-                          width="20"
-                          height="20"
-                          viewBox="0 0 24 24"
-                          fill="currentColor"
-                          xmlns="http://www.w3.org/2000/svg"
-                        >
-                          <path d="M 8.8007812 3.7890625 C 6.3407812 3.7890625 4.3496094 5.78 4.3496094 8.25 C 4.3496094 9.6746499 5.0287619 10.931069 6.0703125 11.748047 C 3.385306 12.836193 1.4902344 15.466784 1.4902344 18.550781 C 1.4902344 18.960781 1.8202344 19.300781 2.2402344 19.300781 C 2.6502344 19.300781 2.9902344 18.960781 2.9902344 18.550781 C 2.9902344 15.330781 5.6000781 12.720703 8.8300781 12.720703 L 8.8203125 12.710938 C 8.9214856 12.710938 9.0168776 12.68774 9.1054688 12.650391 C 9.1958823 12.612273 9.2788858 12.556763 9.3476562 12.488281 C 9.4163056 12.41992 9.4712705 12.340031 9.5097656 12.25 C 9.5480469 12.160469 9.5703125 12.063437 9.5703125 11.960938 C 9.5703125 11.540938 9.2303125 11.210938 8.8203125 11.210938 C 7.1903125 11.210938 5.8691406 9.8897656 5.8691406 8.2597656 C 5.8691406 6.6297656 7.1900781 5.3105469 8.8300781 5.3105469 L 8.7890625 5.2890625 C 9.2090625 5.2890625 9.5507812 4.9490625 9.5507812 4.5390625 C 9.5507812 4.1190625 9.2107813 3.7890625 8.8007812 3.7890625 z M 14.740234 3.8007812 C 12.150234 3.8007812 10.060547 5.9002344 10.060547 8.4902344 L 10.039062 8.4707031 C 10.039063 10.006512 10.78857 11.35736 11.929688 12.212891 C 9.0414704 13.338134 7 16.136414 7 19.429688 C 7 19.839688 7.33 20.179688 7.75 20.179688 C 8.16 20.179688 8.5 19.839688 8.5 19.429688 C 8.5 15.969687 11.29 13.179688 14.75 13.179688 L 14.720703 13.160156 C 14.724012 13.160163 14.727158 13.160156 14.730469 13.160156 C 16.156602 13.162373 17.461986 13.641095 18.519531 14.449219 C 18.849531 14.709219 19.320078 14.640313 19.580078 14.320312 C 19.840078 13.990313 19.769219 13.519531 19.449219 13.269531 C 18.873492 12.826664 18.229049 12.471483 17.539062 12.205078 C 18.674662 11.350091 19.419922 10.006007 19.419922 8.4804688 C 19.419922 5.8904687 17.320234 3.8007812 14.740234 3.8007812 z M 14.730469 5.2890625 C 16.490469 5.2890625 17.919922 6.7104688 17.919922 8.4804688 C 17.919922 10.240469 16.500234 11.669922 14.740234 11.669922 C 12.980234 11.669922 11.560547 10.250234 11.560547 8.4902344 C 11.560547 6.7302344 12.98 5.3105469 14.75 5.3105469 L 14.730469 5.2890625 z M 21.339844 16.230469 C 21.24375 16.226719 21.145781 16.241797 21.050781 16.279297 L 21.039062 16.259766 C 20.649063 16.409766 20.449609 16.840469 20.599609 17.230469 C 20.849609 17.910469 20.990234 18.640156 20.990234 19.410156 C 20.990234 19.820156 21.320234 20.160156 21.740234 20.160156 C 22.150234 20.160156 22.490234 19.820156 22.490234 19.410156 C 22.490234 18.470156 22.319766 17.560703 22.009766 16.720703 C 21.897266 16.428203 21.628125 16.241719 21.339844 16.230469 z" />
-                        </svg>{' '}
-                        <span className="spectra-stat-value">
-                          {totalTraders.toLocaleString()}
-                        </span>
-                      </div>
-                    </Tooltip>
-                  )}
-
-                  {displaySettings.visibleRows.proTraders && (
-                    <Tooltip content="Pro Traders">
-                      <div className="spectra-stat-item">
-                        <svg
-                          className="spectra-traders-icon"
-                          width="20"
-                          height="20"
-                          viewBox="0 0 24 24"
-                          fill="currentColor"
-                          xmlns="http://www.w3.org/2000/svg"
-                        >
-                          <path d="M 12 2 L 12 4 L 11 4 C 10.4 4 10 4.4 10 5 L 10 10 C 10 10.6 10.4 11 11 11 L 12 11 L 12 13 L 14 13 L 14 11 L 15 11 C 15.6 11 16 10.6 16 10 L 16 5 C 16 4.4 15.6 4 15 4 L 14 4 L 14 2 L 12 2 z M 4 9 L 4 11 L 3 11 C 2.4 11 2 11.4 2 12 L 2 17 C 2 17.6 2.4 18 3 18 L 4 18 L 4 20 L 6 20 L 6 18 L 7 18 C 7.6 18 8 17.6 8 17 L 8 12 C 8 11.4 7.6 11 7 11 L 6 11 L 6 9 L 4 9 z M 18 11 L 18 13 L 17 13 C 16.4 13 16 13.4 16 14 L 16 19 C 16 19.6 16.4 20 17 20 L 18 20 L 18 22 L 20 22 L 20 20 L 21 20 C 21.6 20 22 19.6 22 19 L 22 14 C 22 13.4 21.6 13 21 13 L 20 13 L 20 11 L 18 11 z M 4 13 L 6 13 L 6 16 L 4 16 L 4 13 z" />
-                        </svg>{' '}
-                        <span className="spectra-pro-stat-value">
-                          {(token.proTraders || 0).toLocaleString()}
-                        </span>
-                      </div>
-                    </Tooltip>
-                  )}
-
-                  {displaySettings.visibleRows.devMigrations && (
-                    <Tooltip content="Dev Migrations">
-                      <div className="spectra-stat-item">
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="spectra-graduated-icon"
-                          style={
-                            (token.graduatedTokens || 0) > 0
-                              ? { color: 'rgba(255, 251, 0, 1)' }
-                              : undefined
-                          }
-                        >
-                          <path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" />
-                          <path d="M5 21h14" />
-                        </svg>
-                        <div className="spectra-dev-migrations-container">
-                          <span className="spectra-dev-migrations">
-                            {(token.graduatedTokens || 0).toLocaleString()}
-                          </span>{' '}
-                          <span className="spectra-dev-migrations-slash">/</span>
-                          <span className="spectra-dev-migrations">
-                            {(token.launchedTokens || 0).toLocaleString()}
-                          </span>
-                        </div>
-                      </div>
-                    </Tooltip>
                   )}
                 </div>
               </div>
             </div>
 
-            {token.twitterHandle && !token.twitterHandle.includes('/i/communities/') && (() => {
-              const username = extractTwitterUsername(token.twitterHandle);
-              return username ? (
-                <a
-                  href={`https://x.com/${username}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="spectra-twitter-username"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <Tooltip content={`@${username} on X`}>
-                    @{username}
-                  </Tooltip>
-                </a>
-              ) : null;
-            })()}
-
             <div className="spectra-holdings-section">
               {displaySettings.visibleRows.devHolding && (
-                <InteractiveTooltip
-                  content={
-                    <div style={{ display: 'flex', flexDirection: 'column', padding: '2px', gap: '2px' }}>
-                      <div style={{ fontSize: '.8rem', color: '#ffffff' }} onClick={(e) => e.stopPropagation()}>
-                        Developer Address
-                      </div>
-                      <Tooltip content="View Wallet on Explorer">
-                        <div className="explorer-dev-holding-tooltip-address"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            window.open(
-                              `${settings.chainConfig[activechain].explorer}/address/${token.dev}`,
-                              '_blank',
-                              'noopener noreferrer',
-                            )
-                          }}>
-                          <div style={{ fontSize: '0.8rem', color: 'rgb(206, 208, 223)', letterSpacing: '0' }}>
-                            {token.dev.slice(0, 12)}...{token.dev.slice(-4)}
-                          </div>
-                          <svg
-                            className="wallet-address-link"
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="14"
-                            height="14"
-                            viewBox="0 0 24 24"
-                            fill="rgb(206, 208, 223)"
-                          >
-                            <path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7z" />
-                            <path d="M14 3h7v7h-2V6.41l-9.41 9.41-1.41-1.41L17.59 5H14V3z" />
-                          </svg>
-                        </div>
-                      </Tooltip>
-
-                    </div>
-                  }
-                >
+                <Tooltip content="Dev Holding">
                   <div className="explorer-holding-item">
                     <svg
                       className="holding-icon"
@@ -1316,7 +1261,7 @@ const bondingPercentage = useMemo(
                       height="16"
                       viewBox="0 0 30 30"
                       fill={
-                        token.devHolding * 100 > 25
+                        token.devHolding > 25
                           ? '#eb7070ff'
                           : 'rgb(67, 254, 154)'
                       }
@@ -1328,15 +1273,15 @@ const bondingPercentage = useMemo(
                       className="explorer-holding-value"
                       style={{
                         color:
-                          token.devHolding * 100 > 25
+                          token.devHolding > 25
                             ? '#eb7070ff'
                             : 'rgb(67, 254, 154)',
                       }}
                     >
-                      {(token.devHolding * 100).toFixed(2)}%
+                      {token.devHolding.toFixed(2)}%
                     </span>
                   </div>
-                </InteractiveTooltip>
+                </Tooltip>
               )}
 
               {displaySettings.visibleRows.top10Holders && (
@@ -1497,20 +1442,6 @@ const bondingPercentage = useMemo(
             </div>
 
             <div className="spectra-third-row-section">
-              {displaySettings.visibleRows.fees && (
-                <Tooltip content="Global Fees Paid">
-                  <div className="spectra-stat-item">
-                    <span className="spectra-fee-label">F</span>
-                    <span className="spectra-fee-total">
-                      {formatPrice(
-                        ((token.volume24h || 0) * monUsdPrice) / 100,
-                        displaySettings.noDecimals,
-                      )}
-                    </span>
-                  </div>
-                </Tooltip>
-              )}
-
               {displaySettings.visibleRows.tx && (
                 <Tooltip content="Transactions">
                   <div className="spectra-tx-bar">
@@ -1750,7 +1681,7 @@ const DisplayDropdown: React.FC<{
     const [isOpen, setIsOpen] = useState(false);
     const [isVisible, setIsVisible] = useState(false);
     const [activeTab, setActiveTab] = useState<
-      'layout' | 'metrics' | 'row' | 'extras'
+      'layout' | 'metrics' | 'extras'
     >('layout');
     const dropdownRef = useRef<HTMLDivElement>(null);
     const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
@@ -2089,12 +2020,6 @@ const DisplayDropdown: React.FC<{
                 Metrics
               </button>
               <button
-                className={`display-tab ${activeTab === 'row' ? 'active' : ''}`}
-                onClick={() => setActiveTab('row')}
-              >
-                Row
-              </button>
-              <button
                 className={`display-tab ${activeTab === 'extras' ? 'active' : ''}`}
                 onClick={() => setActiveTab('extras')}
               >
@@ -2177,11 +2102,10 @@ const DisplayDropdown: React.FC<{
                         [
                           ['marketCap', 'Market Cap'],
                           ['volume', 'Volume'],
-                          ['fees', 'Fees'],
                           ['tx', 'TX'],
                           ['socials', 'Socials'],
                           ['holders', 'Holders'],
-                          ['proTraders', 'Pro Traders'],
+                          ['change24h', '24h Change'],
                           ['devMigrations', 'Dev Migrations'],
                           ['top10Holders', 'Top 10 Holders'],
                           ['devHolding', 'Dev Holding'],
@@ -2305,29 +2229,6 @@ const DisplayDropdown: React.FC<{
                       </div>
                     </div>
                   ))}
-                </div>
-              )}
-
-              {activeTab === 'row' && (
-                <div>
-                  <div className="display-section">
-                    <div className="display-toggles">
-                      <div className="toggle-item">
-                        <label className="toggle-label">
-                          <BarChart3 size={16} />
-                          Color Rows
-                        </label>
-                        <div
-                          className={`toggle-switch ${settings.colorRows ? 'active' : ''}`}
-                          onClick={() =>
-                            updateSetting('colorRows', !settings.colorRows)
-                          }
-                        >
-                          <div className="toggle-slider" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
                 </div>
               )}
 
@@ -2615,6 +2516,18 @@ const DisplayDropdown: React.FC<{
     );
   };
 
+// a corrupt localStorage value thrown from a useState initialiser blanks the whole app
+// with no way back except clearing storage by hand, so every read goes through here
+const safeParse = <T,>(raw: string | null | undefined, fallback: T): T => {
+  if (raw === null || raw === undefined || raw === '') return fallback;
+  try {
+    const v = JSON.parse(raw);
+    return v === null || v === undefined ? fallback : (v as T);
+  } catch {
+    return fallback;
+  }
+};
+
 const SpectraWidget: React.FC<SpectraWidgetProps> = ({
   isOpen,
   onClose,
@@ -2647,7 +2560,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
   const hiddenTokens = hidden;
   const blacklistedDevs = useMemo(() => {
     const saved = localStorage.getItem('spectra-blacklisted-devs');
-    return saved ? new Set<string>(JSON.parse(saved)) : new Set<string>();
+    return new Set<string>(safeParse<string[]>(saved, []));
   }, []);
   const handleTokenClick = useCallback(
     (t: Token) => {
@@ -2749,12 +2662,12 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
   const [resizeDirection, setResizeDirection] = useState('');
   const [position, setPosition] = useState(() => {
     const saved = localStorage.getItem('spectra-widget-position');
-    return saved ? JSON.parse(saved) : { x: 100, y: 100 };
+    return safeParse(saved, { x: 100, y: 100 });
   });
 
   const [size, setSize] = useState(() => {
     const saved = localStorage.getItem('spectra-widget-size');
-    return saved ? JSON.parse(saved) : { width: 480, height: 700 };
+    return safeParse(saved, { width: 480, height: 700 });
   });
 
   const [isSnapped, setIsSnapped] = useState<'left' | 'right' | null>(() => {
@@ -3234,7 +3147,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
     const devAddress = token.dev?.toLowerCase();
     if (!devAddress) return;
     const saved = localStorage.getItem('spectra-blacklisted-devs');
-    const blacklisted = saved ? new Set(JSON.parse(saved)) : new Set<string>();
+    const blacklisted = new Set<string>(safeParse<string[]>(saved, []));
 
     if (blacklisted.has(devAddress)) {
       blacklisted.delete(devAddress);
