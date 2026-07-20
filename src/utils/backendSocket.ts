@@ -1,0 +1,196 @@
+import { settings } from '../settings';
+
+type ChannelHandler = (payload: any) => void;
+
+type Subscription = {
+  token: string;
+  channel: string;
+  handler: ChannelHandler;
+  addresses?: string[];
+};
+
+const CHANNELS = ['token', 'stats', 'trades', 'holders', 'positions', 'top_traders', 'dev_tokens'] as const;
+export type BackendChannel = typeof CHANNELS[number];
+
+let socket: WebSocket | null = null;
+let reconnectAttempts = 0;
+let reconnectTimer: any = null;
+let pingTimer: any = null;
+const subscriptions = new Set<Subscription>();
+let implemented: string[] = [];
+
+const socketUrl = (): string | null => {
+  const base = settings.backend;
+  if (!base) return null;
+  return base.replace(/^http/, 'ws').replace(/\/+$/, '') + '/ws';
+};
+
+const activeTokenChannels = (): Map<string, Set<string>> => {
+  const map = new Map<string, Set<string>>();
+  subscriptions.forEach(sub => {
+    if (!map.has(sub.token)) map.set(sub.token, new Set());
+    map.get(sub.token)!.add(sub.channel);
+  });
+  return map;
+};
+
+const sendSubscribe = (token: string, channels: string[], addresses?: string[]) => {
+  if (!socket || socket.readyState !== WebSocket.OPEN || channels.length === 0) return;
+  const frame: any = { op: 'subscribe', token, channels };
+  if (addresses && addresses.length > 0) frame.addresses = addresses;
+  try {
+    socket.send(JSON.stringify(frame));
+  } catch { }
+};
+
+const addressesForToken = (token: string): string[] => {
+  const out = new Set<string>();
+  subscriptions.forEach(sub => {
+    if (sub.token !== token) return;
+    (sub.addresses ?? []).forEach(a => out.add(a));
+  });
+  return Array.from(out);
+};
+
+const resubscribeAll = () => {
+  activeTokenChannels().forEach((channels, token) => {
+    sendSubscribe(token, Array.from(channels), addressesForToken(token));
+  });
+};
+
+const teardown = () => {
+  if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+  if (socket) {
+    try {
+      socket.onopen = null;
+      socket.onmessage = null;
+      socket.onerror = null;
+      socket.onclose = null;
+      socket.close();
+    } catch { }
+    socket = null;
+  }
+};
+
+const scheduleReconnect = () => {
+  if (reconnectTimer || subscriptions.size === 0) return;
+  const base = Math.min(30000, 500 * Math.pow(2, Math.min(reconnectAttempts, 6)));
+  // +/-25% jitter: without it every client reconnects on the same schedule and
+  // stampedes a single replica after a restart
+  const delay = Math.round(base * (0.75 + Math.random() * 0.5));
+  reconnectAttempts += 1;
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    connect();
+  }, delay);
+};
+
+const connect = () => {
+  if (socket || subscriptions.size === 0) return;
+  const url = socketUrl();
+  if (!url) return;
+
+  let ws: WebSocket;
+  try {
+    ws = new WebSocket(url);
+  } catch {
+    scheduleReconnect();
+    return;
+  }
+  socket = ws;
+
+  ws.onopen = () => {
+    reconnectAttempts = 0;
+    resubscribeAll();
+    pingTimer = setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) {
+        try { ws.send(JSON.stringify({ op: 'ping' })); } catch { }
+      }
+    }, 25000);
+  };
+
+  ws.onmessage = (event) => {
+    let msg: any;
+    try {
+      msg = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (msg?.op === 'welcome') {
+      implemented = Array.isArray(msg.implemented) ? msg.implemented : [];
+      return;
+    }
+    if (msg?.op) return;
+
+    const channel = String(msg?.channel ?? '');
+    const token = String(msg?.token ?? '').toLowerCase();
+    if (!channel) return;
+
+    subscriptions.forEach(sub => {
+      if (sub.channel !== channel) return;
+      if (token && sub.token !== token) return;
+      try { sub.handler(msg); } catch { }
+    });
+  };
+
+  ws.onerror = () => { };
+
+  ws.onclose = () => {
+    if (socket === ws) {
+      teardown();
+      scheduleReconnect();
+    }
+  };
+};
+
+// null until the welcome frame lands, so a caller can tell "not yet known" from
+// "known unsupported" instead of reading an optimistic false
+export const isChannelImplemented = (channel: BackendChannel): boolean | null =>
+  implemented.length === 0 ? null : implemented.includes(channel);
+
+export const subscribeBackendChannel = (
+  token: string | null | undefined,
+  channel: BackendChannel,
+  handler: ChannelHandler,
+  addresses?: string[],
+): (() => void) => {
+  const normalized = String(token ?? '').toLowerCase();
+  if (!normalized) return () => { };
+
+  const cleanAddresses = (addresses ?? [])
+    .map(a => String(a || '').toLowerCase())
+    .filter(Boolean);
+
+  // a second consumer of the same (token, channel) needs no new subscribe frame,
+  // unless it brings wallet addresses the server has not been told about
+  const alreadySubscribed = Array.from(subscriptions).some(
+    s => s.token === normalized && s.channel === channel,
+  );
+  const knownAddresses = new Set(addressesForToken(normalized));
+  const bringsNewAddresses = cleanAddresses.some(a => !knownAddresses.has(a));
+
+  const sub: Subscription = { token: normalized, channel, handler, addresses: cleanAddresses };
+  subscriptions.add(sub);
+
+  if (!socket) {
+    connect();
+  } else if (socket.readyState === WebSocket.OPEN && (!alreadySubscribed || bringsNewAddresses)) {
+    sendSubscribe(normalized, [channel], addressesForToken(normalized));
+  }
+
+  return () => {
+    subscriptions.delete(sub);
+    const stillWanted = Array.from(subscriptions).some(
+      s => s.token === normalized && s.channel === channel,
+    );
+    if (!stillWanted && socket && socket.readyState === WebSocket.OPEN) {
+      try {
+        socket.send(JSON.stringify({ op: 'unsubscribe', token: normalized, channels: [channel] }));
+      } catch { }
+    }
+    if (subscriptions.size === 0) {
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      teardown();
+    }
+  };
+};
