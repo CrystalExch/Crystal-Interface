@@ -79,6 +79,7 @@ export interface Market {
 
 interface MemeSearchProps {
     monUsdPrice: number;
+    blacklistItems?: Array<{ text: string; type: string }>;
     onTokenClick?: (token: Token) => void;
     onMarketSelect?: (market: Market) => void;
     onQuickBuy?: (token: Token, amount: string) => void;
@@ -520,6 +521,7 @@ const DISPLAY_DEFAULTS: any = {
 
 const MemeSearch: React.FC<MemeSearchProps> = ({
     monUsdPrice,
+    blacklistItems,
     onTokenClick,
     onMarketSelect,
     onQuickBuy,
@@ -1082,17 +1084,52 @@ const abortRef = useRef<AbortController | null>(null);
         }
     }, [recentlyViewed, searchTerm, fetchRecentlyViewedFromBackend]);
 
+    const searchBlacklist = useMemo(() => {
+        const devs = new Set<string>(), cas = new Set<string>(), sites = new Set<string>(), handles = new Set<string>();
+        const host = (v: string) => {
+            const raw = String(v || '').toLowerCase().trim();
+            if (!raw) return '';
+            try { return new URL(/^https?:\/\//.test(raw) ? raw : `https://${raw}`).hostname.replace(/^www\./, ''); }
+            catch { return raw.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0]; }
+        };
+        const handle = (v: string) => {
+            const raw = String(v || '').toLowerCase().trim();
+            const m = raw.match(/(?:x\.com|twitter\.com)\/(?:#!\/)?@?([^/?#]+)/);
+            return (m ? m[1] : raw.replace(/^@/, '')).split('?')[0];
+        };
+        (blacklistItems ?? []).forEach((it: { text: string; type: string }) => {
+            const t = String(it?.text || '').toLowerCase().trim();
+            if (!t) return;
+            if (it.type === 'dev') devs.add(t);
+            else if (it.type === 'ca') cas.add(t);
+            else if (it.type === 'website') sites.add(host(t));
+            else if (it.type === 'handle') handles.add(handle(t));
+        });
+        return { devs, cas, sites, handles, host, handle };
+    }, [blacklistItems]);
+
+    const isSearchBlacklisted = useCallback((token: any) => {
+        const b = searchBlacklist;
+        if (b.devs.has(String(token.dev || '').toLowerCase())) return true;
+        if (b.cas.has(String(token.id || '').toLowerCase())) return true;
+        if (b.sites.size && token.website && b.sites.has(b.host(token.website))) return true;
+        if (b.handles.size && token.twitterHandle && b.handles.has(b.handle(token.twitterHandle))) return true;
+        return false;
+    }, [searchBlacklist]);
+
     const filteredTokens = useMemo(() => {
         const t = searchTerm.trim().toLowerCase();
         if (!t) return tokens;
 
         return tokens.filter(
             (token) =>
-                token.name.toLowerCase().includes(t) ||
-                token.symbol.toLowerCase().includes(t) ||
-                token.id.toLowerCase().includes(t),
+                !isSearchBlacklisted(token) && (
+                    token.name.toLowerCase().includes(t) ||
+                    token.symbol.toLowerCase().includes(t) ||
+                    token.id.toLowerCase().includes(t)
+                ),
         );
-    }, [searchTerm, tokens]);
+    }, [searchTerm, tokens, isSearchBlacklisted]);
 
     const filteredMarkets = useMemo(() => {
         const t = searchTerm.trim().toLowerCase();

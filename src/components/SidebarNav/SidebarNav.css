@@ -589,3 +589,23 @@ body.sidebar-hover-overlay::before {
   border-color: #aaaecf;
   color: #aaaecf;
 }
+/* The outer nav is a positioning + hover container; every interactive element lives in
+   .sidebar-nav-inner. A stuck width transition can balloon the outer to the full
+   viewport (seen intermittently), and while it does it swallows every click over the
+   page. Making the outer permanently transparent to the pointer and the inner the only
+   interactive layer kills that in every state, and the desktop max-width caps the
+   balloon so it can never paint over content either. Hover expand/collapse is driven
+   from the inner (see SidebarNav.tsx). */
+.sidebar-nav {
+  pointer-events: none;
+}
+
+.sidebar-nav-inner {
+  pointer-events: auto;
+}
+
+@media (min-width: 1021px) {
+  .sidebar-nav {
+    max-width: 200px;
+  }
+}

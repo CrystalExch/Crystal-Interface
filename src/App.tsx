@@ -247,6 +247,8 @@ interface Token {
   status: 'new' | 'graduating' | 'graduated';
   description: string;
   created: number;
+  gradAt?: number;
+  approaching75At?: number;
   bondingAmount: number;
   volumeDelta: number;
   telegramHandle: string;
@@ -796,6 +798,24 @@ const TOTAL_SUPPLY = 1e9;
 
 // filter panel units are what the card shows; server units differ per field, so every
 // conversion happens here and nowhere else
+// browsers block Audio.play() that is not tied to a user gesture. alerts fire on a
+// websocket event, never a click, so without priming the very first sound of a session
+// is silently rejected. a single muted play during the first real interaction unlocks
+// playback for the rest of the session.
+let audioUnlocked = false;
+const unlockAlertAudio = () => {
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  try {
+    const a = new Audio(stepaudio);
+    a.volume = 0;
+    const pr = a.play();
+    if (pr && typeof pr.then === 'function') {
+      pr.then(() => { a.pause(); a.currentTime = 0; }).catch(() => { audioUnlocked = false; });
+    }
+  } catch { audioUnlocked = false; }
+};
+
 const playAlertSound = (cfg: any, kind: 'newPairs' | 'pairMigrating' | 'migrated') => {
   try {
     if (!cfg?.soundAlertsEnabled) return;
@@ -970,6 +990,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       ? NaN
       : Number(m.change_pct_since_launch),
     circulatingSupply: Number(m.circulating_supply),
+    gradAt: Number(m.migrated_at ?? 0),
+    approaching75At: Number(m.approaching_75_at ?? 0),
   };
   return token;
 };
@@ -1225,7 +1247,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   const createSubWallet = async (setMain: boolean = false, isEnable: boolean = false) => {
     try {
-      if (isEnable) {
+      // only the fast-reactivate path when a derived wallet still exists; after a full
+      // revoke the list is empty, so fall through to a fresh signature + derivation.
+      if (isEnable && subWallets[0]?.privateKey) {
         setOneCTSigner(subWallets[0].privateKey);
         const signerKey = `crystal_active_wallet_private_key_${scaAddress?.toLowerCase() || 'default'}`;
         localStorage.setItem(signerKey, subWallets[0].privateKey);
@@ -1241,6 +1265,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         tempsig = oneCTSig
       }
       else {
+        // this domain determines the derived session-wallet address, so it must never
+        // change or every user's 1CT wallet address moves and their funds are stranded.
+        // it is frozen deliberately. (A domain binding would harden against cross-origin
+        // signature reuse, but at the cost of a one-time address change — not worth
+        // moving addresses; the session wallet only ever holds deposited funds anyway.)
         tempsig = await signTypedDataAsync({
           typedData: {
             domain: {
@@ -1266,7 +1295,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         setOneCTSig(tempsig)
       }
 
-      const privateKey = '0x' + (BigInt(keccak256('0x' + (BigInt(tempsig) + BigInt(subWallets.length + 1)).toString(16))) % BigInt("0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141")).toString(16).padStart(64, "0");
+      // keccak256 (ethers v6) rejects odd-length hex, so pad the seed to an even
+      // number of nibbles. even-length seeds are untouched, so keys that already
+      // derive successfully are unchanged; only the odd-length case (which used to
+      // throw and silently fail "Enable 1CT") is fixed.
+      const seedHex = (BigInt(tempsig) + BigInt(subWallets.length + 1)).toString(16);
+      const seedEven = seedHex.length % 2 ? '0' + seedHex : seedHex;
+      const privateKey = '0x' + (BigInt(keccak256('0x' + seedEven)) % BigInt("0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141")).toString(16).padStart(64, "0");
 
       const tempWallet = new Wallet(privateKey);
       const walletAddress = tempWallet.address as string;
@@ -1346,6 +1381,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       else if (validOneCT && !mainWallet) {
         gasLimit = gasLimit > 0n ? gasLimit : 1000000n;
         const wallet = nonces.current.get(onectclient.address);
+        // the nonce map is only populated by the balance/nonce poll; a trade fired
+        // before that first poll would read undefined here and crash. fail cleanly and
+        // retryably rather than sending with a wrong (0) nonce.
+        if (!wallet) throw new Error('1CT not ready yet — try again in a moment');
         nonce = wallet.nonce
         const tx = {
           to: params.uo.target,
@@ -1391,7 +1430,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             receipt = r
           }),
           new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('transaction timeout')), 3000)
+            setTimeout(() => reject(new Error('transaction timeout — not confirmed in time, it may be underpriced; retry with a higher priority fee')), 3000)
           ),
         ]);
       }
@@ -1399,7 +1438,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         err = e
         if (retryCount > 0 && e?.message.includes("execution reverted")) {
           const wallet = nonces.current.get(addr);
-          const retryParams = [params, gasLimit * 5n, prioFee, mainWallet, pk, wallet.nonce, noReceipt, returnReceipt, retryCount - 1, addr] as [
+          // no nonce entry means we cannot safely re-sign; surface the original error
+          if (!wallet) throw err;
+          // the old retry reused the same fee (+retryCount was a wei, not gwei, bump),
+          // so an underpriced tx would just fail again. bump the priority fee by 50 gwei
+          // on the retry so it can actually outbid and land.
+          const basePrio = prioFee > 0n ? prioFee : BigInt(parseInt(buyPriorityFee || '0') * 1e9);
+          const bumpedPrio = basePrio + 50000000000n;
+          const retryParams = [params, gasLimit * 5n, bumpedPrio, mainWallet, pk, wallet.nonce, noReceipt, returnReceipt, retryCount - 1, addr] as [
             any,
             bigint,
             bigint,
@@ -1423,7 +1469,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       } finally {
         if (!pk && validOneCT && !mainWallet) {
           const wallet = nonces.current.get(onectclient.address);
-          wallet.pendingtxs = wallet.pendingtxs.filter(
+          // guard so cleanup never throws and masks the real error above
+          if (wallet) wallet.pendingtxs = wallet.pendingtxs.filter(
             (p: any) => p[5] != nonce,
           );
         }
@@ -2694,6 +2741,90 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const monUsdPrice = storkData?.price || 0.05;
 
   const [walletTokenBalances, setWalletTokenBalances] = useState<any>({});
+  const [oneCTBusy, setOneCTBusy] = useState<'' | 'withdrawing' | 'disabling'>('');
+  const [oneCTError, setOneCTError] = useState('');
+
+  // deactivate 1CT (stop auto-signing) but KEEP the derived wallet + its authorizing
+  // signature in storage. the session wallet is deterministic, so re-enabling must
+  // reactivate the exact same address — deleting the wallet would force a re-derivation
+  // and, for anything but a single-wallet setup, could hand back a different address.
+  // "Disable" is a sweep-and-pause (disableOneCT withdraws first), not a key wipe.
+  const clearOneCT = useCallback(() => {
+    const signerKey = `crystal_active_wallet_private_key_${scaAddress?.toLowerCase() || 'default'}`;
+    try {
+      localStorage.removeItem(signerKey);
+    } catch { }
+    setOneCTSigner('');
+  }, [scaAddress]);
+
+  // move the session EOA's native balance back to the smart account, signed by the
+  // session key itself. returns true only once a receipt confirms it landed.
+  const withdrawFromOneCT = useCallback(async (): Promise<boolean> => {
+    setOneCTError('');
+    if (!validOneCT || !oneCTSigner || !scaAddress) {
+      setOneCTError('1CT is not active');
+      return false;
+    }
+    const bal = BigInt(walletTokenBalances?.[address]?.[eth] ?? 0);
+    // a plain transfer is 21000 gas; reserve it at the max fee the signer uses, with a
+    // 2x margin so the tx is comfortably affordable across base-fee variance / node
+    // strictness. the small remainder stays in the EOA rather than risking a failed tx.
+    const maxFee = 220000000000n;
+    const gasReserve = 21000n * maxFee * 2n;
+    const amount = bal - gasReserve;
+    if (amount <= 0n) {
+      setOneCTError('No balance to withdraw');
+      return false;
+    }
+    try {
+      setOneCTBusy('withdrawing');
+      // pk='' so this goes through the validOneCT branch, which reads and increments
+      // the real session-EOA nonce from the nonces map. passing pk here would use the
+      // raw-tx branch that trusts the nonce arg (0) and get rejected as "nonce too low".
+      const res = await sendUserOperationAsync(
+        { uo: { target: scaAddress as `0x${string}`, value: amount, data: '0x' } },
+        21000n, 0n, false, '', 0, false, true,
+      );
+      if (!res?.receipt && !res?.hash) throw new Error('withdrawal did not confirm');
+      return true;
+    } catch (e: any) {
+      setOneCTError(e?.message?.includes('timeout') ? 'Withdrawal timed out — check your balance and retry' : (e?.shortMessage || e?.message || 'Withdrawal failed'));
+      return false;
+    } finally {
+      setOneCTBusy('');
+    }
+  }, [validOneCT, oneCTSigner, scaAddress, walletTokenBalances, address, eth]);
+
+  // withdraw everything first, then revoke. refuses to strand funds: if the sweep
+  // fails, the key is kept so the user can retry rather than lose access to the balance.
+  const disableOneCT = useCallback(async (): Promise<boolean> => {
+    setOneCTError('');
+    const bal = BigInt(walletTokenBalances?.[address]?.[eth] ?? 0);
+    const maxFee = 220000000000n;
+    // match withdraw's reserve: below this there is nothing worth sweeping, so just
+    // revoke rather than let un-sweepable dust block disabling.
+    const dust = 21000n * maxFee * 2n;
+    setOneCTBusy('disabling');
+    try {
+      if (bal > dust) {
+        const ok = await withdrawFromOneCT();
+        if (!ok) return false;
+      }
+      clearOneCT();
+      return true;
+    } finally {
+      setOneCTBusy('');
+    }
+  }, [walletTokenBalances, address, eth, withdrawFromOneCT, clearOneCT]);
+
+  // disconnecting must also drop the session key so it does not linger in storage on a
+  // shared machine. this does NOT auto-withdraw — the balance stays recoverable by
+  // re-enabling and re-deriving; use "Disable 1CT" when you want to sweep funds out.
+  const handleLogout = useCallback(() => {
+    clearOneCT();
+    try { logout(); } catch { }
+  }, [clearOneCT, logout]);
+
   const [walletsLoading, _setWalletsLoading] = useState(false);
   const [isTokenExplorerLoading, setIsTokenExplorerLoading] = useState(true);
   const [isUsernameSigning, setIsUsernameSigning] = useState(false);
@@ -5099,7 +5230,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           const bucket = next[t.status as Token['status']];
           const idx = bucket.findIndex((x) => x.id === t.id);
           if (idx === -1) bucket.unshift(t);
-          else bucket[idx] = { ...bucket[idx], ...t };
+          else {
+            const prevT = bucket[idx];
+            const merged = { ...prevT, ...t };
+            // a delta for a token whose image we already resolved client-side can
+            // arrive before the backend has healed the image, blanking it - keep the
+            // one we have rather than flickering to empty.
+            if (!merged.image && prevT.image) merged.image = prevT.image;
+            bucket[idx] = merged;
+          }
         });
 
         if (ids) {
@@ -5114,9 +5253,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           });
         }
 
-        next.graduating = next.graduating
-          .slice()
-          .sort((a, b) => (b.bondingPercentage ?? 0) - (a.bondingPercentage ?? 0));
+        // column ordering (graduating by latest 75% cross, graduated by graduation time)
+        // is applied in the explorer's visibleTokens memo, not here.
 
         return { ...state, tokensByStatus: next };
       }
@@ -5580,6 +5718,17 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   });
   const alertSettingsRef = useRef<any>(alertSettings);
   const memeRealtimeCallbackRef = useRef<any>({});
+
+  // prime audio playback on the first interaction so alert sounds are not blocked
+  useEffect(() => {
+    const onGesture = () => unlockAlertAudio();
+    window.addEventListener('pointerdown', onGesture);
+    window.addEventListener('keydown', onGesture);
+    return () => {
+      window.removeEventListener('pointerdown', onGesture);
+      window.removeEventListener('keydown', onGesture);
+    };
+  }, []);
   const trackedWalletsRef = useRef<any>(
     (() => {
       try {
@@ -5723,6 +5872,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     };
 
     loadTokens();
+    fullReloadTokensRef.current = () => { loadTokens(); };
 
     const tokensPollId = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
@@ -6528,7 +6678,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 dev: creatorAddress,
                 name: name || 'Token',
                 symbol: symbol || 'TKN',
-                image: /^https?:\/\//.test(metadataURI) ? metadataURI : '',
+                image: '',
                 description: '',
                 twitterHandle: '',
                 telegramHandle: '',
@@ -6536,8 +6686,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 website: '',
                 status: 'new',
                 created: Math.floor(Date.now() / 1000),
-                price: 0.000083878,
-                marketCap: 0.000083878 * TOTAL_SUPPLY,
+                price: 0,
+                marketCap: 0,
                 volumeDelta: 0,
                 graduatedTokens: 0,
                 launchedTokens: 0,
@@ -6583,6 +6733,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               }
 
               dispatch({ type: 'ADD_MARKET', token: newToken });
+              playAlertSound(alertSettingsRef.current, 'newPairs');
             }
             else if (log.topics?.[0] == NAD_FUN_EVENTS.CurveBuy || log.topics?.[0] == NAD_FUN_EVENTS.CurveSell) {
               const isBuy = log.topics?.[0] == NAD_FUN_EVENTS.CurveBuy;
@@ -8868,8 +9019,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     hasWebsite: false,
     hasTwitter: false,
     hasTelegram: false,
-    sourceCrystal: false,
-    sourceNadfun: false
+    sourceCrystal: true,
+    sourceNadfun: true
   };
 
   const [explorerFiltersActiveTab, setExplorerFiltersActiveTab] = useState<'new' | 'graduating' | 'graduated'>(() => {
@@ -8894,7 +9045,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       const parsed = JSON.parse(saved);
       // filters added after a user last saved would otherwise hydrate as undefined,
       // so every tab is merged over the current defaults
-      const merge = (v: any) => ({ ...initialExplorerFilters, ...(v && typeof v === 'object' ? v : {}) });
+      const merge = (v: any) => {
+        const m: any = { ...initialExplorerFilters, ...(v && typeof v === 'object' ? v : {}) };
+        // old builds defaulted both source chips to false and treated that as "show all".
+        // now both-off means "show none", so migrate that legacy state to both-on.
+        if (!m.sourceCrystal && !m.sourceNadfun) { m.sourceCrystal = true; m.sourceNadfun = true; }
+        return m;
+      };
       if (!parsed?.new && !parsed?.graduating && !parsed?.graduated) {
         return { ...fresh, new: merge(parsed) };
       }
@@ -8922,6 +9079,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           graduated: null
         };
       }
+      // old applied filters saved source as both-false ("show all" back then); under the
+      // new rule that means "show none", so migrate any such tab back to both-on.
+      (['new', 'graduating', 'graduated'] as const).forEach((tab) => {
+        const t = parsed[tab];
+        if (t && !t.sourceCrystal && !t.sourceNadfun) {
+          t.sourceCrystal = true;
+          t.sourceNadfun = true;
+        }
+      });
       return parsed;
     }
     return {
@@ -8934,6 +9100,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const handleOpenFiltersForColumn = useCallback((columnType: 'new' | 'graduating' | 'graduated') => {
     setExplorerFiltersActiveTab(columnType);
     localStorage.setItem('crystal_explorer_active_tab', columnType);
+    setpopup(24);
+  }, []);
+
+  // single toolbar filter icon: open the panel on whichever tab was last used
+  const handleOpenFilters = useCallback(() => {
     setpopup(24);
   }, []);
 
@@ -9014,9 +9185,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     const newAppliedFilters = { ...appliedExplorerFilters };
     (['new', 'graduating', 'graduated'] as const).forEach(tab => {
       const tabFilters = explorerFilters[tab];
-      const hasActiveFilters = Object.values(tabFilters).some(value =>
+      const { sourceCrystal, sourceNadfun, ...restFilters } = tabFilters as any;
+      const genericActive = Object.values(restFilters).some(value =>
         value !== '' && value !== false && value !== null && value !== undefined
       );
+      // source chips default to both-on; a real filter is when they are not both on
+      const sourceActive = !(sourceCrystal && sourceNadfun);
+      const hasActiveFilters = genericActive || sourceActive;
 
       newAppliedFilters[tab] = hasActiveFilters ? tabFilters : null;
     });
@@ -9032,10 +9207,28 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   const [blacklistItems, setBlacklistItems] = useState<Array<{ text: string; type: string }>>([]);
   const blacklistItemsRef = useRef<Array<{ text: string; type: string }>>([]);
+  const fullReloadTokensRef = useRef<(() => void) | null>(null);
+  const blacklistReloadSeenRef = useRef<string | null>(null);
   const handleBlacklistChange = useCallback((items: Array<{ text: string; type: string }>) => {
     blacklistItemsRef.current = items;
     setBlacklistItems(items);
   }, []);
+
+  useEffect(() => {
+    // a removed blacklist entry only comes back on a full reload - the delta poll is
+    // block-scoped and never re-sends an old token. skip the first run so the initial
+    // load is not doubled.
+    const key = JSON.stringify(
+      (blacklistItems ?? []).map((i) => `${i.type}:${String(i.text).toLowerCase()}`).sort(),
+    );
+    if (blacklistReloadSeenRef.current === null) {
+      blacklistReloadSeenRef.current = key;
+      return;
+    }
+    if (blacklistReloadSeenRef.current === key) return;
+    blacklistReloadSeenRef.current = key;
+    fullReloadTokensRef.current?.();
+  }, [blacklistItems]);
 
   const [serverFilteredTokens, setServerFilteredTokens] = useState<Record<string, { tokens: Token[]; total: number } | null>>({
     new: null, graduating: null, graduated: null,
@@ -17207,7 +17400,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 <button
                   className="popup-disconnect-button"
                   onClick={() => {
-                    logout()
+                    handleLogout()
                   }}
                 >
                   <svg
@@ -18816,20 +19009,42 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             <div className="deposit-page-header">
               <h2>{t("deposit")}</h2>
               <div className="deposit-right-header">
-                {!client && validOneCT && (<button
-                  className={`deposit-right-header-btn`}
+                <button className="deposit-close-button" onClick={() => { setpopup(0) }}>
+                  <img src={closebutton} className="deposit-close-icon" />
+                </button>
+              </div>
+            </div>
+            {!client && validOneCT && (
+              <div className="onect-action-row">
+                <button
+                  className="onect-action-btn"
+                  disabled={!!oneCTBusy}
                   onClick={() => {
                     setOneCTDepositAddress(address);
                     setpopup(25)
                   }}
                 >
                   Deposit from EOA
-                </button>)}
-                <button className="deposit-close-button" onClick={() => { setpopup(0) }}>
-                  <img src={closebutton} className="deposit-close-icon" />
+                </button>
+                <button
+                  className="onect-action-btn"
+                  disabled={!!oneCTBusy}
+                  onClick={async () => { await withdrawFromOneCT(); }}
+                >
+                  {oneCTBusy === 'withdrawing' ? 'Withdrawing…' : 'Withdraw'}
+                </button>
+                <button
+                  className="onect-action-btn danger"
+                  disabled={!!oneCTBusy}
+                  onClick={async () => { const ok = await disableOneCT(); if (ok) setpopup(0); }}
+                >
+                  {oneCTBusy === 'disabling' ? 'Disabling…' : 'Disable 1CT'}
                 </button>
               </div>
-            </div>
+            )}
+            {!client && validOneCT && oneCTError && (
+              <div style={{ color: '#eb7070', fontSize: '0.75rem', padding: '4px 8px' }}>{oneCTError}</div>
+            )}
             <div className={`token-dropdown-container ${dropdownOpen ? 'open' : ''}`}>
               <div
                 className="selected-token-display"
@@ -21996,6 +22211,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             <MemeSearch
               setpopup={setpopup}
               monUsdPrice={monUsdPrice}
+              blacklistItems={blacklistItems}
               onTokenClick={handleTokenClick}
               onQuickBuy={handleQuickBuy}
               sendUserOperationAsync={sendUserOperationAsync}
@@ -30159,7 +30375,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         isBlurred={isBlurred}
         terminalRefetch={terminalRefetch}
         tokenList={memoizedTokenList}
-        logout={logout}
+        logout={handleLogout}
         tokenBalances={tokenBalances}
         lastRefGroupFetch={lastRefGroupFetch}
         tokenData={token}
@@ -30214,6 +30430,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 serverFilteredTokens={serverFilteredTokens}
                 onBlacklistChange={handleBlacklistChange}
                 onOpenFiltersForColumn={handleOpenFiltersForColumn}
+                onOpenFilters={handleOpenFilters}
                 sendUserOperationAsync={sendUserOperationAsync}
                 terminalQueryData={terminalQueryData}
                 terminalRefetch={terminalRefetch}
@@ -30224,7 +30441,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 activeWalletPrivateKey={oneCTSigner}
                 refetch={refetch}
                 activechain={activechain}
-                logout={logout}
+                logout={handleLogout}
                 lastRefGroupFetch={lastRefGroupFetch}
                 lastNonceGroupFetch={lastNonceGroupFetch}
                 isBlurred={isBlurred}
@@ -30554,7 +30771,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   connected: connected,
                   address: address,
                   chainId: userchain,
-                  logout: logout,
+                  logout: handleLogout,
                 }}
                 refetch={refetch}
                 sendUserOperationAsync={sendUserOperationAsync}
@@ -30961,7 +31178,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   connected: connected,
                   address: address,
                   chainId: userchain,
-                  logout: logout,
+                  logout: handleLogout,
                 }}
                 refetch={refetch}
                 sendUserOperationAsync={sendUserOperationAsync}
@@ -30980,7 +31197,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   connected: connected,
                   address: address,
                   chainId: userchain,
-                  logout: logout,
+                  logout: handleLogout,
                 }}
                 setChain={handleSetChain}
                 setpopup={setpopup}

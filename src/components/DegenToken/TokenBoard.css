@@ -255,66 +255,9 @@
   border-radius: 8px;
 }
 
-@keyframes tokenShake {
-  0%, 100% { transform: translateX(0) translateY(0); }
-  10% { transform: translateX(-2px) translateY(-1px); }
-  20% { transform: translateX(2px) translateY(1px); }
-  30% { transform: translateX(-3px) translateY(-2px); }
-  40% { transform: translateX(3px) translateY(2px); }
-  50% { transform: translateX(-2px) translateY(-1px); }
-  60% { transform: translateX(2px) translateY(1px); }
-  70% { transform: translateX(-1px) translateY(-2px); }
-  80% { transform: translateX(1px) translateY(2px); }
-  90% { transform: translateX(-1px) translateY(-1px); }
-}
-
-@keyframes tokenPulse {
-  0% { box-shadow: 0 0 0 0 rgba(170, 174, 207, 0.4); }
-  50% { box-shadow: 0 0 0 8px rgba(170, 174, 207, 0.1); }
-  100% { box-shadow: 0 0 0 0 rgba(170, 174, 207, 0); }
-}
-
-@keyframes tokenBounce {
-  0%, 100% { transform: translateY(0) scale(1); }
-  25% { transform: translateY(-8px) scale(1.02); }
-  50% { transform: translateY(-4px) scale(1.01); }
-  75% { transform: translateY(-2px) scale(1.005); }
-}
-
-@keyframes tokenGlow {
-  0%, 100% { filter: brightness(1) drop-shadow(0 0 0 transparent); }
-  50% { filter: brightness(1.1) drop-shadow(0 0 8px rgba(255, 215, 0, 0.3)); }
-}
-
-@keyframes tokenWiggle {
-  0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(-2deg); }
-  75% { transform: rotate(2deg); }
-}
-
 @keyframes progressShimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
-}
-
-.board-token-card.animate-new {
-  animation: tokenShake 0.6s ease-in-out;
-}
-
-.board-token-card.animate-pulse {
-  animation: tokenPulse 2s infinite;
-}
-
-.board-token-card.animate-bounce:hover {
-  animation: tokenBounce 0.5s ease-in-out;
-}
-
-.board-token-card.animate-glow:hover {
-  animation: tokenGlow 1s ease-in-out;
-}
-
-.board-token-card.animate-wiggle:hover .board-token-image {
-  animation: tokenWiggle 0.3s ease-in-out;
 }
 
 .board-token-card.animations-enabled:hover {
@@ -337,13 +280,6 @@
   animation: progressShimmer 1.5s infinite;
 }
 
-.board-token-card.animations-enabled.is-new {
-  animation: tokenShake 0.8s ease-in-out;
-}
-
-.board-token-card.animations-enabled.high-volume {
-  animation: tokenPulse 3s infinite;
-}
 
 .board-card-header {
   display: flex;

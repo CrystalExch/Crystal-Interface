@@ -120,7 +120,6 @@ const TokenCard: React.FC<{
   const hasChange = Number.isFinite(token.change24h);
   const changeColor = !hasChange ? 'rgba(255,255,255,0.5)' : token.change24h >= 0 ? '#43e17dff' : '#ef4444';
   const changeSign = hasChange && token.change24h >= 0 ? '+' : '';
-  const isHighVolume = token.volume24h > 10000;
 
   // Animation logic for Pump.fun style pop
   const cardRef = useRef<HTMLDivElement>(null);
@@ -139,7 +138,6 @@ const TokenCard: React.FC<{
     let classes = 'board-token-card';
     if (animationsEnabled) {
       classes += ' animations-enabled';
-      if (isHighVolume) classes += ' high-volume';
     }
     if (pop) classes += ' pump-fun-animate';
     return classes;

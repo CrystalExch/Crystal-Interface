@@ -114,10 +114,14 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
     <>
       <div
         className={`sidebar-nav ${simpleView ? 'simple-view' : 'advanced-view'} ${expanded ? 'expanded' : 'collapsed'} ${isResizing ? 'no-transition' : ''}`}
-        onMouseEnter={handleSidebarMouseEnter}
-        onMouseLeave={handleSidebarMouseLeave}
       >
-        <div className={`sidebar-nav-inner ${isResizing ? 'no-transition' : ''}`}>
+        {/* the outer is pointer-events:none so hover is driven from the inner, which
+            holds every visible element in both collapsed and expanded states */}
+        <div
+          className={`sidebar-nav-inner ${isResizing ? 'no-transition' : ''}`}
+          onMouseEnter={handleSidebarMouseEnter}
+          onMouseLeave={handleSidebarMouseLeave}
+        >
           {!isMobile && (
             <Link to="/" className="sidebar-logo" onClick={handleLinkClick}>
               <img src={backgroundlesslogo} className="sidebar-logo-image" />

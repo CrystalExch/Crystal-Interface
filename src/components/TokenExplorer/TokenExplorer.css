@@ -745,9 +745,9 @@
 }
 
 .blacklist-dev-icon {
-  height: 20px;
+  height: 13px;
   margin-bottom: 2px;
-  width: 20px;
+  width: 13px;
 }
 
 .fade-popup {
@@ -2565,8 +2565,8 @@
 
 .explorer-blacklist-button .blacklist-dev-icon {
   color: #8e8f9e;
-  height: 16px;
-  width: 16px;
+  height: 13px;
+  width: 13px;
 }
 
 .display-dropdown-trigger {
@@ -5407,4 +5407,39 @@
   color: #eb7070;
   font-size: 0.7rem;
   margin-top: 4px;
+}
+
+.metrics-help-text {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.72rem;
+  line-height: 1.35;
+  margin: 0 0 12px;
+}
+
+
+.explorer-preset-edit {
+  align-items: center;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.4);
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  padding: 2px;
+  transition: color 0.15s ease;
+}
+
+.explorer-preset-edit:hover {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.toolbar-filter-btn {
+  position: relative;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.toolbar-filter-btn.active .filter-icon {
+  filter: brightness(1.6);
 }
