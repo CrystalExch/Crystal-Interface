@@ -650,6 +650,25 @@
   text-align: left;
 }
 
+/* The row is a 3-column grid, so open-order lines span all columns below it. */
+.predict-event-outcome-orders {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  cursor: default;
+}
+
+.predict-event-outcome-order-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.predict-event-outcome-order-line .predict-event-outcome-position {
+  margin-top: 0;
+}
+
 .predict-event-probability-value {
   font-size: 1rem;
   font-weight: 500;
@@ -1380,50 +1399,6 @@
 }
 
 /* Open Orders */
-.predict-event-open-orders {
-  padding: 12px 15px;
-  margin-bottom: 12px;
-  border: 1px solid #ffffff14;
-  border-radius: 12px;
-}
-
-.predict-event-open-orders-title {
-  font-size: 0.8rem;
-  color: #ffffff7b;
-  font-weight: 400;
-  letter-spacing: -0.2px;
-  margin-bottom: 8px;
-}
-
-.predict-event-open-order-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 0;
-}
-
-.predict-event-open-order-side {
-  font-size: 0.8rem;
-  font-weight: 500;
-  letter-spacing: -0.2px;
-}
-
-.predict-event-open-order-side.buy {
-  color: rgb(67, 254, 154);
-}
-
-.predict-event-open-order-side.sell {
-  color: rgb(235, 112, 112);
-}
-
-.predict-event-open-order-detail {
-  font-size: 0.8rem;
-  color: #ffffffcf;
-  letter-spacing: -0.2px;
-  margin-left: auto;
-}
-
 .predict-event-open-order-cancel {
   padding: 3px 10px;
   border-radius: 10px;

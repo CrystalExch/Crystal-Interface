@@ -2798,15 +2798,39 @@ const Predict: React.FC<PredictProps> = ({
   const activeConditionId =
     activeMarket?.markets?.[0]?.conditionId || activeMarket?.conditionId || null;
 
+  // Every condition id in the active event. Multi-outcome events have one
+  // market (own conditionId) per outcome, so scoping to activeConditionId
+  // alone would miss orders resting on the other outcomes.
+  const eventConditionIds = useMemo(() => {
+    const markets: any[] = Array.isArray(activeMarket?.markets) ? activeMarket.markets : [];
+    const ids = markets
+      .map((m: any) => String(m?.conditionId ?? m?.condition_id ?? '').trim())
+      .filter(Boolean);
+    if (ids.length === 0 && activeConditionId) ids.push(activeConditionId);
+    return [...new Set(ids)];
+  }, [activeMarket?.markets, activeConditionId]);
+  const eventConditionIdsKey = eventConditionIds.join('|');
+
   // Open orders come from the CLOB's L2-authed GET /data/orders via the SDK
   // (routed through VITE_SERVER_URL — direct clob.polymarket.com calls are
   // Cloudflare-blocked in the browser). The maker is implicit in the auth.
+  // One unfiltered call covers all outcome markets of the event (per-market
+  // fetches would cost N round-trips); scoped client-side to the event.
   const fetchOpenOrders = async () => {
     const client = clobClientRef.current;
-    if (!client || !activeConditionId) return;
+    if (!client || eventConditionIds.length === 0) return;
     try {
-      const orders = await client.getOpenOrders({ market: activeConditionId });
-      setUserOrders(Array.isArray(orders) ? orders : []);
+      const orders = await client.getOpenOrders();
+      const conditionIdSet = new Set(eventConditionIds);
+      const seenIds = new Set<string>();
+      const scoped = (Array.isArray(orders) ? orders : []).filter((order: any) => {
+        if (!conditionIdSet.has(String(order?.market))) return false;
+        const id = String(order?.id ?? '');
+        if (!id || seenIds.has(id)) return false;
+        seenIds.add(id);
+        return true;
+      });
+      setUserOrders(scoped);
     } catch (err) {
       console.error('[Predict] failed to fetch open orders', err);
     }
@@ -2884,7 +2908,7 @@ const Predict: React.FC<PredictProps> = ({
     }
   };
 
-  const connectUserChannel = (creds: any, conditionId: string) => {
+  const connectUserChannel = (creds: any, conditionIds: string[]) => {
     const ws = new WebSocket('wss://ws-subscriptions-clob.polymarket.com/ws/user');
 
     ws.onopen = () => {
@@ -2894,7 +2918,7 @@ const Predict: React.FC<PredictProps> = ({
           secret: creds.secret,
           passphrase: creds.passphrase,
         },
-        markets: [conditionId],
+        markets: conditionIds,
         type: 'user',
       }));
     };
@@ -2951,17 +2975,17 @@ const Predict: React.FC<PredictProps> = ({
   // Connect the user channel once creds + proxy wallet exist (set after the
   // first order placement) and resync whenever the active market changes.
   useEffect(() => {
-    if (!polyCreds || !proxyWallet || !activeConditionId) return;
+    if (!polyCreds || !proxyWallet || eventConditionIds.length === 0) return;
 
     void fetchOpenOrders();
     void fetchUserPositions();
 
-    const ws = connectUserChannel(polyCreds, activeConditionId);
+    const ws = connectUserChannel(polyCreds, eventConditionIds);
     return () => {
       ws.close();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [polyCreds, proxyWallet, activeConditionId]);
+  }, [polyCreds, proxyWallet, eventConditionIdsKey]);
 
   // Position value loads as soon as the proxy wallet resolves; the cash
   // balance additionally needs the L2-authed client, which is ready once
@@ -3395,6 +3419,12 @@ const Predict: React.FC<PredictProps> = ({
               {sortedOutcomes.map((outcome, idx) => {
                 const cents = formatYesNoCents(outcome.yesPrice);
                 const rowPositions = getOutcomePositions(outcome);
+                const rowTokenIds = getOutcomeTokenIds(outcome);
+                const rowOrders = userOrders.filter((order: any) => {
+                  const remaining =
+                    Number(order?.original_size || 0) - Number(order?.size_matched || 0);
+                  return remaining > 0 && rowTokenIds.includes(String(order?.asset_id));
+                });
                 const outcomeIdx = Number(String(outcome.chartKey).replace('__index_', ''));
                 const tokenGroups: string[][] = Array.isArray(activeMarket?.orderbookTokenIds)
                   ? activeMarket.orderbookTokenIds
@@ -3490,6 +3520,37 @@ const Predict: React.FC<PredictProps> = ({
                       Buy No {cents.no}c
                     </button>
                   </div>
+                  {rowOrders.length > 0 && (
+                    <div
+                      className="predict-event-outcome-orders"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {rowOrders.map((order: any) => {
+                        const remaining =
+                          Number(order.original_size || 0) -
+                          Number(order.size_matched || 0);
+                        return (
+                          <div
+                            key={order.id}
+                            className="predict-event-outcome-order-line"
+                          >
+                            <span className="predict-event-outcome-position">
+                              {String(order.side).toUpperCase() === 'SELL' ? 'Sell' : 'Buy'}{' '}
+                              {order.outcome ?? ''} · {formatShares(remaining)} @{' '}
+                              {(Number(order.price) * 100).toFixed(1)}c
+                            </span>
+                            <button
+                              className="predict-event-open-order-cancel"
+                              disabled={cancellingOrderId === order.id}
+                              onClick={() => handleCancelOrder(order.id)}
+                            >
+                              {cancellingOrderId === order.id ? 'Cancelling…' : 'Cancel'}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
                 {isExpanded && (
                   <OutcomeDetailPanel
@@ -3952,37 +4013,6 @@ const Predict: React.FC<PredictProps> = ({
                 ? 'Placing...'
                 : `${tradeAction} ${selectedSide} ${orderType}`}
           </button>
-
-          {userOrders.length > 0 && (
-            <div className="predict-event-open-orders">
-              <div className="predict-event-open-orders-title">Open Orders</div>
-              {userOrders.map((order: any) => {
-                const remaining =
-                  Number(order.original_size || 0) -
-                  Number(order.size_matched || 0);
-                return (
-                  <div key={order.id} className="predict-event-open-order-row">
-                    <span
-                      className={`predict-event-open-order-side ${String(order.side || '').toLowerCase()}`}
-                    >
-                      {order.side} {order.outcome}
-                    </span>
-                    <span className="predict-event-open-order-detail">
-                      {remaining.toFixed(2)} @{' '}
-                      {(Number(order.price) * 100).toFixed(1)}c
-                    </span>
-                    <button
-                      className="predict-event-open-order-cancel"
-                      disabled={cancellingOrderId === order.id}
-                      onClick={() => handleCancelOrder(order.id)}
-                    >
-                      {cancellingOrderId === order.id ? 'Cancelling…' : 'Cancel'}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
 
           <p className="predict-event-terms-text">
             By trading, you agree to the{' '}

@@ -8,6 +8,7 @@ import './PredictPortfolio.css';
 
 interface PredictPosition {
   asset: string;
+  conditionId?: string;
   title?: string;
   icon?: string;
   outcome?: string;
@@ -43,6 +44,7 @@ interface BuilderTrade {
   status?: string;
   matchTime?: string;
   market?: string;
+  title?: string;
 }
 
 interface OpenOrder {
@@ -247,6 +249,8 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
   const [openOrders, setOpenOrders] = useState<OpenOrder[]>([]);
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [marketTitles, setMarketTitles] = useState<Record<string, string>>({});
+  const requestedTitleIdsRef = useRef<Set<string>>(new Set());
   const clobClientRef = useRef<ClobClient | null>(null);
   const [loading, setLoading] = useState(false);
   const [priceHistories, setPriceHistories] = useState<Record<string, PricePoint[]> | null>(null);
@@ -332,6 +336,60 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
       cancelled = true;
     };
   }, []);
+
+  // Resolve open-order condition IDs to market questions. Positions already
+  // carry conditionId + title, so they seed the map for free; anything still
+  // missing is batch-fetched from Gamma once (titles are immutable, so the
+  // cache never needs invalidation).
+  useEffect(() => {
+    const fromPositions: Record<string, string> = {};
+    for (const pos of positions) {
+      if (pos.conditionId && pos.title && !requestedTitleIdsRef.current.has(pos.conditionId)) {
+        fromPositions[pos.conditionId] = pos.title;
+        requestedTitleIdsRef.current.add(pos.conditionId);
+      }
+    }
+    if (Object.keys(fromPositions).length > 0) {
+      setMarketTitles((prev) => ({ ...prev, ...fromPositions }));
+    }
+    const missing = [
+      ...new Set(
+        openOrders
+          .map((order) => order.market)
+          .filter((id): id is string => !!id && !requestedTitleIdsRef.current.has(id)),
+      ),
+    ];
+    if (missing.length === 0) return;
+    missing.forEach((id) => requestedTitleIdsRef.current.add(id));
+    let cancelled = false;
+    (async () => {
+      try {
+        // Gamma batches via REPEATED condition_ids params; the comma-separated
+        // form silently returns [].
+        const qs = missing.map((id) => `condition_ids=${id}`).join('&');
+        const res = await fetch(
+          `https://gamma-api.polymarket.com/markets?${qs}&limit=${missing.length}`,
+        );
+        if (!res.ok) throw new Error(`gamma responded ${res.status}`);
+        const markets = await res.json();
+        if (cancelled || !Array.isArray(markets)) return;
+        const resolved: Record<string, string> = {};
+        for (const m of markets) {
+          if (m?.conditionId && m?.question) resolved[m.conditionId] = m.question;
+        }
+        if (Object.keys(resolved).length > 0) {
+          setMarketTitles((prev) => ({ ...prev, ...resolved }));
+        }
+      } catch (err) {
+        // Allow a retry on the next orders/positions change.
+        missing.forEach((id) => requestedTitleIdsRef.current.delete(id));
+        console.error('[PredictPortfolio] failed to resolve market titles', err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [openOrders, positions]);
 
   useEffect(() => {
     if (!proxyWallet) {
@@ -581,13 +639,16 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
             <div className="predict-portfolio-error">{cancelError}</div>
           )}
           {openOrders.map((order) => {
-            console.log('[debug] open order object:', order);
             const remaining =
               Number(order.original_size || 0) - Number(order.size_matched || 0);
+            const title = order.market ? marketTitles[order.market] : undefined;
             return (
               <div className="predict-portfolio-row predict-portfolio-order-row" key={order.id}>
                 <div className="predict-portfolio-market-col">
                   <div className="predict-portfolio-market-info">
+                    <span className="predict-portfolio-market-title">
+                      {title ?? '…'}
+                    </span>
                     <div className="predict-portfolio-market-meta">
                       <span className={`predict-portfolio-side-badge ${String(order.side).toUpperCase() === 'SELL' ? 'sell' : 'buy'}`}>
                         {String(order.side).toUpperCase() === 'SELL' ? 'Sell' : 'Buy'} {order.outcome ?? ''} at {formatCents(Number(order.price) || 0)}
@@ -738,6 +799,9 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
               <div className="predict-portfolio-row predict-portfolio-activity-row" key={trade.id}>
                 <div className="predict-portfolio-market-col">
                   <div className="predict-portfolio-market-info">
+                    {trade.title && (
+                      <span className="predict-portfolio-market-title">{trade.title}</span>
+                    )}
                     <div className="predict-portfolio-market-meta">
                       <span className={`predict-portfolio-side-badge ${String(trade.side).toUpperCase() === 'SELL' ? 'sell' : 'buy'}`}>
                         {String(trade.side).toUpperCase() === 'SELL' ? 'Sold' : 'Bought'} {trade.outcome ?? ''} at {formatCents(Number(trade.price) || 0)}
