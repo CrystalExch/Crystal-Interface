@@ -1,0 +1,231 @@
+.predict-outcome-detail-panel {
+  background: rgb(8, 8, 8);
+  border: 1px solid rgba(179, 184, 249, 0.15);
+  border-radius: 8px;
+  margin: 4px 0 10px;
+  overflow: hidden;
+}
+
+.predict-outcome-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(179, 184, 249, 0.1);
+}
+
+.predict-outcome-detail-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.predict-outcome-detail-tab {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.predict-outcome-detail-tab:hover {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.predict-outcome-detail-tab.active {
+  color: #fff;
+  background: rgba(179, 184, 249, 0.08);
+}
+
+.predict-outcome-detail-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.predict-outcome-detail-side-toggle {
+  display: flex;
+  gap: 2px;
+  background: rgba(179, 184, 249, 0.06);
+  border-radius: 6px;
+  padding: 2px;
+}
+
+.predict-outcome-detail-side-toggle button {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.predict-outcome-detail-side-toggle button.active.yes {
+  background: rgba(111, 255, 111, 0.12);
+  color: rgb(111, 255, 111);
+}
+
+.predict-outcome-detail-side-toggle button.active.no {
+  background: rgba(255, 108, 108, 0.12);
+  color: rgb(255, 108, 108);
+}
+
+.predict-outcome-detail-close {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 6px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.predict-outcome-detail-close:hover {
+  color: #fff;
+  background: rgba(179, 184, 249, 0.08);
+}
+
+/* Order book */
+
+.predict-outcome-detail-book {
+  padding: 4px 0 6px;
+}
+
+.predict-outcome-detail-book-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  padding: 6px 14px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.predict-outcome-detail-book-cols span:nth-child(2),
+.predict-outcome-detail-book-cols span:nth-child(3) {
+  text-align: right;
+}
+
+.predict-outcome-detail-book-body {
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.predict-outcome-detail-book-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  padding: 4px 14px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.75);
+  font-variant-numeric: tabular-nums;
+}
+
+.predict-outcome-detail-book-row span {
+  position: relative;
+  z-index: 1;
+}
+
+.predict-outcome-detail-book-row span:nth-child(3),
+.predict-outcome-detail-book-row span:nth-child(4) {
+  text-align: right;
+}
+
+.predict-outcome-detail-book-depth {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.predict-outcome-detail-book-row.ask .predict-outcome-detail-book-depth {
+  background: rgba(255, 108, 108, 0.08);
+}
+
+.predict-outcome-detail-book-row.bid .predict-outcome-detail-book-depth {
+  background: rgba(111, 255, 111, 0.08);
+}
+
+.predict-outcome-detail-book-row.ask .predict-outcome-detail-book-price {
+  color: rgb(255, 108, 108);
+}
+
+.predict-outcome-detail-book-row.bid .predict-outcome-detail-book-price {
+  color: rgb(111, 255, 111);
+}
+
+.predict-outcome-detail-spread-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 14px;
+  margin: 2px 0;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.5);
+  background: rgba(179, 184, 249, 0.04);
+  border-top: 1px solid rgba(179, 184, 249, 0.08);
+  border-bottom: 1px solid rgba(179, 184, 249, 0.08);
+}
+
+/* Graph */
+
+.predict-outcome-detail-graph {
+  padding: 10px 12px 12px;
+}
+
+.predict-outcome-detail-graph-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.predict-outcome-detail-graph-chance {
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.predict-outcome-detail-intervals {
+  display: flex;
+  gap: 2px;
+}
+
+.predict-outcome-detail-interval-btn {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.predict-outcome-detail-interval-btn:hover {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.predict-outcome-detail-interval-btn.active {
+  color: #fff;
+  background: rgba(179, 184, 249, 0.1);
+}
+
+.predict-outcome-detail-chart {
+  width: 100%;
+}
+
+.predict-outcome-detail-loading,
+.predict-outcome-detail-empty {
+  padding: 28px 14px;
+  text-align: center;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.4);
+}

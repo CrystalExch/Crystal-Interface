@@ -3,8 +3,16 @@ import { useParams } from 'react-router-dom';
 import { createChart, ColorType, IChartApi, ISeriesApi } from 'lightweight-charts';
 import OrderbookView from '../Orderbook/OrderbookView/OrderbookView';
 import BridgeModal from './BridgeModal';
+import OutcomeDetailPanel from './OutcomeDetailPanel';
 import { formatCommas } from '../../utils/numberDisplayFormat';
-import { createWalletClient, custom } from 'viem';
+import {
+  createWalletClient,
+  custom,
+  encodeFunctionData,
+  parseUnits,
+  maxUint256,
+  type Address,
+} from 'viem';
 import { polygon } from 'viem/chains';
 import {
   ClobClient,
@@ -13,9 +21,25 @@ import {
   OrderType,
   SignatureTypeV2,
   AssetType,
+  COLLATERAL_TOKEN_DECIMALS,
   type ApiKeyCreds,
   type TickSize,
 } from '@polymarket/clob-client-v2';
+import { TokenAbi } from '../../abis/TokenAbi';
+import { ConditionalTokensAbi } from '../../abis/ConditionalTokensAbi';
+import { CtfCollateralAdapterAbi } from '../../abis/CtfCollateralAdapterAbi';
+import {
+  getPolygonPublicClient,
+  ensurePolygonChain,
+  execViaDepositWallet,
+  type DepositWalletCall,
+  PUSD_ADDRESS,
+  CONDITIONAL_TOKENS_ADDRESS,
+  CTF_COLLATERAL_ADAPTER_ADDRESS,
+  NEG_RISK_CTF_COLLATERAL_ADAPTER_ADDRESS,
+  PARENT_COLLECTION_ID,
+  BINARY_PARTITION,
+} from './proxyExec';
 import './Predict.css';
 
 // Color palette for outcome lines
@@ -102,7 +126,7 @@ interface PredictProps {
   setTempLeverage?: any;
 }
 
-interface OutcomeData {
+export interface OutcomeData {
   chartKey: string;
   name: string;
   probability: number;
@@ -116,7 +140,7 @@ interface OutcomeData {
 }
 
 type IntervalType = '1H' | '24H' | '7D' | '30D' | 'ALL';
-type ChartPoint = { time: number; value: number };
+export type ChartPoint = { time: number; value: number };
 type LiveTrade = {
   key: string;
   timestamp: number;
@@ -542,9 +566,18 @@ const Predict: React.FC<PredictProps> = ({
   const [selectedOutcome, setSelectedOutcome] = useState<string | null>(null);
   const [selectedSide, setSelectedSide] = useState<'Yes' | 'No'>('Yes');
   const [amount, setAmount] = useState('');
-  const [orderType, setOrderType] = useState<'Market' | 'Limit'>('Market');
+  const [orderType, setOrderType] = useState<'Market' | 'Limit' | 'Merge' | 'Split'>('Market');
   const [tradeAction, setTradeAction] = useState<'Buy' | 'Sell'>('Buy');
   const [isOrderTypeDropdownOpen, setIsOrderTypeDropdownOpen] = useState(false);
+
+  // Merge/Split (pair actions) state
+  const [pairActionAmount, setPairActionAmount] = useState('');
+  const [isPairActionRunning, setIsPairActionRunning] = useState(false);
+
+  // Which outcome row has its detail panel (order book / graph) expanded,
+  // identified by chartKey so it survives re-sorting.
+  const [expandedOutcome, setExpandedOutcome] = useState<string | null>(null);
+  const outcomeBooksInFlightRef = useRef<Set<string>>(new Set());
 
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
@@ -2334,40 +2367,7 @@ const Predict: React.FC<PredictProps> = ({
     try {
       // 1) Make sure the wallet is on Polygon (137 / 0x89). Polymarket's CLOB
       //    only accepts signatures from chainId 137.
-      try {
-        await eth.request({
-          method: 'wallet_switchEthereumChain',
-          params: [{ chainId: '0x89' }],
-        });
-      } catch (switchErr: any) {
-        if (switchErr?.code === 4902) {
-          try {
-            await eth.request({
-              method: 'wallet_addEthereumChain',
-              params: [
-                {
-                  chainId: '0x89',
-                  chainName: 'Polygon',
-                  rpcUrls: ['https://polygon-rpc.com'],
-                  nativeCurrency: {
-                    name: 'MATIC',
-                    symbol: 'MATIC',
-                    decimals: 18,
-                  },
-                },
-              ],
-            });
-          } catch (addErr: any) {
-            const reason =
-              addErr?.shortMessage ?? addErr?.message ?? String(addErr);
-            throw new Error(`Could not add Polygon to your wallet: ${reason}`);
-          }
-        } else {
-          const reason =
-            switchErr?.shortMessage ?? switchErr?.message ?? String(switchErr);
-          throw new Error(`Could not switch wallet to Polygon: ${reason}`);
-        }
-      }
+      await ensurePolygonChain(eth);
 
       // 2) Resolve the active EOA from window.ethereum (Polymarket validates
       //    the signature against this address — it must match the WalletClient).
@@ -2554,6 +2554,203 @@ const Predict: React.FC<PredictProps> = ({
       setOrderError(msg);
     } finally {
       setIsPlacingOrder(false);
+    }
+  };
+
+  // pUSD has 6 decimals, so cap merge/split inputs there to keep parseUnits happy.
+  const sanitizePairAmount = (raw: string): string => {
+    let v = raw.replace(/[^0-9.]/g, '');
+    const firstDot = v.indexOf('.');
+    if (firstDot !== -1) {
+      v = v.slice(0, firstDot + 1) + v.slice(firstDot + 1).replace(/\./g, '');
+      const [whole, frac] = v.split('.');
+      v = `${whole}.${(frac ?? '').slice(0, 6)}`;
+    }
+    return v;
+  };
+
+  // Merge/Split run against Polymarket's CTF collateral adapters on-chain
+  // (the CLOB SDK has no such methods), keeping the whole flow in pUSD.
+  // Funds live in the user's Polymarket deposit wallet — a contract, so it
+  // can't be the raw tx sender. The EOA signs an EIP-712 batch and submits
+  // it to the deposit wallet factory, which executes the calls with the
+  // deposit wallet as msg.sender.
+  const handleMergeSplit = async () => {
+    if (orderType !== 'Merge' && orderType !== 'Split') return;
+    const isMerge = orderType === 'Merge';
+    if (!selectedOutcomeConditionId) {
+      setOrderError('No condition ID found for this outcome');
+      return;
+    }
+    const amountNum = Number(pairActionAmount);
+    if (!pairActionAmount || !Number.isFinite(amountNum) || amountNum <= 0) return;
+    const maxAllowed = isMerge ? maxMergePairs : maxSplitUsdc;
+    if (amountNum > maxAllowed) {
+      setOrderError(
+        isMerge
+          ? 'Not enough Yes/No pairs to merge that amount'
+          : 'Amount exceeds your pUSD balance',
+      );
+      return;
+    }
+    const eth = (window as any).ethereum;
+    if (!eth?.request) {
+      setOrderError(
+        'Install an EOA browser wallet (MetaMask, Rabby) to merge/split',
+      );
+      return;
+    }
+
+    setIsPairActionRunning(true);
+    setOrderError(null);
+    setOrderSuccess(null);
+
+    try {
+      await ensurePolygonChain(eth);
+
+      const accounts = (await eth.request({
+        method: 'eth_accounts',
+      })) as string[] | undefined;
+      let signerAddress = accounts?.[0];
+      if (!signerAddress) {
+        const requested = (await eth.request({
+          method: 'eth_requestAccounts',
+        })) as string[] | undefined;
+        signerAddress = requested?.[0];
+      }
+      if (!signerAddress || !/^0x[a-fA-F0-9]{40}$/.test(signerAddress)) {
+        throw new Error('No valid wallet account available to sign with');
+      }
+      const owner = signerAddress as Address;
+
+      let proxy: string | null = proxyWallet;
+      if (!proxy) {
+        try {
+          const profileRes = await fetch(
+            `https://gamma-api.polymarket.com/public-profile?address=${owner}`,
+          );
+          if (profileRes.ok) {
+            const profile = await profileRes.json();
+            proxy = profile?.proxyWallet || null;
+          }
+        } catch {
+          proxy = null;
+        }
+      }
+      if (!proxy || !/^0x[a-fA-F0-9]{40}$/.test(proxy)) {
+        throw new Error(
+          'No Polymarket account found. Please create an account at polymarket.com first.',
+        );
+      }
+      const proxyAddr = proxy as Address;
+
+      const publicClient = getPolygonPublicClient();
+      // Same pattern as handlePlaceOrder: the injected wallet signs as the
+      // EOA. Proxy-side effects run through the deposit wallet factory.
+      const walletClient = createWalletClient({
+        account: owner,
+        chain: polygon,
+        transport: custom(eth),
+      });
+      const adapter = selectedOutcomeNegRisk
+        ? NEG_RISK_CTF_COLLATERAL_ADAPTER_ADDRESS
+        : CTF_COLLATERAL_ADAPTER_ADDRESS;
+      const conditionId = selectedOutcomeConditionId as `0x${string}`;
+      const amountBase = parseUnits(pairActionAmount, COLLATERAL_TOKEN_DECIMALS);
+
+      // Batch the one-time approval (when missing) together with the action —
+      // a single signature and a single transaction. Polymarket's own
+      // onboarding usually grants approvals already, so read-check first.
+      const calls: DepositWalletCall[] = [];
+      if (isMerge) {
+        const approved = await publicClient.readContract({
+          address: CONDITIONAL_TOKENS_ADDRESS,
+          abi: ConditionalTokensAbi,
+          functionName: 'isApprovedForAll',
+          args: [proxyAddr, adapter],
+        });
+        if (!approved) {
+          calls.push({
+            target: CONDITIONAL_TOKENS_ADDRESS,
+            value: 0n,
+            data: encodeFunctionData({
+              abi: ConditionalTokensAbi,
+              functionName: 'setApprovalForAll',
+              args: [adapter, true],
+            }),
+          });
+        }
+      } else {
+        const allowance = (await publicClient.readContract({
+          address: PUSD_ADDRESS,
+          abi: TokenAbi,
+          functionName: 'allowance',
+          args: [proxyAddr, adapter],
+        })) as bigint;
+        if (allowance < amountBase) {
+          calls.push({
+            target: PUSD_ADDRESS,
+            value: 0n,
+            data: encodeFunctionData({
+              abi: TokenAbi,
+              functionName: 'approve',
+              args: [adapter, maxUint256],
+            }),
+          });
+        }
+      }
+      calls.push({
+        target: adapter,
+        value: 0n,
+        data: encodeFunctionData({
+          abi: CtfCollateralAdapterAbi,
+          functionName: isMerge ? 'mergePositions' : 'splitPosition',
+          args: [
+            PUSD_ADDRESS,
+            PARENT_COLLECTION_ID,
+            conditionId,
+            [...BINARY_PARTITION],
+            amountBase,
+          ],
+        }),
+      });
+
+      console.log(`[merge/split] ${isMerge ? 'mergePositions' : 'splitPosition'} batch:`, {
+        adapter,
+        signer: owner,
+        depositWallet: proxyAddr,
+        collateralToken: PUSD_ADDRESS,
+        parentCollectionId: PARENT_COLLECTION_ID,
+        conditionId,
+        partition: BINARY_PARTITION.map((p) => `${p}n (${typeof p})`),
+        amount: `${amountBase}n (${typeof amountBase})`,
+        includesApproval: calls.length > 1,
+      });
+      await execViaDepositWallet({
+        walletClient,
+        publicClient,
+        owner,
+        wallet: proxyAddr,
+        calls,
+      });
+
+      setOrderSuccess(
+        isMerge
+          ? `Merged ${pairActionAmount} pairs into $${amountNum.toFixed(2)}`
+          : `Split $${amountNum.toFixed(2)} into ${pairActionAmount} Yes/No pairs`,
+      );
+      setPairActionAmount('');
+      void fetchUserPositions();
+      void fetchUsdcBalance();
+      void fetchPortfolioValue();
+    } catch (err: any) {
+      if (err?.code === 4001 || /rejected/i.test(String(err?.message ?? ''))) {
+        setOrderError('Transaction rejected');
+      } else {
+        setOrderError(err?.shortMessage ?? err?.message ?? 'Transaction failed');
+      }
+    } finally {
+      setIsPairActionRunning(false);
     }
   };
 
@@ -2859,6 +3056,41 @@ const Predict: React.FC<PredictProps> = ({
     ? getOutcomePositions(selectedOutcomeData)[0] ?? null
     : null;
 
+  // Merge/Split derived values. Unlike handlePlaceOrder (which always reads
+  // markets[0]), merge/split must target the specific per-outcome market in
+  // multi-outcome events — each has its own conditionId.
+  const selectedOutcomeIndex = selectedOutcomeData
+    ? Number(String(selectedOutcomeData.chartKey).replace('__index_', ''))
+    : null;
+  const isMultiOutcomeEvent = (activeMarket?.markets?.length || 0) > 1;
+  const selectedOutcomeMarket =
+    selectedOutcomeIndex != null && Number.isFinite(selectedOutcomeIndex)
+      ? activeMarket?.markets?.[isMultiOutcomeEvent ? selectedOutcomeIndex : 0] ?? null
+      : null;
+  const selectedOutcomeNegRisk = Boolean(
+    selectedOutcomeMarket?.negRisk ?? selectedOutcomeMarket?.neg_risk,
+  );
+  const selectedOutcomeConditionId: string | null =
+    selectedOutcomeMarket?.conditionId ?? selectedOutcomeMarket?.condition_id ?? null;
+  const selectedTokenPair: string[] = (() => {
+    if (selectedOutcomeIndex == null || !Number.isFinite(selectedOutcomeIndex)) return [];
+    const groups: string[][] = Array.isArray(activeMarket?.orderbookTokenIds)
+      ? activeMarket.orderbookTokenIds
+      : [];
+    const pair = groups[isMultiOutcomeEvent ? selectedOutcomeIndex : 0] || [];
+    return pair.map(String);
+  })();
+  const getPositionSizeByToken = (tokenId: string | undefined): number => {
+    if (!tokenId) return 0;
+    const pos = userPositions.find((p: any) => String(p?.asset) === tokenId);
+    const size = Number(pos?.size);
+    return Number.isFinite(size) && size > 0 ? size : 0;
+  };
+  const yesPositionSize = getPositionSizeByToken(selectedTokenPair[0]);
+  const noPositionSize = getPositionSizeByToken(selectedTokenPair[1]);
+  const maxMergePairs = Math.min(yesPositionSize, noPositionSize);
+  const maxSplitUsdc = usdcBalance ?? 0;
+
   const commentsCount = Number(activeMarket?.commentCount ?? NaN);
   const holdersCount = Number(activeMarket?.holders ?? NaN);
   const commentsAvailable = Number.isFinite(commentsCount);
@@ -2871,6 +3103,122 @@ const Predict: React.FC<PredictProps> = ({
     (Array.isArray(orderbookData?.roundedBuyOrders) && orderbookData.roundedBuyOrders.length > 0) ||
     (Array.isArray(orderbookData?.roundedSellOrders) && orderbookData.roundedSellOrders.length > 0);
   const activityOrderbookPriceFactor = Number.isFinite(1 / baseInterval) ? 1 / baseInterval : 100;
+
+  // Last trade price per token id (liveTrades is sorted newest-first).
+  const lastTradePriceByAsset = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const trade of liveTrades) {
+      const asset = String(trade.assetId ?? '').trim();
+      if (asset && map[asset] === undefined && Number.isFinite(trade.price)) {
+        map[asset] = trade.price;
+      }
+    }
+    return map;
+  }, [liveTrades]);
+
+  // Series loader for the outcome detail panel — covers outcomes beyond the
+  // top-4 that the main chart prefetches. Shares seriesCacheRef with the
+  // chart pipeline so nothing is fetched twice.
+  const loadOutcomeSeries = useCallback(
+    async (candidateIds: Array<string | undefined>): Promise<ChartPoint[]> => {
+      const ids = candidateIds.filter(Boolean) as string[];
+      const now = Date.now();
+      for (const id of ids) {
+        const cached = seriesCacheRef.current.get(id);
+        if (cached && now - cached.fetchedAt < SERIES_REFRESH_MS && cached.history.length) {
+          return cached.history;
+        }
+      }
+      for (const id of ids) {
+        const encoded = encodeURIComponent(id);
+        const paths = [
+          `/clob/prices-history?market=${encoded}&interval=max&fidelity=5`,
+          `/clob/prices-history?market=${encoded}&interval=max`,
+        ];
+        for (const path of paths) {
+          try {
+            const res = await fetch(path);
+            if (!res.ok) continue;
+            const data = await res.json().catch(() => null);
+            const history = normalizeSeriesHistory(data);
+            if (history.length) {
+              seriesCacheRef.current.set(id, { fetchedAt: now, history });
+              return history;
+            }
+          } catch {
+            // try the next endpoint / candidate
+          }
+        }
+      }
+      return [];
+    },
+    [],
+  );
+
+  // On-demand orderbook fetch for tokens the event-refresh pipeline hasn't
+  // loaded yet; merges results into the market's book map in the store.
+  const ensureOutcomeOrderbooks = useCallback(
+    (tokenIds: string[]) => {
+      const books = activeMarket?.orderbooks || {};
+      const missing = tokenIds.filter(
+        (id) => id && !books[id] && !outcomeBooksInFlightRef.current.has(id),
+      );
+      if (!missing.length) return;
+      missing.forEach((id) => outcomeBooksInFlightRef.current.add(id));
+      const contractId = String(activeMarket?.contractId || '').trim();
+      void (async () => {
+        try {
+          const response = await fetch('/clob/books', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(missing.map((tokenId) => ({ token_id: tokenId }))),
+          });
+          if (!response.ok) return;
+          const fetched = await response.json().catch(() => []);
+          if (!Array.isArray(fetched) || !fetched.length) return;
+          const byId = fetched.reduce((acc: Record<string, any>, book: any) => {
+            if (book?.asset_id) acc[String(book.asset_id)] = book;
+            return acc;
+          }, {});
+          if (!Object.keys(byId).length) return;
+          setPredictMarketsData((prev: any) => {
+            const entries = Object.entries(prev || {}) as Array<[string, any]>;
+            const match =
+              entries.find(([, v]) => contractId && v?.contractId === contractId) ??
+              entries.find(([k]) => k === predictActiveMarketKey);
+            if (!match) return prev;
+            const [key, current] = match;
+            return {
+              ...prev,
+              [key]: {
+                ...current,
+                orderbooks: { ...(current?.orderbooks || {}), ...byId },
+              },
+            };
+          });
+        } catch (err) {
+          console.warn('Failed to fetch outcome orderbooks:', err);
+        } finally {
+          missing.forEach((id) => outcomeBooksInFlightRef.current.delete(id));
+        }
+      })();
+    },
+    [activeMarket, predictActiveMarketKey, setPredictMarketsData],
+  );
+
+  // Collapse any expanded outcome panel when navigating to another event.
+  useEffect(() => {
+    setExpandedOutcome(null);
+  }, [activeMarket?.contractId]);
+
+  // If the selection moves to a market without a conditionId, Merge/Split
+  // no longer applies — fall back to Market.
+  useEffect(() => {
+    if ((orderType === 'Merge' || orderType === 'Split') && !selectedOutcomeConditionId) {
+      setOrderType('Market');
+      setPairActionAmount('');
+    }
+  }, [orderType, selectedOutcomeConditionId]);
 
   // Close expiration dropdown on outside click
   useEffect(() => {
@@ -3046,11 +3394,39 @@ const Predict: React.FC<PredictProps> = ({
               {sortedOutcomes.map((outcome, idx) => {
                 const cents = formatYesNoCents(outcome.yesPrice);
                 const rowPositions = getOutcomePositions(outcome);
+                const outcomeIdx = Number(String(outcome.chartKey).replace('__index_', ''));
+                const tokenGroups: string[][] = Array.isArray(activeMarket?.orderbookTokenIds)
+                  ? activeMarket.orderbookTokenIds
+                  : [];
+                const tokenPair = (
+                  tokenGroups[isMultiOutcomeEvent ? outcomeIdx : 0] || []
+                ).map(String);
+                const rowYesTokenId = tokenPair[0];
+                const rowNoTokenId = tokenPair[1];
+                const rowInitialSide: 'Yes' | 'No' =
+                  !isMultiOutcomeEvent && outcomeIdx === 1 ? 'No' : 'Yes';
+                const rowConditionId =
+                  activeMarket?.markets?.[isMultiOutcomeEvent ? outcomeIdx : 0]?.conditionId;
+                const rowChartPoints =
+                  [
+                    chartData[outcome.chartKey],
+                    chartData[outcome.name],
+                    chartData[`__label_${normalizeOutcomeKey(outcome.name)}`],
+                  ].find((candidate) => Array.isArray(candidate) && candidate.length > 1) ??
+                  null;
+                const rowSeriesTokenId =
+                  rowInitialSide === 'No' ? rowNoTokenId ?? rowYesTokenId : rowYesTokenId;
+                const isExpanded = expandedOutcome === outcome.chartKey;
                 return (
+                <React.Fragment key={`${outcome.chartKey}-${idx}`}>
                 <div
-                  key={`${outcome.chartKey}-${idx}`}
                   className={`predict-event-outcome-row ${selectedOutcome === outcome.name ? 'selected' : ''}`}
-                  onClick={() => setSelectedOutcome(outcome.name)}
+                  onClick={() => {
+                    setSelectedOutcome(outcome.name);
+                    setExpandedOutcome((prev) =>
+                      prev === outcome.chartKey ? null : outcome.chartKey,
+                    );
+                  }}
                 >
                   <div className="predict-event-outcome-col predict-event-outcome-name-col">
                     <div className="predict-event-outcome-label-row">
@@ -3114,6 +3490,21 @@ const Predict: React.FC<PredictProps> = ({
                     </button>
                   </div>
                 </div>
+                {isExpanded && (
+                  <OutcomeDetailPanel
+                    outcome={outcome}
+                    yesTokenId={rowYesTokenId}
+                    noTokenId={rowNoTokenId}
+                    initialSide={rowInitialSide}
+                    orderbooks={activeMarket?.orderbooks || {}}
+                    lastTradePriceByAsset={lastTradePriceByAsset}
+                    chartPoints={rowChartPoints}
+                    loadSeries={() => loadOutcomeSeries([rowSeriesTokenId, rowConditionId])}
+                    ensureOrderbook={ensureOutcomeOrderbooks}
+                    onClose={() => setExpandedOutcome(null)}
+                  />
+                )}
+                </React.Fragment>
                 );
               })}
             </div>
@@ -3214,43 +3605,61 @@ const Predict: React.FC<PredictProps> = ({
                     </div>
                   ))}
                   <div className="predict-event-order-type-divider" />
-                  {(['Merge', 'Split'] as const).map((option) => (
-                    <div
-                      key={option}
-                      className="predict-event-order-type-option disabled"
-                      aria-disabled="true"
-                    >
-                      {option}
-                    </div>
-                  ))}
+                  {(['Merge', 'Split'] as const).map((option) =>
+                    selectedOutcomeConditionId ? (
+                      <div
+                        key={option}
+                        className={`predict-event-order-type-option ${orderType === option ? 'active' : ''}`}
+                        onClick={() => {
+                          setOrderType(option);
+                          setIsOrderTypeDropdownOpen(false);
+                          setPairActionAmount('');
+                          setOrderError(null);
+                          setOrderSuccess(null);
+                        }}
+                      >
+                        {option}
+                      </div>
+                    ) : (
+                      <div
+                        key={option}
+                        className="predict-event-order-type-option disabled"
+                        aria-disabled="true"
+                      >
+                        {option}
+                      </div>
+                    ),
+                  )}
                 </div>
               )}
             </div>
           </div>
 
           {/* Yes/No Selection */}
-          <div className="predict-event-outcome-selection">
-            <button
-              className={`predict-event-outcome-btn yes ${selectedSide === 'Yes' ? 'active' : ''}`}
-              disabled={isTradingDisabled}
-              onClick={() => setSelectedSide('Yes')}
-            >
-              <span className="predict-event-outcome-btn-label">Yes</span>
-              {selectedOutcomeData && (
-                <span className="predict-event-outcome-btn-price">{formatYesNoCents(selectedOutcomeData.yesPrice).yes}c</span>
-              )}
-            </button>
-            <button
-              className={`predict-event-outcome-btn no ${selectedSide === 'No' ? 'active' : ''}`}
-              disabled={isTradingDisabled}
-              onClick={() => setSelectedSide('No')}
-            >
-              <span className="predict-event-outcome-btn-label">No</span>
-              {selectedOutcomeData && (
-                <span className="predict-event-outcome-btn-price">{formatYesNoCents(selectedOutcomeData.yesPrice).no}c</span>
-              )}
-            </button>
-          </div>
+          {(orderType === 'Market' || orderType === 'Limit') && (
+            <div className="predict-event-outcome-selection">
+              <button
+                className={`predict-event-outcome-btn yes ${selectedSide === 'Yes' ? 'active' : ''}`}
+                disabled={isTradingDisabled}
+                onClick={() => setSelectedSide('Yes')}
+              >
+                <span className="predict-event-outcome-btn-label">Yes</span>
+                {selectedOutcomeData && (
+                  <span className="predict-event-outcome-btn-price">{formatYesNoCents(selectedOutcomeData.yesPrice).yes}c</span>
+                )}
+              </button>
+              <button
+                className={`predict-event-outcome-btn no ${selectedSide === 'No' ? 'active' : ''}`}
+                disabled={isTradingDisabled}
+                onClick={() => setSelectedSide('No')}
+              >
+                <span className="predict-event-outcome-btn-label">No</span>
+                {selectedOutcomeData && (
+                  <span className="predict-event-outcome-btn-price">{formatYesNoCents(selectedOutcomeData.yesPrice).no}c</span>
+                )}
+              </button>
+            </div>
+          )}
 
           {/* Market Order - Amount Section */}
           {orderType === 'Market' && (
@@ -3408,6 +3817,98 @@ const Predict: React.FC<PredictProps> = ({
             </>
           )}
 
+          {/* Merge - combine Yes+No pairs back into USDC */}
+          {orderType === 'Merge' && (
+            <>
+              <div className="predict-event-amount-section">
+                <div className="predict-event-amount-header">
+                  <span className="predict-event-amount-label">Pairs to merge</span>
+                  <div className="predict-event-amount-input-wrapper">
+                    <input
+                      type="text"
+                      value={pairActionAmount}
+                      disabled={isTradingDisabled || isPairActionRunning}
+                      onChange={(e) => setPairActionAmount(sanitizePairAmount(e.target.value))}
+                      placeholder="0.00"
+                      className="predict-event-amount-input"
+                    />
+                  </div>
+                </div>
+                <div className="predict-event-amount-presets">
+                  <button
+                    onClick={() => setPairActionAmount(maxMergePairs > 0 ? String(Math.floor(maxMergePairs * 1e6) / 1e6) : '')}
+                    disabled={isTradingDisabled || isPairActionRunning || maxMergePairs <= 0}
+                  >
+                    Max
+                  </button>
+                </div>
+              </div>
+              <div className="predict-event-order-summary">
+                <div className="predict-event-summary-row">
+                  <span className="predict-event-summary-label">You hold</span>
+                  <span className="predict-event-summary-value">
+                    {formatShares(yesPositionSize)} Yes / {formatShares(noPositionSize)} No
+                  </span>
+                </div>
+                <div className="predict-event-summary-row">
+                  <span className="predict-event-summary-label">You receive</span>
+                  <span className="predict-event-summary-value to-win">
+                    ${(Number(pairActionAmount) || 0).toFixed(2)}
+                  </span>
+                </div>
+              </div>
+              {maxMergePairs <= 0 && (
+                <div className="predict-event-order-error">
+                  You need both Yes and No shares of this outcome to merge.
+                </div>
+              )}
+            </>
+          )}
+
+          {/* Split - turn USDC into equal Yes+No pairs */}
+          {orderType === 'Split' && (
+            <>
+              <div className="predict-event-amount-section">
+                <div className="predict-event-amount-header">
+                  <span className="predict-event-amount-label">Amount</span>
+                  <div className="predict-event-amount-input-wrapper">
+                    <span className="predict-event-amount-currency">$</span>
+                    <input
+                      type="text"
+                      value={pairActionAmount}
+                      disabled={isTradingDisabled || isPairActionRunning}
+                      onChange={(e) => setPairActionAmount(sanitizePairAmount(e.target.value))}
+                      placeholder="0.00"
+                      className="predict-event-amount-input"
+                    />
+                  </div>
+                </div>
+                <div className="predict-event-amount-presets">
+                  <button
+                    onClick={() => setPairActionAmount(maxSplitUsdc > 0 ? String(Math.floor(maxSplitUsdc * 1e6) / 1e6) : '')}
+                    disabled={isTradingDisabled || isPairActionRunning || maxSplitUsdc <= 0}
+                  >
+                    Max
+                  </button>
+                </div>
+              </div>
+              <div className="predict-event-order-summary">
+                <div className="predict-event-summary-row">
+                  <span className="predict-event-summary-label">Balance</span>
+                  <span className="predict-event-summary-value">
+                    ${maxSplitUsdc.toFixed(2)}
+                  </span>
+                </div>
+                <div className="predict-event-summary-row">
+                  <span className="predict-event-summary-label">You receive</span>
+                  <span className="predict-event-summary-value to-win">
+                    {formatShares(Number(pairActionAmount) || 0)} Yes + {formatShares(Number(pairActionAmount) || 0)} No
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
+
           {orderError && (
             <div className="predict-event-order-error">
               {orderError}
@@ -3424,15 +3925,31 @@ const Predict: React.FC<PredictProps> = ({
             disabled={
               isTradingDisabled ||
               isPlacingOrder ||
+              isPairActionRunning ||
               !selectedOutcome ||
               (orderType === 'Market' && (!amount || Number(amount) <= 0)) ||
-              (orderType === 'Limit' && (!shares || Number(shares) <= 0))
+              (orderType === 'Limit' && (!shares || Number(shares) <= 0)) ||
+              ((orderType === 'Merge' || orderType === 'Split') &&
+                (!pairActionAmount ||
+                  Number(pairActionAmount) <= 0 ||
+                  Number(pairActionAmount) >
+                    (orderType === 'Merge' ? maxMergePairs : maxSplitUsdc)))
             }
-            onClick={handlePlaceOrder}
+            onClick={
+              orderType === 'Merge' || orderType === 'Split'
+                ? handleMergeSplit
+                : handlePlaceOrder
+            }
           >
-            {isPlacingOrder
-              ? 'Placing...'
-              : `${tradeAction} ${selectedSide} ${orderType}`}
+            {orderType === 'Merge' || orderType === 'Split'
+              ? isPairActionRunning
+                ? 'Confirming...'
+                : orderType === 'Merge'
+                  ? 'Merge shares'
+                  : 'Split USDC'
+              : isPlacingOrder
+                ? 'Placing...'
+                : `${tradeAction} ${selectedSide} ${orderType}`}
           </button>
 
           {userOrders.length > 0 && (
