@@ -1457,6 +1457,8 @@ const Predict: React.FC<PredictProps> = ({
                 eventSlug: event.slug,
                 marketSlug: requestedRouteSlug,
                 iconURL: event.image || event.icon,
+                icon: event.icon,
+                image: event.image,
                 question: market.question,
                 endDate: market.endDate,
                 startDate: market.startDate || market.creationDate,
@@ -3071,6 +3073,18 @@ const Predict: React.FC<PredictProps> = ({
   const formatShares = (size: number) =>
     size.toLocaleString('en-US', { maximumFractionDigits: 1 });
 
+  // Gamma copies the parent event's artwork into a market's icon when the
+  // market has no unique one, so an outcome image matching the event-level
+  // art is inherited, not distinct — rendering it would repeat the same
+  // image on every row.
+  const isDistinctOutcomeImage = (image: string | undefined | null): boolean =>
+    Boolean(
+      image &&
+        image !== activeMarket?.icon &&
+        image !== activeMarket?.image &&
+        image !== activeMarket?.iconURL,
+    );
+
   // Only fills count here — resting limit orders are excluded.
   const filledOrdersCount = userOrders.filter((order: any) => {
     const status = String(order?.status ?? '').toUpperCase();
@@ -3461,7 +3475,7 @@ const Predict: React.FC<PredictProps> = ({
                 >
                   <div className="predict-event-outcome-col predict-event-outcome-name-col">
                     <div className="predict-event-outcome-label-row">
-                      {outcome.image ? (
+                      {isDistinctOutcomeImage(outcome.image) ? (
                         <img
                           className="predict-event-outcome-image"
                           src={outcome.image}
@@ -3470,11 +3484,11 @@ const Predict: React.FC<PredictProps> = ({
                             (e.currentTarget as HTMLImageElement).style.display = 'none';
                           }}
                         />
-                      ) : (
+                      ) : !outcome.image ? (
                         <span className="predict-event-outcome-image predict-event-outcome-image-fallback">
                           {outcome.name.charAt(0)}
                         </span>
-                      )}
+                      ) : null}
                       <span className="predict-event-outcome-label">{outcome.name}</span>
                     </div>
                     <span className="predict-event-outcome-volume">{formatVolume(outcome.volume)} Vol</span>
@@ -3602,7 +3616,7 @@ const Predict: React.FC<PredictProps> = ({
           {selectedOutcomeData && (
             <div className="predict-event-selected-outcome-display">
               <div className="predict-event-selected-outcome-image">
-                {selectedOutcomeData.image ? (
+                {isDistinctOutcomeImage(selectedOutcomeData.image) ? (
                   <img
                     src={selectedOutcomeData.image}
                     alt={selectedOutcomeData.name}
