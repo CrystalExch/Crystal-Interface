@@ -58,6 +58,7 @@ interface OpenOrder {
 
 interface PredictPortfolioProps {
   address: string;
+  proxyWallet: string | null;
 }
 
 // Same cache the Predict page writes after deriving L2 creds. Read-only here:
@@ -238,8 +239,7 @@ const ChartTooltip = ({ active, payload }: any) => {
   );
 };
 
-const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address }) => {
-  const [proxyWallet, setProxyWallet] = useState<string | null>(null);
+const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWallet }) => {
   const [positionsValue, setPositionsValue] = useState<number | null>(null);
   const [positions, setPositions] = useState<PredictPosition[]>([]);
   const [activity, setActivity] = useState<PredictActivity[]>([]);
@@ -254,29 +254,6 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address }) => {
   const [chartInterval, setChartInterval] = useState<ChartInterval>('ALL');
   const [listTab, setListTab] = useState<'positions' | 'activity'>('positions');
   const [bridgeModalTab, setBridgeModalTab] = useState<'deposit' | 'withdraw' | null>(null);
-
-  useEffect(() => {
-    if (!address) {
-      setProxyWallet(null);
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(
-          `https://gamma-api.polymarket.com/public-profile?address=${address}`,
-        );
-        if (!res.ok) return;
-        const profile = await res.json();
-        if (!cancelled) setProxyWallet(profile?.proxyWallet || null);
-      } catch (err) {
-        console.error('[PredictPortfolio] failed to resolve proxy wallet', err);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [address]);
 
   const fetchOpenOrders = async () => {
     const client = clobClientRef.current;
@@ -604,6 +581,7 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address }) => {
             <div className="predict-portfolio-error">{cancelError}</div>
           )}
           {openOrders.map((order) => {
+            console.log('[debug] open order object:', order);
             const remaining =
               Number(order.original_size || 0) - Number(order.size_matched || 0);
             return (

@@ -228,6 +228,7 @@ interface PortfolioProps {
   tokenList: TokenType[];
   router: any;
   address: string;
+  proxyWallet: string | null;
   isBlurred: any;
   setIsBlurred: any;
   onMarketSelect: any;
@@ -308,6 +309,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
   tokenList,
   router,
   address,
+  proxyWallet,
   isBlurred,
   setIsBlurred,
   onMarketSelect,
@@ -3308,7 +3310,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
           </div>
         );
       case 'predict':
-        return <PredictPortfolio address={address} />;
+        return <PredictPortfolio address={address} proxyWallet={proxyWallet} />;
       case 'trenches':
         return (
           <div className="trenches-container">

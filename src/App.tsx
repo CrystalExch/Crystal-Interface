@@ -1492,6 +1492,32 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [predictActiveMarketKey, setPredictActiveMarketKey] = useState('');
   const [predictMarketsData, setPredictMarketsData] = useState<{ [key: string]: any }>({});
   const [predictFilterOptions, setPredictFilterOptions] = useState({});
+  const [polymarketProxyWallet, setPolymarketProxyWallet] = useState<string | null>(null);
+  useEffect(() => {
+    if (!scaAddress) {
+      setPolymarketProxyWallet(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(
+          `https://gamma-api.polymarket.com/public-profile?address=${scaAddress}`,
+        );
+        if (!res.ok) {
+          if (!cancelled) setPolymarketProxyWallet(null);
+          return;
+        }
+        const profile = await res.json();
+        if (!cancelled) setPolymarketProxyWallet(profile?.proxyWallet || null);
+      } catch {
+        if (!cancelled) setPolymarketProxyWallet(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [scaAddress]);
   const [perpsKeystore, setPerpsKeystore] = useState<any>(() => {
     const signatureKey = `crystal_perps_signer_${scaAddress?.toLowerCase() || 'default'}`;
     const saved = localStorage.getItem(signatureKey);
@@ -30740,6 +30766,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 tokenList={memoizedTokenList}
                 router={router}
                 address={address ?? ''}
+                proxyWallet={polymarketProxyWallet}
                 isBlurred={isBlurred}
                 setIsBlurred={setIsBlurred}
                 onMarketSelect={onMarketSelect}
@@ -31001,6 +31028,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           <Route path="/event/:marketSlug"
             element={
               <Predict
+                proxyWallet={polymarketProxyWallet}
                 layoutSettings={perpsLayoutSettings}
                 orderbookPosition={perpsOrderbookPosition}
                 windowWidth={windowWidth}

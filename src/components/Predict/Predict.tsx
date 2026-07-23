@@ -71,6 +71,7 @@ interface PredictProps {
   orderbookPosition?: string;
   windowWidth: number;
   mobileView: string;
+  proxyWallet: string | null;
   isOrderbookVisible?: boolean;
   orderbookWidth?: number;
   setOrderbookWidth?: any;
@@ -541,6 +542,7 @@ const Predict: React.FC<PredictProps> = ({
   setActiveTab,
   windowWidth,
   mobileView,
+  proxyWallet: proxyWalletProp,
   predictActiveMarketKey,
   setPredictActiveMarketKey,
   predictMarketsData,
@@ -613,8 +615,11 @@ const Predict: React.FC<PredictProps> = ({
   const [localActiveTab, setLocalActiveTab] = useState<'orderbook' | 'trades'>('orderbook');
 
 
-  //User proxy wallet address
-  const [proxyWallet, setProxyWallet] = useState<string | null>(null);
+  // User proxy wallet address: resolved once at App level and passed down.
+  // handlePlaceOrder's fallback fetch fills fallbackProxyWallet when the
+  // App-level fetch failed or hasn't completed yet.
+  const [fallbackProxyWallet, setFallbackProxyWallet] = useState<string | null>(null);
+  const proxyWallet = proxyWalletProp ?? fallbackProxyWallet;
   const [polyCreds, setPolyCreds] = useState<any>(null);
   const [userOrders, setUserOrders] = useState<any[]>([]);
   const [userPositions, setUserPositions] = useState<any[]>([]);
@@ -626,25 +631,17 @@ const Predict: React.FC<PredictProps> = ({
   // fetching and cancellation. (The user-channel effect lives further down,
   // after activeMarket is derived.)
   const clobClientRef = useRef<ClobClient | null>(null);
-  // On address change, initialize the Polymarket session up front: resolve
-  // the proxy wallet, then load cached L2 creds (or derive them, which
-  // prompts one wallet signature). handlePlaceOrder keeps its own
-  // fetch/derive flow as a fallback for when this init hasn't run or failed.
+  // Once the address and the App-resolved proxy wallet are available,
+  // initialize the Polymarket session up front: load cached L2 creds (or
+  // derive them, which prompts one wallet signature). handlePlaceOrder keeps
+  // its own fetch/derive flow as a fallback for when this hasn't run or
+  // failed.
   useEffect(() => {
-    if (!address) return;
+    if (!address || !proxyWallet) return;
     let cancelled = false;
 
     const init = async () => {
       try {
-        const res = await fetch(
-          `https://gamma-api.polymarket.com/public-profile?address=${address}`,
-        );
-        if (!res.ok) return;
-        const profile = await res.json();
-        const wallet: string | null = profile?.proxyWallet || null;
-        if (!wallet || cancelled) return;
-        setProxyWallet(wallet);
-
         const eth = (window as any).ethereum;
         if (!eth?.request) return;
         const walletClient = createWalletClient({
@@ -659,7 +656,7 @@ const Predict: React.FC<PredictProps> = ({
           chain: Chain.POLYGON,
           signer: walletClient,
           signatureType: SignatureTypeV2.POLY_1271,
-          funderAddress: wallet,
+          funderAddress: proxyWallet,
           creds,
           throwOnError: true,
         });
@@ -680,7 +677,7 @@ const Predict: React.FC<PredictProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [address]);
+  }, [address, proxyWallet]);
 
   // Chart refs
   const chartContainerRef = useRef<HTMLDivElement>(null);
@@ -2410,20 +2407,24 @@ const Predict: React.FC<PredictProps> = ({
       let creds: ApiKeyCreds | undefined = readCachedClobCreds(signerAddress);
 
       // Resolve the user's Polymarket proxy wallet: orders are funded from
-      // and made by the proxy wallet (POLY_1271 signature type).
-      let proxyWallet: string | null = null;
-      try {
-        const profileRes = await fetch(
-          `https://gamma-api.polymarket.com/public-profile?address=${signerAddress}`,
-        );
-        if (profileRes.ok) {
-          const profile = await profileRes.json();
-          proxyWallet = profile?.proxyWallet || null;
+      // and made by the proxy wallet (POLY_1271 signature type). The App
+      // resolves it once at wallet connect; only fetch here if that lookup
+      // failed or hasn't completed yet.
+      let resolvedProxy: string | null = proxyWallet;
+      if (!resolvedProxy) {
+        try {
+          const profileRes = await fetch(
+            `https://gamma-api.polymarket.com/public-profile?address=${signerAddress}`,
+          );
+          if (profileRes.ok) {
+            const profile = await profileRes.json();
+            resolvedProxy = profile?.proxyWallet || null;
+          }
+        } catch {
+          resolvedProxy = null;
         }
-      } catch {
-        proxyWallet = null;
       }
-      if (!proxyWallet) {
+      if (!resolvedProxy) {
         throw new Error(
           'No Polymarket account found. Please create an account at polymarket.com first.',
         );
@@ -2435,7 +2436,7 @@ const Predict: React.FC<PredictProps> = ({
         chain: Chain.POLYGON,
         signer: walletClient,
         signatureType: SignatureTypeV2.POLY_1271,
-        funderAddress: proxyWallet,
+        funderAddress: resolvedProxy,
         creds,
         throwOnError: true,
       });
@@ -2456,7 +2457,7 @@ const Predict: React.FC<PredictProps> = ({
       }
 
       clobClientRef.current = client;
-      setProxyWallet(proxyWallet);
+      setFallbackProxyWallet(resolvedProxy);
       setPolyCreds(creds);
 
       // 6) Seed the SDK's market-info caches. createOrder/createMarketOrder
