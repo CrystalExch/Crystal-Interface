@@ -359,7 +359,7 @@
 
 /* Open orders */
 .predict-portfolio-order-row {
-  grid-template-columns: 1fr 120px 90px;
+  grid-template-columns: 1fr 90px 90px 130px 90px;
 }
 
 .predict-portfolio-cancel-btn {
@@ -431,8 +431,11 @@
     gap: 6px;
   }
 
-  .predict-portfolio-order-row,
   .predict-portfolio-activity-row {
     grid-template-columns: 1fr 80px 80px;
+  }
+
+  .predict-portfolio-order-row {
+    grid-template-columns: 1fr 60px 60px 90px 70px;
   }
 }

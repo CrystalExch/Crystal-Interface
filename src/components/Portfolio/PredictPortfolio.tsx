@@ -56,6 +56,7 @@ interface OpenOrder {
   original_size?: string;
   size_matched?: string;
   market?: string;
+  expiration?: string;
 }
 
 interface PredictPortfolioProps {
@@ -250,6 +251,7 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [marketTitles, setMarketTitles] = useState<Record<string, string>>({});
+  const [marketIcons, setMarketIcons] = useState<Record<string, string>>({});
   const requestedTitleIdsRef = useRef<Set<string>>(new Set());
   const clobClientRef = useRef<ClobClient | null>(null);
   const [loading, setLoading] = useState(false);
@@ -343,14 +345,19 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
   // cache never needs invalidation).
   useEffect(() => {
     const fromPositions: Record<string, string> = {};
+    const iconsFromPositions: Record<string, string> = {};
     for (const pos of positions) {
       if (pos.conditionId && pos.title && !requestedTitleIdsRef.current.has(pos.conditionId)) {
         fromPositions[pos.conditionId] = pos.title;
+        if (pos.icon) iconsFromPositions[pos.conditionId] = pos.icon;
         requestedTitleIdsRef.current.add(pos.conditionId);
       }
     }
     if (Object.keys(fromPositions).length > 0) {
       setMarketTitles((prev) => ({ ...prev, ...fromPositions }));
+    }
+    if (Object.keys(iconsFromPositions).length > 0) {
+      setMarketIcons((prev) => ({ ...prev, ...iconsFromPositions }));
     }
     const missing = [
       ...new Set(
@@ -374,11 +381,18 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
         const markets = await res.json();
         if (cancelled || !Array.isArray(markets)) return;
         const resolved: Record<string, string> = {};
+        const resolvedIcons: Record<string, string> = {};
         for (const m of markets) {
           if (m?.conditionId && m?.question) resolved[m.conditionId] = m.question;
+          if (m?.conditionId && (m?.icon || m?.image)) {
+            resolvedIcons[m.conditionId] = m.icon || m.image;
+          }
         }
         if (Object.keys(resolved).length > 0) {
           setMarketTitles((prev) => ({ ...prev, ...resolved }));
+        }
+        if (Object.keys(resolvedIcons).length > 0) {
+          setMarketIcons((prev) => ({ ...prev, ...resolvedIcons }));
         }
       } catch (err) {
         // Allow a retry on the next orders/positions change.
@@ -638,30 +652,48 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
           {cancelError && (
             <div className="predict-portfolio-error">{cancelError}</div>
           )}
+          <div className="predict-portfolio-table-header predict-portfolio-order-row">
+            <span>Market</span>
+            <span>Filled</span>
+            <span>Total</span>
+            <span>Expiration</span>
+            <span />
+          </div>
           {openOrders.map((order) => {
-            const remaining =
-              Number(order.original_size || 0) - Number(order.size_matched || 0);
+            const matched = Number(order.size_matched || 0);
+            const original = Number(order.original_size || 0);
+            const price = Number(order.price) || 0;
             const title = order.market ? marketTitles[order.market] : undefined;
+            const icon = order.market ? marketIcons[order.market] : undefined;
+            const expiration = Number(order.expiration || 0);
             return (
               <div className="predict-portfolio-row predict-portfolio-order-row" key={order.id}>
                 <div className="predict-portfolio-market-col">
+                  {icon && (
+                    <img className="predict-portfolio-market-icon" src={icon} alt="" />
+                  )}
                   <div className="predict-portfolio-market-info">
                     <span className="predict-portfolio-market-title">
                       {title ?? '…'}
                     </span>
                     <div className="predict-portfolio-market-meta">
-                      <span className={`predict-portfolio-side-badge ${String(order.side).toUpperCase() === 'SELL' ? 'sell' : 'buy'}`}>
-                        {String(order.side).toUpperCase() === 'SELL' ? 'Sell' : 'Buy'} {order.outcome ?? ''} at {formatCents(Number(order.price) || 0)}
-                      </span>
                       <span className="predict-portfolio-shares">
-                        {formatShares(remaining)} shares open
-                        {Number(order.size_matched) > 0 && ` · ${formatShares(Number(order.size_matched))} filled`}
+                        {String(order.side).toUpperCase() === 'SELL' ? 'Sell' : 'Buy'}
+                      </span>
+                      <span className="predict-portfolio-outcome-badge">
+                        {order.outcome ? `${order.outcome} ` : ''}{formatCents(price)}
                       </span>
                     </div>
                   </div>
                 </div>
                 <span className="predict-portfolio-cell">
-                  {formatUsd(remaining * (Number(order.price) || 0))}
+                  {formatShares(matched)} / {formatShares(original)}
+                </span>
+                <span className="predict-portfolio-cell">
+                  {formatUsd(original * price)}
+                </span>
+                <span className="predict-portfolio-cell predict-portfolio-activity-time">
+                  {expiration > 0 ? formatTimestamp(expiration) : 'Until cancelled'}
                 </span>
                 <button
                   className="predict-portfolio-cancel-btn"
