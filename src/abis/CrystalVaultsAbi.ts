@@ -1,5 +1,94 @@
 export const CrystalVaultsAbi = [
     {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "_crystal",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "_gov",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "_weth",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "_globalMinDeposit",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint16",
+          "name": "_maxOrderCap",
+          "type": "uint16"
+        },
+        {
+          "internalType": "uint40",
+          "name": "_lockup",
+          "type": "uint40"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "constructor"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "asset0",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "asset1",
+          "type": "address"
+        }
+      ],
+      "name": "InvalidMarket",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "InvalidMsgValue",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "InvalidParams",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "SizeBelowMin",
+      "type": "error"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "recipient",
+          "type": "address"
+        }
+      ],
+      "name": "TransferFailed",
+      "type": "error"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "user",
+          "type": "address"
+        }
+      ],
+      "name": "Unauthorized",
+      "type": "error"
+    },
+    {
       "anonymous": false,
       "inputs": [
         {
@@ -338,6 +427,19 @@ export const CrystalVaultsAbi = [
     {
       "inputs": [
         {
+          "internalType": "uint256",
+          "name": "newGlobalMinDeposit",
+          "type": "uint256"
+        }
+      ],
+      "name": "changeGlobalMinDeposit",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
           "internalType": "address",
           "name": "newGov",
           "type": "address"
@@ -427,6 +529,24 @@ export const CrystalVaultsAbi = [
       "inputs": [
         {
           "internalType": "address",
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "newMinDeposit",
+          "type": "uint256"
+        }
+      ],
+      "name": "changeMinDeposit",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
           "name": "vault",
           "type": "address"
         },
@@ -445,26 +565,13 @@ export const CrystalVaultsAbi = [
       "inputs": [
         {
           "internalType": "address",
-          "name": "token",
+          "name": "vault",
           "type": "address"
         },
         {
-          "internalType": "uint256",
-          "name": "newMinSize",
-          "type": "uint256"
-        }
-      ],
-      "name": "changeTokenMinSize",
-      "outputs": [],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "vault",
-          "type": "address"
+          "internalType": "address[]",
+          "name": "tokens",
+          "type": "address[]"
         }
       ],
       "name": "claimFees",
@@ -689,7 +796,7 @@ export const CrystalVaultsAbi = [
       "inputs": [
         {
           "internalType": "address",
-          "name": "vault",
+          "name": "",
           "type": "address"
         }
       ],
@@ -778,6 +885,19 @@ export const CrystalVaultsAbi = [
     },
     {
       "inputs": [],
+      "name": "globalMinDeposit",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
       "name": "gov",
       "outputs": [
         {
@@ -829,27 +949,14 @@ export const CrystalVaultsAbi = [
       "type": "function"
     },
     {
-      "inputs": [],
-      "name": "minDeposit",
-      "outputs": [
-        {
-          "internalType": "uint256",
-          "name": "",
-          "type": "uint256"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function"
-    },
-    {
       "inputs": [
         {
           "internalType": "address",
-          "name": "token",
+          "name": "",
           "type": "address"
         }
       ],
-      "name": "minSize",
+      "name": "minDeposit",
       "outputs": [
         {
           "internalType": "uint256",
@@ -1031,4 +1138,8 @@ export const CrystalVaultsAbi = [
       "stateMutability": "view",
       "type": "function"
     },
+    {
+      "stateMutability": "payable",
+      "type": "receive"
+    }
   ] as const;

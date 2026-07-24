@@ -1,12 +1,85 @@
 export const CrystalRouterAbi = [
     {
-      "inputs": [],
-      "name": "AccountLimitReached",
-      "type": "error"
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "_weth",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "_gov",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "_feeRecipient",
+          "type": "address"
+        },
+        {
+          "internalType": "uint8",
+          "name": "_feeCommission",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint256",
+          "name": "_feeClaimDuration",
+          "type": "uint256"
+        },
+        {
+          "components": [
+            {
+              "internalType": "uint112",
+              "name": "launchpadInitialNativeSupply",
+              "type": "uint112"
+            },
+            {
+              "internalType": "uint256",
+              "name": "launchpadFee",
+              "type": "uint256"
+            },
+            {
+              "internalType": "uint256",
+              "name": "launchpadCreatorFeeSplit",
+              "type": "uint256"
+            },
+            {
+              "internalType": "uint256",
+              "name": "graduatedMinSize",
+              "type": "uint256"
+            },
+            {
+              "internalType": "uint256",
+              "name": "graduatedTakerFee",
+              "type": "uint256"
+            },
+            {
+              "internalType": "uint256",
+              "name": "graduatedMakerRebate",
+              "type": "uint256"
+            },
+            {
+              "internalType": "uint256",
+              "name": "graduatedCreatorFeeSplit",
+              "type": "uint256"
+            }
+          ],
+          "internalType": "struct ICrystal.LaunchpadParams",
+          "name": "_launchpadParams",
+          "type": "tuple"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "constructor"
     },
     {
       "inputs": [],
       "name": "ActionFailed",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "AlreadyRegistered",
       "type": "error"
     },
     {
@@ -18,6 +91,11 @@ export const CrystalRouterAbi = [
         }
       ],
       "name": "Expired",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "InvalidCloseWindow",
       "type": "error"
     },
     {
@@ -37,6 +115,16 @@ export const CrystalRouterAbi = [
       "type": "error"
     },
     {
+      "inputs": [],
+      "name": "InvalidMsgValue",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "InvalidParams",
+      "type": "error"
+    },
+    {
       "inputs": [
         {
           "internalType": "address[]",
@@ -45,6 +133,22 @@ export const CrystalRouterAbi = [
         }
       ],
       "name": "InvalidPath",
+      "type": "error"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "market",
+          "type": "address"
+        }
+      ],
+      "name": "NotWethMarket",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "Overflow",
       "type": "error"
     },
     {
@@ -72,6 +176,11 @@ export const CrystalRouterAbi = [
         }
       ],
       "name": "Unauthorized",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "ZeroAddress",
       "type": "error"
     },
     {
@@ -705,6 +814,10 @@ export const CrystalRouterAbi = [
       "type": "event"
     },
     {
+      "stateMutability": "payable",
+      "type": "fallback"
+    },
+    {
       "inputs": [
         {
           "internalType": "address",
@@ -777,7 +890,7 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "liquidity",
           "type": "uint256"
         }
       ],
@@ -1032,7 +1145,7 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "size",
           "type": "uint256"
         }
       ],
@@ -1071,7 +1184,7 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "size",
           "type": "uint256"
         }
       ],
@@ -1258,7 +1371,7 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256[]",
-          "name": "",
+          "name": "amounts",
           "type": "uint256[]"
         }
       ],
@@ -1418,7 +1531,7 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "address",
-          "name": "",
+          "name": "market",
           "type": "address"
         }
       ],
@@ -1442,7 +1555,7 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "userId",
           "type": "uint256"
         }
       ],
@@ -1474,7 +1587,7 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256[]",
-          "name": "",
+          "name": "amounts",
           "type": "uint256[]"
         }
       ],
@@ -1561,7 +1674,7 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256[]",
-          "name": "",
+          "name": "cloids",
           "type": "uint256[]"
         },
         {
@@ -1608,7 +1721,7 @@ export const CrystalRouterAbi = [
             }
           ],
           "internalType": "struct ICrystal.Order[]",
-          "name": "",
+          "name": "userOrders",
           "type": "tuple[]"
         }
       ],
@@ -1632,7 +1745,7 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256[]",
-          "name": "",
+          "name": "amounts",
           "type": "uint256[]"
         }
       ],
@@ -1656,8 +1769,13 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256[]",
-          "name": "",
+          "name": "amounts",
           "type": "uint256[]"
+        },
+        {
+          "internalType": "bool",
+          "name": "isPartialFill",
+          "type": "bool"
         }
       ],
       "stateMutability": "nonpayable",
@@ -1680,17 +1798,17 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "totalBalance",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "availableBalance",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "lockedBalance",
           "type": "uint256"
         }
       ],
@@ -1781,7 +1899,7 @@ export const CrystalRouterAbi = [
             }
           ],
           "internalType": "struct ICrystal.MarketInfo",
-          "name": "",
+          "name": "info",
           "type": "tuple"
         }
       ],
@@ -1961,17 +2079,17 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "price",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "highestBid",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "lowestAsk",
           "type": "uint256"
         }
       ],
@@ -2095,12 +2213,12 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "highestBid",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "lowestAsk",
           "type": "uint256"
         },
         {
@@ -2154,12 +2272,12 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "amountIn",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "amountOut",
           "type": "uint256"
         }
       ],
@@ -2178,12 +2296,12 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint112",
-          "name": "",
+          "name": "reserveQuote",
           "type": "uint112"
         },
         {
           "internalType": "uint112",
-          "name": "",
+          "name": "reserveBase",
           "type": "uint112"
         }
       ],
@@ -2202,12 +2320,12 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "virtualNativeReserve",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "virtualTokenReserve",
           "type": "uint256"
         }
       ],
@@ -2265,37 +2383,37 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint112",
-          "name": "",
+          "name": "launchpadInitialNativeSupply",
           "type": "uint112"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "launchpadFee",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "launchpadCreatorFeeSplit",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "graduatedMinSize",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "graduatedTakerFee",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "graduatedMakerRebate",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "graduatedCreatorFeeSplit",
           "type": "uint256"
         }
       ],
@@ -2314,32 +2432,32 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint112",
-          "name": "",
+          "name": "virtualNativeReserve",
           "type": "uint112"
         },
         {
           "internalType": "uint112",
-          "name": "",
+          "name": "virtualTokenReserve",
           "type": "uint112"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "k",
           "type": "uint256"
         },
         {
           "internalType": "address",
-          "name": "",
+          "name": "creator",
           "type": "address"
         },
         {
           "internalType": "address",
-          "name": "",
+          "name": "market",
           "type": "address"
         },
         {
           "internalType": "uint88",
-          "name": "",
+          "name": "createTimestamp",
           "type": "uint88"
         }
       ],
@@ -2383,7 +2501,7 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "id",
           "type": "uint256"
         }
       ],
@@ -2474,17 +2592,17 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "amountIn",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "amountOut",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "id",
           "type": "uint256"
         }
       ],
@@ -2564,34 +2682,53 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "address",
-          "name": "",
+          "name": "quoteAsset",
           "type": "address"
         },
         {
           "internalType": "address",
-          "name": "",
+          "name": "baseAsset",
           "type": "address"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "marketId",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "marketType",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "scaleFactor",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "tickSize",
           "type": "uint256"
         },
+        {
+          "internalType": "uint256",
+          "name": "maxPrice",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "name": "pendingClosedMarkets",
+      "outputs": [
         {
           "internalType": "uint256",
           "name": "",
@@ -2605,15 +2742,15 @@ export const CrystalRouterAbi = [
       "inputs": [
         {
           "internalType": "address",
-          "name": "user",
+          "name": "",
           "type": "address"
         }
       ],
-      "name": "pendingClosedMarkets",
+      "name": "pendingExpiredFeeClaims",
       "outputs": [
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "deadline",
           "type": "uint256"
         }
       ],
@@ -2652,7 +2789,7 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "id",
           "type": "uint256"
         }
       ],
@@ -2777,7 +2914,7 @@ export const CrystalRouterAbi = [
       "inputs": [
         {
           "internalType": "address",
-          "name": "caller",
+          "name": "user",
           "type": "address"
         }
       ],
@@ -2785,7 +2922,7 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "userId",
           "type": "uint256"
         }
       ],
@@ -2850,12 +2987,12 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "amountQuote",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "amountBase",
           "type": "uint256"
         }
       ],
@@ -2900,60 +3037,6 @@ export const CrystalRouterAbi = [
         {
           "internalType": "uint256",
           "name": "amountBase",
-          "type": "uint256"
-        }
-      ],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "market",
-          "type": "address"
-        },
-        {
-          "internalType": "uint256",
-          "name": "options",
-          "type": "uint256"
-        },
-        {
-          "internalType": "uint256",
-          "name": "price",
-          "type": "uint256"
-        },
-        {
-          "internalType": "uint256",
-          "name": "id",
-          "type": "uint256"
-        },
-        {
-          "internalType": "uint256",
-          "name": "newPrice",
-          "type": "uint256"
-        },
-        {
-          "internalType": "uint256",
-          "name": "size",
-          "type": "uint256"
-        },
-        {
-          "internalType": "address",
-          "name": "referrer",
-          "type": "address"
-        },
-        {
-          "internalType": "address",
-          "name": "user",
-          "type": "address"
-        }
-      ],
-      "name": "replaceOrder",
-      "outputs": [
-        {
-          "internalType": "uint256",
-          "name": "",
           "type": "uint256"
         }
       ],
@@ -3022,6 +3105,60 @@ export const CrystalRouterAbi = [
         }
       ],
       "stateMutability": "payable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "market",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "options",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "price",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "newPrice",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "size",
+          "type": "uint256"
+        },
+        {
+          "internalType": "address",
+          "name": "referrer",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "user",
+          "type": "address"
+        }
+      ],
+      "name": "replaceOrder",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "_id",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "nonpayable",
       "type": "function"
     },
     {
@@ -3108,7 +3245,7 @@ export const CrystalRouterAbi = [
       "inputs": [
         {
           "internalType": "bool",
-          "name": "exactInput",
+          "name": "isExactInput",
           "type": "bool"
         },
         {
@@ -3151,17 +3288,17 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "amountIn",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "amountOut",
           "type": "uint256"
         },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "id",
           "type": "uint256"
         }
       ],
@@ -3200,7 +3337,7 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256[]",
-          "name": "",
+          "name": "amounts",
           "type": "uint256[]"
         }
       ],
@@ -3239,7 +3376,7 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256[]",
-          "name": "",
+          "name": "amounts",
           "type": "uint256[]"
         }
       ],
@@ -3283,7 +3420,7 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256[]",
-          "name": "",
+          "name": "amounts",
           "type": "uint256[]"
         }
       ],
@@ -3327,7 +3464,7 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256[]",
-          "name": "",
+          "name": "amounts",
           "type": "uint256[]"
         }
       ],
@@ -3371,7 +3508,7 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256[]",
-          "name": "",
+          "name": "amounts",
           "type": "uint256[]"
         }
       ],
@@ -3415,10 +3552,23 @@ export const CrystalRouterAbi = [
       "outputs": [
         {
           "internalType": "uint256[]",
-          "name": "",
+          "name": "amounts",
           "type": "uint256[]"
         }
       ],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "token",
+          "type": "address"
+        }
+      ],
+      "name": "unqueueCloseInactiveMarket",
+      "outputs": [],
       "stateMutability": "nonpayable",
       "type": "function"
     },
@@ -3476,5 +3626,50 @@ export const CrystalRouterAbi = [
       "outputs": [],
       "stateMutability": "nonpayable",
       "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "userId",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256[]",
+          "name": "ids",
+          "type": "uint256[]"
+        }
+      ],
+      "name": "writeCloidSlots",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "market",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256[]",
+          "name": "slotIndexes",
+          "type": "uint256[]"
+        },
+        {
+          "internalType": "uint256[]",
+          "name": "groupIndexes",
+          "type": "uint256[]"
+        }
+      ],
+      "name": "writeSlots",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "stateMutability": "payable",
+      "type": "receive"
     }
   ] as const;
