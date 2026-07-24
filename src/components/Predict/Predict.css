@@ -1236,6 +1236,27 @@
   border-color: rgba(179, 184, 249, 0.2);
 }
 
+.predict-event-expiration-custom-input {
+  width: 100%;
+  margin-top: 6px;
+  padding: 4px 8px;
+  background: transparent;
+  border: 1px solid rgba(179, 184, 249, 0.1);
+  border-radius: 4px;
+  color: #ffffffd5;
+  font-size: 0.8rem;
+  font-weight: 300;
+  letter-spacing: -0.2px;
+  transition: border-color 0.2s ease;
+  color-scheme: dark;
+}
+
+.predict-event-expiration-custom-input:hover,
+.predict-event-expiration-custom-input:focus {
+  border-color: rgba(179, 184, 249, 0.2);
+  outline: none;
+}
+
 .predict-event-expiration-arrow {
   transition: transform 0.2s ease;
   opacity: 0.6;

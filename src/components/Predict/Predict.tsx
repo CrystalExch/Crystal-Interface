@@ -591,6 +591,7 @@ const Predict: React.FC<PredictProps> = ({
   const [shares, setShares] = useState('');
   const [expirationEnabled, setExpirationEnabled] = useState(false);
   const [expirationDuration, setExpirationDuration] = useState('5m');
+  const [expirationCustom, setExpirationCustom] = useState('');
   const [expirationDropdownOpen, setExpirationDropdownOpen] = useState(false);
   const expirationDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -2340,6 +2341,51 @@ const Predict: React.FC<PredictProps> = ({
     setAmount(prev => (Number(prev || 0) + value).toString());
   };
 
+  // GTD expiration in unix seconds, or null for GTC. The CLOB enforces a
+  // 1-minute security threshold past the stated expiration (an order meant
+  // to live 30s must be sent with expiration = now + 1min + 30s), and the
+  // SDK passes the value through untouched — so the buffer is added here to
+  // make orders rest for the duration the user actually picked.
+  const computeExpirationSeconds = (): number | null => {
+    if (orderType !== 'Limit' || !expirationEnabled) return null;
+    const GTD_SECURITY_BUFFER_SECONDS = 60;
+    const now = Date.now();
+    let target: number;
+    switch (expirationDuration) {
+      case '5m':
+        target = now + 5 * 60_000;
+        break;
+      case '1h':
+        target = now + 60 * 60_000;
+        break;
+      case '12h':
+        target = now + 12 * 60 * 60_000;
+        break;
+      case '24h':
+        target = now + 24 * 60 * 60_000;
+        break;
+      case 'End of day': {
+        const endOfDay = new Date();
+        endOfDay.setHours(23, 59, 59, 999);
+        target = endOfDay.getTime();
+        break;
+      }
+      case 'Custom': {
+        target = Date.parse(expirationCustom);
+        if (!Number.isFinite(target)) {
+          throw new Error('Enter a valid expiration date and time');
+        }
+        break;
+      }
+      default:
+        return null;
+    }
+    if (target <= now) {
+      throw new Error('Expiration must be in the future');
+    }
+    return Math.floor(target / 1000) + GTD_SECURITY_BUFFER_SECONDS;
+  };
+
   const handlePlaceOrder = async () => {
     if (!selectedOutcome) return;
     if (orderType === 'Market' && (!amount || Number(amount) <= 0)) return;
@@ -2497,6 +2543,8 @@ const Predict: React.FC<PredictProps> = ({
             )
           : limitPrice / 100;
 
+      const expirationSeconds = computeExpirationSeconds();
+
       console.log('[Predict] placing order', {
         signerAddress,
         tokenID,
@@ -2507,6 +2555,7 @@ const Predict: React.FC<PredictProps> = ({
         shares,
         tickSize,
         negRisk,
+        expiration: expirationSeconds,
       });
 
       let result: any;
@@ -2514,6 +2563,7 @@ const Predict: React.FC<PredictProps> = ({
         // "Market" orders are placed as GTC limit orders; `amount` is USDC
         // notional, converted to shares at the unadjusted market price so the
         // slippage tolerance only widens the limit price, not the size.
+        // Limit orders with an expiration go out as GTD instead of GTC.
         result = await client.createAndPostOrder(
           {
             tokenID,
@@ -2523,12 +2573,15 @@ const Predict: React.FC<PredictProps> = ({
               orderType === 'Market'
                 ? Number(amount) / (marketPrice || price)
                 : Number(shares),
+            ...(expirationSeconds != null
+              ? { expiration: expirationSeconds }
+              : {}),
             ...(import.meta.env.VITE_BUILDER_CODE
               ? { builderCode: import.meta.env.VITE_BUILDER_CODE }
               : {}),
           },
           { tickSize, negRisk },
-          OrderType.GTC,
+          expirationSeconds != null ? OrderType.GTD : OrderType.GTC,
         );
       } catch (postErr: any) {
         // SDK throws ApiError with { message, status, data }
@@ -2813,6 +2866,21 @@ const Predict: React.FC<PredictProps> = ({
   }, [activeMarket?.markets, activeConditionId]);
   const eventConditionIdsKey = eventConditionIds.join('|');
 
+  // How many markets in the active event use each icon URL. An icon shared
+  // by 2+ markets is duplicated artwork (e.g. the same headshot on 5 of 6
+  // fed-decision markets), not an outcome-distinct image.
+  const eventIconCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    const markets: any[] = Array.isArray(activeMarket?.markets) ? activeMarket.markets : [];
+    for (const m of markets) {
+      const urls = new Set(
+        [m?.image, m?.icon].map((u: any) => String(u ?? '').trim()).filter(Boolean),
+      );
+      urls.forEach((url) => counts.set(url, (counts.get(url) ?? 0) + 1));
+    }
+    return counts;
+  }, [activeMarket?.markets]);
+
   // Open orders come from the CLOB's L2-authed GET /data/orders via the SDK
   // (routed through VITE_SERVER_URL — direct clob.polymarket.com calls are
   // Cloudflare-blocked in the browser). The maker is implicit in the auth.
@@ -3075,14 +3143,15 @@ const Predict: React.FC<PredictProps> = ({
 
   // Gamma copies the parent event's artwork into a market's icon when the
   // market has no unique one, so an outcome image matching the event-level
-  // art is inherited, not distinct — rendering it would repeat the same
-  // image on every row.
+  // art — or one shared by 2+ markets in the event — is inherited/duplicated,
+  // not distinct; rendering it would repeat the same image across rows.
   const isDistinctOutcomeImage = (image: string | undefined | null): boolean =>
     Boolean(
       image &&
         image !== activeMarket?.icon &&
         image !== activeMarket?.image &&
-        image !== activeMarket?.iconURL,
+        image !== activeMarket?.iconURL &&
+        (eventIconCounts.get(image) ?? 0) < 2,
     );
 
   // Only fills count here — resting limit orders are excluded.
@@ -3615,8 +3684,8 @@ const Predict: React.FC<PredictProps> = ({
           {/* Selected Outcome */}
           {selectedOutcomeData && (
             <div className="predict-event-selected-outcome-display">
-              <div className="predict-event-selected-outcome-image">
-                {isDistinctOutcomeImage(selectedOutcomeData.image) ? (
+              {isDistinctOutcomeImage(selectedOutcomeData.image) && (
+                <div className="predict-event-selected-outcome-image">
                   <img
                     src={selectedOutcomeData.image}
                     alt={selectedOutcomeData.name}
@@ -3624,10 +3693,8 @@ const Predict: React.FC<PredictProps> = ({
                       (e.currentTarget as HTMLImageElement).style.display = 'none';
                     }}
                   />
-                ) : (
-                  <span>{selectedOutcomeData.name.charAt(0)}</span>
-                )}
-              </div>
+                </div>
+              )}
               <span className="predict-event-selected-outcome-name">{selectedOutcomeData.name}</span>
             </div>
           )}
@@ -3872,6 +3939,14 @@ const Predict: React.FC<PredictProps> = ({
                       </button>
                     ))}
                   </div>
+                  {expirationDuration === 'Custom' && (
+                    <input
+                      type="datetime-local"
+                      className="predict-event-expiration-custom-input"
+                      value={expirationCustom}
+                      onChange={(e) => setExpirationCustom(e.target.value)}
+                    />
+                  )}
                 </div>
               )}
 
