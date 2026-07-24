@@ -31025,7 +31025,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               />
             }
           />
-          <Route path="/event/:marketSlug"
+          <Route path="/predict/event/:marketSlug"
             element={
               <Predict
                 proxyWallet={polymarketProxyWallet}

@@ -3433,7 +3433,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
         setOnlyThisMarket(true);
       }
       if (marketSlug) {
-        navigate(`/event/${marketSlug}`);
+        navigate(`/predict/event/${marketSlug}`);
       }
     },
     [navigate, setOnlyThisMarket, setPredictActiveMarketKey],
@@ -3444,7 +3444,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
       const navigateToEventSlug = (candidateRaw: string): boolean => {
         const routeSlug = toEventRouteSlug(candidateRaw);
         if (!routeSlug) return false;
-        navigate(`/event/${routeSlug}`);
+        navigate(`/predict/event/${routeSlug}`);
         return true;
       };
 
