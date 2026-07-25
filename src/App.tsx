@@ -9129,11 +9129,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     setpopup(24);
   }, []);
 
-  // single toolbar filter icon: open the panel on whichever tab was last used
-  const handleOpenFilters = useCallback(() => {
-    setpopup(24);
-  }, []);
-
   const handleExplorerFilterInputChange = useCallback((field: string, value: string | boolean) => {
     setExplorerFilters((prev: any) => {
       const updated = {
@@ -20283,7 +20278,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     opacity: explorerFilters[explorerFiltersActiveTab]?.sourceCrystal ? 1 : 0.55,
                   }}
                 >
-                  <img className="protocol-crystal" src={crystallogo} style={{ width: 15, height: 15 }} />
+                  <img
+                    className="protocol-crystal"
+                    src={crystallogo}
+                    loading="lazy"
+                    decoding="async"
+                    style={{ width: 15, height: 15 }}
+                  />
                   <span className="protocol-crystal" style={{ color: '#aaaecf' }}>crystal.fun</span>
                 </div>
                 <div
@@ -20310,13 +20311,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 </div>
                 <Tooltip content="Coming Soon!">
                   <div className="protocol-printr-container" style={{ opacity: 0.4, cursor: 'not-allowed' }}>
-                    <img className="protocol-printr" src={printr} />
+                    <img className="protocol-printr" src={printr} loading="lazy" decoding="async" />
                     <span className="protocol-printr-text">Printr</span>
                   </div>
                 </Tooltip>
                 <Tooltip content="Coming Soon!">
                   <div className="protocol-flapsh-container" style={{ opacity: 0.4, cursor: 'not-allowed' }}>
-                    <img className="protocol-flapsh" src={flapsh} />
+                    <img className="protocol-flapsh" src={flapsh} loading="lazy" decoding="async" />
                     <span className="protocol-flapsh-text">Flap</span>
                   </div>
                 </Tooltip>
@@ -30455,8 +30456,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 appliedFilters={appliedExplorerFilters}
                 serverFilteredTokens={serverFilteredTokens}
                 onBlacklistChange={handleBlacklistChange}
-                onOpenFiltersForColumn={handleOpenFiltersForColumn}
-                onOpenFilters={handleOpenFilters}
                 sendUserOperationAsync={sendUserOperationAsync}
                 terminalQueryData={terminalQueryData}
                 terminalRefetch={terminalRefetch}

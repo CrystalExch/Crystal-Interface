@@ -1443,6 +1443,8 @@ const DisplayDropdown: React.FC<{
   setQuickAmountSecond: (status: Token['status'], value: string) => void;
   activePresetsSecond: Record<Token['status'], number>;
   setActivePresetSecond: (status: Token['status'], preset: number) => void;
+  setpopup: any;
+  buyPresets: any;
 }> = ({
   settings,
   onSettingsChange,
@@ -1450,6 +1452,8 @@ const DisplayDropdown: React.FC<{
   setQuickAmountSecond,
   activePresetsSecond,
   setActivePresetSecond,
+  setpopup,
+  buyPresets
 }) => {
     const [showSecondButtonColorPicker, setShowSecondButtonColorPicker] =
       useState(false);
@@ -2198,10 +2202,12 @@ const DisplayDropdown: React.FC<{
 
                     {settings.secondQuickBuyEnabled && (
                       <div className="second-quickbuy-controls">
-                        <div className="explorer-quickbuy-container-second">
-                          <span className="explorer-second-quickbuy-label">
-                            Quick Buy
-                          </span>
+                        <div className="explorer-quickbuy-container">
+                          <img
+                            className="explorer-quick-buy-search-icon"
+                            src={lightning}
+                            alt=""
+                          />
                           <input
                             type="text"
                             placeholder="0.0"
@@ -2212,93 +2218,143 @@ const DisplayDropdown: React.FC<{
                               setQuickAmountSecond('graduating', value);
                               setQuickAmountSecond('graduated', value);
                             }}
-                            className="explorer-quickbuy-input-second"
+                            className="explorer-quickbuy-input"
                           />
                           <img className="quickbuy-monad-icon" src={monadicon} />
                           <div className="explorer-preset-controls">
-                            {[1, 2, 3].map((p) => (
-                              <button
-                                key={p}
-                                className={`explorer-preset-pill-second ${activePresetsSecond.new === p ? 'active' : ''}`}
-                                onClick={() => {
-                                  setActivePresetSecond('new', p);
-                                  setActivePresetSecond('graduating', p);
-                                  setActivePresetSecond('graduated', p);
-                                }}
-                              >
-                                P{p}
+                            <Tooltip content="Edit preset amounts">
+                              <button className="explorer-preset-edit" onClick={() => setpopup(37)}>
+                                <Settings2 size={13} />
                               </button>
+                            </Tooltip>
+                            {[1, 2, 3].map((p) => (
+                              <Tooltip
+                                key={p}
+                                offset={35}
+                                content={
+                                  <div
+                                    style={{
+                                      display: 'flex',
+                                      flexDirection: 'column',
+                                      gap: '4px',
+                                    }}
+                                  >
+                                    <div
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '6px',
+                                      }}
+                                    >
+                                      <img
+                                        src={slippage}
+                                        style={{
+                                          width: '14px',
+                                          height: '14px',
+                                        }}
+                                        alt="Slippage"
+                                      />
+                                      <span>{buyPresets[p]?.slippage || '0'}%</span>
+                                    </div>
+                                    <div
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '6px',
+                                      }}
+                                    >
+                                      <img
+                                        src={gas}
+                                        style={{
+                                          width: '14px',
+                                          height: '14px',
+                                        }}
+                                      />
+                                      <span>{buyPresets[p]?.priority || '0'} </span>
+                                    </div>
+                                  </div>
+                                }
+                              >
+                                <button
+                                  className={`explorer-preset-pill ${activePresetsSecond.new === p ? 'active' : ''}`}
+                                            onClick={() => {
+                                              setActivePresetSecond('new', p);
+                                              setActivePresetSecond('graduating', p);
+                                              setActivePresetSecond('graduated', p);
+                                            }}
+                                >
+                                  P{p}
+                                </button>
+                              </Tooltip>
                             ))}
                           </div>
                         </div>
-                        <div className="color-input-row">
-                          <div className="color-input-container">
-                            <div
-                              className="color-preview"
-                              style={{
-                                backgroundColor: settings.secondQuickBuyColor,
-                              }}
-                              onClick={handleColorPickerClick}
-                            />
-                            <input
-                              type="text"
-                              value={hexInputValue}
-                              onChange={(e) => {
-                                const value = e.target.value
-                                  .replace(/[^0-9A-Fa-f]/g, '')
-                                  .toUpperCase();
-                                setHexInputValue(value);
+                        <div className="explorer-color-input-container">
+                          <div
+                            className="color-preview"
+                            style={{
+                              backgroundColor: settings.secondQuickBuyColor,
+                            }}
+                            onClick={handleColorPickerClick}
+                          />
+                          <input
+                            type="text"
+                            value={hexInputValue}
+                            onChange={(e) => {
+                              const value = e.target.value
+                                .replace(/[^0-9A-Fa-f]/g, '')
+                                .toUpperCase();
+                              setHexInputValue(value);
 
-                                if (value.length === 6) {
-                                  updateSetting(
-                                    'secondQuickBuyColor',
-                                    `#${value}`,
-                                  );
-                                }
-                              }}
-                              onBlur={() => {
-                                if (hexInputValue.length === 3) {
-                                  const expanded = hexInputValue
-                                    .split('')
-                                    .map((c) => c + c)
-                                    .join('');
-                                  updateSetting(
-                                    'secondQuickBuyColor',
-                                    `#${expanded}`,
-                                  );
-                                  setHexInputValue(expanded);
-                                } else if (hexInputValue.length !== 6) {
-                                  setHexInputValue(
-                                    settings.secondQuickBuyColor
-                                      .replace('#', '')
-                                      .toUpperCase(),
-                                  );
-                                }
-                              }}
-                              onFocus={(e) => e.target.select()}
-                              className="quickbuy-hex-input"
-                              placeholder="FFFFFF"
-                              maxLength={6}
-                            />
-                            <button
-                              className="refresh-button"
-                              onClick={() =>
-                                updateSetting('secondQuickBuyColor', '#aaaecf')
+                              if (value.length === 6) {
+                                updateSetting(
+                                  'secondQuickBuyColor',
+                                  `#${value}`,
+                                );
                               }
-                              type="button"
+                            }}
+                            onBlur={() => {
+                              if (hexInputValue.length === 3) {
+                                const expanded = hexInputValue
+                                  .split('')
+                                  .map((c) => c + c)
+                                  .join('');
+                                updateSetting(
+                                  'secondQuickBuyColor',
+                                  `#${expanded}`,
+                                );
+                                setHexInputValue(expanded);
+                              } else if (hexInputValue.length !== 6) {
+                                setHexInputValue(
+                                  settings.secondQuickBuyColor
+                                    .replace('#', '')
+                                    .toUpperCase(),
+                                );
+                              }
+                            }}
+                            onFocus={(e) => e.target.select()}
+                            className="quickbuy-hex-input"
+                            placeholder="FFFFFF"
+                            maxLength={6}
+                          />
+                          <button
+                            className="refresh-button"
+                            onClick={() =>
+                              updateSetting('secondQuickBuyColor', '#606BCC')
+                            }
+                            type="button"
+                          >
+                            <svg
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
                             >
-                              <svg
-                                width="14"
-                                height="14"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                              >
-                                <path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" />
-                              </svg>
-                            </button>
-                          </div>
+                              <path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" />
+                            </svg>
+                          </button>
                         </div>
                       </div>
                     )}
@@ -3710,8 +3766,6 @@ interface TokenExplorerProps {
   appliedFilters?: TabFilters;
   serverFilteredTokens?: Record<string, { tokens: Token[]; total: number } | null>;
   onBlacklistChange?: (items: Array<{ text: string; type: string }>) => void;
-  onOpenFiltersForColumn: (c: Token['status']) => void;
-  onOpenFilters?: () => void;
   activeFilterTab?: Token['status'];
   sendUserOperationAsync: any;
   terminalQueryData: any;
@@ -3760,8 +3814,6 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
   serverFilteredTokens,
   onBlacklistChange,
   // activeFilterTab,
-  onOpenFiltersForColumn,
-  onOpenFilters,
   sendUserOperationAsync,
   terminalRefetch,
   setTokenData,
@@ -4990,6 +5042,8 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                 setQuickAmountSecond={setQuickAmountSecond}
                 activePresetsSecond={activePresetsSecond}
                 setActivePresetSecond={setActivePresetSecond}
+                setpopup={setpopup}
+                buyPresets={buyPresets}
               />
             </div>
           ) : (
@@ -5081,20 +5135,20 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
               <Bell size={18} />
             </button>
           </Tooltip>
-          <Tooltip content="Blacklist dev, handle, website, contract">
+          <Tooltip content="Blacklist">
 
             <button
               className="alerts-popup-trigger"
               onClick={() => setShowBlacklistPopup(true)}
             >
-              <Ban className="blacklist-dev-icon" size={18} color="#7f808d" strokeWidth={2} />
+              <Ban size={16.5} strokeWidth={2.5} />
             </button>
           </Tooltip>
 
           <Tooltip content="Filters">
             <button
               className={`alerts-popup-trigger toolbar-filter-btn ${(appliedFilters?.new || appliedFilters?.graduating || appliedFilters?.graduated) ? 'active' : ''}`}
-              onClick={() => onOpenFilters?.()}
+              onClick={() => setpopup(24)}
             >
               <img className="filter-icon" src={filter} />
               {(appliedFilters?.new || appliedFilters?.graduating || appliedFilters?.graduated) && (
@@ -5369,6 +5423,8 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                 setQuickAmountSecond={setQuickAmountSecond}
                                 activePresetsSecond={activePresetsSecond}
                                 setActivePresetSecond={setActivePresetSecond}
+                                setpopup={setpopup}
+                                buyPresets={buyPresets}
                               />
                             </div>
                           </div>
@@ -5590,6 +5646,8 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                 setQuickAmountSecond={setQuickAmountSecond}
                                 activePresetsSecond={activePresetsSecond}
                                 setActivePresetSecond={setActivePresetSecond}
+                                setpopup={setpopup}
+                                buyPresets={buyPresets}
                               />
                             </div>
                           </div>
@@ -5815,6 +5873,8 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                 setQuickAmountSecond={setQuickAmountSecond}
                                 activePresetsSecond={activePresetsSecond}
                                 setActivePresetSecond={setActivePresetSecond}
+                                setpopup={setpopup}
+                                buyPresets={buyPresets}
                               />
                             </div>
                           </div>

@@ -857,21 +857,6 @@
   width: 12px;
 }
 
-.alerts-popup-overlay {
-  align-items: center;
-  background: rgba(0, 0, 0, 0.7);
-  bottom: 0;
-  display: flex;
-  justify-content: center;
-  left: 0;
-  position: fixed;
-  right: 0;
-  top: 0;
-  z-index: 10000;
-  transition: opacity .25s ease-out;
-  animation: fadeIn .2s ease-out;
-}
-
 .alerts-popup {
   background: rgb(6, 6, 6);
   border: 1px solid rgba(179, 184, 249, 0.15);
