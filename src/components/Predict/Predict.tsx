@@ -2362,6 +2362,30 @@ const Predict: React.FC<PredictProps> = ({
     setAmount(prev => (Number(prev || 0) + value).toString());
   };
 
+  // Logs the complete error (raw object + response payload when present) to
+  // devtools, then returns a UI-safe message: HTML blobs (e.g. Cloudflare
+  // error pages) are stripped and everything is truncated, since the inline
+  // error element can't fit them — the full version is always in console.
+  const ORDER_ERROR_UI_MAX_CHARS = 400;
+  const reportOrderError = (
+    context: string,
+    err: any,
+    fallback = 'Transaction failed',
+  ): string => {
+    console.error(`[Predict] ${context} error:`, err);
+    if (err?.response?.data !== undefined) {
+      console.error(`[Predict] ${context} error response data:`, err.response.data);
+    }
+    let msg = String(err?.shortMessage ?? err?.message ?? err ?? '').trim();
+    if (/<\/?[a-z][^>]*>/i.test(msg)) {
+      msg = msg.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+    if (msg.length > ORDER_ERROR_UI_MAX_CHARS) {
+      msg = `${msg.slice(0, ORDER_ERROR_UI_MAX_CHARS)}… (full error in console)`;
+    }
+    return msg || fallback;
+  };
+
   // GTD expiration in unix seconds, or null for GTC. The CLOB enforces a
   // 1-minute security threshold past the stated expiration (an order meant
   // to live 30s must be sent with expiration = now + 1min + 30s), and the
@@ -2627,8 +2651,7 @@ const Predict: React.FC<PredictProps> = ({
       // not be connected yet on the very first order — refresh directly.
       void fetchOpenOrders();
     } catch (err: any) {
-      const msg = err?.message ?? 'Order failed';
-      setOrderError(msg);
+      setOrderError(reportOrderError('place order', err, 'Order failed'));
     } finally {
       setIsPlacingOrder(false);
     }
@@ -2821,10 +2844,11 @@ const Predict: React.FC<PredictProps> = ({
       void fetchUsdcBalance();
       void fetchPortfolioValue();
     } catch (err: any) {
+      const uiMessage = reportOrderError('merge/split', err);
       if (err?.code === 4001 || /rejected/i.test(String(err?.message ?? ''))) {
         setOrderError('Transaction rejected');
       } else {
-        setOrderError(err?.shortMessage ?? err?.message ?? 'Transaction failed');
+        setOrderError(uiMessage);
       }
     } finally {
       setIsPairActionRunning(false);
@@ -2869,8 +2893,8 @@ const Predict: React.FC<PredictProps> = ({
     }
   };
 
-  // Condition id of the market currently on screen — used to scope open
-  // orders, positions, and the user-channel subscription.
+  // Condition id of the event's first market — fallback for scoping when
+  // the full market list is unavailable.
   const activeConditionId =
     activeMarket?.markets?.[0]?.conditionId || activeMarket?.conditionId || null;
 
@@ -2932,7 +2956,12 @@ const Predict: React.FC<PredictProps> = ({
     if (!proxyWallet) return;
     try {
       const params = new URLSearchParams({ user: proxyWallet });
-      if (activeConditionId) params.set('market', activeConditionId);
+      // Multi-outcome events have one market per outcome; scoping to
+      // markets[0] alone drops holdings on every other outcome. The API
+      // accepts comma-separated condition ids (verified).
+      if (eventConditionIds.length > 0) {
+        params.set('market', eventConditionIds.join(','));
+      }
       const res = await fetch(
         `https://data-api.polymarket.com/positions?${params.toString()}`,
       );
@@ -2993,7 +3022,7 @@ const Predict: React.FC<PredictProps> = ({
       await client.cancelOrder({ orderID: orderId });
       await fetchOpenOrders();
     } catch (err: any) {
-      setOrderError(`Cancel failed: ${err?.message ?? String(err)}`);
+      setOrderError(`Cancel failed: ${reportOrderError('cancel order', err)}`);
     } finally {
       setCancellingOrderId(null);
     }
@@ -4083,7 +4112,14 @@ const Predict: React.FC<PredictProps> = ({
 
           {orderError && (
             <div className="predict-event-order-error">
-              {orderError}
+              <div className="predict-event-order-error-text">{orderError}</div>
+              <button
+                className="predict-event-order-error-dismiss"
+                onClick={() => setOrderError(null)}
+                aria-label="Dismiss error"
+              >
+                ✕
+              </button>
             </div>
           )}
           {orderSuccess && (
