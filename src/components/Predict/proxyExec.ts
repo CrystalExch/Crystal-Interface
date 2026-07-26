@@ -8,10 +8,6 @@ import {
   type WalletClient,
 } from 'viem';
 import { polygon } from 'viem/chains';
-import {
-  DepositWalletFactoryAbi,
-  DepositWalletAbi,
-} from '../../abis/DepositWalletFactoryAbi';
 
 // Official Polymarket contracts on Polygon
 // (https://docs.polymarket.com/resources/contracts).
@@ -76,25 +72,14 @@ export const ensurePolygonChain = async (eth: any): Promise<void> => {
   }
 };
 
-export const waitForTxSuccess = async (
-  publicClient: PublicClient,
-  hash: Hex,
-): Promise<void> => {
-  const receipt = await publicClient.waitForTransactionReceipt({ hash });
-  if (receipt.status !== 'success') {
-    throw new Error('Transaction reverted on-chain');
-  }
-};
-
 export type DepositWalletCall = {
   target: Address;
   value: bigint;
   data: Hex;
 };
 
-// EIP-712 types recovered from the DepositWallet implementation bytecode:
-// Batch(address wallet,uint256 nonce,uint256 deadline,Call[] calls)
-// Call(address target,uint256 value,bytes data)
+// EIP-712 batch signed by the owner EOA; matches @polymarket/client exactly
+// (domain DepositWallet/1, chainId 137, verifyingContract = the wallet).
 const BATCH_TYPES = {
   Batch: [
     { name: 'wallet', type: 'address' },
@@ -109,35 +94,61 @@ const BATCH_TYPES = {
   ],
 } as const;
 
-const BATCH_DEADLINE_SECONDS = 600n;
+// Same constants @polymarket/client uses.
+const RELAYER_BASE = 'https://relayer-v2.polymarket.com';
+const BATCH_DEADLINE_SECONDS = 600;
+const RELAYER_POLL_INTERVAL_MS = 2_000;
+const RELAYER_MAX_POLLS = 100;
 
-// Polymarket proxy wallets are DepositWallet beacon proxies — smart
-// contracts, so they can never be the raw tx sender through an injected EOA
-// wallet. Instead the owner EOA signs an EIP-712 Batch (domain: the wallet
-// itself) and submits it to the factory's `proxy`, which executes the calls
-// with the deposit wallet as msg.sender. Submission is permissionless, so
-// the EOA can send the tx itself — no relayer required.
+// The relayer rejects unauthenticated /submit calls (HTTP 401). Keys are
+// self-service: polymarket.com → Settings → API Keys → Relayer API Keys
+// yields an "API Key" plus its "Signer Address".
+const getRelayerAuthHeaders = (): Record<string, string> => {
+  const key = import.meta.env.VITE_POLYMARKET_RELAYER_API_KEY;
+  const address = import.meta.env.VITE_POLYMARKET_RELAYER_API_KEY_ADDRESS;
+  if (!key || !address) {
+    throw new Error(
+      'Polymarket relayer credentials are not configured. Create a Relayer API key at polymarket.com → Settings → API Keys → Relayer API Keys and set VITE_POLYMARKET_RELAYER_API_KEY / VITE_POLYMARKET_RELAYER_API_KEY_ADDRESS.',
+    );
+  }
+  return { RELAYER_API_KEY: key, RELAYER_API_KEY_ADDRESS: address };
+};
+
+// Polymarket deposit wallets (POLY_1271) are beacon proxies with no direct
+// execution entry point — contract calls run gaslessly through Polymarket's
+// relayer: fetch the WALLET nonce, have the owner EOA sign an EIP-712 Batch,
+// POST it to /submit, then poll until the relayer confirms it on-chain.
+// (https://docs.polymarket.com/trading/gasless)
 export const execViaDepositWallet = async ({
   walletClient,
-  publicClient,
   owner,
   wallet,
   calls,
+  metadata,
 }: {
   walletClient: WalletClient;
-  publicClient: PublicClient;
   owner: Address;
   wallet: Address;
   calls: DepositWalletCall[];
+  metadata?: string;
 }): Promise<void> => {
-  const nonce = await publicClient.readContract({
-    address: wallet,
-    abi: DepositWalletAbi,
-    functionName: 'nonce',
-  });
-  const deadline =
-    BigInt(Math.floor(Date.now() / 1000)) + BATCH_DEADLINE_SECONDS;
-  const batch = { wallet, nonce, deadline, calls };
+  // Resolve auth first so a missing key fails before any signature prompt.
+  const authHeaders = getRelayerAuthHeaders();
+
+  const paramsRes = await fetch(
+    `${RELAYER_BASE}/v1/account/transactions/params?address=${owner}&type=WALLET`,
+    { headers: authHeaders },
+  );
+  if (!paramsRes.ok) {
+    throw new Error(`Could not fetch relayer nonce (HTTP ${paramsRes.status})`);
+  }
+  const params = await paramsRes.json();
+  const nonce = String(params?.nonce ?? '');
+  if (!/^\d+$/.test(nonce)) {
+    throw new Error('Relayer returned an invalid nonce');
+  }
+
+  const deadline = `${Math.floor(Date.now() / 1000) + BATCH_DEADLINE_SECONDS}`;
   const signature = await walletClient.signTypedData({
     account: owner,
     domain: {
@@ -148,15 +159,60 @@ export const execViaDepositWallet = async ({
     },
     types: BATCH_TYPES,
     primaryType: 'Batch',
-    message: batch,
+    message: {
+      wallet,
+      nonce: BigInt(nonce),
+      deadline: BigInt(deadline),
+      calls,
+    },
   });
-  const hash = await walletClient.writeContract({
-    address: DEPOSIT_WALLET_FACTORY_ADDRESS,
-    abi: DepositWalletFactoryAbi,
-    functionName: 'proxy',
-    args: [[batch], [signature]],
-    account: owner,
-    chain: polygon,
+
+  const submitRes = await fetch(`${RELAYER_BASE}/submit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
+    body: JSON.stringify({
+      type: 'WALLET',
+      from: owner,
+      to: DEPOSIT_WALLET_FACTORY_ADDRESS,
+      nonce,
+      signature,
+      ...(metadata ? { metadata } : {}),
+      depositWalletParams: {
+        depositWallet: wallet,
+        deadline,
+        calls: calls.map((call) => ({
+          target: call.target,
+          value: `${call.value}`,
+          data: call.data,
+        })),
+      },
+    }),
   });
-  await waitForTxSuccess(publicClient, hash);
+  if (!submitRes.ok) {
+    const text = await submitRes.text().catch(() => '');
+    throw new Error(
+      `Relayer rejected the transaction (HTTP ${submitRes.status})${text ? `: ${text}` : ''}`,
+    );
+  }
+  const submitted = await submitRes.json();
+  const transactionId = submitted?.transactionID ?? submitted?.transactionId;
+  if (!transactionId) {
+    throw new Error('Relayer did not return a transaction id');
+  }
+
+  for (let poll = 0; poll < RELAYER_MAX_POLLS; poll += 1) {
+    const statusRes = await fetch(
+      `${RELAYER_BASE}/v1/account/transactions/${transactionId}`,
+      { headers: authHeaders },
+    );
+    if (statusRes.ok) {
+      const tx = await statusRes.json();
+      if (tx?.state === 'STATE_CONFIRMED') return;
+      if (tx?.state === 'STATE_FAILED' || tx?.state === 'STATE_INVALID') {
+        throw new Error(tx?.error_msg || `Relayer transaction ${tx.state}`);
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, RELAYER_POLL_INTERVAL_MS));
+  }
+  throw new Error('Timed out waiting for the relayer to confirm the transaction');
 };

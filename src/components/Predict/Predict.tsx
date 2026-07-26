@@ -1408,13 +1408,34 @@ const Predict: React.FC<PredictProps> = ({
               const tokenID = market.tokenID || market.tokens?.[0]?.token_id;
               const isMultiOutcome = markets.length > 1;
 
+              // Store under the same key PredictExplorer uses (event-<slug>
+              // for grouped events, conditionId otherwise). Writing a second
+              // entry under the raw conditionId made the event appear twice
+              // in the explorer list after navigating back.
+              const eventOpen =
+                !event.archived && !event.closed && event.active !== false;
+              const openMarkets = eventOpen
+                ? markets.filter(
+                    (m: any) => !m?.archived && !m?.closed && m?.active !== false,
+                  )
+                : [];
+              const shouldGroupAsEvent =
+                openMarkets.length > 2 ||
+                (openMarkets.some((m: any) => m.groupItemTitle) &&
+                  openMarkets.length > 1);
+              const storeKey =
+                existingEntry?.[0] ??
+                (shouldGroupAsEvent
+                  ? `event-${event.slug || event.id}`
+                  : conditionId);
+
               if (
                 controller.signal.aborted ||
                 activeRouteSlugRef.current !== normalizedRequestedSlug
               ) {
                 return;
               }
-              setPredictActiveMarketKey(conditionId);
+              setPredictActiveMarketKey(storeKey);
 
               const outcomePrices = parseOutcomePrices(market.outcomePrices);
               const baseOutcomePrices = isMultiOutcome
@@ -1440,7 +1461,7 @@ const Predict: React.FC<PredictProps> = ({
               const openInterestValue = Number(event.openInterest ?? market.openInterest ?? 0);
               const holdersValue = market.holders ?? event.holders;
               const baseMarketData = {
-                contractId: conditionId,
+                contractId: storeKey,
                 baseAsset: event.title || market.question,
                 quoteAsset: 'USD',
                 lastPrice: displayOutcomePrices[0] || 0,
@@ -1477,13 +1498,13 @@ const Predict: React.FC<PredictProps> = ({
                 description: market.description || event.description,
                 tags: event.tags || [],
                 source: 'polymarket',
-                chartData: predictMarketsRef.current?.[conditionId]?.chartData ?? null,
+                chartData: predictMarketsRef.current?.[storeKey]?.chartData ?? null,
               };
 
               if (baseMarketData.outcomes?.length > 0 && !selectedOutcomeRef.current) {
                 setSelectedOutcome(baseMarketData.outcomes[0]);
               }
-              commitMarketData(conditionId, baseMarketData);
+              commitMarketData(storeKey, baseMarketData);
 
               const selectedOutcomeIndex = Math.max(
                 0,
@@ -1577,7 +1598,7 @@ const Predict: React.FC<PredictProps> = ({
               }
 
               commitMarketData(
-                conditionId,
+                storeKey,
                 {
                   ...baseMarketData,
                   orderbooks: orderbooksByTokenId,
@@ -2701,8 +2722,8 @@ const Predict: React.FC<PredictProps> = ({
       const proxyAddr = proxy as Address;
 
       const publicClient = getPolygonPublicClient();
-      // Same pattern as handlePlaceOrder: the injected wallet signs as the
-      // EOA. Proxy-side effects run through the deposit wallet factory.
+      // The injected wallet only signs the EIP-712 batch as the EOA; the
+      // deposit wallet's calls are executed gaslessly by Polymarket's relayer.
       const walletClient = createWalletClient({
         account: owner,
         chain: polygon,
@@ -2784,10 +2805,10 @@ const Predict: React.FC<PredictProps> = ({
       });
       await execViaDepositWallet({
         walletClient,
-        publicClient,
         owner,
         wallet: proxyAddr,
         calls,
+        metadata: isMerge ? 'Merge positions' : 'Split position',
       });
 
       setOrderSuccess(
