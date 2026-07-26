@@ -2089,3 +2089,16 @@
   letter-spacing: -0.2px;
   overflow-wrap: anywhere;
 }
+
+/* Neutral guidance hint (not an error) in the merge/split panel */
+.predict-event-order-hint {
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(179, 184, 249, 0.06);
+  border: 1px solid rgba(179, 184, 249, 0.15);
+  color: #ffffff7b;
+  font-size: 0.78rem;
+  font-weight: 300;
+  letter-spacing: -0.2px;
+}

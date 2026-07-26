@@ -4058,8 +4058,11 @@ const Predict: React.FC<PredictProps> = ({
                   </span>
                 </div>
               </div>
-              {maxMergePairs <= 0 && (
-                <div className="predict-event-order-error">
+              {/* Passive guidance, not an error: it also trips right after a
+                  successful merge consumes the pairs, so it must not look
+                  like a failure (and stays hidden while success shows). */}
+              {maxMergePairs <= 0 && !orderSuccess && (
+                <div className="predict-event-order-hint">
                   You need both Yes and No shares of this outcome to merge.
                 </div>
               )}
