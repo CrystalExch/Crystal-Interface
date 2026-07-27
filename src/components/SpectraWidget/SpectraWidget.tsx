@@ -949,7 +949,7 @@ const bondingPercentage = useMemo(
               </div>
               <div className="spectra-launchpad-logo-container">
                 {token.source === 'nadfun' ? (
-                  <Tooltip content="nad.fun">
+                  <Tooltip content="Nad.fun">
                     <svg width="10" height="10" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" className="spectra-launchpad-logo">
                       <defs>
                         <linearGradient id="nadfun" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -961,7 +961,7 @@ const bondingPercentage = useMemo(
                     </svg>
                   </Tooltip>
                 ) : (
-                  <Tooltip content="crystal.fun">
+                  <Tooltip content="Crystal">
                     <img src={crystal} className="spectra-launchpad-logo" />
                   </Tooltip>
                 )}
@@ -1059,7 +1059,7 @@ const bondingPercentage = useMemo(
                   {displaySettings.visibleRows.socials && (
                     <>
                     {token.source === 'nadfun' && (
-                      <Tooltip content="View on nad.fun">
+                      <Tooltip content="View on Nad.fun">
                         <a
                           className="token-info-meme-interface-social-btn"
                           href={`https://nad.fun/tokens/${token.id}`}

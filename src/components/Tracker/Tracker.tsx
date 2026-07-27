@@ -638,7 +638,7 @@ const handleTradeQuickBuy = useCallback(
 
           if (isNadFun) {
             if (isGraduated) {
-              // nad.fun graduated token - use zeroX
+              // Nad.fun graduated token - use zeroX
               const minOutput = BigInt(
                 Number(partWei) / trade.price * 
                 (1 - Number(buyPresets[activePresets.graduated]?.slippage || 0) / 100)
@@ -692,7 +692,7 @@ const handleTradeQuickBuy = useCallback(
                 value: partWei,
               };
             } else {
-              // nad.fun bonding curve token - use zeroX
+              // Nad.fun bonding curve token - use zeroX
               const minOutput = BigInt(
                 Number(partWei) / trade.price * 
                 (1 - Number(buyPresets[activePresets.new]?.slippage || 0) / 100)
@@ -747,7 +747,7 @@ const handleTradeQuickBuy = useCallback(
               };
             }
           } else {
-            // Crystal.fun token - use CrystalRouter
+            // Crystal token - use CrystalRouter
             uo = {
               target: contractAddress as `0x${string}`,
               data: encodeFunctionData({

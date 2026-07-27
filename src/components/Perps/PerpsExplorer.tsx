@@ -2918,7 +2918,7 @@ export const TokenRow = React.memo<{
                   </div>
                   <div className="token-explorer-launchpad-logo-container">
                     {token.source === 'nadfun' ? (
-                      <Tooltip content="nad.fun">
+                      <Tooltip content="Nad.fun">
                         <svg
                           width="10"
                           height="10"
@@ -2954,7 +2954,7 @@ export const TokenRow = React.memo<{
                         </svg>
                       </Tooltip>
                     ) : (
-                      <Tooltip content="crystal.fun">
+                      <Tooltip content="Crystal">
                         <img
                           src={crystal}
                           className="token-explorer-launchpad-logo crystal"
@@ -3203,7 +3203,7 @@ export const TokenRow = React.memo<{
                       </a>
 
                       {token.source === 'nadfun' && (
-                        <Tooltip content="View on nad.fun">
+                        <Tooltip content="View on Nad.fun">
                           <a
                             className="token-info-meme-interface-social-btn"
                             href={`https://nad.fun/tokens/${token.id}`}

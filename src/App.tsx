@@ -5727,7 +5727,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     if (migrated > 0) playAlertSound(cfg, 'migrated');
   }, [tokensByStatus]);
 
-  const tokenAddress = (matchPath('/meme/:tokenAddress', location.pathname) || matchPath('/board/:tokenAddress', location.pathname))?.params?.tokenAddress?.toLowerCase();
+  const tokenAddress = location.pathname != '/launchpad/create' ? (matchPath('/meme/:tokenAddress', location.pathname) || matchPath('/launchpad/:tokenAddress', location.pathname))?.params?.tokenAddress?.toLowerCase() : undefined;
   const [wsReady, setWsReady] = useState(false);
   const explorerWsRef = useRef<WebSocket | null>(null);
   const explorerPingIntervalRef = useRef<any>(null);
@@ -20285,7 +20285,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     decoding="async"
                     style={{ width: 15, height: 15 }}
                   />
-                  <span className="protocol-crystal" style={{ color: '#aaaecf' }}>crystal.fun</span>
+                  <span className="protocol-crystal" style={{ color: '#aaaecf' }}>Crystal</span>
                 </div>
                 <div
                   className={`protocol-nadfun-container ${explorerFilters[explorerFiltersActiveTab]?.sourceNadfun ? 'active' : ''}`}
@@ -20307,7 +20307,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     </defs>
                     <path fill="url(#nadfun)" d="m29.202 10.664-4.655-3.206-3.206-4.653A6.48 6.48 0 0 0 16.004 0a6.48 6.48 0 0 0-5.337 2.805L7.46 7.458l-4.654 3.206a6.474 6.474 0 0 0 0 10.672l4.654 3.206 3.207 4.653A6.48 6.48 0 0 0 16.004 32a6.5 6.5 0 0 0 5.337-2.805l3.177-4.616 4.684-3.236A6.49 6.49 0 0 0 32 16.007a6.47 6.47 0 0 0-2.806-5.335zm-6.377 5.47c-.467 1.009-1.655.838-2.605 1.06-2.264.528-2.502 6.813-3.05 8.35-.424 1.484-1.916 1.269-2.272 0-.631-1.53-.794-6.961-2.212-7.993-.743-.542-2.502-.267-3.177-.95-.668-.675-.698-1.729-.023-2.412l5.3-5.298a1.734 1.734 0 0 1 2.45 0l5.3 5.298c.505.505.586 1.306.297 1.937z" />
                   </svg>
-                  <span className="protocol-nadfun">nad.fun</span>
+                  <span className="protocol-nadfun">Nad.fun</span>
                 </div>
                 <Tooltip content="Coming Soon!">
                   <div className="protocol-printr-container" style={{ opacity: 0.4, cursor: 'not-allowed' }}>
@@ -30569,8 +30569,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               />
             }
           />
-          <Route path="/sneakyboard" element={<Navigate to="/board" replace />} />
-          <Route path="/board"
+          <Route path="/launchpad"
             element={
               <TokenBoard
                 sendUserOperationAsync={sendUserOperationAsync}
@@ -30589,7 +30588,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               />
             }
           />
-          <Route path="/board/:tokenAddress"
+          <Route path="/launchpad/:tokenAddress"
             element={
               <TokenDetail
                 sendUserOperationAsync={sendUserOperationAsync}
@@ -31214,8 +31213,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 monUsdPrice={monUsdPrice}
               />
             } />
-          <Route path="/sneakylaunchpad" element={<Navigate to="/launchpad" replace />} />
-          <Route path="/launchpad"
+          <Route path="/launchpad/create"
             element={
               <Launchpad
                 address={address}
@@ -31231,7 +31229,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 activechain={activechain}
               />
             } />
-          <Route path="/sneakylending"
+          {/* <Route path="/sneakylending"
             element={
               <Lending
                 setpopup={setpopup}
@@ -31260,7 +31258,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 activechain={activechain}
                 setChain={handleSetChain}
               />
-            } />
+            } /> */}
           <Route path="/swap" element={TradeLayout(swap)} />
           <Route path="/market" element={TradeLayout(swap)} />
           <Route path="/limit" element={TradeLayout(limit)} />

@@ -2892,6 +2892,8 @@ export const TokenRow = React.memo<{
                     src={token.image}
                     className={`explorer-token-image ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
                     onError={() => setImageError(true)}
+                    loading="lazy"
+                    decoding="async"
                   />
                 ) : (
                   <div
@@ -2920,7 +2922,7 @@ export const TokenRow = React.memo<{
                 </div>
                 <div className="token-explorer-launchpad-logo-container">
                   {token.source === 'nadfun' ? (
-                    <Tooltip content="nad.fun">
+                    <Tooltip content="Nad.fun">
                       <svg width="10" height="10" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" className="token-explorer-launchpad-logo">
                         <defs>
                           <linearGradient id="nadfun" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -2932,7 +2934,7 @@ export const TokenRow = React.memo<{
                       </svg>
                     </Tooltip>
                   ) : (
-                    <Tooltip content="crystal.fun">
+                    <Tooltip content="Crystal">
                       <img src={crystal} className="token-explorer-launchpad-logo crystal" />
                     </Tooltip>
                   )}
@@ -3167,7 +3169,7 @@ export const TokenRow = React.memo<{
                     </a>
 
                     {token.source === 'nadfun' && (
-                      <Tooltip content="View on nad.fun">
+                      <Tooltip content="View on Nad.fun">
                         <a
                           className="token-info-meme-interface-social-btn"
                           href={`https://nad.fun/tokens/${token.id}`}
@@ -5773,7 +5775,6 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                       <div className="explorer-image-wrapper">
                                         <img
                                           className="explorer-token-image"
-                                          alt="loading"
                                         />
                                       </div>
                                     </div>
@@ -6000,7 +6001,6 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                       <div className="explorer-image-wrapper">
                                         <img
                                           className="explorer-token-image"
-                                          alt="loading"
                                         />
                                       </div>
                                     </div>
@@ -6197,7 +6197,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                         </div>
                         <div className="token-explorer-launchpad-logo-container">
                           {token.source === 'nadfun' ? (
-                            <Tooltip content="nad.fun">
+                            <Tooltip content="Nad.fun">
                               <svg width="10" height="10" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" className="token-explorer-launchpad-logo">
                                 <defs>
                                   <linearGradient id="nadfun" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -6209,7 +6209,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                               </svg>
                             </Tooltip>
                           ) : (
-                            <Tooltip content="crystal.fun">
+                            <Tooltip content="Crystal">
                               <img src={crystal} className="token-explorer-launchpad-logo crystal" />
                             </Tooltip>
                           )}

@@ -144,7 +144,7 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
               <img src={candlestick} className="sidebar-icon" />
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('Trade')}</span>
             </Link>
-            <Link
+            {/* <Link
               to="/perps"
               className={`page-mode-button ${path.startsWith('/perps') 
                   ? 'active'
@@ -154,7 +154,7 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
             >
               <img src={perps} className="sidebar-icon" />
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('Perpetuals')}</span>
-            </Link>
+            </Link> */}
             <Link
               to="/spectra"
               className={`page-mode-button ${path === '/spectra' ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
@@ -165,12 +165,12 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
             </Link>
             {!isMobile && (
               <Link
-                to="/board"
-                className={`page-mode-button ${path === '/board' ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
+                to="/launchpad"
+                className={`page-mode-button ${path === '/launchpad' ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
                 onClick={handleLinkClick}
               >
                 <img src={fun} className="sidebar-icon" />
-                <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('crystal.fun')}</span>
+                <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('Launchpad')}</span>
               </Link>
             )}
             {<Link

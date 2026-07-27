@@ -1726,7 +1726,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                   )}
                 <div className="header-launchpad-logo-container">
                   {memeTokenData.source === 'nadfun' ? (
-                    <Tooltip content="nad.fun">
+                    <Tooltip content="Nad.fun">
                       <svg width="10" height="10" viewBox="0 0 32 32" className="header-launchpad-logo" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <defs>
                           <linearGradient id="nadfun" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -1738,7 +1738,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                       </svg>
                     </Tooltip>
                   ) : (
-                    <Tooltip content="crystal.fun">
+                    <Tooltip content="Crystal">
                       <img src={crystal} className="header-launchpad-logo" />
                     </Tooltip>
                   )}
@@ -1829,7 +1829,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                     </a>
                   </Tooltip>
                   {memeTokenData.source === 'nadfun' && (
-                    <Tooltip content="View on nad.fun">
+                    <Tooltip content="View on Nad.fun">
                       <a
                         className="token-info-meme-interface-social-btn"
                         href={`https://nad.fun/tokens/${memeTokenData.id}`}

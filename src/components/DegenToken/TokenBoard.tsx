@@ -365,7 +365,7 @@ const TokenBoard: React.FC<TokenBoardProps> = ({
 
   const handleTokenClick = (token: Token) => {
     setTokenData(token)
-    navigate(`/board/${token.id}`);
+    navigate(`/launchpad/${token.id}`);
   };
 
   const handleSortChange = (newSort: 'newest' | 'marketCap' | 'volume') => {
@@ -378,7 +378,7 @@ const TokenBoard: React.FC<TokenBoardProps> = ({
 
   return (
     <div className="board-container">
-      <button className="launch-token-btn" onClick={() => navigate('/launchpad')}>
+      <button className="launch-token-btn" onClick={() => navigate('/launchpad/create')}>
         Launch a Token
       </button>
       

@@ -6013,7 +6013,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                                   </svg>
                                 </Tooltip>
                               ) : (
-                                <Tooltip content="crystal.fun">
+                                <Tooltip content="Crystal">
                                   <img
                                     src={crystal}
                                     className="token-explorer-launchpad-logo crystal"
@@ -6536,7 +6536,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                                 </svg>
                               </Tooltip>
                             ) : (
-                              <Tooltip content="crystal.fun">
+                              <Tooltip content="Crystal">
                                 <img
                                   src={crystal}
                                   className="token-explorer-launchpad-logo crystal"

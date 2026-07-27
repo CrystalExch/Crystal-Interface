@@ -184,9 +184,9 @@ const handleLaunch = async () => {
         isClickable: true,                                             
         onClick: () => {                                         
           if (tokenAddress) {    
-            navigate(`/board/${tokenAddress}`);                                      
+            navigate(`/launchpad/${tokenAddress}`);                                      
           } else {                                                   
-            navigate('/board');                                   
+            navigate('/launchpad');                                   
           }                                                      
         },                                                        
       });                                                         
@@ -196,9 +196,9 @@ const handleLaunch = async () => {
     
     setTimeout(() => {                                              
       if (tokenAddress) {                                             
-        navigate(`/board/${tokenAddress}`);                           
+        navigate(`/launchpad/${tokenAddress}`);                           
       } else {                                                         
-        navigate('/board');                                          
+        navigate('/launchpad');                                          
       }                                                             
     }, 0);                                                      
   } catch (err: any) {

@@ -694,7 +694,17 @@ const Footer: React.FC<FooterProps> = ({
                   Wallet
                 </div>
               </Tooltip>
-              <Tooltip content="Spectra Explorer">
+              <Tooltip content="Twitter Tracker">
+                <div
+                  className={`footer-widget-button ${isTrackerWidgetOpen ? 'active' : ''}`}
+                  onClick={() => onToggleTrackerWidget(!isTrackerWidgetOpen)}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <img src={twittericon} className="footer-widget-icon" />
+                  Twitter
+                </div>
+              </Tooltip>
+              <Tooltip content="Spectra">
                 <div
                   className={`footer-widget-button ${isSpectraWidgetOpen ? 'active' : ''}`}
                   onClick={() => onToggleSpectraWidget?.(!isSpectraWidgetOpen)}
@@ -702,6 +712,15 @@ const Footer: React.FC<FooterProps> = ({
                 >
                   <img src={prismicon} className="footer-widget-icon" />
                   Spectra
+                </div>
+              </Tooltip>
+              <Tooltip content="Coming Soon!">
+                <div
+                  className="footer-widget-button"
+                  style={{ cursor: 'pointer' }}
+                >
+                  <img src={discovericon} className="footer-widget-icon" />
+                  Discover
                 </div>
               </Tooltip>
               <Tooltip content="Coming Soon!">
@@ -714,25 +733,6 @@ const Footer: React.FC<FooterProps> = ({
                   PnL
                 </div>
               </Tooltip>
-              <Tooltip content="Coming Soon!">
-                <div
-                  className={`footer-widget-button ${isTrackerWidgetOpen ? 'active' : ''}`}
-                  // onClick={() => onToggleTrackerWidget(!isTrackerWidgetOpen)}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <img src={twittericon} className="footer-widget-icon" />
-                  Twitter
-                </div>
-              </Tooltip>
-              <Tooltip content="Coming Soon!">
-                <div
-                  className="footer-widget-button"
-                  style={{ cursor: 'pointer' }}
-                >
-                  <img src={discovericon} className="footer-widget-icon" />
-                  Discover
-                </div>
-              </Tooltip>
             </div>
             <Tooltip content="Current MON Price">
               <div className="crystal-migration-mc">
@@ -740,7 +740,13 @@ const Footer: React.FC<FooterProps> = ({
                 <span>${formatNumberWithCommas(monUsdPrice, 5)}</span>
               </div>
             </Tooltip>
-            <Tooltip content="nad.fun Migration Price">
+            <Tooltip content="Crystal Migration Price">
+              <div className="crystal-migration-mc">
+                <img src={crystallogo} className="footer-crystal-logo" />
+                <span>${formatNumberWithCommas(monUsdPrice * 1296000)}</span>
+              </div>
+            </Tooltip>
+            <Tooltip content="Nad.fun Migration Price">
               <div className="crystal-migration-mc">
                 <svg width="13" height="13" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <defs>

@@ -1228,7 +1228,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
     return (
       <div className="detail-error">
         <h2>{t('boardTokenNotFound')}</h2>
-        <button onClick={() => navigate('/board')} className="detail-back-button">
+        <button onClick={() => navigate('/launchpad')} className="detail-back-button">
           {t('boardBackToBoard')}
         </button>
       </div>
@@ -1241,7 +1241,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
   return (
     <div className="detail-container">
       <div className="detail-main">
-        <div onClick={() => navigate('/board')} className="detail-back-button">
+        <div onClick={() => navigate('/launchpad')} className="detail-back-button">
           ← {t('boardBack')}
         </div>
 
