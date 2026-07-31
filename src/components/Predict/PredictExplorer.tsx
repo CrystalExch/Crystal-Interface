@@ -2244,21 +2244,44 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
               const { buyCount, sellCount } = getBuySellCounts({
                 markets: activeMarkets,
               });
-              const outcomes = activeMarkets.map(
+              // The event page (Predict) stores this same entry with the
+              // full, unfiltered markets list, and its outcome rows resolve
+              // token ids and chart series by index into it. Overwriting
+              // outcomes/markets with the open-only list would shift those
+              // indexes, so refresh prices within the entry's existing
+              // market order instead of restructuring it.
+              const freshByConditionId = new Map(
+                activeMarkets.map((market: any) => [market.conditionId, market]),
+              );
+              const prevMarkets = Array.isArray(updated[eventKey]?.markets)
+                ? updated[eventKey].markets
+                : [];
+              const mergedMarkets = prevMarkets.length
+                ? prevMarkets.map(
+                    (market: any) =>
+                      freshByConditionId.get(market.conditionId) ?? market,
+                  )
+                : activeMarkets;
+              const outcomes = mergedMarkets.map(
                 (market: any) => market.groupItemTitle || market.question,
               );
-              const outcomePrices = activeMarkets.map((market: any) => {
+              const outcomePrices = mergedMarkets.map((market: any) => {
                 const prices = normalizePolymarketNumberList(
                   market.outcomePrices,
                 );
                 return Number(prices[0] || 0);
               });
               registerOutcomeChanges(eventKey, prev[eventKey], outcomePrices);
-              const numericOutcomePrices = outcomePrices.filter(
-                (price: number) => Number.isFinite(price),
-              );
-              const primaryPrice = numericOutcomePrices.length
-                ? Math.max(...numericOutcomePrices)
+              const activeOutcomePrices = activeMarkets
+                .map((market: any) => {
+                  const prices = normalizePolymarketNumberList(
+                    market.outcomePrices,
+                  );
+                  return Number(prices[0] || 0);
+                })
+                .filter((price: number) => Number.isFinite(price));
+              const primaryPrice = activeOutcomePrices.length
+                ? Math.max(...activeOutcomePrices)
                 : 0;
               const changeValues = activeMarkets
                 .map((market: any) => Number(market.oneDayPriceChange))
@@ -2286,7 +2309,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                     ...updated[eventKey],
                     outcomes,
                     outcomePrices,
-                    markets: activeMarkets,
+                    markets: mergedMarkets,
                     lastPrice: primaryPrice,
                     priceChangePercent: oneDayPriceChange,
                     value: volume24hr || volume,

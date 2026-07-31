@@ -213,6 +213,22 @@ const toBooleanFlag = (value: any): boolean => {
   return Boolean(value);
 };
 
+// A sub-market that is closed/resolved, explicitly inactive, or past its end date.
+// Must stay in lockstep with the outcome-row filtering so chart series slots are
+// spent on the same markets the UI displays.
+const isConcludedOutcomeMarket = (market: any): boolean => {
+  if (!market) return false;
+  const closedFlag = toBooleanFlag(
+    market.closed ?? market.resolved ?? market.isResolved ?? false,
+  );
+  const explicitlyInactive = market.active != null && !toBooleanFlag(market.active);
+  const endDateRaw =
+    market.endDate ?? market.end_date ?? market.endDatetime ?? market.endTime;
+  const endDateMs = endDateRaw ? Date.parse(String(endDateRaw)) : NaN;
+  const endedByDate = Number.isFinite(endDateMs) && endDateMs <= Date.now();
+  return closedFlag || explicitlyInactive || endedByDate;
+};
+
 // Converts timestamps from multiple possible formats into unix seconds for charting.
 const toEpochSeconds = (value: any): number | null => {
   if (value == null) return null;
@@ -443,6 +459,61 @@ const getIntervalViewport = (
 };
 
 // Picks a human-readable outcome label from polymarket market metadata with safe fallback.
+// Normalizes token-id containers from various market fields into string token IDs.
+const parseClobTokenIds = (value: any): string[] => {
+  if (Array.isArray(value)) {
+    return value.filter(Boolean).map((item) => String(item));
+  }
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) {
+        return parsed.filter(Boolean).map((item) => String(item));
+      }
+    } catch {
+      return value
+        .split(/[,\s]+/)
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .map((item) => String(item));
+    }
+  }
+  return [];
+};
+
+// Returns token IDs in stable outcome order for orderbook pricing (prefer market.tokens order).
+const getOrderbookTokenIdsForMarket = (marketData: any): string[] => {
+  const tokenObjects = Array.isArray(marketData?.tokens) ? marketData.tokens : [];
+  const tokenIdsFromObjects = tokenObjects
+    .map((token: any) => token?.token_id ?? token?.tokenId ?? token?.id)
+    .filter(Boolean)
+    .map((item: any) => String(item));
+  if (tokenIdsFromObjects.length) {
+    return Array.from(new Set(tokenIdsFromObjects));
+  }
+
+  const clobTokenIds = parseClobTokenIds(marketData?.clobTokenIds);
+  if (clobTokenIds.length) return clobTokenIds;
+
+  const explicitTokenIds = parseClobTokenIds(
+    marketData?.tokenIds ??
+    marketData?.token_ids ??
+    marketData?.outcomeTokenIds,
+  );
+  if (explicitTokenIds.length) return explicitTokenIds;
+
+  const singular = [
+    marketData?.yesTokenId,
+    marketData?.noTokenId,
+    marketData?.tokenID,
+    marketData?.tokenId,
+    marketData?.token_id,
+  ]
+    .filter(Boolean)
+    .map((item: any) => String(item));
+  return Array.from(new Set(singular));
+};
+
 const getOutcomeLabel = (market: any, index: number): string => {
   const label =
     market?.groupItemTitle ??
@@ -1073,28 +1144,6 @@ const Predict: React.FC<PredictProps> = ({
         }
       };
 
-      // Normalizes token-id containers from various market fields into string token IDs.
-      const parseClobTokenIds = (value: any): string[] => {
-        if (Array.isArray(value)) {
-          return value.filter(Boolean).map((item) => String(item));
-        }
-        if (typeof value === 'string') {
-          try {
-            const parsed = JSON.parse(value);
-            if (Array.isArray(parsed)) {
-              return parsed.filter(Boolean).map((item) => String(item));
-            }
-          } catch {
-            return value
-              .split(/[,\s]+/)
-              .map((item) => item.trim())
-              .filter(Boolean)
-              .map((item) => String(item));
-          }
-        }
-        return [];
-      };
-
       // Collects all possible token-id representations for one market and deduplicates them.
       const getTokenIdsForMarket = (marketData: any): string[] => {
         const clobTokenIds = parseClobTokenIds(marketData?.clobTokenIds);
@@ -1123,39 +1172,6 @@ const Predict: React.FC<PredictProps> = ({
               .map((item: any) => String(item)),
           ),
         );
-      };
-
-      // Returns token IDs in stable outcome order for orderbook pricing (prefer market.tokens order).
-      const getOrderbookTokenIdsForMarket = (marketData: any): string[] => {
-        const tokenObjects = Array.isArray(marketData?.tokens) ? marketData.tokens : [];
-        const tokenIdsFromObjects = tokenObjects
-          .map((token: any) => token?.token_id ?? token?.tokenId ?? token?.id)
-          .filter(Boolean)
-          .map((item: any) => String(item));
-        if (tokenIdsFromObjects.length) {
-          return Array.from(new Set(tokenIdsFromObjects));
-        }
-
-        const clobTokenIds = parseClobTokenIds(marketData?.clobTokenIds);
-        if (clobTokenIds.length) return clobTokenIds;
-
-        const explicitTokenIds = parseClobTokenIds(
-          marketData?.tokenIds ??
-          marketData?.token_ids ??
-          marketData?.outcomeTokenIds,
-        );
-        if (explicitTokenIds.length) return explicitTokenIds;
-
-        const singular = [
-          marketData?.yesTokenId,
-          marketData?.noTokenId,
-          marketData?.tokenID,
-          marketData?.tokenId,
-          marketData?.token_id,
-        ]
-          .filter(Boolean)
-          .map((item: any) => String(item));
-        return Array.from(new Set(singular));
       };
 
       // Batch-fetches orderbooks for the requested token IDs from the clob books endpoint.
@@ -1524,13 +1540,22 @@ const Predict: React.FC<PredictProps> = ({
                       index: number;
                       probability: number;
                     };
+                    // Rank only open sub-markets: concluded/resolved ones sit at
+                    // ~1.0 raw price and would otherwise consume the four series
+                    // slots with dead 100% lines (and slow, failing token fetches).
+                    const allRankedMarkets: RankedSeriesMarket[] = markets.map(
+                      (marketItem: any, index: number) => ({
+                        marketItem,
+                        index,
+                        probability: Number(baseOutcomePrices[index] ?? 0),
+                      }),
+                    );
+                    const openRankedMarkets = allRankedMarkets.filter(
+                      ({ marketItem }: RankedSeriesMarket) => !isConcludedOutcomeMarket(marketItem),
+                    );
                     const rankedSeriesMarkets = isMultiOutcome
-                      ? markets
-                          .map((marketItem: any, index: number) => ({
-                            marketItem,
-                            index,
-                            probability: Number(baseOutcomePrices[index] ?? 0),
-                          }))
+                      ? (openRankedMarkets.length ? openRankedMarkets : allRankedMarkets)
+                          .slice()
                           .sort((a: RankedSeriesMarket, b: RankedSeriesMarket) => b.probability - a.probability)
                           .slice(0, 4)
                       : [{ marketItem: market, index: 0, probability: Number(baseOutcomePrices[0] ?? 0) }];
@@ -1665,21 +1690,7 @@ const Predict: React.FC<PredictProps> = ({
       const marketVolume =  marketForOutcome?.volume || 0;
       const marketVolume24hr = marketForOutcome?.volume24hr || 0;
 
-      const closedFlag = toBooleanFlag(
-        marketForOutcome?.closed ??
-        marketForOutcome?.resolved ??
-        marketForOutcome?.isResolved ??
-        false,
-      );
-      const explicitlyInactive = marketForOutcome?.active != null && !toBooleanFlag(marketForOutcome.active);
-      const endDateRaw =
-        marketForOutcome?.endDate ??
-        marketForOutcome?.end_date ??
-        marketForOutcome?.endDatetime ??
-        marketForOutcome?.endTime;
-      const endDateMs = endDateRaw ? Date.parse(String(endDateRaw)) : NaN;
-      const endedByDate = Number.isFinite(endDateMs) && endDateMs <= Date.now();
-      const isConcluded = isMultiOutcome && (closedFlag || explicitlyInactive || endedByDate);
+      const isConcluded = isMultiOutcome && isConcludedOutcomeMarket(marketForOutcome);
 
       return {
         chartKey: `__index_${idx}`,
@@ -1933,17 +1944,38 @@ const Predict: React.FC<PredictProps> = ({
     };
   }, [activeMarket?.contractId, activityTokenIdsKey]);
 
+  // Canonical outcome-index -> [yesTokenId, noTokenId] resolution. Token ids
+  // are read off markets[idx] — the same object whose label produced the row —
+  // because outcomes[] and markets[] are always written together (by this
+  // component and by PredictExplorer, which shares the store entry and
+  // rewrites those two arrays with an open-markets-only list on its price
+  // refresh). The parallel orderbookTokenIds array is NOT rewritten in that
+  // path, so indexing into it can point at a different (even never-listed)
+  // market's tokens — breaking order placement and per-row charts together.
+  // It survives only as a fallback for entries whose market objects carry no
+  // token ids.
+  const getTokenPairForOutcomeIndex = useCallback(
+    (outcomeIdx: number): string[] => {
+      const marketsList = Array.isArray(activeMarket?.markets) ? activeMarket.markets : [];
+      const isMulti = marketsList.length > 1;
+      const marketForOutcome = marketsList[isMulti ? outcomeIdx : 0];
+      const fromMarket = getOrderbookTokenIdsForMarket(marketForOutcome);
+      if (fromMarket.length) return fromMarket;
+      const groups = Array.isArray(activeMarket?.orderbookTokenIds)
+        ? activeMarket.orderbookTokenIds
+        : [];
+      return (groups[isMulti ? outcomeIdx : 0] || []).map(String);
+    },
+    [activeMarket?.markets, activeMarket?.orderbookTokenIds],
+  );
+
   const orderbookInfo = useMemo(() => {
-    const tokenGroups = activeMarket?.orderbookTokenIds;
     const outcomesList = Array.isArray(activeMarket?.outcomes) ? activeMarket.outcomes : [];
     const outcomeIndex = outcomesList.indexOf(selectedOutcome ?? '');
     const safeOutcomeIndex = outcomeIndex >= 0 ? outcomeIndex : 0;
     const isMultiOutcome = Array.isArray(activeMarket?.markets) && activeMarket.markets.length > 1;
-    if (!Array.isArray(tokenGroups) || tokenGroups.length === 0) {
-      return { book: null, tokenId: null };
-    }
 
-    const tokenSet = isMultiOutcome ? tokenGroups[safeOutcomeIndex] : tokenGroups[0];
+    const tokenSet = getTokenPairForOutcomeIndex(safeOutcomeIndex);
     const yesTokenId = tokenSet?.[0];
     const noTokenId = tokenSet?.[1];
     const tokenId = isMultiOutcome
@@ -1951,9 +1983,9 @@ const Predict: React.FC<PredictProps> = ({
       : (outcomeIndex === 1 ? noTokenId : yesTokenId) ?? (selectedSide === 'No' ? noTokenId : yesTokenId);
 
     const book = tokenId ? activeMarket?.orderbooks?.[tokenId] : null;
-    return { book, tokenId };
+    return { book: book ?? null, tokenId: tokenId ?? null };
   }, [
-    activeMarket?.orderbookTokenIds,
+    getTokenPairForOutcomeIndex,
     activeMarket?.orderbooks,
     activeMarket?.markets,
     activeMarket?.outcomes,
@@ -3163,20 +3195,18 @@ const Predict: React.FC<PredictProps> = ({
     : statusLabel;
   const isTradingDisabled = isResolved;
 
-  // Positions are matched to outcome rows by token id. orderbookTokenIds is
-  // aligned with the original outcome index, which each outcome retains in
-  // its chartKey (`__index_${idx}`) even after filtering/sorting. Binary
-  // markets have a single [yesToken, noToken] group where the row index
-  // selects the side; multi-outcome markets have one group per outcome.
+  // Positions are matched to outcome rows by token id. Each outcome retains
+  // its index into outcomes[]/markets[] in its chartKey (`__index_${idx}`)
+  // even after filtering/sorting; the token pair comes from markets[idx] via
+  // getTokenPairForOutcomeIndex. Binary markets have a single [yesToken,
+  // noToken] pair where the row index selects the side; multi-outcome
+  // markets have one pair per outcome.
   const getOutcomeTokenIds = (outcome: OutcomeData): string[] => {
-    const groups: string[][] = Array.isArray(activeMarket?.orderbookTokenIds)
-      ? activeMarket.orderbookTokenIds
-      : [];
     const idx = Number(String(outcome.chartKey).replace('__index_', ''));
     if ((activeMarket?.markets?.length || 0) > 1) {
-      return (groups[idx] || []).map(String);
+      return getTokenPairForOutcomeIndex(idx);
     }
-    const pair = (groups[0] || []).map(String);
+    const pair = getTokenPairForOutcomeIndex(0);
     return pair[idx] != null ? [pair[idx]] : pair;
   };
 
@@ -3232,11 +3262,7 @@ const Predict: React.FC<PredictProps> = ({
     selectedOutcomeMarket?.conditionId ?? selectedOutcomeMarket?.condition_id ?? null;
   const selectedTokenPair: string[] = (() => {
     if (selectedOutcomeIndex == null || !Number.isFinite(selectedOutcomeIndex)) return [];
-    const groups: string[][] = Array.isArray(activeMarket?.orderbookTokenIds)
-      ? activeMarket.orderbookTokenIds
-      : [];
-    const pair = groups[isMultiOutcomeEvent ? selectedOutcomeIndex : 0] || [];
-    return pair.map(String);
+    return getTokenPairForOutcomeIndex(isMultiOutcomeEvent ? selectedOutcomeIndex : 0);
   })();
   const getPositionSizeByToken = (tokenId: string | undefined): number => {
     if (!tokenId) return 0;
@@ -3559,12 +3585,9 @@ const Predict: React.FC<PredictProps> = ({
                   return remaining > 0 && rowTokenIds.includes(String(order?.asset_id));
                 });
                 const outcomeIdx = Number(String(outcome.chartKey).replace('__index_', ''));
-                const tokenGroups: string[][] = Array.isArray(activeMarket?.orderbookTokenIds)
-                  ? activeMarket.orderbookTokenIds
-                  : [];
-                const tokenPair = (
-                  tokenGroups[isMultiOutcomeEvent ? outcomeIdx : 0] || []
-                ).map(String);
+                const tokenPair = getTokenPairForOutcomeIndex(
+                  isMultiOutcomeEvent ? outcomeIdx : 0,
+                );
                 const rowYesTokenId = tokenPair[0];
                 const rowNoTokenId = tokenPair[1];
                 const rowInitialSide: 'Yes' | 'No' =
