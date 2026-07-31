@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { encodeFunctionData, createPublicClient, http } from 'viem';
+import { encodeFunctionData, http } from 'viem';
 
 import { settings } from '../../settings';
 import { showLoadingPopup, updatePopup } from '../MemeTransactionPopup/MemeTransactionPopupManager';

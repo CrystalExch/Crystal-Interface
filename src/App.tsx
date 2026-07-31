@@ -10039,7 +10039,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           setStateIsLoading(false);
           setstateloading(false);
           if (switched == false && !isWrap && (location.pathname.slice(1) == 'swap' || location.pathname.slice(1) == 'market')) {
-            const outputValue = BigInt(data[0].result?.at(-1) || BigInt(0));
+            const outputValue = BigInt(data[0].result?.[0]?.at(-1) || BigInt(0));
             setamountOutSwap(outputValue);
             setoutputString(
               outputValue === BigInt(0)
@@ -10054,10 +10054,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             );
           } else if (!isWrap && (location.pathname.slice(1) == 'swap' || location.pathname.slice(1) == 'market')) {
             let inputValue;
-            if (BigInt(data[0].result?.at(-1) || BigInt(0)) != amountOutSwap) {
+            if (BigInt(data[0].result?.[0]?.at(-1) || BigInt(0)) != amountOutSwap) {
               inputValue = BigInt(0);
             } else {
-              inputValue = BigInt(data[0].result?.[0] || BigInt(0));
+              inputValue = BigInt(data[0].result?.[0]?.[0] || BigInt(0));
             }
             setamountIn(inputValue);
             setInputString(
@@ -10410,7 +10410,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               amountIn > tokenBalances[tokenIn] ||
               ((orderType == 1 || multihop) &&
                 !isWrap && !((tokenIn == eth && tokendict[tokenOut]?.lst == true) && isStake) &&
-                rpcQueryData?.readContractData?.mainGroup?.[0].result?.at(0) == undefined)) &&
+                rpcQueryData?.readContractData?.mainGroup?.[0].result?.[0]?.at(0) == undefined)) &&
             connected &&
             userchain == activechain,
           );
@@ -10421,7 +10421,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 amountIn == BigInt(0)) ||
                 ((orderType == 1 || multihop) &&
                   !isWrap && !((tokenIn == eth && tokendict[tokenOut]?.lst == true) && isStake) &&
-                  rpcQueryData?.readContractData?.mainGroup?.[0].result?.at(0) == undefined)
+                  rpcQueryData?.readContractData?.mainGroup?.[0].result?.[0]?.at(0) == undefined)
                 ? 0
                 : amountIn === BigInt(0)
                   ? 1
@@ -10438,7 +10438,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             !isWrap && !((tokenIn == eth && tokendict[tokenOut]?.lst == true) && isStake) &&
               ((amountIn == BigInt(0) && amountOutSwap != BigInt(0)) ||
                 ((orderType == 1 || multihop) &&
-                  rpcQueryData?.readContractData?.mainGroup?.[0].result?.at(0) == undefined))
+                  (rpcQueryData?.readContractData?.mainGroup?.[0].result?.[0]?.at(0) == undefined || rpcQueryData?.readContractData?.mainGroup?.[0].result?.at(-1) == true)))
               ? multihop
                 ? 3
                 : 2
@@ -11540,12 +11540,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               .flatMap((s: any) => s?.batches ?? [])
               .flatMap((b: any) => b?.[key] ?? []);
 
-          const statusCode = (s: any) => {
-            if (typeof s === "number") return s;
-            const m: Record<string, number> = { open: 0, filled: 1, cancelled: 2, canceled: 2, expired: 3 };
-            return m[(s ?? "").toString().toLowerCase()] ?? -1;
-          };
-
           const getMarketKey = (m: any) => {
             if (m?.id && addresstoMarket?.[m.id]) return addresstoMarket[m.id];
             return ''
@@ -11595,7 +11589,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   Number(o.placedAt ?? o.updatedAt ?? 0),
                   o.isBuy ? filled * Number(markets[marketKey].scaleFactor) / price : filled,
                   o.isBuy ? original * Number(markets[marketKey].scaleFactor) : Number(o.price ?? 0) * original,
-                  statusCode(o.status),
+                  o.status,
                 ]);
               }
             }
@@ -11609,7 +11603,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 const tail = parseInt(idParts[idParts.length - 1] ?? "0", 10) || 0;
                 const original = Number(o.originalSize ?? 0);
                 const remaining = Number(o.remainingSize ?? 0);
-                const filled = Math.max(0, original - remaining);
+                let filled = Math.max(0, original - remaining);
+                if (filled == 0 && o.status == 1) {
+                  filled = original
+                }
 
                 tempcanceledorders.push([
                   price,
@@ -11621,7 +11618,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   Number(o.updatedAt ?? o.placedAt ?? 0),
                   o.isBuy ? filled * Number(markets[marketKey].scaleFactor) / price : filled,
                   o.isBuy ? original * Number(markets[marketKey].scaleFactor) : Number(o.price ?? 0) * original,
-                  statusCode(o.status),
+                  o.status,
                 ]);
               }
             }

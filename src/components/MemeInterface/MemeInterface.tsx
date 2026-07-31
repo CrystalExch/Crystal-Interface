@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { encodeFunctionData, createPublicClient, http } from 'viem';
+import { encodeFunctionData, http } from 'viem';
 import { NadFunAbi } from '../../abis/NadFun.ts';
 import NadFunRouterV2Abi from '../../abi/NadFunRouterV2.json';
 
@@ -2610,21 +2610,14 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           let uo;
           if (isNadFun) {
             if (isV2) {
-              const cfg = settings.chainConfig[activechain];
-              let expOut = 0n;
-              try {
-                const pc = createPublicClient({ transport: http(cfg.httpurl) });
-                expOut = await pc.readContract({ address: cfg.nadFunV2Router as `0x${string}`, abi: NadFunRouterV2Abi as any, functionName: 'getAmountOut', args: [token.id as `0x${string}`, value, true] }) as bigint;
-              } catch (e) {}
-              const slipBps = BigInt(Math.max(1, Math.floor((100 - safePct(buySlippageValue)) * 100)));
-              const minOut = expOut > 0n ? (expOut * slipBps / 10000n) : 1n;
+              let minOutput = BigInt(Math.floor(Number(value) / (token.price || 1) * (1 - safePct(buySlippageValue) / 100)))
               const deadline = BigInt(Math.floor(Date.now() / 1000) + 1200);
               uo = {
-                target: cfg.nadFunV2Router as `0x${string}`,
+                target: settings.chainConfig[activechain].nadFunV2Router as `0x${string}`,
                 data: encodeFunctionData({
                   abi: NadFunRouterV2Abi as any,
                   functionName: 'buyWithNative',
-                  args: [{ amountOutMin: minOut, token: token.id as `0x${string}`, to: account.address as `0x${string}`, deadline }],
+                  args: [{ amountOutMin: minOutput, token: token.id as `0x${string}`, to: account.address as `0x${string}`, deadline }],
                 }),
                 value,
               };

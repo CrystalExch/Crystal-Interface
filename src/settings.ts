@@ -49,7 +49,7 @@ export const settings: any = {
       },
       blockExplorers: {
         default: {
-          name: 'MonadScan',
+          name: 'Monadscan',
           url: 'https://monadscan.com',
         },
       },
