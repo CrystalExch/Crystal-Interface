@@ -243,6 +243,9 @@ const Perps: React.FC<PerpsProps> = ({
   const perpsActiveMarketKeyRef = useRef(perpsActiveMarketKey);
   const activeMarketRef = useRef(activeMarket);
   const lastL2TimeRef = useRef<Record<string, number>>({});
+  const metaRetryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const [perpsMetaError, setPerpsMetaError] = useState<string | null>(null);
 
   const isHyperliquidReadOnly = Object.keys(signer).length === 0;
 
@@ -1450,7 +1453,9 @@ const Perps: React.FC<PerpsProps> = ({
   useEffect(() => {
     let liveStreamCancelled = false;
 
-    const fetchData = async () => {
+    const PERPS_META_MAX_RETRIES = 5;
+
+    const fetchData = async (attempt = 0) => {
       try {
         if (Object.keys(perpsMarketsData).length == 0) {
           if (isHyperliquidReadOnly) {
@@ -1458,7 +1463,14 @@ const Perps: React.FC<PerpsProps> = ({
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ type: 'allPerpMetas' }),
-            }).then((r) => r.json());
+            }).then((r) => {
+              if (!r.ok) {
+                throw new Error(
+                  `allPerpMetas request failed: ${r.status} ${r.statusText}`,
+                );
+              }
+              return r.json();
+            });
 
             if (liveStreamCancelled) return;
 
@@ -1562,6 +1574,8 @@ const Perps: React.FC<PerpsProps> = ({
           }
         }
 
+        if (!liveStreamCancelled) setPerpsMetaError(null);
+
         /* const tradelogs = result[1].result;
         const orderlogs = result?.[2]?.result;
         const filllogs = result?.[3]?.result;
@@ -1589,7 +1603,33 @@ const Perps: React.FC<PerpsProps> = ({
           temptradehistory = [...tradehistory];
           return tradehistory;
         }) */
-      } catch {
+      } catch (error) {
+        if (liveStreamCancelled) return;
+
+        const nextAttempt = attempt + 1;
+        const message = error instanceof Error ? error.message : String(error);
+        setPerpsMetaError(message);
+
+        if (nextAttempt > PERPS_META_MAX_RETRIES) {
+          console.error(
+            `Failed to load perps market metadata after ${nextAttempt} attempts`,
+            error,
+          );
+          return;
+        }
+
+        const delay = Math.min(30000, 1000 * 2 ** attempt);
+        console.warn(
+          `Perps market metadata fetch failed (attempt ${nextAttempt}/${PERPS_META_MAX_RETRIES}), retrying in ${delay}ms`,
+          error,
+        );
+
+        if (metaRetryTimeoutRef.current) {
+          clearTimeout(metaRetryTimeoutRef.current);
+        }
+        metaRetryTimeoutRef.current = setTimeout(() => {
+          fetchData(nextAttempt);
+        }, delay);
       }
     };
 
@@ -2171,6 +2211,10 @@ const Perps: React.FC<PerpsProps> = ({
       if (reconnectIntervalRef.current) {
         clearTimeout(reconnectIntervalRef.current);
         reconnectIntervalRef.current = null;
+      }
+      if (metaRetryTimeoutRef.current) {
+        clearTimeout(metaRetryTimeoutRef.current);
+        metaRetryTimeoutRef.current = null;
       }
       if (klineRafRef.current !== null) {
         cancelAnimationFrame(klineRafRef.current);
@@ -3305,6 +3349,11 @@ const Perps: React.FC<PerpsProps> = ({
 
   return (
     <div className="main-content-wrapper">
+      {perpsMetaError && Object.keys(perpsMarketsData).length === 0 && (
+        <div className="perps-meta-error" role="alert">
+          {t('Could not load perps market data')} — {perpsMetaError}
+        </div>
+      )}
       {windowWidth > 1020 && layoutSettings === 'alternative' && (
         tradeModal
       )}

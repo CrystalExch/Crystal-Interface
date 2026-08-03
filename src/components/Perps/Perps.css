@@ -3,6 +3,14 @@
     overflow: hidden;
 }
 
+.perps-meta-error {
+    padding: 8px 14px;
+    background-color: rgba(235, 112, 112, 0.12);
+    border-bottom: 1px solid rgba(235, 112, 112, 0.35);
+    color: rgb(235, 112, 112);
+    font-size: 12px;
+}
+
 .perps-trade-modal {
     display: flex;
     flex-direction: column;
