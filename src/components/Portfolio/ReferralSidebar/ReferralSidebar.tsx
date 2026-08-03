@@ -267,7 +267,7 @@ const ReferralSidebar: React.FC<ReferralSidebarProps> = ({
               args: [address as `0x${string}`, Array.from(
                 new Set(
                   Object.values(tokendict).map(
-                    (market) => market.address as `0x${string}`,
+                    (token) => token.address as `0x${string}`,
                   ),
                 ),
               )]

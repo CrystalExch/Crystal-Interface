@@ -280,7 +280,6 @@ interface PortfolioProps {
   handleSetChain: () => Promise<void>;
   createSubWallet?: any;
   Wallet?: any;
-  lastRefGroupFetch: any;
   positions?: Position[];
   onSellPosition?: (position: Position, monAmount: string) => void;
   scaAddress: any;
@@ -360,7 +359,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
   handleSetChain,
   createSubWallet,
   Wallet,
-  lastRefGroupFetch,
   positions,
   onSellPosition,
   scaAddress,
@@ -2571,28 +2569,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
         return (
           <div className="portfolio-layout-with-referrals">
             <div className="port-top-section">
-              <ReferralSidebar
-                tokendict={tokendict}
-                router={router}
-                setClaimableFees={setClaimableFees}
-                address={getActiveAddress() as `0x${string}`}
-                usedRefLink={usedRefLink}
-                setUsedRefLink={setUsedRefLink}
-                setUsedRefAddress={setUsedRefAddress}
-                totalClaimableFees={totalClaimableFees}
-                claimableFees={claimableFees}
-                refLink={refLink}
-                setRefLink={setRefLink}
-                setChain={setChain}
-                setpopup={setpopup}
-                account={account}
-                refetch={refetch}
-                sendUserOperationAsync={sendUserOperationAsync}
-                client={client}
-                activechain={activechain}
-                lastRefGroupFetch={lastRefGroupFetch}
-              />
-
               <div className="portfolio-left-column">
                 <div className="graph-outer-container">
                   {portChartLoading ? (
@@ -2663,7 +2639,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   </button>
                   )}
 
-                  <button
+                  {(window.innerWidth > 1650) && <button
                     className="control-button"
                     onClick={() => {
                       account.logout()
@@ -2679,7 +2655,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       <path d="M12.65 8.6499L16 11.9999L12.65 15.3499" />
                     </svg>
                     Disconnect
-                  </button>
+                  </button>}
                 </div>
                 <div
                   className={`account-summary-container ${percentage >= 0 ? 'positive' : 'negative'}`}
@@ -3963,7 +3939,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                     <Tooltip content="Sell Token">
                                       <button
                                         className="meme-portfolio-action-btn"
-                                        disabled
                                         onClick={() => {
                                           if (onSellPosition) {
                                             onSellPosition(p, (p.remainingTokens * (p.lastPrice || 0)).toString());

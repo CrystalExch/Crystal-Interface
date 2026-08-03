@@ -39,10 +39,6 @@ interface HeaderProps {
   setTokenIn: (token: string) => void;
   setTokenOut: (token: string) => void;
   tokenIn: string;
-  setorders: (orders: any[]) => void;
-  settradehistory: (history: any[]) => void;
-  settradesByMarket: (trades: Record<string, any[]>) => void;
-  setcanceledorders: (orders: any[]) => void;
   setpopup: (value: number) => void;
   setChain: any;
   account: {
@@ -260,10 +256,6 @@ const Tooltip: React.FC<{
 const Header: React.FC<HeaderProps> = ({
   setTokenIn,
   setTokenOut,
-  setorders,
-  settradehistory,
-  settradesByMarket,
-  setcanceledorders,
   setpopup,
   setChain,
   account,

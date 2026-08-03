@@ -1589,6 +1589,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   // state vars
   const [showSendDropdown, setShowSendDropdown] = useState(false);
+  const limitTifRef = useRef<HTMLDivElement>(null);
   const sendDropdownRef = useRef<HTMLDivElement | null>(null);
   const sendButtonRef = useRef<HTMLSpanElement | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -2070,39 +2071,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     const saved = localStorage.getItem('crystal_add_liquidity_only');
     return safeParse(saved, false);
   });
-
   const [limitTif, setLimitTif] = useState<'GTC' | 'ALO' | 'FOK' | 'FAK'>(() => {
     const saved = localStorage.getItem('crystal_limit_tif');
     if (saved === 'GTC' || saved === 'ALO' || saved === 'FOK' || saved === 'FAK') return saved;
     return localStorage.getItem('crystal_add_liquidity_only') === 'true' ? 'ALO' : 'GTC';
   });
-
-  const selectLimitTif = (mode: 'GTC' | 'ALO' | 'FOK' | 'FAK') => {
-    setLimitTif(mode);
-    localStorage.setItem('crystal_limit_tif', mode);
-    const alo = mode === 'ALO';
-    setAddLiquidityOnly(alo);
-    localStorage.setItem('crystal_add_liquidity_only', JSON.stringify(alo));
-  };
-
-  useEffect(() => {
-    if (location.pathname.slice(1) === 'limit') {
-      setAddLiquidityOnly(limitTif === 'ALO');
-    }
-  }, [location.pathname, limitTif]);
-
   const [limitTifOpen, setLimitTifOpen] = useState(false);
-  const limitTifRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClick = (event: MouseEvent) => {
-      if (!limitTifRef.current?.contains(event.target as Node)) {
-        setLimitTifOpen(false);
-      }
-    };
-    if (limitTifOpen) document.addEventListener('click', handleClick);
-    return () => document.removeEventListener('click', handleClick);
-  }, [limitTifOpen]);
   const [tokenString, settokenString] = useState('');
   const [amountIn, setamountIn] = useState(() => {
     const amount = searchParams.get('amountIn');
@@ -2228,10 +2202,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [limitPrice, setlimitPrice] = useState(BigInt(0));
   const [limitChase, setlimitChase] = useState(true);
   const [isLimitEditing, setIsLimitEditing] = useState(false)
-  const [orders, setorders] = useState<any[]>([]);
-  const [canceledorders, setcanceledorders] = useState<any[]>([]);
-  const [tradehistory, settradehistory] = useState<any[]>([]);
-  const [tradesByMarket, settradesByMarket] = useState<any>({});
+  const [orders, setorders] = useState<any[]>([[], [], {}, []]);
   const [tokenBalances, setTokenBalances] = useState<any>({});
   const [balanceAddress, setBalanceAddress] = useState<string>('')
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -2468,7 +2439,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [roundedSellOrders, setRoundedSellOrders] = useState<{ orders: any[], key: string, amountsQuote: string }>({ orders: [], key: '', amountsQuote });
   const [liquidityBuyOrders, setLiquidityBuyOrders] = useState<{ orders: any[], market: string }>({ orders: [], market: '' });
   const [liquiditySellOrders, setLiquiditySellOrders] = useState<{ orders: any[], market: string }>({ orders: [], market: '' });
-  const [processedLogs, setProcessedLogs] = useState<Set<string>>(new Set());
+  const processedLogsRef = useRef<Set<string>>(new Set());
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const emptyFunction = useCallback(() => { }, []);
   const memoizedTokenList = useMemo(
@@ -3036,12 +3007,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       return Number(amount) * monUsdPrice / 10 ** 18
     }
     else if (tokenAddress == market.quoteAddress) {
-      return Number(amount) * tradesByMarket[(market.quoteAsset == wethticker ? ethticker : market.quoteAsset) + 'USDC']?.[0]?.[3]
+      return Number(amount) * orders[2][(market.quoteAsset == wethticker ? ethticker : market.quoteAsset) + 'USDC']?.[0]?.[3]
         / Number(markets[(market.quoteAsset == wethticker ? ethticker : market.quoteAsset) + 'USDC']?.priceFactor) / 10 ** 18;
     }
     const latestPrice = fetchLatestPrice(trades, market);
     if (!latestPrice) return 0;
-    const quotePrice = market.quoteAsset == 'USDC' ? 1 : tradesByMarket[(market.quoteAsset == wethticker ? ethticker : market.quoteAsset) + 'USDC']?.[0]?.[3]
+    const quotePrice = market.quoteAsset == 'USDC' ? 1 : orders[2][(market.quoteAsset == wethticker ? ethticker : market.quoteAsset) + 'USDC']?.[0]?.[3]
       / Number(markets[(market.quoteAsset == wethticker ? ethticker : market.quoteAsset) + 'USDC']?.priceFactor)
     const usdValue = (Number(amount) * latestPrice * quotePrice / 10 ** Number(tokendict[tokenAddress].decimals));
     return Number(usdValue);
@@ -3066,7 +3037,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     const latestPrice = fetchLatestPrice(trades, market);
     if (!latestPrice) return BigInt(0);
-    const quotePrice = market.quoteAsset == 'USDC' ? 1 : tradesByMarket[(market.quoteAsset == wethticker ? ethticker : market.quoteAsset) + 'USDC']?.[0]?.[3]
+    const quotePrice = market.quoteAsset == 'USDC' ? 1 : orders[2][(market.quoteAsset == wethticker ? ethticker : market.quoteAsset) + 'USDC']?.[0]?.[3]
       / Number(markets[(market.quoteAsset == wethticker ? ethticker : market.quoteAsset) + 'USDC']?.priceFactor)
     return BigInt(
       Math.round(
@@ -4209,11 +4180,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const findMarketForToken = useCallback((tokenAddress: string) => {
     for (const [marketKey, marketData] of Object.entries(markets)) {
       if (marketData.baseAddress === tokenAddress || marketData.quoteAddress === tokenAddress) {
-        return { marketKey, marketData, trades: tradesByMarket[marketKey] };
+        return { marketKey, marketData, trades: orders[2][marketKey] };
       }
     }
     return null;
-  }, [markets, tradesByMarket]);
+  }, [markets, orders[2]]);
 
   const saveSubWallets = useCallback((wallets: { address: string; privateKey: string; }[] | ((prevState: { address: string; privateKey: string; }[]) => { address: string; privateKey: string; }[])) => {
     setSubWallets((prevWallets) => {
@@ -4797,6 +4768,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   };
 
   useEffect(() => {
+    const handleClick = (event: MouseEvent) => {
+      if (!limitTifRef.current?.contains(event.target as Node)) {
+        setLimitTifOpen(false);
+      }
+    };
+    if (limitTifOpen) document.addEventListener('click', handleClick);
+    return () => document.removeEventListener('click', handleClick);
+  }, [limitTifOpen]);
+
+  useEffect(() => {
     if (showSendDropdown) {
       const handleClick = (event: MouseEvent) => {
         if (sendButtonRef.current && sendButtonRef.current.contains(event.target as Node)) {
@@ -5159,7 +5140,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     reserve2Raw: number | bigint,
     baseDecimals: number,
     quoteDecimals: number,
-    amountsQuote: string
+    amountsQuote: string,
+    makerRebate: number,
   ): { bids: Order[]; asks: Order[] } {
     if (reserve1Raw == 0 || reserve2Raw == 0) return { bids: [], asks: [] };
 
@@ -5185,7 +5167,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         const baseIn = Math.max(0, (xHi - xLow));
         if (baseIn <= 0) break;
 
-        const effectivePrice = tLow * (10 ** baseDecimals) / (10 ** quoteDecimals);
+        const effectivePrice = tLow * 100000 * (10 ** baseDecimals) / (makerRebate * 10 ** quoteDecimals);
         const size = amountsQuote == 'Quote' ? baseIn / (10 ** quoteDecimals) : baseIn / effectivePrice / (10 ** baseDecimals)
         bids.push({
           price: effectivePrice,
@@ -5207,7 +5189,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         const baseOut = Math.max(0, (xN - xA));
         if (baseOut <= 0) break;
 
-        const effectivePrice = tHigh * (10 ** baseDecimals) / (10 ** quoteDecimals);
+        const effectivePrice = tHigh * makerRebate * (10 ** baseDecimals) / (100000 * 10 ** quoteDecimals);
         const size = amountsQuote == 'Quote' ? baseOut / (10 ** quoteDecimals) : baseOut / effectivePrice / (10 ** baseDecimals)
         asks.push({
           price: effectivePrice,
@@ -5806,7 +5788,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   // reload if throttled
   useEffect(() => {
-    if (!['board', 'spectra', 'meme', 'launchpad', 'trackers'].includes(location.pathname.split('/')[1])) return;
+    if (!['launchpad', 'spectra', 'meme', 'trackers'].includes(location.pathname.split('/')[1])) return;
     let last = Date.now();
     let throttled = false;
 
@@ -5826,10 +5808,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       clearInterval(check);
       window.removeEventListener('focus', onFocus);
     };
-  }, [!['board', 'spectra', 'meme', 'launchpad', 'trackers'].includes(location.pathname.split('/')[1])]);
+  }, [!['launchpad', 'spectra', 'meme', 'trackers'].includes(location.pathname.split('/')[1])]);
 
   useEffect(() => {
-    if (!['board', 'spectra', 'meme', 'portfolio', 'trackers', ''].includes(location.pathname.split('/')[1])) {
+    if (!['launchpad', 'spectra', 'meme', 'portfolio', 'trackers'].includes(location.pathname.split('/')[1])) {
       setstateloading(false)
       setaddressinfoloading(false)
       return;
@@ -5976,134 +5958,451 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           }
           const log = msg.params?.result;
           if (!log?.topics?.length || msg?.params?.result?.commitState != "Proposed") return;
-          setProcessedLogs(prev => {
-            let tempset = new Set(prev);
-            const logIdentifier = `${log['transactionHash']}-${log['logIndex']}`;
-            if (tempset.has(logIdentifier)) {
-              return tempset;
+          let tempset = processedLogsRef.current;
+          const logIdentifier = `${log['transactionHash']}-${log['logIndex']}`;
+          if (tempset.has(logIdentifier)) {
+            return;
+          }
+          if (tempset.size >= 10000) {
+            const first = tempset.values().next().value;
+            if (first !== undefined) {
+              tempset.delete(first);
             }
-            if (tempset.size >= 10000) {
-              const first = tempset.values().next().value;
-              if (first !== undefined) {
-                tempset.delete(first);
-              }
-            }
-            tempset.add(logIdentifier);
-            const resolve = txReceiptResolvers.current.get(log['transactionHash']);
-            if (resolve) {
-              resolve();
-              txReceiptResolvers.current.delete(log['transactionHash']);
-            }
+          }
+          tempset.add(logIdentifier);
+          const resolve = txReceiptResolvers.current.get(log['transactionHash']);
+          if (resolve) {
+            resolve();
+            txReceiptResolvers.current.delete(log['transactionHash']);
+          }
 
-            if (log.topics?.[0] === CRYSTAL_EVENTS.Trade) {
-              const marketAddr = `0x${log.topics[1].slice(26)}`.toLowerCase();
-              const callerAddr = `0x${log.topics[2].slice(26)}`.toLowerCase();
+          if (log.topics?.[0] === CRYSTAL_EVENTS.Trade) {
+            const marketAddr = `0x${log.topics[1].slice(26)}`.toLowerCase();
+            const callerAddr = `0x${log.topics[2].slice(26)}`.toLowerCase();
 
-              const mcfg = markets[addresstoMarket[marketAddr]];
-              if (!mcfg || !mcfg.baseAddress) return tempset;
-              const tokenAddrFromMarket = (mcfg.baseAddress || '').toLowerCase();
+            const mcfg = markets[addresstoMarket[marketAddr]];
+            if (!mcfg || !mcfg.baseAddress) return tempset;
+            const tokenAddrFromMarket = (mcfg.baseAddress || '').toLowerCase();
 
-              const hex = log.data.startsWith('0x') ? log.data.slice(2) : log.data;
-              const word = (i: number) => BigInt('0x' + hex.slice(i * 64, i * 64 + 64));
+            const hex = log.data.startsWith('0x') ? log.data.slice(2) : log.data;
+            const word = (i: number) => BigInt('0x' + hex.slice(i * 64, i * 64 + 64));
 
-              const isBuy = word(0) !== 0n;
-              const amountInWei = word(1);
-              const amountOutWei = word(2);
+            const isBuy = word(0) !== 0n;
+            const amountInWei = word(1);
+            const amountOutWei = word(2);
 
-              const amountIn = Number(amountInWei) / (10 ** Number(isBuy ? mcfg.quoteDecimals : mcfg.baseDecimals));
-              const amountOut = Number(amountOutWei) / (10 ** Number(isBuy ? mcfg.baseDecimals : mcfg.quoteDecimals));
+            const amountIn = Number(amountInWei) / (10 ** Number(isBuy ? mcfg.quoteDecimals : mcfg.baseDecimals));
+            const amountOut = Number(amountOutWei) / (10 ** Number(isBuy ? mcfg.baseDecimals : mcfg.quoteDecimals));
 
-              const priceFactor = Number(mcfg.priceFactor || 1);
+            const priceFactor = Number(mcfg.priceFactor || 1);
 
-              const startPrice = priceFactor ? (Number(word(3)) / priceFactor) : 0
-              const endPrice = priceFactor ? (Number(word(4)) / priceFactor) : 0
+            const startPrice = priceFactor ? (Number(word(3)) / priceFactor) : 0
+            const endPrice = priceFactor ? (Number(word(4)) / priceFactor) : 0
 
-              dispatch({
-                type: 'UPDATE_MARKET',
-                id: tokenAddrFromMarket,
-                updates: {
-                  price: endPrice,
-                  marketCap: endPrice * TOTAL_SUPPLY,
-                  buyTransactions: isBuy ? 1 : 0,
-                  sellTransactions: isBuy ? 0 : 1,
-                  volumeDelta:
-                    isBuy == true ? Number(amountIn) / 1e18 : Number(amountOut) / 1e18,
-                  otherVolumeDelta: isBuy == false ? Number(amountIn) / 1e18 : Number(amountOut) / 1e18,
-                  trader: callerAddr,
-                },
-              });
-
-              if (trackedWalletsRef.current.some((w: any) => w.address.toLowerCase() === callerAddr.toLowerCase())) {
-                const mcfg = markets[addresstoMarket[marketAddr]];
-
-                const tradeId = `${log.transactionHash}-${log.logIndex}`;
-
-                if (processedTradeIds.current.has(tradeId)) {
-                  console.log('[TrackedTrade] Skipping duplicate orderbook trade:', tradeId);
-                  return tempset;
-                }
-
-                const symbol = mcfg?.baseAsset || 'TKN';
-                const name = mcfg?.baseAsset || 'Token';
-                const icon = mcfg?.icon || undefined;
-
-                const normalized = normalizeTrade({
-                  caller: callerAddr,
-                  id: tradeId,
-                  isBuy: isBuy,
-                  price: endPrice,
-                  symbol: symbol,
-                  name: name,
-                  tokenAddress: tokenAddrFromMarket,
-                  tokenIcon: icon,
-                  amountIn,
-                  amountOut,
-                  timestamp: Date.now(),
-                }, trackedWalletsRef.current);
-
-                processedTradeIds.current.add(tradeId);
-
-                setTrackedWalletTrades(prev => {
-                  if (prev.some(t => t.id === tradeId)) {
-                    return prev;
-                  }
-
-                  const updated = [normalized, ...prev];
-                  const kept = updated.slice(0, 50);
-                  const keptIds = new Set(kept.map(t => t.id));
-
-                  processedTradeIds.current = new Set(
-                    Array.from(processedTradeIds.current).filter(id => keptIds.has(id))
-                  );
-
-                  return kept;
-                });
-
-                setTrackedWalletTrades(prev =>
-                  prev.map(t =>
-                    t.id === tradeId
-                      ? { ...t, token: mcfg?.baseAsset, tokenName: mcfg?.baseAsset, tokenIcon: mcfg?.icon }
-                      : t
-                  )
-                );
-              }
-              if (!memeRef.current.id || tokenAddrFromMarket !== memeRef.current.id.toLowerCase()) return tempset;
-              setTokenData(p => ({
-                ...p,
+            dispatch({
+              type: 'UPDATE_MARKET',
+              id: tokenAddrFromMarket,
+              updates: {
                 price: endPrice,
                 marketCap: endPrice * TOTAL_SUPPLY,
-                change24h: p?.mini?.[0]?.open ? ((endPrice * 1e9 - p?.mini?.[0]?.open) / (p?.mini?.[0]?.open) * 100) : p?.change24h,
+                buyTransactions: isBuy ? 1 : 0,
+                sellTransactions: isBuy ? 0 : 1,
+                volumeDelta:
+                  isBuy == true ? Number(amountIn) / 1e18 : Number(amountOut) / 1e18,
+                otherVolumeDelta: isBuy == false ? Number(amountIn) / 1e18 : Number(amountOut) / 1e18,
+                trader: callerAddr,
+              },
+            });
+
+            if (trackedWalletsRef.current.some((w: any) => w.address.toLowerCase() === callerAddr.toLowerCase())) {
+              const mcfg = markets[addresstoMarket[marketAddr]];
+
+              const tradeId = `${log.transactionHash}-${log.logIndex}`;
+
+              if (processedTradeIds.current.has(tradeId)) {
+                console.log('[TrackedTrade] Skipping duplicate orderbook trade:', tradeId);
+                return tempset;
+              }
+
+              const symbol = mcfg?.baseAsset || 'TKN';
+              const name = mcfg?.baseAsset || 'Token';
+              const icon = mcfg?.icon || undefined;
+
+              const normalized = normalizeTrade({
+                caller: callerAddr,
+                id: tradeId,
+                isBuy: isBuy,
+                price: endPrice,
+                symbol: symbol,
+                name: name,
+                tokenAddress: tokenAddrFromMarket,
+                tokenIcon: icon,
+                amountIn,
+                amountOut,
+                timestamp: Date.now(),
+              }, trackedWalletsRef.current);
+
+              processedTradeIds.current.add(tradeId);
+
+              setTrackedWalletTrades(prev => {
+                if (prev.some(t => t.id === tradeId)) {
+                  return prev;
+                }
+
+                const updated = [normalized, ...prev];
+                const kept = updated.slice(0, 50);
+                const keptIds = new Set(kept.map(t => t.id));
+
+                processedTradeIds.current = new Set(
+                  Array.from(processedTradeIds.current).filter(id => keptIds.has(id))
+                );
+
+                return kept;
+              });
+
+              setTrackedWalletTrades(prev =>
+                prev.map(t =>
+                  t.id === tradeId
+                    ? { ...t, token: mcfg?.baseAsset, tokenName: mcfg?.baseAsset, tokenIcon: mcfg?.icon }
+                    : t
+                )
+              );
+            }
+            if (!memeRef.current.id || tokenAddrFromMarket !== memeRef.current.id.toLowerCase()) return tempset;
+            setTokenData(p => ({
+              ...p,
+              price: endPrice,
+              marketCap: endPrice * TOTAL_SUPPLY,
+              change24h: p?.mini?.[0]?.open ? ((endPrice * 1e9 - p?.mini?.[0]?.open) / (p?.mini?.[0]?.open) * 100) : p?.change24h,
+              buyTransactions: (p?.buyTransactions || 0) + (isBuy ? 1 : 0),
+              sellTransactions: (p?.sellTransactions || 0) + (isBuy ? 0 : 1),
+              volume24h: (p?.volume24h || 0) + (isBuy ? amountIn : amountOut),
+            }));
+
+            setMemeTrades(prev => [
+              {
+                id: `${log.transactionHash}-${log.logIndex}`,
+                timestamp: Math.floor(Date.now() / 1000),
+                isBuy,
+                price: endPrice,
+                nativeAmount: isBuy ? amountIn : amountOut,
+                tokenAmount: isBuy ? amountOut : amountIn,
+                caller: callerAddr,
+              },
+              ...prev.slice(0, 99),
+            ]);
+
+            setChartData((prev: any) => {
+              if (!prev || !Array.isArray(prev) || prev.length < 2) return prev;
+              const [bars, key, flag] = prev;
+              const sel = key?.split('MON').pop() || ''
+              const RESOLUTION_SECS: Record<string, number> = {
+                '1S': 1, '5S': 5, '15S': 15, '1m': 60, '5m': 300, '15m': 900,
+                '1h': 3600, '4h': 14400, '1d': 86400,
+              };
+              const resSecs = RESOLUTION_SECS[sel] ?? 60;
+              const now = Date.now();
+              const bucket = Math.floor(now / (resSecs * 1000)) * resSecs * 1000;
+              const volNative = isBuy ? amountIn : amountOut;
+              const updated = [...bars];
+              const last = updated[updated.length - 1];
+              if (!last || last.time < bucket) {
+                const prevClose = last?.close ?? startPrice;
+                const open = prevClose;
+                const high = Math.max(open, Math.max(startPrice, endPrice));
+                const low = Math.min(open, Math.min(startPrice, endPrice));
+                const newBar = {
+                  time: bucket,
+                  open,
+                  high,
+                  low,
+                  close: endPrice,
+                  volume: volNative || 0,
+                };
+                updated.push(newBar);
+                const cb =
+                  memeRealtimeCallbackRef.current?.[key];
+                if (cb) cb(newBar);
+              } else {
+                const cur = { ...last };
+                cur.high = Math.max(cur.high, Math.max(startPrice, endPrice));
+                cur.low = Math.min(cur.low, Math.min(startPrice, endPrice));
+                cur.close = endPrice;
+                cur.volume = (cur.volume || 0) + (volNative || 0);
+                updated[updated.length - 1] = cur;
+                const cb =
+                  memeRealtimeCallbackRef.current?.[key];
+                if (cb) cb(cur);
+              }
+              if (updated.length > 1200) updated.splice(0, updated.length - 1200);
+              return [updated, key, flag];
+            });
+
+            setMemeHolders(prev => {
+              const arr = prev.slice();
+              let idx = arr.findIndex(r => r.address.toLowerCase() === callerAddr);
+              if (idx == -1) {
+                const fresh: Holder = {
+                  address: callerAddr,
+                  balance: 0,
+                  amountBought: 0,
+                  amountSold: 0,
+                  valueBought: 0,
+                  valueSold: 0,
+                  valueNet: 0,
+                  tokenNet: 0,
+                };
+                arr.push(fresh);
+                idx = arr.length - 1;
+              }
+              const h = { ...arr[idx] };
+              if (isBuy) {
+                h.amountBought = (h.amountBought || 0) + amountOut;
+                h.valueBought = (h.valueBought || 0) + amountIn;
+                h.balance = (h.balance || 0) + amountOut;
+              } else {
+                h.amountSold = (h.amountSold || 0) + amountIn;
+                h.valueSold = (h.valueSold || 0) + amountOut;
+                h.balance = Math.max(0, (h.balance || 0) - amountIn);
+              }
+              arr[idx] = h;
+
+              for (let i = 0; i < arr.length; i++) {
+                const hh = arr[i];
+                const realized = (hh.valueSold || 0) - (hh.valueBought || 0);
+                const bal = Math.max(0, hh.balance || 0);
+                arr[i] = { ...hh, valueNet: realized + bal * endPrice };
+              }
+
+              const topSum = arr
+                .map(hh => Math.max(0, hh.balance || 0))
+                .sort((a, b) => b - a)
+                .slice(0, 10)
+                .reduce((s, n) => s + n, 0);
+              setMemeTop10HoldingPct((topSum / TOTAL_SUPPLY) * 100);
+              return arr;
+            });
+
+            setMemeTopTraders(prev => {
+              const copy = Array.isArray(prev) ? [...prev] : [];
+              const key = callerAddr;
+              let idx = copy.findIndex(r => r.address.toLowerCase() === key);
+
+              if (idx === -1) {
+                const row: Holder = {
+                  address: callerAddr,
+                  balance: 0, tokenNet: 0, valueNet: 0,
+                  amountBought: 0, amountSold: 0,
+                  valueBought: 0, valueSold: 0,
+                };
+                copy.push(row);
+                idx = copy.length - 1;
+              }
+
+              const row = { ...copy[idx] };
+              const curBal = Math.max(0, (row.balance ?? row.amountBought - row.amountSold) || 0);
+              if (isBuy) {
+                row.amountBought = (row.amountBought || 0) + amountOut;
+                row.valueBought = (row.valueBought || 0) + amountIn;
+                row.balance = curBal + amountOut;
+              } else {
+                row.amountSold = (row.amountSold || 0) + amountIn;
+                row.valueSold = (row.valueSold || 0) + amountOut;
+                row.balance = Math.max(0, curBal - amountIn);
+              }
+              row.tokenNet = (row.amountBought || 0) - (row.amountSold || 0);
+              copy[idx] = row;
+
+              for (let i = 0; i < copy.length; i++) {
+                const r = copy[i];
+                const bal = Math.max(0, (r.balance ?? r.amountBought - r.amountSold) || 0);
+                const realized = (r.valueSold || 0) - (r.valueBought || 0);
+                copy[i] = { ...r, valueNet: realized + bal * endPrice };
+              }
+
+              copy.sort((a, b) => b.valueNet - a.valueNet);
+              if (copy.length > 300) {
+                const removed = copy.splice(300);
+              }
+              return copy;
+            });
+
+            setMemePositions(prev => {
+              const copy = Array.isArray(prev) ? [...prev] : [];
+              const allUserAddresses = subwalletsRef.current;
+              const isUserTrade = allUserAddresses.includes(callerAddr);
+              let idx = copy.findIndex(r => r.tokenId.toLowerCase() === tokenAddrFromMarket);
+
+              if (idx == -1 && isUserTrade) {
+                const newPos = {
+                  tokenId: memeRef.current.id?.toLowerCase(),
+                  symbol: memeRef.current?.symbol || '',
+                  name: memeRef.current?.name || '',
+                  imageUrl: memeRef.current?.image || '',
+                  metadataCID: '',
+                  boughtTokens: 0,
+                  soldTokens: 0,
+                  spentNative: 0,
+                  receivedNative: 0,
+                  remainingTokens: 0n,
+                  remainingPct: 0,
+                  pnlNative: 0,
+                  lastPrice: endPrice,
+                };
+                copy.push(newPos);
+                idx = copy.length - 1;
+              }
+
+              const pos = { ...copy[idx] };
+              pos.lastPrice = endPrice;
+              if (isUserTrade) {
+                if (isBuy) {
+                  pos.boughtTokens += amountOut;
+                  pos.spentNative += amountIn;
+                  pos.remainingTokens = (pos.remainingTokens || 0n) + amountOutWei;
+                } else {
+                  pos.soldTokens += amountIn;
+                  pos.receivedNative += amountOut;
+                  pos.remainingTokens = (pos.remainingTokens || 0n) - amountInWei;
+                }
+              }
+              const balance = Math.max(0, Number(pos.remainingTokens ?? 0) / 1e18);
+              pos.remainingPct = pos.boughtTokens > 0
+              ? (balance / pos.boughtTokens) * 100
+              : 0;
+              const realized = (pos.receivedNative || 0) - (pos.spentNative || 0);
+              const unrealized = balance * (pos.lastPrice || 0);
+              pos.pnlNative = realized + unrealized;
+
+              copy[idx] = pos;
+
+              if (memeRef.current.id && tokenAddrFromMarket === memeRef.current.id.toLowerCase()) {
+                const markToMarket = balance * (pos.lastPrice || 0);
+                const totalPnL = (pos.receivedNative || 0) + markToMarket - (pos.spentNative || 0);
+                setMemeUserStats({
+                  balance,
+                  amountBought: pos.boughtTokens || 0,
+                  amountSold: pos.soldTokens || 0,
+                  valueBought: pos.spentNative || 0,
+                  valueSold: pos.receivedNative || 0,
+                  valueNet: totalPnL,
+                });
+              }
+              return copy;
+            });
+
+            if (memeDevTokenIdsRef.current.has(tokenAddrFromMarket)) {
+              setMemeDevTokens(prev => {
+                const updated = prev.map(t => {
+                  if ((t.id || '').toLowerCase() !== tokenAddrFromMarket) return t;
+                  return { ...t, endPrice, marketCap: endPrice * TOTAL_SUPPLY };
+                });
+                memeDevTokenIdsRef.current = new Set(updated.map(t => (t.id || '').toLowerCase()));
+                return updated;
+              });
+            }
+
+            return tempset;
+          }
+          else if (log.topics?.[0] === CRYSTAL_EVENTS.MarketCreated) {
+            addMarket(log);
+          }
+          else if (log.topics?.[0] === CRYSTAL_EVENTS.LaunchpadTrade) {
+            updateMarket(log);
+            const tokenAddr = `0x${log.topics[1].slice(26)}`.toLowerCase();
+            const callerAddr = `0x${log.topics[2].slice(26)}`.toLowerCase();
+
+            const hex = log.data.startsWith('0x') ? log.data.slice(2) : log.data;
+            const word = (i: number) => BigInt('0x' + hex.slice(i * 64, i * 64 + 64));
+
+            const isBuy = word(0) !== 0n;
+            const inputAmountWei = word(1);
+            const outputAmountWei = word(2);
+            const vNativeWei = word(3);
+            const vTokenWei = word(4);
+
+            const toNum = (x: bigint) => Number(x) / 1e18;
+            const amountIn = toNum(inputAmountWei);
+            const amountOut = toNum(outputAmountWei);
+            const vNative = Number(vNativeWei);
+            const vToken = Number(vTokenWei);
+
+            const price = vToken === 0 ? 0 : vNative / vToken;
+
+            if (trackedWalletsRef.current.some((w: any) => w.address.toLowerCase() === callerAddr.toLowerCase())) {
+              const tradeId = `${log.transactionHash}-${log.logIndex}`;
+
+              if (processedTradeIds.current.has(tradeId)) {
+                return tempset;
+              }
+              let tokenInfo: any = null;
+              Object.values(tokensByStatusRef.current).forEach((tokens: any[]) => {
+                const found = tokens.find(t => t.id?.toLowerCase() === tokenAddr);
+                if (found) tokenInfo = found;
+              });
+
+              const symbol = tokenInfo?.symbol || 'TKN';
+              const name = tokenInfo?.name || 'Token';
+              const icon = tokenInfo?.image || undefined;
+
+              const normalized = normalizeTrade({
+                caller: callerAddr,
+                id: tradeId,
+                isBuy: isBuy,
+                price: price,
+                symbol: symbol,
+                name: name,
+                tokenAddress: tokenAddr,
+                tokenIcon: icon,
+                amountIn: amountIn,
+                amountOut: amountOut,
+                timestamp: Date.now(),
+              }, trackedWalletsRef.current);
+
+              processedTradeIds.current.add(tradeId);
+
+              setTrackedWalletTrades(prev => {
+                if (prev.some(t => t.id === tradeId)) {
+                  return prev;
+                }
+
+                const updated = [normalized, ...prev];
+                const kept = updated.slice(0, 50);
+                const keptIds = new Set(kept.map(t => t.id));
+                processedTradeIds.current = new Set(
+                  Array.from(processedTradeIds.current).filter(id => keptIds.has(id))
+                );
+
+                return kept;
+              });
+
+              setTrackedWalletTrades(prev =>
+                prev.map(t =>
+                  t.id === tradeId
+                    ? { ...t, token: symbol, tokenName: name, tokenIcon: icon }
+                    : t
+                )
+              );
+            }
+
+
+            if (memeRef.current.id && tokenAddr === memeRef.current.id.toLowerCase()) {
+              if (LEGACY_STATE_WRITES) setTokenData(p => ({
+                ...p,
+                price,
+                marketCap: price * TOTAL_SUPPLY,
+                change24h: p?.mini?.[0]?.open ? ((price * 1e9 - p?.mini?.[0]?.open) / (p?.mini?.[0]?.open) * 100) : p?.change24h,
                 buyTransactions: (p?.buyTransactions || 0) + (isBuy ? 1 : 0),
                 sellTransactions: (p?.sellTransactions || 0) + (isBuy ? 0 : 1),
                 volume24h: (p?.volume24h || 0) + (isBuy ? amountIn : amountOut),
               }));
 
-              setMemeTrades(prev => [
+              if (LEGACY_STATE_WRITES) setMemeTrades(prev => [
                 {
                   id: `${log.transactionHash}-${log.logIndex}`,
                   timestamp: Math.floor(Date.now() / 1000),
                   isBuy,
-                  price: endPrice,
+                  price: price,
                   nativeAmount: isBuy ? amountIn : amountOut,
                   tokenAmount: isBuy ? amountOut : amountIn,
                   caller: callerAddr,
@@ -6123,19 +6422,21 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 const now = Date.now();
                 const bucket = Math.floor(now / (resSecs * 1000)) * resSecs * 1000;
                 const volNative = isBuy ? amountIn : amountOut;
+
                 const updated = [...bars];
                 const last = updated[updated.length - 1];
+
                 if (!last || last.time < bucket) {
-                  const prevClose = last?.close ?? startPrice;
+                  const prevClose = last?.close ?? price;
                   const open = prevClose;
-                  const high = Math.max(open, Math.max(startPrice, endPrice));
-                  const low = Math.min(open, Math.min(startPrice, endPrice));
+                  const high = Math.max(open, price);
+                  const low = Math.min(open, price);
                   const newBar = {
                     time: bucket,
                     open,
                     high,
                     low,
-                    close: endPrice,
+                    close: price,
                     volume: volNative || 0,
                   };
                   updated.push(newBar);
@@ -6144,9 +6445,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   if (cb) cb(newBar);
                 } else {
                   const cur = { ...last };
-                  cur.high = Math.max(cur.high, Math.max(startPrice, endPrice));
-                  cur.low = Math.min(cur.low, Math.min(startPrice, endPrice));
-                  cur.close = endPrice;
+                  cur.high = Math.max(cur.high, price);
+                  cur.low = Math.min(cur.low, price);
+                  cur.close = price;
                   cur.volume = (cur.volume || 0) + (volNative || 0);
                   updated[updated.length - 1] = cur;
                   const cb =
@@ -6157,7 +6458,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 return [updated, key, flag];
               });
 
-              setMemeHolders(prev => {
+              if (LEGACY_STATE_WRITES) setMemeHolders(prev => {
                 const arr = prev.slice();
                 let idx = arr.findIndex(r => r.address.toLowerCase() === callerAddr);
                 if (idx == -1) {
@@ -6187,22 +6488,17 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 arr[idx] = h;
 
                 for (let i = 0; i < arr.length; i++) {
-                  const hh = arr[i];
-                  const realized = (hh.valueSold || 0) - (hh.valueBought || 0);
-                  const bal = Math.max(0, hh.balance || 0);
-                  arr[i] = { ...hh, valueNet: realized + bal * endPrice };
+                  const h = arr[i];
+                  const realized = (h.valueSold || 0) - (h.valueBought || 0);
+                  const bal = Math.max(0, h.balance || 0);
+                  arr[i] = { ...h, valueNet: realized + bal * price };
                 }
-
-                const topSum = arr
-                  .map(hh => Math.max(0, hh.balance || 0))
-                  .sort((a, b) => b - a)
-                  .slice(0, 10)
-                  .reduce((s, n) => s + n, 0);
-                setMemeTop10HoldingPct((topSum / TOTAL_SUPPLY) * 100);
+                const topSum = arr.map(h => Math.max(0, h.balance || 0)).sort((a, b) => b - a).slice(0, 10).reduce((s, n) => s + n, 0);
+                if (LEGACY_STATE_WRITES) setMemeTop10HoldingPct((topSum / TOTAL_SUPPLY) * 100);
                 return arr;
               });
 
-              setMemeTopTraders(prev => {
+              if (LEGACY_STATE_WRITES) setMemeTopTraders(prev => {
                 const copy = Array.isArray(prev) ? [...prev] : [];
                 const key = callerAddr;
                 let idx = copy.findIndex(r => r.address.toLowerCase() === key);
@@ -6236,7 +6532,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   const r = copy[i];
                   const bal = Math.max(0, (r.balance ?? r.amountBought - r.amountSold) || 0);
                   const realized = (r.valueSold || 0) - (r.valueBought || 0);
-                  copy[i] = { ...r, valueNet: realized + bal * endPrice };
+                  copy[i] = { ...r, valueNet: realized + bal * price };
                 }
 
                 copy.sort((a, b) => b.valueNet - a.valueNet);
@@ -6250,7 +6546,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 const copy = Array.isArray(prev) ? [...prev] : [];
                 const allUserAddresses = subwalletsRef.current;
                 const isUserTrade = allUserAddresses.includes(callerAddr);
-                let idx = copy.findIndex(r => r.tokenId.toLowerCase() === tokenAddrFromMarket);
+                let idx = copy.findIndex(r => r.tokenId.toLowerCase() === tokenAddr);
 
                 if (idx == -1 && isUserTrade) {
                   const newPos = {
@@ -6266,39 +6562,37 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     remainingTokens: 0n,
                     remainingPct: 0,
                     pnlNative: 0,
-                    lastPrice: endPrice,
+                    lastPrice: price,
                   };
                   copy.push(newPos);
                   idx = copy.length - 1;
                 }
 
                 const pos = { ...copy[idx] };
-                pos.lastPrice = endPrice;
+                pos.lastPrice = price;
                 if (isUserTrade) {
                   if (isBuy) {
                     pos.boughtTokens += amountOut;
                     pos.spentNative += amountIn;
-                    pos.remainingTokens = (pos.remainingTokens || 0n) + amountOutWei;
+                    pos.remainingTokens += outputAmountWei;
                   } else {
                     pos.soldTokens += amountIn;
                     pos.receivedNative += amountOut;
-                    pos.remainingTokens = (pos.remainingTokens || 0n) - amountInWei;
+                    pos.remainingTokens = pos.remainingTokens - inputAmountWei;
                   }
                 }
                 const balance = Math.max(0, Number(pos.remainingTokens ?? 0) / 1e18);
-                pos.remainingPct = pos.boughtTokens > 0
-                ? (balance / pos.boughtTokens) * 100
-                : 0;
+                pos.remainingPct = pos.boughtTokens > 0 ? (balance / pos.boughtTokens) * 100 : 0;
                 const realized = (pos.receivedNative || 0) - (pos.spentNative || 0);
                 const unrealized = balance * (pos.lastPrice || 0);
                 pos.pnlNative = realized + unrealized;
 
                 copy[idx] = pos;
 
-                if (memeRef.current.id && tokenAddrFromMarket === memeRef.current.id.toLowerCase()) {
+                if (memeRef.current.id && tokenAddr === memeRef.current.id.toLowerCase()) {
                   const markToMarket = balance * (pos.lastPrice || 0);
                   const totalPnL = (pos.receivedNative || 0) + markToMarket - (pos.spentNative || 0);
-                  setMemeUserStats({
+                  if (LEGACY_STATE_WRITES) setMemeUserStats({
                     balance,
                     amountBought: pos.boughtTokens || 0,
                     amountSold: pos.soldTokens || 0,
@@ -6310,1361 +6604,1046 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 return copy;
               });
 
-              if (memeDevTokenIdsRef.current.has(tokenAddrFromMarket)) {
-                setMemeDevTokens(prev => {
+              if (memeDevTokenIdsRef.current.has(tokenAddr)) {
+                if (LEGACY_STATE_WRITES) setMemeDevTokens(prev => {
                   const updated = prev.map(t => {
-                    if ((t.id || '').toLowerCase() !== tokenAddrFromMarket) return t;
-                    return { ...t, endPrice, marketCap: endPrice * TOTAL_SUPPLY };
+                    if ((t.id || '').toLowerCase() !== tokenAddr) return t;
+                    return { ...t, price, marketCap: price * TOTAL_SUPPLY };
                   });
                   memeDevTokenIdsRef.current = new Set(updated.map(t => (t.id || '').toLowerCase()));
                   return updated;
                 });
               }
-
-              return tempset;
             }
-            else if (log.topics?.[0] === CRYSTAL_EVENTS.MarketCreated) {
-              addMarket(log);
+            return tempset;
+          }
+          else if (log.topics?.[0] == CRYSTAL_EVENTS.Graduation) {
+            const tokenAddr = `0x${log.topics[1].slice(26)}`.toLowerCase();
+            dispatch({
+              type: 'GRADUATE_MARKET',
+              id: tokenAddr,
+            });
+            if (!memeRef.current.id || tokenAddr !== memeRef.current.id.toLowerCase()) return tempset;
+            if (LEGACY_STATE_WRITES) setTokenData(p => ({
+              ...p,
+              status: 'graduated'
+            }));
+          }
+          else if (log.topics?.[0] == CRYSTAL_EVENTS.Transfer) {
+            while (transferPendingLogsRef.current.size > 3000) {
+              const oldestKey = transferPendingLogsRef.current.keys().next().value;
+              if (!oldestKey) break;
+              transferPendingLogsRef.current.delete(oldestKey);
             }
-            else if (log.topics?.[0] === CRYSTAL_EVENTS.LaunchpadTrade) {
-              updateMarket(log);
-              const tokenAddr = `0x${log.topics[1].slice(26)}`.toLowerCase();
-              const callerAddr = `0x${log.topics[2].slice(26)}`.toLowerCase();
-
-              const hex = log.data.startsWith('0x') ? log.data.slice(2) : log.data;
-              const word = (i: number) => BigInt('0x' + hex.slice(i * 64, i * 64 + 64));
-
-              const isBuy = word(0) !== 0n;
-              const inputAmountWei = word(1);
-              const outputAmountWei = word(2);
-              const vNativeWei = word(3);
-              const vTokenWei = word(4);
-
-              const toNum = (x: bigint) => Number(x) / 1e18;
-              const amountIn = toNum(inputAmountWei);
-              const amountOut = toNum(outputAmountWei);
-              const vNative = Number(vNativeWei);
-              const vToken = Number(vTokenWei);
-
-              const price = vToken === 0 ? 0 : vNative / vToken;
-
-              if (trackedWalletsRef.current.some((w: any) => w.address.toLowerCase() === callerAddr.toLowerCase())) {
-                const tradeId = `${log.transactionHash}-${log.logIndex}`;
-
-                if (processedTradeIds.current.has(tradeId)) {
-                  return tempset;
-                }
-                let tokenInfo: any = null;
-                Object.values(tokensByStatusRef.current).forEach((tokens: any[]) => {
-                  const found = tokens.find(t => t.id?.toLowerCase() === tokenAddr);
-                  if (found) tokenInfo = found;
-                });
-
-                const symbol = tokenInfo?.symbol || 'TKN';
-                const name = tokenInfo?.name || 'Token';
-                const icon = tokenInfo?.image || undefined;
-
-                const normalized = normalizeTrade({
-                  caller: callerAddr,
-                  id: tradeId,
-                  isBuy: isBuy,
-                  price: price,
-                  symbol: symbol,
-                  name: name,
-                  tokenAddress: tokenAddr,
-                  tokenIcon: icon,
-                  amountIn: amountIn,
-                  amountOut: amountOut,
-                  timestamp: Date.now(),
-                }, trackedWalletsRef.current);
-
-                processedTradeIds.current.add(tradeId);
-
-                setTrackedWalletTrades(prev => {
-                  if (prev.some(t => t.id === tradeId)) {
-                    return prev;
-                  }
-
-                  const updated = [normalized, ...prev];
-                  const kept = updated.slice(0, 50);
-                  const keptIds = new Set(kept.map(t => t.id));
-                  processedTradeIds.current = new Set(
-                    Array.from(processedTradeIds.current).filter(id => keptIds.has(id))
-                  );
-
-                  return kept;
-                });
-
-                setTrackedWalletTrades(prev =>
-                  prev.map(t =>
-                    t.id === tradeId
-                      ? { ...t, token: symbol, tokenName: name, tokenIcon: icon }
-                      : t
-                  )
-                );
-              }
-
-
-              if (memeRef.current.id && tokenAddr === memeRef.current.id.toLowerCase()) {
-                if (LEGACY_STATE_WRITES) setTokenData(p => ({
-                  ...p,
-                  price,
-                  marketCap: price * TOTAL_SUPPLY,
-                  change24h: p?.mini?.[0]?.open ? ((price * 1e9 - p?.mini?.[0]?.open) / (p?.mini?.[0]?.open) * 100) : p?.change24h,
-                  buyTransactions: (p?.buyTransactions || 0) + (isBuy ? 1 : 0),
-                  sellTransactions: (p?.sellTransactions || 0) + (isBuy ? 0 : 1),
-                  volume24h: (p?.volume24h || 0) + (isBuy ? amountIn : amountOut),
-                }));
-
-                if (LEGACY_STATE_WRITES) setMemeTrades(prev => [
-                  {
-                    id: `${log.transactionHash}-${log.logIndex}`,
-                    timestamp: Math.floor(Date.now() / 1000),
-                    isBuy,
-                    price: price,
-                    nativeAmount: isBuy ? amountIn : amountOut,
-                    tokenAmount: isBuy ? amountOut : amountIn,
-                    caller: callerAddr,
-                  },
-                  ...prev.slice(0, 99),
-                ]);
-
-                setChartData((prev: any) => {
-                  if (!prev || !Array.isArray(prev) || prev.length < 2) return prev;
-                  const [bars, key, flag] = prev;
-                  const sel = key?.split('MON').pop() || ''
-                  const RESOLUTION_SECS: Record<string, number> = {
-                    '1S': 1, '5S': 5, '15S': 15, '1m': 60, '5m': 300, '15m': 900,
-                    '1h': 3600, '4h': 14400, '1d': 86400,
-                  };
-                  const resSecs = RESOLUTION_SECS[sel] ?? 60;
-                  const now = Date.now();
-                  const bucket = Math.floor(now / (resSecs * 1000)) * resSecs * 1000;
-                  const volNative = isBuy ? amountIn : amountOut;
-
-                  const updated = [...bars];
-                  const last = updated[updated.length - 1];
-
-                  if (!last || last.time < bucket) {
-                    const prevClose = last?.close ?? price;
-                    const open = prevClose;
-                    const high = Math.max(open, price);
-                    const low = Math.min(open, price);
-                    const newBar = {
-                      time: bucket,
-                      open,
-                      high,
-                      low,
-                      close: price,
-                      volume: volNative || 0,
-                    };
-                    updated.push(newBar);
-                    const cb =
-                      memeRealtimeCallbackRef.current?.[key];
-                    if (cb) cb(newBar);
-                  } else {
-                    const cur = { ...last };
-                    cur.high = Math.max(cur.high, price);
-                    cur.low = Math.min(cur.low, price);
-                    cur.close = price;
-                    cur.volume = (cur.volume || 0) + (volNative || 0);
-                    updated[updated.length - 1] = cur;
-                    const cb =
-                      memeRealtimeCallbackRef.current?.[key];
-                    if (cb) cb(cur);
-                  }
-                  if (updated.length > 1200) updated.splice(0, updated.length - 1200);
-                  return [updated, key, flag];
-                });
-
-                if (LEGACY_STATE_WRITES) setMemeHolders(prev => {
-                  const arr = prev.slice();
-                  let idx = arr.findIndex(r => r.address.toLowerCase() === callerAddr);
-                  if (idx == -1) {
-                    const fresh: Holder = {
-                      address: callerAddr,
-                      balance: 0,
-                      amountBought: 0,
-                      amountSold: 0,
-                      valueBought: 0,
-                      valueSold: 0,
-                      valueNet: 0,
-                      tokenNet: 0,
-                    };
-                    arr.push(fresh);
-                    idx = arr.length - 1;
-                  }
-                  const h = { ...arr[idx] };
-                  if (isBuy) {
-                    h.amountBought = (h.amountBought || 0) + amountOut;
-                    h.valueBought = (h.valueBought || 0) + amountIn;
-                    h.balance = (h.balance || 0) + amountOut;
-                  } else {
-                    h.amountSold = (h.amountSold || 0) + amountIn;
-                    h.valueSold = (h.valueSold || 0) + amountOut;
-                    h.balance = Math.max(0, (h.balance || 0) - amountIn);
-                  }
-                  arr[idx] = h;
-
-                  for (let i = 0; i < arr.length; i++) {
-                    const h = arr[i];
-                    const realized = (h.valueSold || 0) - (h.valueBought || 0);
-                    const bal = Math.max(0, h.balance || 0);
-                    arr[i] = { ...h, valueNet: realized + bal * price };
-                  }
-                  const topSum = arr.map(h => Math.max(0, h.balance || 0)).sort((a, b) => b - a).slice(0, 10).reduce((s, n) => s + n, 0);
-                  if (LEGACY_STATE_WRITES) setMemeTop10HoldingPct((topSum / TOTAL_SUPPLY) * 100);
-                  return arr;
-                });
-
-                if (LEGACY_STATE_WRITES) setMemeTopTraders(prev => {
-                  const copy = Array.isArray(prev) ? [...prev] : [];
-                  const key = callerAddr;
-                  let idx = copy.findIndex(r => r.address.toLowerCase() === key);
-
-                  if (idx === -1) {
-                    const row: Holder = {
-                      address: callerAddr,
-                      balance: 0, tokenNet: 0, valueNet: 0,
-                      amountBought: 0, amountSold: 0,
-                      valueBought: 0, valueSold: 0,
-                    };
-                    copy.push(row);
-                    idx = copy.length - 1;
-                  }
-
-                  const row = { ...copy[idx] };
-                  const curBal = Math.max(0, (row.balance ?? row.amountBought - row.amountSold) || 0);
-                  if (isBuy) {
-                    row.amountBought = (row.amountBought || 0) + amountOut;
-                    row.valueBought = (row.valueBought || 0) + amountIn;
-                    row.balance = curBal + amountOut;
-                  } else {
-                    row.amountSold = (row.amountSold || 0) + amountIn;
-                    row.valueSold = (row.valueSold || 0) + amountOut;
-                    row.balance = Math.max(0, curBal - amountIn);
-                  }
-                  row.tokenNet = (row.amountBought || 0) - (row.amountSold || 0);
-                  copy[idx] = row;
-
-                  for (let i = 0; i < copy.length; i++) {
-                    const r = copy[i];
-                    const bal = Math.max(0, (r.balance ?? r.amountBought - r.amountSold) || 0);
-                    const realized = (r.valueSold || 0) - (r.valueBought || 0);
-                    copy[i] = { ...r, valueNet: realized + bal * price };
-                  }
-
-                  copy.sort((a, b) => b.valueNet - a.valueNet);
-                  if (copy.length > 300) {
-                    const removed = copy.splice(300);
-                  }
-                  return copy;
-                });
-
-                setMemePositions(prev => {
-                  const copy = Array.isArray(prev) ? [...prev] : [];
-                  const allUserAddresses = subwalletsRef.current;
-                  const isUserTrade = allUserAddresses.includes(callerAddr);
-                  let idx = copy.findIndex(r => r.tokenId.toLowerCase() === tokenAddr);
-
-                  if (idx == -1 && isUserTrade) {
-                    const newPos = {
-                      tokenId: memeRef.current.id?.toLowerCase(),
-                      symbol: memeRef.current?.symbol || '',
-                      name: memeRef.current?.name || '',
-                      imageUrl: memeRef.current?.image || '',
-                      metadataCID: '',
-                      boughtTokens: 0,
-                      soldTokens: 0,
-                      spentNative: 0,
-                      receivedNative: 0,
-                      remainingTokens: 0n,
-                      remainingPct: 0,
-                      pnlNative: 0,
-                      lastPrice: price,
-                    };
-                    copy.push(newPos);
-                    idx = copy.length - 1;
-                  }
-
-                  const pos = { ...copy[idx] };
-                  pos.lastPrice = price;
-                  if (isUserTrade) {
-                    if (isBuy) {
-                      pos.boughtTokens += amountOut;
-                      pos.spentNative += amountIn;
-                      pos.remainingTokens += outputAmountWei;
-                    } else {
-                      pos.soldTokens += amountIn;
-                      pos.receivedNative += amountOut;
-                      pos.remainingTokens = pos.remainingTokens - inputAmountWei;
-                    }
-                  }
-                  const balance = Math.max(0, Number(pos.remainingTokens ?? 0) / 1e18);
-                  pos.remainingPct = pos.boughtTokens > 0 ? (balance / pos.boughtTokens) * 100 : 0;
-                  const realized = (pos.receivedNative || 0) - (pos.spentNative || 0);
-                  const unrealized = balance * (pos.lastPrice || 0);
-                  pos.pnlNative = realized + unrealized;
-
-                  copy[idx] = pos;
-
-                  if (memeRef.current.id && tokenAddr === memeRef.current.id.toLowerCase()) {
-                    const markToMarket = balance * (pos.lastPrice || 0);
-                    const totalPnL = (pos.receivedNative || 0) + markToMarket - (pos.spentNative || 0);
-                    if (LEGACY_STATE_WRITES) setMemeUserStats({
-                      balance,
-                      amountBought: pos.boughtTokens || 0,
-                      amountSold: pos.soldTokens || 0,
-                      valueBought: pos.spentNative || 0,
-                      valueSold: pos.receivedNative || 0,
-                      valueNet: totalPnL,
-                    });
-                  }
-                  return copy;
-                });
-
-                if (memeDevTokenIdsRef.current.has(tokenAddr)) {
-                  if (LEGACY_STATE_WRITES) setMemeDevTokens(prev => {
-                    const updated = prev.map(t => {
-                      if ((t.id || '').toLowerCase() !== tokenAddr) return t;
-                      return { ...t, price, marketCap: price * TOTAL_SUPPLY };
-                    });
-                    memeDevTokenIdsRef.current = new Set(updated.map(t => (t.id || '').toLowerCase()));
-                    return updated;
-                  });
-                }
-              }
-              return tempset;
+            let entry = transferPendingLogsRef.current.get(log.transactionHash);
+            if (!entry) {
+              entry = { swap: undefined, transfers: [] };
+              transferPendingLogsRef.current.set(log.transactionHash, entry);
             }
-            else if (log.topics?.[0] == CRYSTAL_EVENTS.Graduation) {
-              const tokenAddr = `0x${log.topics[1].slice(26)}`.toLowerCase();
-              dispatch({
-                type: 'GRADUATE_MARKET',
-                id: tokenAddr,
-              });
-              if (!memeRef.current.id || tokenAddr !== memeRef.current.id.toLowerCase()) return tempset;
-              if (LEGACY_STATE_WRITES) setTokenData(p => ({
-                ...p,
-                status: 'graduated'
-              }));
-            }
-            else if (log.topics?.[0] == CRYSTAL_EVENTS.Transfer) {
-              while (transferPendingLogsRef.current.size > 3000) {
-                const oldestKey = transferPendingLogsRef.current.keys().next().value;
-                if (!oldestKey) break;
-                transferPendingLogsRef.current.delete(oldestKey);
-              }
-              let entry = transferPendingLogsRef.current.get(log.transactionHash);
-              if (!entry) {
-                entry = { swap: undefined, transfers: [] };
-                transferPendingLogsRef.current.set(log.transactionHash, entry);
-              }
-              entry.transfers.push(log);
-            }
-            else if (log.topics?.[0] == NAD_FUN_EVENTS.CurveCreate) {
-              const hex = log.data.startsWith('0x') ? log.data.slice(2) : log.data;
-              const word = (i: number) => BigInt('0x' + hex.slice(i * 64, i * 64 + 64));
+            entry.transfers.push(log);
+          }
+          else if (log.topics?.[0] == NAD_FUN_EVENTS.CurveCreate) {
+            const hex = log.data.startsWith('0x') ? log.data.slice(2) : log.data;
+            const word = (i: number) => BigInt('0x' + hex.slice(i * 64, i * 64 + 64));
 
-              let metadataOffset = Number(word(0)) * 2;
-              let metadataLength = Number(BigInt('0x' + hex.slice(metadataOffset, metadataOffset + 64)));
-              let metadataStart = metadataOffset + 64;
-              let metadataHex = hex.slice(metadataStart, metadataStart + metadataLength * 2);
+            let metadataOffset = Number(word(0)) * 2;
+            let metadataLength = Number(BigInt('0x' + hex.slice(metadataOffset, metadataOffset + 64)));
+            let metadataStart = metadataOffset + 64;
+            let metadataHex = hex.slice(metadataStart, metadataStart + metadataLength * 2);
 
-              let bytes = metadataHex.match(/.{1,2}/g) || [];
-              const name = bytes.map((byte: string) => String.fromCharCode(parseInt(byte, 16))).join('');
+            let bytes = metadataHex.match(/.{1,2}/g) || [];
+            const name = bytes.map((byte: string) => String.fromCharCode(parseInt(byte, 16))).join('');
 
-              metadataOffset = Number(word(1)) * 2;
-              metadataLength = Number(BigInt('0x' + hex.slice(metadataOffset, metadataOffset + 64)));
-              metadataStart = metadataOffset + 64;
-              metadataHex = hex.slice(metadataStart, metadataStart + metadataLength * 2);
+            metadataOffset = Number(word(1)) * 2;
+            metadataLength = Number(BigInt('0x' + hex.slice(metadataOffset, metadataOffset + 64)));
+            metadataStart = metadataOffset + 64;
+            metadataHex = hex.slice(metadataStart, metadataStart + metadataLength * 2);
 
+            bytes = metadataHex.match(/.{1,2}/g) || [];
+            const symbol = bytes.map((byte: string) => String.fromCharCode(parseInt(byte, 16))).join('');
+
+            metadataOffset = Number(word(2)) * 2;
+            metadataLength = Number(BigInt('0x' + hex.slice(metadataOffset, metadataOffset + 64)));
+            metadataStart = metadataOffset + 64;
+            metadataHex = hex.slice(metadataStart, metadataStart + metadataLength * 2);
+
+            let metadataURI = '';
+            try {
+              metadataURI = decodeURIComponent(metadataHex.match(/.{1,2}/g)?.map((byte: string) => '%' + byte).join('') || '');
+            } catch {
               bytes = metadataHex.match(/.{1,2}/g) || [];
-              const symbol = bytes.map((byte: string) => String.fromCharCode(parseInt(byte, 16))).join('');
+              metadataURI = bytes.map((byte: string) => String.fromCharCode(parseInt(byte, 16))).join('');
+            }
 
-              metadataOffset = Number(word(2)) * 2;
-              metadataLength = Number(BigInt('0x' + hex.slice(metadataOffset, metadataOffset + 64)));
-              metadataStart = metadataOffset + 64;
-              metadataHex = hex.slice(metadataStart, metadataStart + metadataLength * 2);
+            const creatorAddress = `0x${log.topics[1].slice(26)}`.toLowerCase();
+            const tokenAddress = `0x${log.topics[2].slice(26)}`.toLowerCase();
+            const poolAddress = `0x${log.topics[3].slice(26)}`.toLowerCase();
 
-              let metadataURI = '';
-              try {
-                metadataURI = decodeURIComponent(metadataHex.match(/.{1,2}/g)?.map((byte: string) => '%' + byte).join('') || '');
-              } catch {
-                bytes = metadataHex.match(/.{1,2}/g) || [];
-                metadataURI = bytes.map((byte: string) => String.fromCharCode(parseInt(byte, 16))).join('');
-              }
+            const newToken: Token = {
+              ...defaultMetrics,
+              id: tokenAddress,
+              dev: creatorAddress,
+              name: name || 'Token',
+              symbol: symbol || 'TKN',
+              image: '',
+              description: '',
+              twitterHandle: '',
+              telegramHandle: '',
+              discordHandle: '',
+              website: '',
+              status: 'new',
+              created: Math.floor(Date.now() / 1000),
+              price: 0,
+              marketCap: 0,
+              volumeDelta: 0,
+              graduatedTokens: 0,
+              launchedTokens: 0,
+              bondingPercentage: 0,
+              circulatingSupply: 0,
+              source: 'nadfun',
+              market: poolAddress,
+            };
 
-              const creatorAddress = `0x${log.topics[1].slice(26)}`.toLowerCase();
-              const tokenAddress = `0x${log.topics[2].slice(26)}`.toLowerCase();
-              const poolAddress = `0x${log.topics[3].slice(26)}`.toLowerCase();
+            fetch(metadataURI)
+              .then(r => r.json())
+              .then(metadata => {
+                dispatch({
+                  type: 'ADD_METADATA',
+                  id: tokenAddress,
+                  updates: {
+                    image: metadata.image_uri || '',
+                    description: metadata.description || '',
+                    twitterHandle: metadata.twitter || '',
+                    telegramHandle: metadata.telegram || '',
+                    website: metadata.website || '',
+                  },
+                });
+              })
+              .catch(() => { });
 
-              const newToken: Token = {
-                ...defaultMetrics,
-                id: tokenAddress,
-                dev: creatorAddress,
-                name: name || 'Token',
-                symbol: symbol || 'TKN',
-                image: '',
-                description: '',
-                twitterHandle: '',
-                telegramHandle: '',
-                discordHandle: '',
-                website: '',
-                status: 'new',
-                created: Math.floor(Date.now() / 1000),
-                price: 0,
-                marketCap: 0,
-                volumeDelta: 0,
-                graduatedTokens: 0,
-                launchedTokens: 0,
-                bondingPercentage: 0,
-                circulatingSupply: 0,
-                source: 'nadfun',
-                market: poolAddress,
+            if (pausedColumnRef.current === 'new') {
+              pausedTokenQueueRef.current['new'].push(tokenAddress);
+            }
+
+            if (memeRef.current.dev && creatorAddress == memeRef.current.dev.toLowerCase() && memeDevTokenIdsRef.current.has(tokenAddress)) {
+              const newDev = {
+                id: tokenAddress, symbol, name, imageUrl: '',
+                price: 0.000083878, marketCap: 0.000083878 * TOTAL_SUPPLY, timestamp: Math.floor(Date.now() / 1000), migrated: false,
               };
 
-              fetch(metadataURI)
-                .then(r => r.json())
-                .then(metadata => {
-                  dispatch({
-                    type: 'ADD_METADATA',
-                    id: tokenAddress,
-                    updates: {
-                      image: metadata.image_uri || '',
-                      description: metadata.description || '',
-                      twitterHandle: metadata.twitter || '',
-                      telegramHandle: metadata.telegram || '',
-                      website: metadata.website || '',
-                    },
-                  });
-                })
-                .catch(() => { });
+              if (LEGACY_STATE_WRITES) setMemeDevTokens(prev => {
+                if (prev.some(t => String(t.id).toLowerCase() === tokenAddress)) return prev;
+                const updated = [newDev, ...prev];
+                memeDevTokenIdsRef.current = new Set(updated.map(t => String(t.id || '').toLowerCase()));
+                return updated;
+              });
+            }
 
-              if (pausedColumnRef.current === 'new') {
-                pausedTokenQueueRef.current['new'].push(tokenAddress);
+            dispatch({ type: 'ADD_MARKET', token: newToken });
+            playAlertSound(alertSettingsRef.current, 'newPairs');
+          }
+          else if (log.topics?.[0] == NAD_FUN_EVENTS.CurveBuy || log.topics?.[0] == NAD_FUN_EVENTS.CurveSell) {
+            const isBuy = log.topics?.[0] == NAD_FUN_EVENTS.CurveBuy;
+            let callerAddr = `0x${log.topics[1].slice(26)}`.toLowerCase();
+            const tokenAddr = `0x${log.topics[2].slice(26)}`.toLowerCase();
+            let transferEvents;
+            if (memeRef.current.id && tokenAddr === memeRef.current.id.toLowerCase()) {
+              if (isBuy) {
+                while (transferPendingLogsRef.current.size > 3000) {
+                  const oldestKey = transferPendingLogsRef.current.keys().next().value;
+                  if (!oldestKey) break;
+                  transferPendingLogsRef.current.delete(oldestKey);
+                }
+                let entry = transferPendingLogsRef.current.get(log.transactionHash);
+                if (!entry) {
+                  entry = { swap: undefined, transfers: [] };
+                  transferPendingLogsRef.current.set(log.transactionHash, entry);
+                }
+                entry.swap = log;
+              }
+              else {
+                transferEvents = transferPendingLogsRef.current.get(log.transactionHash);
+                transferPendingLogsRef.current.delete(log.transactionHash);
+                if (transferEvents?.transfers.length > 0) {
+                  const zero = "0x" + "0".repeat(40);
+                  const pool = String(log.address || settings.chainConfig[activechain].nadFunBondingCurve).toLowerCase();
+                
+                  const transfers = transferEvents.transfers.map((ev: any) => ({
+                    from: "0x" + ev.topics[1].slice(26).toLowerCase(),
+                    to: "0x" + ev.topics[2].slice(26).toLowerCase(),
+                    amount: BigInt(ev.data),
+                    logIndex: Number(ev.logIndex),
+                  })).sort((a: any, b: any) => a.logIndex - b.logIndex);
+                
+                  const reverse = new Map<string, Set<string>>();
+                  for (const t of transfers) {
+                    if (!reverse.has(t.to)) reverse.set(t.to, new Set());
+                    reverse.get(t.to)!.add(t.from);
+                  }
+                
+                  const reachable = new Set<string>();
+                  const queue = [pool];
+                  while (queue.length) {
+                    const cur = queue.pop()!;
+                    const prevSet = reverse.get(cur);
+                    if (!prevSet) continue;
+                
+                    for (const prev of prevSet) {
+                      if (!reachable.has(prev)) {
+                        reachable.add(prev);
+                        queue.push(prev);
+                      }
+                    }
+                  }
+                
+                  const pathTransfers = transfers.filter(
+                    (t: any) => reachable.has(t.from) && t.from !== pool && t.from !== zero
+                  );
+                
+                  const amountBySource = new Map<string, bigint>();
+                  for (const t of pathTransfers) {
+                    amountBySource.set(
+                      t.from,
+                      (amountBySource.get(t.from) ?? 0n) + t.amount
+                    );
+                  }
+                
+                  let best: string | null = null;
+                  let bestAmt = 0n;
+                  for (const [addr, amt] of amountBySource) {
+                    if (amt > bestAmt) {
+                      bestAmt = amt;
+                      best = addr;
+                    }
+                  }
+                
+                  if (best) {
+                    callerAddr = best;
+                  }
+                }
+              }
+            }
+            const syncEvent = wsPendingLogsRef.current.get(log.transactionHash);
+            if (!syncEvent) return tempset;
+            wsPendingLogsRef.current.delete(log.transactionHash);
+
+            const synchex = syncEvent.data.replace(/^0x/, '');
+            const syncwords: string[] = [];
+            for (let i = 0; i < synchex.length; i += 64) syncwords.push(synchex.slice(i, i + 64));
+
+            const reserveQuote = BigInt('0x' + syncwords[2]);
+            const reserveBase = BigInt('0x' + syncwords[3]);
+            const price =
+              reserveBase == 0n
+                ? 0
+                : Number(reserveQuote) / Number(reserveBase);
+
+            const hex = log.data.replace(/^0x/, '');
+            const words: string[] = [];
+            for (let i = 0; i < hex.length; i += 64) words.push(hex.slice(i, i + 64));
+
+            const toNum = (x: bigint) => Number(x) / 1e18;
+            const amountIn = toNum(BigInt('0x' + words[0]));
+            const amountOut = toNum(BigInt('0x' + words[1]));
+
+            dispatch({
+              type: 'UPDATE_MARKET',
+              id: tokenAddr,
+              updates: {
+                price: price,
+                marketCap: price * TOTAL_SUPPLY,
+                buyTransactions: isBuy ? 1 : 0,
+                sellTransactions: isBuy ? 0 : 1,
+                volumeDelta: (isBuy ? amountIn : amountOut),
+                otherVolumeDelta: isBuy == false ? amountIn : amountOut,
+                trader: callerAddr,
+              },
+            });
+
+            setMemePositions(prev => {
+              const copy = Array.isArray(prev) ? [...prev] : [];
+              const allUserAddresses = subwalletsRef.current;
+              const isUserTrade = allUserAddresses.includes(callerAddr);
+              let idx = copy.findIndex(r => r.tokenId.toLowerCase() === tokenAddr);
+
+              if (idx == -1 && isUserTrade) {
+                let tokenInfo: any = null;
+                if (memeRef.current?.id && tokenAddr === memeRef.current.id.toLowerCase()) {
+                  tokenInfo = memeRef.current;
+                }
+                else {
+                  Object.values(tokensByStatusRef.current).forEach((tokens: any[]) => {
+                    const found = tokens.find(t => t.id?.toLowerCase() == tokenAddr);
+                    if (found) tokenInfo = found;
+                  });
+                }
+                if (tokenInfo) {
+                  const newPos = {
+                    tokenId: tokenInfo.id?.toLowerCase(),
+                    symbol: tokenInfo?.symbol || '',
+                    name: tokenInfo?.name || '',
+                    imageUrl: tokenInfo?.image || '',
+                    metadataCID: '',
+                    boughtTokens: 0,
+                    soldTokens: 0,
+                    spentNative: 0,
+                    receivedNative: 0,
+                    remainingTokens: 0n,
+                    remainingPct: 0,
+                    pnlNative: 0,
+                    lastPrice: price,
+                  };
+                  copy.push(newPos);
+                  idx = copy.length - 1;
+                }
+                else {
+                  return copy;
+                }
               }
 
-              if (memeRef.current.dev && creatorAddress == memeRef.current.dev.toLowerCase() && memeDevTokenIdsRef.current.has(tokenAddress)) {
-                const newDev = {
-                  id: tokenAddress, symbol, name, imageUrl: '',
-                  price: 0.000083878, marketCap: 0.000083878 * TOTAL_SUPPLY, timestamp: Math.floor(Date.now() / 1000), migrated: false,
-                };
+              const pos = { ...copy[idx] };
+              pos.lastPrice = price;
+              if (isUserTrade) {
+                if (isBuy) {
+                  pos.boughtTokens += amountOut;
+                  pos.spentNative += amountIn;
+                  pos.remainingTokens += BigInt('0x' + words[1]);
+                } else {
+                  pos.soldTokens += amountIn;
+                  pos.receivedNative += amountOut;
+                  pos.remainingTokens = pos.remainingTokens - BigInt('0x' + words[0]);
+                }
+              }
+              const balance = Math.max(0, Number(pos.remainingTokens ?? 0) / 1e18);
+              pos.remainingPct = pos.boughtTokens > 0 ? (balance / pos.boughtTokens) * 100 : 0;
+              const realized = (pos.receivedNative || 0) - (pos.spentNative || 0);
+              const unrealized = balance * (pos.lastPrice || 0);
+              pos.pnlNative = realized + unrealized;
+              copy[idx] = pos;
 
+              if (memeRef.current.id && tokenAddr === memeRef.current.id.toLowerCase()) {
+                const markToMarket = balance * (pos.lastPrice || 0);
+                const totalPnL = (pos.receivedNative || 0) + markToMarket - (pos.spentNative || 0);
+                if (LEGACY_STATE_WRITES) setMemeUserStats({
+                  balance,
+                  amountBought: pos.boughtTokens || 0,
+                  amountSold: pos.soldTokens || 0,
+                  valueBought: pos.spentNative || 0,
+                  valueSold: pos.receivedNative || 0,
+                  valueNet: totalPnL,
+                });
+              }
+              return copy;
+            });
+
+            if (trackedWalletsRef.current.some((w: any) => w.address.toLowerCase() === callerAddr.toLowerCase())) {
+              const tradeId = `${log.transactionHash}-${log.logIndex}`;
+
+              if (processedTradeIds.current.has(tradeId)) {
+                return tempset;
+              }
+              let tokenInfo: any = null;
+
+              Object.values(tokensByStatusRef.current).forEach((tokens: any[]) => {
+                const found = tokens.find(t => t.id?.toLowerCase() == tokenAddr);
+                if (found) tokenInfo = found;
+              });
+
+              const symbol = tokenInfo?.symbol || 'TKN';
+              const name = tokenInfo?.name || 'Token';
+              const icon = tokenInfo?.image || undefined;
+
+              const normalized = normalizeTrade({
+                caller: callerAddr,
+                id: tradeId,
+                isBuy: isBuy,
+                price: price,
+                symbol: symbol,
+                name: name,
+                tokenAddress: tokenAddr,
+                tokenIcon: icon,
+                amountIn: amountIn,
+                amountOut: amountOut,
+                timestamp: Date.now(),
+              }, trackedWalletsRef.current);
+
+              processedTradeIds.current.add(tradeId);
+
+              setTrackedWalletTrades(prev => {
+                if (prev.some(t => t.id === tradeId)) {
+                  return prev;
+                }
+
+                const updated = [normalized, ...prev];
+                const kept = updated.slice(0, 50);
+                const keptIds = new Set(kept.map(t => t.id));
+                processedTradeIds.current = new Set(
+                  Array.from(processedTradeIds.current).filter(id => keptIds.has(id))
+                );
+
+                return kept;
+              });
+
+              setTrackedWalletTrades(prev =>
+                prev.map(t =>
+                  t.id === tradeId
+                    ? { ...t, token: symbol, tokenName: name, tokenIcon: icon }
+                    : t
+                )
+              );
+            }
+
+            if (memeRef.current.id && tokenAddr === memeRef.current.id.toLowerCase()) {
+              if (LEGACY_STATE_WRITES) setTokenData(p => ({
+                ...p,
+                price,
+                marketCap: price * TOTAL_SUPPLY,
+                change24h: p?.mini?.[0]?.open ? ((price * 1e9 - p?.mini?.[0]?.open) / (p?.mini?.[0]?.open) * 100) : p?.change24h,
+                buyTransactions: (p?.buyTransactions || 0) + (isBuy ? 1 : 0),
+                sellTransactions: (p?.sellTransactions || 0) + (isBuy ? 0 : 1),
+                volume24h: (p?.volume24h || 0) + (isBuy ? amountIn : amountOut),
+                bondingPercentage: Number(isBuy ? (p?.circulatingSupply || 0) + (isBuy ? amountOut : amountIn) : (p?.circulatingSupply || 0) - (isBuy ? amountOut : amountIn)) / Number(p?.source == 'crystal' ? 800000000 : 793100000),
+                circulatingSupply: isBuy ? (p?.circulatingSupply || 0) + (isBuy ? amountOut : amountIn) : (p?.circulatingSupply || 0) - (isBuy ? amountOut : amountIn),
+              }));
+
+              if (LEGACY_STATE_WRITES) setMemeTrades(prev => [
+                {
+                  id: `${log.transactionHash}-${log.logIndex}`,
+                  timestamp: Math.floor(Date.now() / 1000),
+                  isBuy,
+                  price: price,
+                  nativeAmount: isBuy ? amountIn : amountOut,
+                  tokenAmount: isBuy ? amountOut : amountIn,
+                  caller: callerAddr,
+                },
+                ...prev.slice(0, 99),
+              ]);
+
+              setChartData((prev: any) => {
+                if (!prev || !Array.isArray(prev) || prev.length < 2) return prev;
+                const [bars, key, flag] = prev;
+                const sel = key?.split('MON').pop() || ''
+                const RESOLUTION_SECS: Record<string, number> = {
+                  '1S': 1, '5S': 5, '15S': 15, '1m': 60, '5m': 300, '15m': 900,
+                  '1h': 3600, '4h': 14400, '1d': 86400,
+                };
+                const resSecs = RESOLUTION_SECS[sel] ?? 60;
+                const now = Date.now();
+                const bucket = Math.floor(now / (resSecs * 1000)) * resSecs * 1000;
+                const volNative = isBuy ? amountIn : amountOut;
+
+                const updated = [...bars];
+                const last = updated[updated.length - 1];
+                if (!last || last.time < bucket) {
+                  const prevClose = last?.close ?? price;
+                  const open = prevClose;
+                  const high = Math.max(open, price);
+                  const low = Math.min(open, price);
+                  const newBar = {
+                    time: bucket,
+                    open,
+                    high,
+                    low,
+                    close: price,
+                    volume: volNative || 0,
+                  };
+                  updated.push(newBar);
+                  const cb =
+                    memeRealtimeCallbackRef.current?.[key];
+                  if (cb) cb(newBar);
+                } else {
+                  const cur = { ...last };
+                  cur.high = Math.max(cur.high, price);
+                  cur.low = Math.min(cur.low, price);
+                  cur.close = price;
+                  cur.volume = (cur.volume || 0) + (volNative || 0);
+                  updated[updated.length - 1] = cur;
+                  const cb =
+                    memeRealtimeCallbackRef.current?.[key];
+                  if (cb) cb(cur);
+                }
+                if (updated.length > 1200) updated.splice(0, updated.length - 1200);
+                return [updated, key, flag];
+              });
+
+              if (LEGACY_STATE_WRITES) setMemeHolders(prev => {
+                const arr = prev.slice();
+                let idx = arr.findIndex(r => r.address.toLowerCase() === callerAddr);
+                if (idx == -1) {
+                  const fresh: Holder = {
+                    address: callerAddr,
+                    balance: 0,
+                    amountBought: 0,
+                    amountSold: 0,
+                    valueBought: 0,
+                    valueSold: 0,
+                    valueNet: 0,
+                    tokenNet: 0,
+                  };
+                  arr.push(fresh);
+                  idx = arr.length - 1;
+                }
+                const h = { ...arr[idx] };
+                if (isBuy) {
+                  h.amountBought = (h.amountBought || 0) + amountOut;
+                  h.valueBought = (h.valueBought || 0) + amountIn;
+                  h.balance = (h.balance || 0) + amountOut;
+                } else {
+                  h.amountSold = (h.amountSold || 0) + amountIn;
+                  h.valueSold = (h.valueSold || 0) + amountOut;
+                  h.balance = Math.max(0, (h.balance || 0) - amountIn);
+                }
+                arr[idx] = h;
+
+                for (let i = 0; i < arr.length; i++) {
+                  const h = arr[i];
+                  const realized = (h.valueSold || 0) - (h.valueBought || 0);
+                  const bal = Math.max(0, h.balance || 0);
+                  arr[i] = { ...h, valueNet: realized + bal * price };
+                }
+                const topSum = arr.map(h => Math.max(0, h.balance || 0)).sort((a, b) => b - a).slice(0, 10).reduce((s, n) => s + n, 0);
+                if (LEGACY_STATE_WRITES) setMemeTop10HoldingPct((topSum / TOTAL_SUPPLY) * 100);
+                return arr;
+              });
+
+              if (LEGACY_STATE_WRITES) setMemeTopTraders(prev => {
+                const copy = Array.isArray(prev) ? [...prev] : [];
+                const key = callerAddr;
+                let idx = copy.findIndex(r => r.address.toLowerCase() === key);
+
+                if (idx === -1) {
+                  const row: Holder = {
+                    address: callerAddr,
+                    balance: 0, tokenNet: 0, valueNet: 0,
+                    amountBought: 0, amountSold: 0,
+                    valueBought: 0, valueSold: 0,
+                  };
+                  copy.push(row);
+                  idx = copy.length - 1;
+                }
+
+                const row = { ...copy[idx] };
+                const curBal = Math.max(0, (row.balance ?? row.amountBought - row.amountSold) || 0);
+                if (isBuy) {
+                  row.amountBought = (row.amountBought || 0) + amountOut;
+                  row.valueBought = (row.valueBought || 0) + amountIn;
+                  row.balance = curBal + amountOut;
+                } else {
+                  row.amountSold = (row.amountSold || 0) + amountIn;
+                  row.valueSold = (row.valueSold || 0) + amountOut;
+                  row.balance = Math.max(0, curBal - amountIn);
+                }
+                row.tokenNet = (row.amountBought || 0) - (row.amountSold || 0);
+                copy[idx] = row;
+
+                for (let i = 0; i < copy.length; i++) {
+                  const r = copy[i];
+                  const bal = Math.max(0, (r.balance ?? r.amountBought - r.amountSold) || 0);
+                  const realized = (r.valueSold || 0) - (r.valueBought || 0);
+                  copy[i] = { ...r, valueNet: realized + bal * price };
+                }
+
+                copy.sort((a, b) => b.valueNet - a.valueNet);
+                if (copy.length > 300) {
+                  const removed = copy.splice(300);
+                }
+                return copy;
+              });
+
+              if (memeDevTokenIdsRef.current.has(tokenAddr)) {
                 if (LEGACY_STATE_WRITES) setMemeDevTokens(prev => {
-                  if (prev.some(t => String(t.id).toLowerCase() === tokenAddress)) return prev;
-                  const updated = [newDev, ...prev];
-                  memeDevTokenIdsRef.current = new Set(updated.map(t => String(t.id || '').toLowerCase()));
+                  const updated = prev.map(t => {
+                    if ((t.id || '').toLowerCase() !== tokenAddr) return t;
+                    return { ...t, price, marketCap: price * TOTAL_SUPPLY };
+                  });
+                  memeDevTokenIdsRef.current = new Set(updated.map(t => (t.id || '').toLowerCase()));
                   return updated;
                 });
               }
-
-              dispatch({ type: 'ADD_MARKET', token: newToken });
-              playAlertSound(alertSettingsRef.current, 'newPairs');
             }
-            else if (log.topics?.[0] == NAD_FUN_EVENTS.CurveBuy || log.topics?.[0] == NAD_FUN_EVENTS.CurveSell) {
-              const isBuy = log.topics?.[0] == NAD_FUN_EVENTS.CurveBuy;
-              let callerAddr = `0x${log.topics[1].slice(26)}`.toLowerCase();
-              const tokenAddr = `0x${log.topics[2].slice(26)}`.toLowerCase();
-              let transferEvents;
-              if (memeRef.current.id && tokenAddr === memeRef.current.id.toLowerCase()) {
-                if (isBuy) {
-                  while (transferPendingLogsRef.current.size > 3000) {
-                    const oldestKey = transferPendingLogsRef.current.keys().next().value;
-                    if (!oldestKey) break;
-                    transferPendingLogsRef.current.delete(oldestKey);
-                  }
-                  let entry = transferPendingLogsRef.current.get(log.transactionHash);
-                  if (!entry) {
-                    entry = { swap: undefined, transfers: [] };
-                    transferPendingLogsRef.current.set(log.transactionHash, entry);
-                  }
-                  entry.swap = log;
-                }
-                else {
-                  transferEvents = transferPendingLogsRef.current.get(log.transactionHash);
-                  transferPendingLogsRef.current.delete(log.transactionHash);
-                  if (transferEvents?.transfers.length > 0) {
-                    const zero = "0x" + "0".repeat(40);
-                    const pool = String(log.address || settings.chainConfig[activechain].nadFunBondingCurve).toLowerCase();
-                  
-                    const transfers = transferEvents.transfers.map((ev: any) => ({
-                      from: "0x" + ev.topics[1].slice(26).toLowerCase(),
-                      to: "0x" + ev.topics[2].slice(26).toLowerCase(),
-                      amount: BigInt(ev.data),
-                      logIndex: Number(ev.logIndex),
-                    })).sort((a: any, b: any) => a.logIndex - b.logIndex);
-                  
-                    const reverse = new Map<string, Set<string>>();
-                    for (const t of transfers) {
-                      if (!reverse.has(t.to)) reverse.set(t.to, new Set());
-                      reverse.get(t.to)!.add(t.from);
-                    }
-                  
-                    const reachable = new Set<string>();
-                    const queue = [pool];
-                    while (queue.length) {
-                      const cur = queue.pop()!;
-                      const prevSet = reverse.get(cur);
-                      if (!prevSet) continue;
-                  
-                      for (const prev of prevSet) {
-                        if (!reachable.has(prev)) {
-                          reachable.add(prev);
-                          queue.push(prev);
-                        }
-                      }
-                    }
-                  
-                    const pathTransfers = transfers.filter(
-                      (t: any) => reachable.has(t.from) && t.from !== pool && t.from !== zero
-                    );
-                  
-                    const amountBySource = new Map<string, bigint>();
-                    for (const t of pathTransfers) {
-                      amountBySource.set(
-                        t.from,
-                        (amountBySource.get(t.from) ?? 0n) + t.amount
-                      );
-                    }
-                  
-                    let best: string | null = null;
-                    let bestAmt = 0n;
-                    for (const [addr, amt] of amountBySource) {
-                      if (amt > bestAmt) {
-                        bestAmt = amt;
-                        best = addr;
-                      }
-                    }
-                  
-                    if (best) {
-                      callerAddr = best;
-                    }
-                  }
-                }
-              }
-              const syncEvent = wsPendingLogsRef.current.get(log.transactionHash);
-              if (!syncEvent) return tempset;
-              wsPendingLogsRef.current.delete(log.transactionHash);
+          }
+          else if (log.topics?.[0] == NAD_FUN_EVENTS.CurveSync) {
+            while (wsPendingLogsRef.current.size > 3000) {
+              const oldestKey = wsPendingLogsRef.current.keys().next().value;
+              if (!oldestKey) break;
+              wsPendingLogsRef.current.delete(oldestKey);
+            }
+            wsPendingLogsRef.current.set(log.transactionHash, log)
+          }
+          else if (log.topics?.[0] == NAD_FUN_EVENTS.CurveGraduate) {
+            const tokenAddr = `0x${log.topics[1].slice(26)}`.toLowerCase();
+            const market = `0x${log.topics[2].slice(26)}`.toLowerCase();
+            dispatch({
+              type: 'GRADUATE_MARKET',
+              id: tokenAddr,
+              market: market
+            });
+            if (!memeRef.current.id || tokenAddr !== memeRef.current.id.toLowerCase()) return tempset;
+            setTokenData(p => ({
+              ...p,
+              status: 'graduated',
+              market: market
+            }));
+          }
+          else if (log.topics?.[0] == UNIV3_EVENTS.Swap) {
+            let callerAddr = `0x${log.topics[2].slice(26)}`.toLowerCase();
+            const pool = log.address.toLowerCase();
+            const hex = log.data.replace(/^0x/, '');
+            const words = [];
+            for (let i = 0; i < hex.length; i += 64) words.push(hex.slice(i, i + 64));
 
-              const synchex = syncEvent.data.replace(/^0x/, '');
-              const syncwords: string[] = [];
-              for (let i = 0; i < synchex.length; i += 64) syncwords.push(synchex.slice(i, i + 64));
+            const toInt256 = (hex: string) => {
+              const b = BigInt('0x' + hex);
+              return (b & (1n << 255n)) !== 0n ? b - (1n << 256n) : b;
+            };
 
-              const reserveQuote = BigInt('0x' + syncwords[2]);
-              const reserveBase = BigInt('0x' + syncwords[3]);
-              const price =
-                reserveBase == 0n
-                  ? 0
-                  : Number(reserveQuote) / Number(reserveBase);
+            const toUint = (hex: string) => BigInt('0x' + hex);
 
-              const hex = log.data.replace(/^0x/, '');
-              const words: string[] = [];
-              for (let i = 0; i < hex.length; i += 64) words.push(hex.slice(i, i + 64));
+            function decodeSqrtPriceX96(sqrtPriceX96: bigint): number {
+              const numerator = sqrtPriceX96 * sqrtPriceX96;
+              const denominator = 1n << 192n;
 
-              const toNum = (x: bigint) => Number(x) / 1e18;
-              const amountIn = toNum(BigInt('0x' + words[0]));
-              const amountOut = toNum(BigInt('0x' + words[1]));
+              const scale = 1_000_000n;
 
-              dispatch({
-                type: 'UPDATE_MARKET',
-                id: tokenAddr,
-                updates: {
-                  price: price,
-                  marketCap: price * TOTAL_SUPPLY,
-                  buyTransactions: isBuy ? 1 : 0,
-                  sellTransactions: isBuy ? 0 : 1,
-                  volumeDelta: (isBuy ? amountIn : amountOut),
-                  otherVolumeDelta: isBuy == false ? amountIn : amountOut,
-                  trader: callerAddr,
-                },
+              const scaled = (numerator * scale) / denominator;
+              return Number(scaled) / 1_000_000;
+            }
+
+            const amount0 = toInt256(words[0]);
+            const amount1 = toInt256(words[1]);
+            const sqrtPriceX96 = toUint(words[2]);
+
+            let price = decodeSqrtPriceX96(sqrtPriceX96);
+            let tokenInfo: any = null;
+            if (memeRef.current?.market && pool === memeRef.current.market.toLowerCase()) {
+              tokenInfo = memeRef.current;
+            }
+            else {
+              Object.values(tokensByStatusRef.current).forEach((tokens: any[]) => {
+                const found = tokens.find(t => t.market?.toLowerCase() == pool);
+                if (found) tokenInfo = found;
               });
-
-              setMemePositions(prev => {
-                const copy = Array.isArray(prev) ? [...prev] : [];
-                const allUserAddresses = subwalletsRef.current;
-                const isUserTrade = allUserAddresses.includes(callerAddr);
-                let idx = copy.findIndex(r => r.tokenId.toLowerCase() === tokenAddr);
-
-                if (idx == -1 && isUserTrade) {
-                  let tokenInfo: any = null;
-                  if (memeRef.current?.id && tokenAddr === memeRef.current.id.toLowerCase()) {
-                    tokenInfo = memeRef.current;
-                  }
-                  else {
-                    Object.values(tokensByStatusRef.current).forEach((tokens: any[]) => {
-                      const found = tokens.find(t => t.id?.toLowerCase() == tokenAddr);
-                      if (found) tokenInfo = found;
-                    });
-                  }
-                  if (tokenInfo) {
-                    const newPos = {
-                      tokenId: tokenInfo.id?.toLowerCase(),
-                      symbol: tokenInfo?.symbol || '',
-                      name: tokenInfo?.name || '',
-                      imageUrl: tokenInfo?.image || '',
-                      metadataCID: '',
-                      boughtTokens: 0,
-                      soldTokens: 0,
-                      spentNative: 0,
-                      receivedNative: 0,
-                      remainingTokens: 0n,
-                      remainingPct: 0,
-                      pnlNative: 0,
-                      lastPrice: price,
-                    };
-                    copy.push(newPos);
-                    idx = copy.length - 1;
-                  }
-                  else {
-                    return copy;
-                  }
-                }
-
-                const pos = { ...copy[idx] };
-                pos.lastPrice = price;
-                if (isUserTrade) {
-                  if (isBuy) {
-                    pos.boughtTokens += amountOut;
-                    pos.spentNative += amountIn;
-                    pos.remainingTokens += BigInt('0x' + words[1]);
-                  } else {
-                    pos.soldTokens += amountIn;
-                    pos.receivedNative += amountOut;
-                    pos.remainingTokens = pos.remainingTokens - BigInt('0x' + words[0]);
-                  }
-                }
-                const balance = Math.max(0, Number(pos.remainingTokens ?? 0) / 1e18);
-                pos.remainingPct = pos.boughtTokens > 0 ? (balance / pos.boughtTokens) * 100 : 0;
-                const realized = (pos.receivedNative || 0) - (pos.spentNative || 0);
-                const unrealized = balance * (pos.lastPrice || 0);
-                pos.pnlNative = realized + unrealized;
-                copy[idx] = pos;
-
-                if (memeRef.current.id && tokenAddr === memeRef.current.id.toLowerCase()) {
-                  const markToMarket = balance * (pos.lastPrice || 0);
-                  const totalPnL = (pos.receivedNative || 0) + markToMarket - (pos.spentNative || 0);
-                  if (LEGACY_STATE_WRITES) setMemeUserStats({
-                    balance,
-                    amountBought: pos.boughtTokens || 0,
-                    amountSold: pos.soldTokens || 0,
-                    valueBought: pos.spentNative || 0,
-                    valueSold: pos.receivedNative || 0,
-                    valueNet: totalPnL,
-                  });
-                }
-                return copy;
-              });
-
-              if (trackedWalletsRef.current.some((w: any) => w.address.toLowerCase() === callerAddr.toLowerCase())) {
-                const tradeId = `${log.transactionHash}-${log.logIndex}`;
-
-                if (processedTradeIds.current.has(tradeId)) {
-                  return tempset;
-                }
-                let tokenInfo: any = null;
-
-                Object.values(tokensByStatusRef.current).forEach((tokens: any[]) => {
-                  const found = tokens.find(t => t.id?.toLowerCase() == tokenAddr);
-                  if (found) tokenInfo = found;
-                });
-
-                const symbol = tokenInfo?.symbol || 'TKN';
-                const name = tokenInfo?.name || 'Token';
-                const icon = tokenInfo?.image || undefined;
-
-                const normalized = normalizeTrade({
-                  caller: callerAddr,
-                  id: tradeId,
-                  isBuy: isBuy,
-                  price: price,
-                  symbol: symbol,
-                  name: name,
-                  tokenAddress: tokenAddr,
-                  tokenIcon: icon,
-                  amountIn: amountIn,
-                  amountOut: amountOut,
-                  timestamp: Date.now(),
-                }, trackedWalletsRef.current);
-
-                processedTradeIds.current.add(tradeId);
-
-                setTrackedWalletTrades(prev => {
-                  if (prev.some(t => t.id === tradeId)) {
-                    return prev;
-                  }
-
-                  const updated = [normalized, ...prev];
-                  const kept = updated.slice(0, 50);
-                  const keptIds = new Set(kept.map(t => t.id));
-                  processedTradeIds.current = new Set(
-                    Array.from(processedTradeIds.current).filter(id => keptIds.has(id))
-                  );
-
-                  return kept;
-                });
-
-                setTrackedWalletTrades(prev =>
-                  prev.map(t =>
-                    t.id === tradeId
-                      ? { ...t, token: symbol, tokenName: name, tokenIcon: icon }
-                      : t
-                  )
-                );
-              }
-
-              if (memeRef.current.id && tokenAddr === memeRef.current.id.toLowerCase()) {
-                if (LEGACY_STATE_WRITES) setTokenData(p => ({
-                  ...p,
-                  price,
-                  marketCap: price * TOTAL_SUPPLY,
-                  change24h: p?.mini?.[0]?.open ? ((price * 1e9 - p?.mini?.[0]?.open) / (p?.mini?.[0]?.open) * 100) : p?.change24h,
-                  buyTransactions: (p?.buyTransactions || 0) + (isBuy ? 1 : 0),
-                  sellTransactions: (p?.sellTransactions || 0) + (isBuy ? 0 : 1),
-                  volume24h: (p?.volume24h || 0) + (isBuy ? amountIn : amountOut),
-                  bondingPercentage: Number(isBuy ? (p?.circulatingSupply || 0) + (isBuy ? amountOut : amountIn) : (p?.circulatingSupply || 0) - (isBuy ? amountOut : amountIn)) / Number(p?.source == 'crystal' ? 800000000 : 793100000),
-                  circulatingSupply: isBuy ? (p?.circulatingSupply || 0) + (isBuy ? amountOut : amountIn) : (p?.circulatingSupply || 0) - (isBuy ? amountOut : amountIn),
-                }));
-
-                if (LEGACY_STATE_WRITES) setMemeTrades(prev => [
-                  {
-                    id: `${log.transactionHash}-${log.logIndex}`,
-                    timestamp: Math.floor(Date.now() / 1000),
-                    isBuy,
-                    price: price,
-                    nativeAmount: isBuy ? amountIn : amountOut,
-                    tokenAmount: isBuy ? amountOut : amountIn,
-                    caller: callerAddr,
-                  },
-                  ...prev.slice(0, 99),
-                ]);
-
-                setChartData((prev: any) => {
-                  if (!prev || !Array.isArray(prev) || prev.length < 2) return prev;
-                  const [bars, key, flag] = prev;
-                  const sel = key?.split('MON').pop() || ''
-                  const RESOLUTION_SECS: Record<string, number> = {
-                    '1S': 1, '5S': 5, '15S': 15, '1m': 60, '5m': 300, '15m': 900,
-                    '1h': 3600, '4h': 14400, '1d': 86400,
-                  };
-                  const resSecs = RESOLUTION_SECS[sel] ?? 60;
-                  const now = Date.now();
-                  const bucket = Math.floor(now / (resSecs * 1000)) * resSecs * 1000;
-                  const volNative = isBuy ? amountIn : amountOut;
-
-                  const updated = [...bars];
-                  const last = updated[updated.length - 1];
-                  if (!last || last.time < bucket) {
-                    const prevClose = last?.close ?? price;
-                    const open = prevClose;
-                    const high = Math.max(open, price);
-                    const low = Math.min(open, price);
-                    const newBar = {
-                      time: bucket,
-                      open,
-                      high,
-                      low,
-                      close: price,
-                      volume: volNative || 0,
-                    };
-                    updated.push(newBar);
-                    const cb =
-                      memeRealtimeCallbackRef.current?.[key];
-                    if (cb) cb(newBar);
-                  } else {
-                    const cur = { ...last };
-                    cur.high = Math.max(cur.high, price);
-                    cur.low = Math.min(cur.low, price);
-                    cur.close = price;
-                    cur.volume = (cur.volume || 0) + (volNative || 0);
-                    updated[updated.length - 1] = cur;
-                    const cb =
-                      memeRealtimeCallbackRef.current?.[key];
-                    if (cb) cb(cur);
-                  }
-                  if (updated.length > 1200) updated.splice(0, updated.length - 1200);
-                  return [updated, key, flag];
-                });
-
-                if (LEGACY_STATE_WRITES) setMemeHolders(prev => {
-                  const arr = prev.slice();
-                  let idx = arr.findIndex(r => r.address.toLowerCase() === callerAddr);
-                  if (idx == -1) {
-                    const fresh: Holder = {
-                      address: callerAddr,
-                      balance: 0,
-                      amountBought: 0,
-                      amountSold: 0,
-                      valueBought: 0,
-                      valueSold: 0,
-                      valueNet: 0,
-                      tokenNet: 0,
-                    };
-                    arr.push(fresh);
-                    idx = arr.length - 1;
-                  }
-                  const h = { ...arr[idx] };
-                  if (isBuy) {
-                    h.amountBought = (h.amountBought || 0) + amountOut;
-                    h.valueBought = (h.valueBought || 0) + amountIn;
-                    h.balance = (h.balance || 0) + amountOut;
-                  } else {
-                    h.amountSold = (h.amountSold || 0) + amountIn;
-                    h.valueSold = (h.valueSold || 0) + amountOut;
-                    h.balance = Math.max(0, (h.balance || 0) - amountIn);
-                  }
-                  arr[idx] = h;
-
-                  for (let i = 0; i < arr.length; i++) {
-                    const h = arr[i];
-                    const realized = (h.valueSold || 0) - (h.valueBought || 0);
-                    const bal = Math.max(0, h.balance || 0);
-                    arr[i] = { ...h, valueNet: realized + bal * price };
-                  }
-                  const topSum = arr.map(h => Math.max(0, h.balance || 0)).sort((a, b) => b - a).slice(0, 10).reduce((s, n) => s + n, 0);
-                  if (LEGACY_STATE_WRITES) setMemeTop10HoldingPct((topSum / TOTAL_SUPPLY) * 100);
-                  return arr;
-                });
-
-                if (LEGACY_STATE_WRITES) setMemeTopTraders(prev => {
-                  const copy = Array.isArray(prev) ? [...prev] : [];
-                  const key = callerAddr;
-                  let idx = copy.findIndex(r => r.address.toLowerCase() === key);
-
-                  if (idx === -1) {
-                    const row: Holder = {
-                      address: callerAddr,
-                      balance: 0, tokenNet: 0, valueNet: 0,
-                      amountBought: 0, amountSold: 0,
-                      valueBought: 0, valueSold: 0,
-                    };
-                    copy.push(row);
-                    idx = copy.length - 1;
-                  }
-
-                  const row = { ...copy[idx] };
-                  const curBal = Math.max(0, (row.balance ?? row.amountBought - row.amountSold) || 0);
-                  if (isBuy) {
-                    row.amountBought = (row.amountBought || 0) + amountOut;
-                    row.valueBought = (row.valueBought || 0) + amountIn;
-                    row.balance = curBal + amountOut;
-                  } else {
-                    row.amountSold = (row.amountSold || 0) + amountIn;
-                    row.valueSold = (row.valueSold || 0) + amountOut;
-                    row.balance = Math.max(0, curBal - amountIn);
-                  }
-                  row.tokenNet = (row.amountBought || 0) - (row.amountSold || 0);
-                  copy[idx] = row;
-
-                  for (let i = 0; i < copy.length; i++) {
-                    const r = copy[i];
-                    const bal = Math.max(0, (r.balance ?? r.amountBought - r.amountSold) || 0);
-                    const realized = (r.valueSold || 0) - (r.valueBought || 0);
-                    copy[i] = { ...r, valueNet: realized + bal * price };
-                  }
-
-                  copy.sort((a, b) => b.valueNet - a.valueNet);
-                  if (copy.length > 300) {
-                    const removed = copy.splice(300);
-                  }
-                  return copy;
-                });
-
-                if (memeDevTokenIdsRef.current.has(tokenAddr)) {
-                  if (LEGACY_STATE_WRITES) setMemeDevTokens(prev => {
-                    const updated = prev.map(t => {
-                      if ((t.id || '').toLowerCase() !== tokenAddr) return t;
-                      return { ...t, price, marketCap: price * TOTAL_SUPPLY };
-                    });
-                    memeDevTokenIdsRef.current = new Set(updated.map(t => (t.id || '').toLowerCase()));
-                    return updated;
-                  });
-                }
-              }
             }
-            else if (log.topics?.[0] == NAD_FUN_EVENTS.CurveSync) {
-              while (wsPendingLogsRef.current.size > 3000) {
-                const oldestKey = wsPendingLogsRef.current.keys().next().value;
-                if (!oldestKey) break;
-                wsPendingLogsRef.current.delete(oldestKey);
-              }
-              wsPendingLogsRef.current.set(log.transactionHash, log)
+            if (!tokenInfo) return tempset;
+            const tokenAddr = tokenInfo.id
+            const wethIsToken0 = weth.toLowerCase() < tokenAddr.toLowerCase();
+
+            let nativeDelta: bigint;
+            let tokenDelta: bigint;
+
+            if (wethIsToken0) {
+              nativeDelta = amount0;
+              tokenDelta = amount1;
+              price = 1 / price
+            } else {
+              nativeDelta = amount1;
+              tokenDelta = amount0;
+              price = price
             }
-            else if (log.topics?.[0] == NAD_FUN_EVENTS.CurveGraduate) {
-              const tokenAddr = `0x${log.topics[1].slice(26)}`.toLowerCase();
-              const market = `0x${log.topics[2].slice(26)}`.toLowerCase();
-              dispatch({
-                type: 'GRADUATE_MARKET',
-                id: tokenAddr,
-                market: market
-              });
-              if (!memeRef.current.id || tokenAddr !== memeRef.current.id.toLowerCase()) return tempset;
-              setTokenData(p => ({
-                ...p,
-                status: 'graduated',
-                market: market
-              }));
-            }
-            else if (log.topics?.[0] == UNIV3_EVENTS.Swap) {
-              let callerAddr = `0x${log.topics[2].slice(26)}`.toLowerCase();
-              const pool = log.address.toLowerCase();
-              const hex = log.data.replace(/^0x/, '');
-              const words = [];
-              for (let i = 0; i < hex.length; i += 64) words.push(hex.slice(i, i + 64));
 
-              const toInt256 = (hex: string) => {
-                const b = BigInt('0x' + hex);
-                return (b & (1n << 255n)) !== 0n ? b - (1n << 256n) : b;
-              };
-
-              const toUint = (hex: string) => BigInt('0x' + hex);
-
-              function decodeSqrtPriceX96(sqrtPriceX96: bigint): number {
-                const numerator = sqrtPriceX96 * sqrtPriceX96;
-                const denominator = 1n << 192n;
-
-                const scale = 1_000_000n;
-
-                const scaled = (numerator * scale) / denominator;
-                return Number(scaled) / 1_000_000;
-              }
-
-              const amount0 = toInt256(words[0]);
-              const amount1 = toInt256(words[1]);
-              const sqrtPriceX96 = toUint(words[2]);
-
-              let price = decodeSqrtPriceX96(sqrtPriceX96);
-              let tokenInfo: any = null;
-              if (memeRef.current?.market && pool === memeRef.current.market.toLowerCase()) {
-                tokenInfo = memeRef.current;
+            const isBuy = nativeDelta > 0n;
+            let transferEvents;
+            if (memeRef.current.id && tokenAddr === memeRef.current.id.toLowerCase()) {
+              if (isBuy) {
+                while (transferPendingLogsRef.current.size > 3000) {
+                  const oldestKey = transferPendingLogsRef.current.keys().next().value;
+                  if (!oldestKey) break;
+                  transferPendingLogsRef.current.delete(oldestKey);
+                }
+                let entry = transferPendingLogsRef.current.get(log.transactionHash);
+                if (!entry) {
+                  entry = { swap: undefined, transfers: [] };
+                  transferPendingLogsRef.current.set(log.transactionHash, entry);
+                }
+                entry.swap = log;
               }
               else {
-                Object.values(tokensByStatusRef.current).forEach((tokens: any[]) => {
-                  const found = tokens.find(t => t.market?.toLowerCase() == pool);
-                  if (found) tokenInfo = found;
-                });
-              }
-              if (!tokenInfo) return tempset;
-              const tokenAddr = tokenInfo.id
-              const wethIsToken0 = weth.toLowerCase() < tokenAddr.toLowerCase();
-
-              let nativeDelta: bigint;
-              let tokenDelta: bigint;
-
-              if (wethIsToken0) {
-                nativeDelta = amount0;
-                tokenDelta = amount1;
-                price = 1 / price
-              } else {
-                nativeDelta = amount1;
-                tokenDelta = amount0;
-                price = price
-              }
-
-              const isBuy = nativeDelta > 0n;
-              let transferEvents;
-              if (memeRef.current.id && tokenAddr === memeRef.current.id.toLowerCase()) {
-                if (isBuy) {
-                  while (transferPendingLogsRef.current.size > 3000) {
-                    const oldestKey = transferPendingLogsRef.current.keys().next().value;
-                    if (!oldestKey) break;
-                    transferPendingLogsRef.current.delete(oldestKey);
+                transferEvents = transferPendingLogsRef.current.get(log.transactionHash);
+                transferPendingLogsRef.current.delete(log.transactionHash);
+                if (transferEvents?.transfers.length > 0) {
+                  const zero = "0x" + "0".repeat(40);
+                
+                  const transfers = transferEvents.transfers.map((ev: any) => ({
+                    from: "0x" + ev.topics[1].slice(26).toLowerCase(),
+                    to: "0x" + ev.topics[2].slice(26).toLowerCase(),
+                    amount: BigInt(ev.data),
+                    logIndex: Number(ev.logIndex),
+                  })).sort((a: any, b: any) => a.logIndex - b.logIndex);
+                
+                  const reverse = new Map<string, Set<string>>();
+                  for (const t of transfers) {
+                    if (!reverse.has(t.to)) reverse.set(t.to, new Set());
+                    reverse.get(t.to)!.add(t.from);
                   }
-                  let entry = transferPendingLogsRef.current.get(log.transactionHash);
-                  if (!entry) {
-                    entry = { swap: undefined, transfers: [] };
-                    transferPendingLogsRef.current.set(log.transactionHash, entry);
+                
+                  const reachable = new Set<string>();
+                  const queue = [pool];
+                  while (queue.length) {
+                    const cur = queue.pop()!;
+                    const prevSet = reverse.get(cur);
+                    if (!prevSet) continue;
+                
+                    for (const prev of prevSet) {
+                      if (!reachable.has(prev)) {
+                        reachable.add(prev);
+                        queue.push(prev);
+                      }
+                    }
                   }
-                  entry.swap = log;
+                
+                  const pathTransfers = transfers.filter(
+                    (t: any) => reachable.has(t.from) && t.from !== pool && t.from !== zero
+                  );
+                
+                  const amountBySource = new Map<string, bigint>();
+                  for (const t of pathTransfers) {
+                    amountBySource.set(
+                      t.from,
+                      (amountBySource.get(t.from) ?? 0n) + t.amount
+                    );
+                  }
+                
+                  let best: string | null = null;
+                  let bestAmt = 0n;
+                  for (const [addr, amt] of amountBySource) {
+                    if (amt > bestAmt) {
+                      bestAmt = amt;
+                      best = addr;
+                    }
+                  }
+                
+                  if (best) {
+                    callerAddr = best;
+                  }
+                }
+              }
+            }
+            const nativeAbs = nativeDelta >= 0n ? nativeDelta : -nativeDelta;
+            const tokenAbs = tokenDelta >= 0n ? tokenDelta : -tokenDelta;
+
+            let amountIn: number;
+            let amountOut: number;
+
+            const toNum = (x: bigint) => Number(x) / 1e18;
+
+            if (isBuy) {
+              amountIn = toNum(nativeAbs);
+              amountOut = toNum(tokenAbs);
+            } else {
+              amountIn = toNum(tokenAbs);
+              amountOut = toNum(nativeAbs);
+            }
+
+            dispatch({
+              type: 'UPDATE_MARKET',
+              id: tokenAddr,
+              updates: {
+                price: price,
+                marketCap: price * TOTAL_SUPPLY,
+                buyTransactions: isBuy ? 1 : 0,
+                sellTransactions: isBuy ? 0 : 1,
+                volumeDelta: (isBuy ? amountIn : amountOut),
+                otherVolumeDelta: isBuy == false ? amountIn : amountOut,
+                trader: callerAddr,
+              },
+            });
+
+            setMemePositions(prev => {
+              const copy = Array.isArray(prev) ? [...prev] : [];
+              const allUserAddresses = subwalletsRef.current;
+              const isUserTrade = allUserAddresses.includes(callerAddr);
+              let idx = copy.findIndex(r => r.tokenId.toLowerCase() === tokenAddr);
+
+              if (idx == -1 && isUserTrade) {
+                let tokenInfo: any = null;
+                if (memeRef.current?.id && tokenAddr === memeRef.current.id.toLowerCase()) {
+                  tokenInfo = memeRef.current;
                 }
                 else {
-                  transferEvents = transferPendingLogsRef.current.get(log.transactionHash);
-                  transferPendingLogsRef.current.delete(log.transactionHash);
-                  if (transferEvents?.transfers.length > 0) {
-                    const zero = "0x" + "0".repeat(40);
-                  
-                    const transfers = transferEvents.transfers.map((ev: any) => ({
-                      from: "0x" + ev.topics[1].slice(26).toLowerCase(),
-                      to: "0x" + ev.topics[2].slice(26).toLowerCase(),
-                      amount: BigInt(ev.data),
-                      logIndex: Number(ev.logIndex),
-                    })).sort((a: any, b: any) => a.logIndex - b.logIndex);
-                  
-                    const reverse = new Map<string, Set<string>>();
-                    for (const t of transfers) {
-                      if (!reverse.has(t.to)) reverse.set(t.to, new Set());
-                      reverse.get(t.to)!.add(t.from);
-                    }
-                  
-                    const reachable = new Set<string>();
-                    const queue = [pool];
-                    while (queue.length) {
-                      const cur = queue.pop()!;
-                      const prevSet = reverse.get(cur);
-                      if (!prevSet) continue;
-                  
-                      for (const prev of prevSet) {
-                        if (!reachable.has(prev)) {
-                          reachable.add(prev);
-                          queue.push(prev);
-                        }
-                      }
-                    }
-                  
-                    const pathTransfers = transfers.filter(
-                      (t: any) => reachable.has(t.from) && t.from !== pool && t.from !== zero
-                    );
-                  
-                    const amountBySource = new Map<string, bigint>();
-                    for (const t of pathTransfers) {
-                      amountBySource.set(
-                        t.from,
-                        (amountBySource.get(t.from) ?? 0n) + t.amount
-                      );
-                    }
-                  
-                    let best: string | null = null;
-                    let bestAmt = 0n;
-                    for (const [addr, amt] of amountBySource) {
-                      if (amt > bestAmt) {
-                        bestAmt = amt;
-                        best = addr;
-                      }
-                    }
-                  
-                    if (best) {
-                      callerAddr = best;
-                    }
-                  }
+                  Object.values(tokensByStatusRef.current).forEach((tokens: any[]) => {
+                    const found = tokens.find(t => t.id?.toLowerCase() == tokenAddr);
+                    if (found) tokenInfo = found;
+                  });
+                }
+                if (tokenInfo) {
+                  const newPos = {
+                    tokenId: tokenInfo.id?.toLowerCase(),
+                    symbol: tokenInfo?.symbol || '',
+                    name: tokenInfo?.name || '',
+                    imageUrl: tokenInfo?.image || '',
+                    metadataCID: '',
+                    boughtTokens: 0,
+                    soldTokens: 0,
+                    spentNative: 0,
+                    receivedNative: 0,
+                    remainingTokens: 0n,
+                    remainingPct: 0,
+                    pnlNative: 0,
+                    lastPrice: price,
+                  };
+                  copy.push(newPos);
+                  idx = copy.length - 1;
+                }
+                else {
+                  return copy;
                 }
               }
-              const nativeAbs = nativeDelta >= 0n ? nativeDelta : -nativeDelta;
-              const tokenAbs = tokenDelta >= 0n ? tokenDelta : -tokenDelta;
 
-              let amountIn: number;
-              let amountOut: number;
+              const pos = { ...copy[idx] };
+              pos.lastPrice = price;
+              if (isUserTrade) {
+                if (isBuy) {
+                  pos.boughtTokens += amountOut;
+                  pos.spentNative += amountIn;
+                  pos.remainingTokens += (isBuy ? tokenAbs : nativeAbs);
+                } else {
+                  pos.soldTokens += amountIn;
+                  pos.receivedNative += amountOut;
+                  pos.remainingTokens = pos.remainingTokens - (isBuy ? nativeAbs : tokenAbs);
+                }
+              }
+              const balance = Math.max(0, Number(pos.remainingTokens ?? 0) / 1e18);
+              pos.remainingPct = pos.boughtTokens > 0 ? (balance / pos.boughtTokens) * 100 : 0;
+              const realized = (pos.receivedNative || 0) - (pos.spentNative || 0);
+              const unrealized = balance * (pos.lastPrice || 0);
+              pos.pnlNative = realized + unrealized;
 
-              const toNum = (x: bigint) => Number(x) / 1e18;
+              copy[idx] = pos;
 
-              if (isBuy) {
-                amountIn = toNum(nativeAbs);
-                amountOut = toNum(tokenAbs);
-              } else {
-                amountIn = toNum(tokenAbs);
-                amountOut = toNum(nativeAbs);
+              if (memeRef.current.id && tokenAddr === memeRef.current.id.toLowerCase()) {
+                const markToMarket = balance * (pos.lastPrice || 0);
+                const totalPnL = (pos.receivedNative || 0) + markToMarket - (pos.spentNative || 0);
+                if (LEGACY_STATE_WRITES) setMemeUserStats({
+                  balance,
+                  amountBought: pos.boughtTokens || 0,
+                  amountSold: pos.soldTokens || 0,
+                  valueBought: pos.spentNative || 0,
+                  valueSold: pos.receivedNative || 0,
+                  valueNet: totalPnL,
+                });
+              }
+              return copy;
+            });
+
+            if (trackedWalletsRef.current.some((w: any) => w.address.toLowerCase() === callerAddr.toLowerCase())) {
+              const tradeId = `${log.transactionHash}-${log.logIndex}`;
+
+
+              if (processedTradeIds.current.has(tradeId)) {
+                return tempset;
               }
 
-              dispatch({
-                type: 'UPDATE_MARKET',
-                id: tokenAddr,
-                updates: {
-                  price: price,
-                  marketCap: price * TOTAL_SUPPLY,
-                  buyTransactions: isBuy ? 1 : 0,
-                  sellTransactions: isBuy ? 0 : 1,
-                  volumeDelta: (isBuy ? amountIn : amountOut),
-                  otherVolumeDelta: isBuy == false ? amountIn : amountOut,
-                  trader: callerAddr,
-                },
+              const symbol = tokenInfo?.symbol || 'TKN';
+              const name = tokenInfo?.name || 'Token';
+              const icon = tokenInfo?.image || undefined;
+
+              const normalized = normalizeTrade({
+                caller: callerAddr,
+                id: tradeId,
+                isBuy: isBuy,
+                price: price,
+                symbol: symbol,
+                name: name,
+                tokenAddress: tokenAddr,
+                tokenIcon: icon,
+                amountIn: amountIn,
+                amountOut: amountOut,
+                timestamp: Date.now(),
+              }, trackedWalletsRef.current);
+
+              processedTradeIds.current.add(tradeId);
+
+              setTrackedWalletTrades(prev => {
+                if (prev.some(t => t.id === tradeId)) {
+                  return prev;
+                }
+
+                const updated = [normalized, ...prev];
+                const kept = updated.slice(0, 50);
+                const keptIds = new Set(kept.map(t => t.id));
+                processedTradeIds.current = new Set(
+                  Array.from(processedTradeIds.current).filter(id => keptIds.has(id))
+                );
+
+                return kept;
               });
 
-              setMemePositions(prev => {
+              setTrackedWalletTrades(prev =>
+                prev.map(t =>
+                  t.id === tradeId
+                    ? { ...t, token: symbol, tokenName: name, tokenIcon: icon }
+                    : t
+                )
+              );
+            }
+
+            if (memeRef.current.id && tokenAddr === memeRef.current.id.toLowerCase()) {
+              if (LEGACY_STATE_WRITES) setTokenData(p => ({
+                ...p,
+                price,
+                marketCap: price * TOTAL_SUPPLY,
+                change24h: p?.mini?.[0]?.open ? ((price * 1e9 - p?.mini?.[0]?.open) / (p?.mini?.[0]?.open) * 100) : p?.change24h,
+                buyTransactions: (p?.buyTransactions || 0) + (isBuy ? 1 : 0),
+                sellTransactions: (p?.sellTransactions || 0) + (isBuy ? 0 : 1),
+                volume24h: (p?.volume24h || 0) + (isBuy ? amountIn : amountOut),
+              }));
+
+              if (LEGACY_STATE_WRITES) setMemeTrades(prev => [
+                {
+                  id: `${log.transactionHash}-${log.logIndex}`,
+                  timestamp: Math.floor(Date.now() / 1000),
+                  isBuy,
+                  price: price,
+                  nativeAmount: isBuy ? amountIn : amountOut,
+                  tokenAmount: isBuy ? amountOut : amountIn,
+                  caller: callerAddr,
+                },
+                ...prev.slice(0, 99),
+              ]);
+
+              setChartData((prev: any) => {
+                if (!prev || !Array.isArray(prev) || prev.length < 2) return prev;
+                const [bars, key, flag] = prev;
+                const sel = key?.split('MON').pop() || ''
+                const RESOLUTION_SECS: Record<string, number> = {
+                  '1S': 1, '5S': 5, '15S': 15, '1m': 60, '5m': 300, '15m': 900,
+                  '1h': 3600, '4h': 14400, '1d': 86400,
+                };
+                const resSecs = RESOLUTION_SECS[sel] ?? 60;
+                const now = Date.now();
+                const bucket = Math.floor(now / (resSecs * 1000)) * resSecs * 1000;
+                const volNative = isBuy ? amountIn : amountOut;
+
+                const updated = [...bars];
+                const last = updated[updated.length - 1];
+                if (!last || last.time < bucket) {
+                  const prevClose = last?.close ?? price;
+                  const open = prevClose;
+                  const high = Math.max(open, price);
+                  const low = Math.min(open, price);
+                  const newBar = {
+                    time: bucket,
+                    open,
+                    high,
+                    low,
+                    close: price,
+                    volume: volNative || 0,
+                  };
+                  updated.push(newBar);
+                  const cb =
+                    memeRealtimeCallbackRef.current?.[key];
+                  if (cb) cb(newBar);
+                } else {
+                  const cur = { ...last };
+                  cur.high = Math.max(cur.high, price);
+                  cur.low = Math.min(cur.low, price);
+                  cur.close = price;
+                  cur.volume = (cur.volume || 0) + (volNative || 0);
+                  updated[updated.length - 1] = cur;
+                  const cb =
+                    memeRealtimeCallbackRef.current?.[key];
+                  if (cb) cb(cur);
+                }
+                if (updated.length > 1200) updated.splice(0, updated.length - 1200);
+                return [updated, key, flag];
+              });
+
+              if (LEGACY_STATE_WRITES) setMemeHolders(prev => {
+                const arr = prev.slice();
+                let idx = arr.findIndex(r => r.address.toLowerCase() === callerAddr);
+                if (idx == -1) {
+                  const fresh: Holder = {
+                    address: callerAddr,
+                    balance: 0,
+                    amountBought: 0,
+                    amountSold: 0,
+                    valueBought: 0,
+                    valueSold: 0,
+                    valueNet: 0,
+                    tokenNet: 0,
+                  };
+                  arr.push(fresh);
+                  idx = arr.length - 1;
+                }
+                const h = { ...arr[idx] };
+                if (isBuy) {
+                  h.amountBought = (h.amountBought || 0) + amountOut;
+                  h.valueBought = (h.valueBought || 0) + amountIn;
+                  h.balance = (h.balance || 0) + amountOut;
+                } else {
+                  h.amountSold = (h.amountSold || 0) + amountIn;
+                  h.valueSold = (h.valueSold || 0) + amountOut;
+                  h.balance = Math.max(0, (h.balance || 0) - amountIn);
+                }
+                arr[idx] = h;
+
+                for (let i = 0; i < arr.length; i++) {
+                  const h = arr[i];
+                  const realized = (h.valueSold || 0) - (h.valueBought || 0);
+                  const bal = Math.max(0, h.balance || 0);
+                  arr[i] = { ...h, valueNet: realized + bal * price };
+                }
+                const topSum = arr.map(h => Math.max(0, h.balance || 0)).sort((a, b) => b - a).slice(0, 10).reduce((s, n) => s + n, 0);
+                if (LEGACY_STATE_WRITES) setMemeTop10HoldingPct((topSum / TOTAL_SUPPLY) * 100);
+                return arr;
+              });
+
+              if (LEGACY_STATE_WRITES) setMemeTopTraders(prev => {
                 const copy = Array.isArray(prev) ? [...prev] : [];
-                const allUserAddresses = subwalletsRef.current;
-                const isUserTrade = allUserAddresses.includes(callerAddr);
-                let idx = copy.findIndex(r => r.tokenId.toLowerCase() === tokenAddr);
+                const key = callerAddr;
+                let idx = copy.findIndex(r => r.address.toLowerCase() === key);
 
-                if (idx == -1 && isUserTrade) {
-                  let tokenInfo: any = null;
-                  if (memeRef.current?.id && tokenAddr === memeRef.current.id.toLowerCase()) {
-                    tokenInfo = memeRef.current;
-                  }
-                  else {
-                    Object.values(tokensByStatusRef.current).forEach((tokens: any[]) => {
-                      const found = tokens.find(t => t.id?.toLowerCase() == tokenAddr);
-                      if (found) tokenInfo = found;
-                    });
-                  }
-                  if (tokenInfo) {
-                    const newPos = {
-                      tokenId: tokenInfo.id?.toLowerCase(),
-                      symbol: tokenInfo?.symbol || '',
-                      name: tokenInfo?.name || '',
-                      imageUrl: tokenInfo?.image || '',
-                      metadataCID: '',
-                      boughtTokens: 0,
-                      soldTokens: 0,
-                      spentNative: 0,
-                      receivedNative: 0,
-                      remainingTokens: 0n,
-                      remainingPct: 0,
-                      pnlNative: 0,
-                      lastPrice: price,
-                    };
-                    copy.push(newPos);
-                    idx = copy.length - 1;
-                  }
-                  else {
-                    return copy;
-                  }
+                if (idx === -1) {
+                  const row: Holder = {
+                    address: callerAddr,
+                    balance: 0, tokenNet: 0, valueNet: 0,
+                    amountBought: 0, amountSold: 0,
+                    valueBought: 0, valueSold: 0,
+                  };
+                  copy.push(row);
+                  idx = copy.length - 1;
                 }
 
-                const pos = { ...copy[idx] };
-                pos.lastPrice = price;
-                if (isUserTrade) {
-                  if (isBuy) {
-                    pos.boughtTokens += amountOut;
-                    pos.spentNative += amountIn;
-                    pos.remainingTokens += (isBuy ? tokenAbs : nativeAbs);
-                  } else {
-                    pos.soldTokens += amountIn;
-                    pos.receivedNative += amountOut;
-                    pos.remainingTokens = pos.remainingTokens - (isBuy ? nativeAbs : tokenAbs);
-                  }
+                const row = { ...copy[idx] };
+                const curBal = Math.max(0, (row.balance ?? row.amountBought - row.amountSold) || 0);
+                if (isBuy) {
+                  row.amountBought = (row.amountBought || 0) + amountOut;
+                  row.valueBought = (row.valueBought || 0) + amountIn;
+                  row.balance = curBal + amountOut;
+                } else {
+                  row.amountSold = (row.amountSold || 0) + amountIn;
+                  row.valueSold = (row.valueSold || 0) + amountOut;
+                  row.balance = Math.max(0, curBal - amountIn);
                 }
-                const balance = Math.max(0, Number(pos.remainingTokens ?? 0) / 1e18);
-                pos.remainingPct = pos.boughtTokens > 0 ? (balance / pos.boughtTokens) * 100 : 0;
-                const realized = (pos.receivedNative || 0) - (pos.spentNative || 0);
-                const unrealized = balance * (pos.lastPrice || 0);
-                pos.pnlNative = realized + unrealized;
+                row.tokenNet = (row.amountBought || 0) - (row.amountSold || 0);
+                copy[idx] = row;
 
-                copy[idx] = pos;
+                for (let i = 0; i < copy.length; i++) {
+                  const r = copy[i];
+                  const bal = Math.max(0, (r.balance ?? r.amountBought - r.amountSold) || 0);
+                  const realized = (r.valueSold || 0) - (r.valueBought || 0);
+                  copy[i] = { ...r, valueNet: realized + bal * price };
+                }
 
-                if (memeRef.current.id && tokenAddr === memeRef.current.id.toLowerCase()) {
-                  const markToMarket = balance * (pos.lastPrice || 0);
-                  const totalPnL = (pos.receivedNative || 0) + markToMarket - (pos.spentNative || 0);
-                  if (LEGACY_STATE_WRITES) setMemeUserStats({
-                    balance,
-                    amountBought: pos.boughtTokens || 0,
-                    amountSold: pos.soldTokens || 0,
-                    valueBought: pos.spentNative || 0,
-                    valueSold: pos.receivedNative || 0,
-                    valueNet: totalPnL,
-                  });
+                copy.sort((a, b) => b.valueNet - a.valueNet);
+                if (copy.length > 300) {
+                  const removed = copy.splice(300);
                 }
                 return copy;
               });
 
-              if (trackedWalletsRef.current.some((w: any) => w.address.toLowerCase() === callerAddr.toLowerCase())) {
-                const tradeId = `${log.transactionHash}-${log.logIndex}`;
-
-
-                if (processedTradeIds.current.has(tradeId)) {
-                  return tempset;
-                }
-
-                const symbol = tokenInfo?.symbol || 'TKN';
-                const name = tokenInfo?.name || 'Token';
-                const icon = tokenInfo?.image || undefined;
-
-                const normalized = normalizeTrade({
-                  caller: callerAddr,
-                  id: tradeId,
-                  isBuy: isBuy,
-                  price: price,
-                  symbol: symbol,
-                  name: name,
-                  tokenAddress: tokenAddr,
-                  tokenIcon: icon,
-                  amountIn: amountIn,
-                  amountOut: amountOut,
-                  timestamp: Date.now(),
-                }, trackedWalletsRef.current);
-
-                processedTradeIds.current.add(tradeId);
-
-                setTrackedWalletTrades(prev => {
-                  if (prev.some(t => t.id === tradeId)) {
-                    return prev;
-                  }
-
-                  const updated = [normalized, ...prev];
-                  const kept = updated.slice(0, 50);
-                  const keptIds = new Set(kept.map(t => t.id));
-                  processedTradeIds.current = new Set(
-                    Array.from(processedTradeIds.current).filter(id => keptIds.has(id))
-                  );
-
-                  return kept;
-                });
-
-                setTrackedWalletTrades(prev =>
-                  prev.map(t =>
-                    t.id === tradeId
-                      ? { ...t, token: symbol, tokenName: name, tokenIcon: icon }
-                      : t
-                  )
-                );
-              }
-
-              if (memeRef.current.id && tokenAddr === memeRef.current.id.toLowerCase()) {
-                if (LEGACY_STATE_WRITES) setTokenData(p => ({
-                  ...p,
-                  price,
-                  marketCap: price * TOTAL_SUPPLY,
-                  change24h: p?.mini?.[0]?.open ? ((price * 1e9 - p?.mini?.[0]?.open) / (p?.mini?.[0]?.open) * 100) : p?.change24h,
-                  buyTransactions: (p?.buyTransactions || 0) + (isBuy ? 1 : 0),
-                  sellTransactions: (p?.sellTransactions || 0) + (isBuy ? 0 : 1),
-                  volume24h: (p?.volume24h || 0) + (isBuy ? amountIn : amountOut),
-                }));
-
-                if (LEGACY_STATE_WRITES) setMemeTrades(prev => [
-                  {
-                    id: `${log.transactionHash}-${log.logIndex}`,
-                    timestamp: Math.floor(Date.now() / 1000),
-                    isBuy,
-                    price: price,
-                    nativeAmount: isBuy ? amountIn : amountOut,
-                    tokenAmount: isBuy ? amountOut : amountIn,
-                    caller: callerAddr,
-                  },
-                  ...prev.slice(0, 99),
-                ]);
-
-                setChartData((prev: any) => {
-                  if (!prev || !Array.isArray(prev) || prev.length < 2) return prev;
-                  const [bars, key, flag] = prev;
-                  const sel = key?.split('MON').pop() || ''
-                  const RESOLUTION_SECS: Record<string, number> = {
-                    '1S': 1, '5S': 5, '15S': 15, '1m': 60, '5m': 300, '15m': 900,
-                    '1h': 3600, '4h': 14400, '1d': 86400,
-                  };
-                  const resSecs = RESOLUTION_SECS[sel] ?? 60;
-                  const now = Date.now();
-                  const bucket = Math.floor(now / (resSecs * 1000)) * resSecs * 1000;
-                  const volNative = isBuy ? amountIn : amountOut;
-
-                  const updated = [...bars];
-                  const last = updated[updated.length - 1];
-                  if (!last || last.time < bucket) {
-                    const prevClose = last?.close ?? price;
-                    const open = prevClose;
-                    const high = Math.max(open, price);
-                    const low = Math.min(open, price);
-                    const newBar = {
-                      time: bucket,
-                      open,
-                      high,
-                      low,
-                      close: price,
-                      volume: volNative || 0,
-                    };
-                    updated.push(newBar);
-                    const cb =
-                      memeRealtimeCallbackRef.current?.[key];
-                    if (cb) cb(newBar);
-                  } else {
-                    const cur = { ...last };
-                    cur.high = Math.max(cur.high, price);
-                    cur.low = Math.min(cur.low, price);
-                    cur.close = price;
-                    cur.volume = (cur.volume || 0) + (volNative || 0);
-                    updated[updated.length - 1] = cur;
-                    const cb =
-                      memeRealtimeCallbackRef.current?.[key];
-                    if (cb) cb(cur);
-                  }
-                  if (updated.length > 1200) updated.splice(0, updated.length - 1200);
-                  return [updated, key, flag];
-                });
-
-                if (LEGACY_STATE_WRITES) setMemeHolders(prev => {
-                  const arr = prev.slice();
-                  let idx = arr.findIndex(r => r.address.toLowerCase() === callerAddr);
-                  if (idx == -1) {
-                    const fresh: Holder = {
-                      address: callerAddr,
-                      balance: 0,
-                      amountBought: 0,
-                      amountSold: 0,
-                      valueBought: 0,
-                      valueSold: 0,
-                      valueNet: 0,
-                      tokenNet: 0,
-                    };
-                    arr.push(fresh);
-                    idx = arr.length - 1;
-                  }
-                  const h = { ...arr[idx] };
-                  if (isBuy) {
-                    h.amountBought = (h.amountBought || 0) + amountOut;
-                    h.valueBought = (h.valueBought || 0) + amountIn;
-                    h.balance = (h.balance || 0) + amountOut;
-                  } else {
-                    h.amountSold = (h.amountSold || 0) + amountIn;
-                    h.valueSold = (h.valueSold || 0) + amountOut;
-                    h.balance = Math.max(0, (h.balance || 0) - amountIn);
-                  }
-                  arr[idx] = h;
-
-                  for (let i = 0; i < arr.length; i++) {
-                    const h = arr[i];
-                    const realized = (h.valueSold || 0) - (h.valueBought || 0);
-                    const bal = Math.max(0, h.balance || 0);
-                    arr[i] = { ...h, valueNet: realized + bal * price };
-                  }
-                  const topSum = arr.map(h => Math.max(0, h.balance || 0)).sort((a, b) => b - a).slice(0, 10).reduce((s, n) => s + n, 0);
-                  if (LEGACY_STATE_WRITES) setMemeTop10HoldingPct((topSum / TOTAL_SUPPLY) * 100);
-                  return arr;
-                });
-
-                if (LEGACY_STATE_WRITES) setMemeTopTraders(prev => {
-                  const copy = Array.isArray(prev) ? [...prev] : [];
-                  const key = callerAddr;
-                  let idx = copy.findIndex(r => r.address.toLowerCase() === key);
-
-                  if (idx === -1) {
-                    const row: Holder = {
-                      address: callerAddr,
-                      balance: 0, tokenNet: 0, valueNet: 0,
-                      amountBought: 0, amountSold: 0,
-                      valueBought: 0, valueSold: 0,
-                    };
-                    copy.push(row);
-                    idx = copy.length - 1;
-                  }
-
-                  const row = { ...copy[idx] };
-                  const curBal = Math.max(0, (row.balance ?? row.amountBought - row.amountSold) || 0);
-                  if (isBuy) {
-                    row.amountBought = (row.amountBought || 0) + amountOut;
-                    row.valueBought = (row.valueBought || 0) + amountIn;
-                    row.balance = curBal + amountOut;
-                  } else {
-                    row.amountSold = (row.amountSold || 0) + amountIn;
-                    row.valueSold = (row.valueSold || 0) + amountOut;
-                    row.balance = Math.max(0, curBal - amountIn);
-                  }
-                  row.tokenNet = (row.amountBought || 0) - (row.amountSold || 0);
-                  copy[idx] = row;
-
-                  for (let i = 0; i < copy.length; i++) {
-                    const r = copy[i];
-                    const bal = Math.max(0, (r.balance ?? r.amountBought - r.amountSold) || 0);
-                    const realized = (r.valueSold || 0) - (r.valueBought || 0);
-                    copy[i] = { ...r, valueNet: realized + bal * price };
-                  }
-
-                  copy.sort((a, b) => b.valueNet - a.valueNet);
-                  if (copy.length > 300) {
-                    const removed = copy.splice(300);
-                  }
-                  return copy;
-                });
-
-                if (memeDevTokenIdsRef.current.has(tokenAddr)) {
-                  if (LEGACY_STATE_WRITES) setMemeDevTokens(prev => {
-                    const updated = prev.map(t => {
-                      if ((t.id || '').toLowerCase() !== tokenAddr) return t;
-                      return { ...t, price, marketCap: price * TOTAL_SUPPLY };
-                    });
-                    memeDevTokenIdsRef.current = new Set(updated.map(t => (t.id || '').toLowerCase()));
-                    return updated;
+              if (memeDevTokenIdsRef.current.has(tokenAddr)) {
+                if (LEGACY_STATE_WRITES) setMemeDevTokens(prev => {
+                  const updated = prev.map(t => {
+                    if ((t.id || '').toLowerCase() !== tokenAddr) return t;
+                    return { ...t, price, marketCap: price * TOTAL_SUPPLY };
                   });
-                }
+                  memeDevTokenIdsRef.current = new Set(updated.map(t => (t.id || '').toLowerCase()));
+                  return updated;
+                });
               }
             }
-            return tempset;
-          })
+          }
         } catch (parseError) {
           console.log('Failed to parse WebSocket message:', parseError);
         }
@@ -7704,7 +7683,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         explorerWsRef.current = null;
       }
     };
-  }, [!['board', 'spectra', 'meme', 'launchpad', 'trackers'].includes(location.pathname.split('/')[1])]);
+  }, [!['launchpad', 'spectra', 'meme', 'portfolio', 'trackers'].includes(location.pathname.split('/')[1])]);
 
   // memeinterface
   const token: Token = useMemo(() => {
@@ -8444,6 +8423,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   // positions aggregated across all wallets
   useEffect(() => {
+    if (!['launchpad', 'spectra', 'meme', 'portfolio', 'trackers'].includes(location.pathname.split('/')[1])) return;
     const allAddresses = validOneCT ? [...new Set(subWallets.map(w => w.address).filter(Boolean).map(a => a.toLowerCase()))] : [scaAddress];
 
     if (allAddresses.length === 0) return;
@@ -8595,7 +8575,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       cancelled = true;
       clearInterval(pollId);
     };
-  }, [scaAddress, subWallets, validOneCT, token.id]);
+  }, [scaAddress, subWallets, validOneCT, token.id, !['launchpad', 'spectra', 'meme', 'portfolio', 'trackers'].includes(location.pathname.split('/')[1])]);
 
   useEffect(() => {
     if (!trackedWalletTrades || trackedWalletTrades.length === 0 || trackedWallets.length === 0) {
@@ -8705,7 +8685,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         ...(sellToken?.tokenId ? [sellToken?.tokenId] : [])
       ];
 
-      if (address && (['board', 'spectra', 'meme'].includes(location.pathname.split('/')[1]))) {
+      if (address && (['launchpad', 'spectra', 'meme'].includes(location.pathname.split('/')[1]))) {
         try {
           const deadline = BigInt(Math.floor(Date.now() / 1000) + 900);
 
@@ -9022,7 +9002,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       return { readContractData: groupResults, gasEstimate: gasEstimate }
     },
     enabled: !!activeMarket && !!tokendict && !!markets,
-    refetchInterval: ['board', 'spectra', 'meme'].includes(location.pathname.split('/')[1]) ? 800 : 5000,
+    refetchInterval: ['launchpad', 'spectra', 'meme'].includes(location.pathname.split('/')[1]) ? 800 : 5000,
     refetchIntervalInBackground: false,
     gcTime: 0,
   });
@@ -9909,7 +9889,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             processedBuyOrders,
             amountsQuote,
             processedBuyOrders?.[0]?.price && processedSellOrders?.[0]?.price ? (processedBuyOrders?.[0]?.price + processedSellOrders?.[0]?.price) / 2 : processedBuyOrders?.[0]?.price,
-            orders,
+            orders[0],
             true,
           );
         const {
@@ -9918,7 +9898,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           processedSellOrders,
           amountsQuote,
           processedBuyOrders?.[0]?.price && processedSellOrders?.[0]?.price ? (processedBuyOrders?.[0]?.price + processedSellOrders?.[0]?.price) / 2 : processedSellOrders?.[0]?.price,
-          orders,
+          orders[0],
           false,
         );
 
@@ -9941,7 +9921,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           }
         }
 
-        const { bids, asks } = v2ToOrderbook(prevOrderData[1], prevOrderData[0], Number(activeMarket.baseDecimals), Number(activeMarket.quoteDecimals), amountsQuote);
+        const { bids, asks } = v2ToOrderbook(prevOrderData[1], prevOrderData[0], Number(activeMarket.baseDecimals), Number(activeMarket.quoteDecimals), amountsQuote, Number(activeMarket.makerRebate));
 
         setRoundedBuyOrders({ orders: roundedBuy.concat(bids as any), key: activeMarketKey, amountsQuote });
         setRoundedSellOrders({ orders: roundedSell.concat(asks as any), key: activeMarketKey, amountsQuote });
@@ -9950,7 +9930,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         console.error(error);
       }
     }
-  }, [amountsQuote, orders.length > 0]);
+  }, [amountsQuote]);
 
   // process data
   useLayoutEffect(() => {
@@ -10125,12 +10105,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         let templowestAsk = orderdata[3] > ammPrice ? ammPrice : orderdata[3]
         setlowestAsk(templowestAsk || BigInt(0));
         templowestAsk = Number(templowestAsk);
-        setPrevOrderData(orderdata as any);
+        const displayOrdersKey = orders[0].filter((order: any) => order[4] === activeMarketKey).map((order: any) => `${order[0]}:${order[3]}`).join('|');
         if (orderdata && Array.isArray(orderdata) && orderdata.length >= 4 && !(orderdata[0] == prevOrderData[0] && orderdata[1] == prevOrderData[1] && orderdata[2] == prevOrderData[2] &&
           orderdata[3] == prevOrderData[3] &&
           orderdata[4]?.toLowerCase() == prevOrderData[4]?.toLowerCase() &&
           orderdata[5]?.toLowerCase() == prevOrderData[5]?.toLowerCase() &&
-          orderdata[6]?.toLowerCase() == prevOrderData[6]?.toLowerCase())) {
+          orderdata[6]?.toLowerCase() == prevOrderData[6]?.toLowerCase() && 
+          displayOrdersKey == prevOrderData[7])) {
           try {
             const buyOrdersRaw: bigint[] = [];
             const sellOrdersRaw: bigint[] = [];
@@ -10155,7 +10136,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 processedBuyOrders,
                 amountsQuote,
                 processedBuyOrders?.[0]?.price && processedSellOrders?.[0]?.price ? (processedBuyOrders?.[0]?.price + processedSellOrders?.[0]?.price) / 2 : processedBuyOrders?.[0]?.price,
-                orders,
+                orders[0],
                 true,
               );
             const {
@@ -10165,7 +10146,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               processedSellOrders,
               amountsQuote,
               processedBuyOrders?.[0]?.price && processedSellOrders?.[0]?.price ? (processedBuyOrders?.[0]?.price + processedSellOrders?.[0]?.price) / 2 : processedSellOrders?.[0]?.price,
-              orders,
+              orders[0],
               false,
             );
 
@@ -10213,7 +10194,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               )
               : 1 / (activeMarket?.marketType != 0 && spread?.averagePrice ? 10 ** Math.max(0, 5 - Math.floor(Math.log10(spread?.averagePrice ?? 1)) - 1) : Number(activeMarket.priceFactor))
 
-            const { bids, asks } = v2ToOrderbook(orderdata[1], orderdata[0], Number(activeMarket.baseDecimals), Number(activeMarket.quoteDecimals), amountsQuote);
+            const { bids, asks } = v2ToOrderbook(orderdata[1], orderdata[0], Number(activeMarket.baseDecimals), Number(activeMarket.quoteDecimals), amountsQuote, Number(activeMarket.makerRebate));
 
             setSpreadData({ spread: `${((spread?.spread / spread?.averagePrice) * 100).toFixed(2)}%`, averagePrice: formatSubscript(formatSig(spread?.averagePrice.toFixed(Math.floor(Math.log10(Number(activeMarket.priceFactor)))), activeMarket?.marketType != 0)) });
             setRoundedBuyOrders({ orders: roundedBuy.concat(bids as any), key: activeMarketKey, amountsQuote });
@@ -10225,6 +10206,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           } catch (error) {
             console.error(error);
           }
+          setPrevOrderData([...orderdata as any, displayOrdersKey]);
         }
       }
       if (refData && Object.keys(tempmids).length > 0) {
@@ -10480,12 +10462,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       setLimitButtonDisabled(
         (amountIn === BigInt(0) ||
           limitPrice == BigInt(0) ||
-          (tokenIn == activeMarket.quoteAddress
+          (!['FAK', 'FOK'].includes(limitTif) && (tokenIn == activeMarket.quoteAddress
             ? amountIn < activeMarket.minSize
             : (amountIn * limitPrice) / activeMarket.scaleFactor <
-            activeMarket.minSize) ||
+            activeMarket.minSize)) ||
           amountIn > tokenBalances[tokenIn] ||
-          (addliquidityonly &&
+          (limitTif == 'ALO' &&
             ((limitPrice >= lowestAsk &&
               tokenIn == activeMarket.quoteAddress) ||
               (limitPrice <= highestBid &&
@@ -10500,7 +10482,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             : limitPrice == BigInt(0)
               ? 1
               : amountIn <= tokenBalances[tokenIn]
-                ? addliquidityonly &&
+                ? limitTif == 'ALO' &&
                   ((limitPrice >= lowestAsk &&
                     tokenIn == activeMarket.quoteAddress) ||
                     (limitPrice <= highestBid &&
@@ -10508,12 +10490,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   ? tokenIn == activeMarket.quoteAddress
                     ? 2
                     : 3
-                  : (
-                    tokenIn == activeMarket.quoteAddress
+                  : (!['FAK', 'FOK'].includes(limitTif) && 
+                    (tokenIn == activeMarket.quoteAddress
                       ? amountIn < activeMarket.minSize
                       : (amountIn * limitPrice) /
                       activeMarket.scaleFactor <
-                      activeMarket.minSize
+                      activeMarket.minSize)
                   )
                     ? 4
                     : allowance < amountIn && tokenIn != eth
@@ -10635,6 +10617,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     tokenOut,
     activechain,
     isWrap,
+    limitTif,
     addliquidityonly,
     limitPrice,
     highestBid,
@@ -10673,7 +10656,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   // trades processing
   useEffect(() => {
-    const temp: Trade[] | undefined = tradesByMarket[activeMarketKey];
+    const temp: Trade[] | undefined = orders[2][activeMarketKey];
 
     let processed: [boolean, string, string, string, string][] = [];
 
@@ -10697,7 +10680,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }
 
     setTrades(processed);
-  }, [tradesByMarket?.[activeMarketKey]?.[0]])
+  }, [orders[2]?.[activeMarketKey]?.[0]])
 
   // fetch initial address info and event stream
   useEffect(() => {
@@ -10765,23 +10748,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         let temptradesByMarket: any;
         let temptradehistory: any;
         setorders((orders) => {
-          temporders = [...orders];
-          return orders;
-        })
-        setcanceledorders((canceledorders) => {
-          tempcanceledorders = [...canceledorders];
-          return canceledorders;
-        })
-        settradesByMarket((tradesByMarket: any) => {
-          temptradesByMarket = { ...tradesByMarket };
-          return tradesByMarket;
-        })
-        settradehistory((tradehistory: any) => {
-          temptradehistory = [...tradehistory];
-          return tradehistory;
-        })
-        setProcessedLogs(prev => {
-          let tempset = new Set(prev);
+          temporders = [...orders[0]];
+          tempcanceledorders = [...orders[1]];
+          temptradesByMarket = { ...orders[2] };
+          temptradehistory = [...orders[3]];
+          let tempset = processedLogsRef.current;
           let temptrades: any = {};
           if (Array.isArray(tradelogs)) {
             for (const log of tradelogs) {
@@ -11448,19 +11419,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               }
             }
           }
-          if (tradeHistoryChanged) {
-            settradehistory(temptradehistory)
+          if (ordersChanged || canceledOrdersChanged || tradesByMarketChanged || tradeHistoryChanged) {
+            return [temporders, tempcanceledorders, temptradesByMarket, temptradehistory]
           }
-          if (tradesByMarketChanged) {
-            settradesByMarket(temptradesByMarket)
-          }
-          if (canceledOrdersChanged) {
-            setcanceledorders(tempcanceledorders)
-          }
-          if (ordersChanged) {
-            setorders(temporders)
-          }
-          return tempset;
+          return orders;
         })
       } catch {
       }
@@ -11469,9 +11431,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     (async () => {
       if (address) {
         setTransactions([]);
-        settradehistory([]);
-        setorders([]);
-        setcanceledorders([]);
+        setorders((orders) => {
+          return [[], [], orders[2], []]
+        })
         setrecipient('');
         isAddressInfoFetching = true;
         try {
@@ -11629,9 +11591,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             }
           }
 
-          settradehistory(temptradehistory);
-          setorders(temporders);
-          setcanceledorders(tempcanceledorders);
+          setorders((orders) => {
+            return [temporders, tempcanceledorders, orders[2], temptradehistory]
+          })
           setaddressinfoloading(false);
           isAddressInfoFetching = false;
         } catch (error) {
@@ -11648,9 +11610,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           (popup as HTMLElement).style.left = `${15 / 2}px`;
         }
         setTransactions([]);
-        settradehistory([]);
-        setorders([]);
-        setcanceledorders([]);
+        setorders((orders) => {
+          return [[], [], orders[2], []]
+        })
         setaddressinfoloading(false);
       }
     })();
@@ -11730,23 +11692,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           let temptradesByMarket: any;
           let temptradehistory: any;
           setorders((orders) => {
-            temporders = [...orders];
-            return orders;
-          })
-          setcanceledorders((canceledorders) => {
-            tempcanceledorders = [...canceledorders];
-            return canceledorders;
-          })
-          settradesByMarket((tradesByMarket: any) => {
-            temptradesByMarket = { ...tradesByMarket };
-            return tradesByMarket;
-          })
-          settradehistory((tradehistory: any) => {
-            temptradehistory = [...tradehistory];
-            return tradehistory;
-          })
-          setProcessedLogs(prev => {
-            let tempset = new Set(prev);
+            temporders = [...orders[0]];
+            tempcanceledorders = [...orders[1]];
+            temptradesByMarket = { ...orders[2] };
+            temptradehistory = [...orders[3]];
+            let tempset = processedLogsRef.current;
             let temptrades: any = {};
             if (log['topics']?.[0] == '0x9adcf0ad0cda63c4d50f26a48925cf6405df27d422a39c456b5f03f661c82982') {
               const logIdentifier = `${log['transactionHash']}-${log['logIndex']}`;
@@ -12296,19 +12246,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 }
               }
             }
-            if (tradeHistoryChanged) {
-              settradehistory(temptradehistory)
+            if (ordersChanged || canceledOrdersChanged || tradesByMarketChanged || tradeHistoryChanged) {
+              return [temporders, tempcanceledorders, temptradesByMarket, temptradehistory]
             }
-            if (tradesByMarketChanged) {
-              settradesByMarket(temptradesByMarket)
-            }
-            if (canceledOrdersChanged) {
-              setcanceledorders(tempcanceledorders)
-            }
-            if (ordersChanged) {
-              setorders(temporders)
-            }
-            return tempset;
+            return orders;
           })
         }
       }
@@ -12656,7 +12597,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           }
         }
 
-        settradesByMarket(temptradesByMarket);
+        setorders((orders) => {
+          orders[2] = temptradesByMarket
+          return orders;
+        })
         setMarketsData(rows);
         settradesloading(false);
 
@@ -12792,7 +12736,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           amountIn != BigInt(0)
             ? `$${calculateUSDValue(
               amountIn,
-              tradesByMarket[
+              orders[2][
               (({ baseAsset, quoteAsset }) =>
                 (baseAsset === wethticker ? ethticker : baseAsset) +
                 (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -13659,7 +13603,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   };
 
   const handleCancelTopOrder = useCallback(async () => {
-    if (!connected || userchain !== activechain || orders.length === 0 || isSigning) {
+    if (!connected || userchain !== activechain || orders[0].length === 0 || isSigning) {
       return;
     }
 
@@ -13683,10 +13627,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     } catch {
     }
-  }, [connected, userchain, activechain, orders, router, markets, sendUserOperationAsync, refetch, isSigning]);
+  }, [connected, userchain, activechain, orders[0], router, markets, sendUserOperationAsync, refetch, isSigning]);
 
   const handleCancelAllOrders = useCallback(async () => {
-    if (!connected || userchain !== activechain || orders.length === 0 || isSigning) {
+    if (!connected || userchain !== activechain || orders[0].length === 0 || isSigning) {
       return;
     }
 
@@ -13740,7 +13684,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     } catch {
     }
-  }, [connected, userchain, activechain, orders, markets, router, address, sendUserOperationAsync, refetch, isSigning]);
+  }, [connected, userchain, activechain, orders[0], markets, router, address, sendUserOperationAsync, refetch, isSigning]);
 
   const handleSubmitTransaction = useCallback(() => {
     if (popup !== 0) return;
@@ -14554,7 +14498,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           Number(
                             calculateTokenAmount(
                               sendInputString.replace(/^\$|,/g, ''),
-                              tradesByMarket[
+                              orders[2][
                               (({ baseAsset, quoteAsset }) =>
                                 (baseAsset === wethticker ? ethticker : baseAsset) +
                                 (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -14571,7 +14515,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       setamountIn(
                         calculateTokenAmount(
                           sendInputString.replace(/^\$|,/g, ''),
-                          tradesByMarket[
+                          orders[2][
                           (({ baseAsset, quoteAsset }) =>
                             (baseAsset === wethticker ? ethticker : baseAsset) +
                             (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -14589,7 +14533,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             Number(
                               (calculateTokenAmount(
                                 sendInputString.replace(/^\$|,/g, ''),
-                                tradesByMarket[
+                                orders[2][
                                 (({ baseAsset, quoteAsset }) =>
                                   (baseAsset === wethticker ? ethticker : baseAsset) +
                                   (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -14623,7 +14567,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         `$${calculateUSDValue(
                           (amountIn * BigInt(10) ** token.decimals) /
                           BigInt(10) ** tokendict[tokenIn].decimals,
-                          tradesByMarket[
+                          orders[2][
                           (({ baseAsset, quoteAsset }) =>
                             (baseAsset === wethticker ? ethticker : baseAsset) +
                             (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -15886,7 +15830,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           Number(
                             calculateTokenAmount(
                               sendInputString.replace(/^\$|,/g, ''),
-                              tradesByMarket[
+                              orders[2][
                               (({ baseAsset, quoteAsset }) =>
                                 (baseAsset === wethticker ? ethticker : baseAsset) +
                                 (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -15903,7 +15847,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       setamountIn(
                         calculateTokenAmount(
                           sendInputString.replace(/^\$|,/g, ''),
-                          tradesByMarket[
+                          orders[2][
                           (({ baseAsset, quoteAsset }) =>
                             (baseAsset === wethticker ? ethticker : baseAsset) +
                             (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -15921,7 +15865,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             Number(
                               (calculateTokenAmount(
                                 sendInputString.replace(/^\$|,/g, ''),
-                                tradesByMarket[
+                                orders[2][
                                 (({ baseAsset, quoteAsset }) =>
                                   (baseAsset === wethticker ? ethticker : baseAsset) +
                                   (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -15955,7 +15899,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         `$${calculateUSDValue(
                           (amountIn * BigInt(10) ** token.decimals) /
                           BigInt(10) ** tokendict[tokenIn].decimals,
-                          tradesByMarket[
+                          orders[2][
                           (({ baseAsset, quoteAsset }) =>
                             (baseAsset === wethticker ? ethticker : baseAsset) +
                             (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -16981,7 +16925,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             setSendUsdValue(`$${e.currentTarget.value.replace(/^\$/, '')}`);
                             const calculatedAmount = calculateTokenAmount(
                               e.currentTarget.value.replace(/^\$/, ''),
-                              tradesByMarket[
+                              orders[2][
                               (({ baseAsset, quoteAsset }) =>
                                 (baseAsset === wethticker ? ethticker : baseAsset) +
                                 (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -17007,7 +16951,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           setSendUsdValue(
                             `$${calculateUSDValue(
                               inputValue,
-                              tradesByMarket[
+                              orders[2][
                               (({ baseAsset, quoteAsset }) =>
                                 (baseAsset === wethticker ? ethticker : baseAsset) +
                                 (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -17035,7 +16979,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             setSendUsdValue(`$${e.target.value.replace(/^\$/, '')}`);
                             const calculatedAmount = calculateTokenAmount(
                               e.target.value.replace(/^\$/, ''),
-                              tradesByMarket[
+                              orders[2][
                               (({ baseAsset, quoteAsset }) =>
                                 (baseAsset === wethticker ? ethticker : baseAsset) +
                                 (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -17061,7 +17005,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           setSendUsdValue(
                             `$${calculateUSDValue(
                               inputValue,
-                              tradesByMarket[
+                              orders[2][
                               (({ baseAsset, quoteAsset }) =>
                                 (baseAsset === wethticker ? ethticker : baseAsset) +
                                 (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -17102,7 +17046,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           setSendUsdValue(
                             `$${calculateUSDValue(
                               amount,
-                              tradesByMarket[
+                              orders[2][
                               (({ baseAsset, quoteAsset }) =>
                                 (baseAsset === wethticker ? ethticker : baseAsset) +
                                 (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -17142,7 +17086,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           : formatUSDDisplay(
                             calculateUSDValue(
                               sendAmountIn,
-                              tradesByMarket[
+                              orders[2][
                               (({ baseAsset, quoteAsset }) =>
                                 (baseAsset === wethticker ? ethticker : baseAsset) +
                                 (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -19724,7 +19668,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               : formatUSDDisplay(
                                 calculateUSDValue(
                                   vaultDepositAmounts.quote,
-                                  tradesByMarket[
+                                  orders[2][
                                   (({ baseAsset, quoteAsset }) =>
                                     (baseAsset === wethticker ? ethticker : baseAsset) +
                                     (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -19788,7 +19732,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               : formatUSDDisplay(
                                 calculateUSDValue(
                                   vaultDepositAmounts.base,
-                                  tradesByMarket[
+                                  orders[2][
                                   (({ baseAsset, quoteAsset }) =>
                                     (baseAsset === wethticker ? ethticker : baseAsset) +
                                     (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -20728,7 +20672,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             setSendUsdValue(`$${e.currentTarget.value.replace(/^\$/, '')}`);
                             const calculatedAmount = calculateTokenAmount(
                               e.currentTarget.value.replace(/^\$/, ''),
-                              tradesByMarket[
+                              orders[2][
                               (({ baseAsset, quoteAsset }) =>
                                 (baseAsset === wethticker ? ethticker : baseAsset) +
                                 (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -20754,7 +20698,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           setSendUsdValue(
                             `$${calculateUSDValue(
                               inputValue,
-                              tradesByMarket[
+                              orders[2][
                               (({ baseAsset, quoteAsset }) =>
                                 (baseAsset === wethticker ? ethticker : baseAsset) +
                                 (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -20782,7 +20726,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             setSendUsdValue(`$${e.target.value.replace(/^\$/, '')}`);
                             const calculatedAmount = calculateTokenAmount(
                               e.target.value.replace(/^\$/, ''),
-                              tradesByMarket[
+                              orders[2][
                               (({ baseAsset, quoteAsset }) =>
                                 (baseAsset === wethticker ? ethticker : baseAsset) +
                                 (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -20808,7 +20752,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           setSendUsdValue(
                             `$${calculateUSDValue(
                               inputValue,
-                              tradesByMarket[
+                              orders[2][
                               (({ baseAsset, quoteAsset }) =>
                                 (baseAsset === wethticker ? ethticker : baseAsset) +
                                 (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -20849,7 +20793,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           setSendUsdValue(
                             `$${calculateUSDValue(
                               amount,
-                              tradesByMarket[
+                              orders[2][
                               (({ baseAsset, quoteAsset }) =>
                                 (baseAsset === wethticker ? ethticker : baseAsset) +
                                 (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -20889,7 +20833,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           : formatUSDDisplay(
                             calculateUSDValue(
                               sendAmountIn,
-                              tradesByMarket[
+                              orders[2][
                               (({ baseAsset, quoteAsset }) =>
                                 (baseAsset === wethticker ? ethticker : baseAsset) +
                                 (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -22906,7 +22850,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           10 ** Number(tokendict[tokenIn].decimals),
                         ),
                       ),
-                      tradesByMarket[
+                      orders[2][
                       (({ baseAsset, quoteAsset }) =>
                         (baseAsset === wethticker ? ethticker : baseAsset) +
                         (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -23112,7 +23056,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           10 ** Number(tokendict[tokenOut].decimals),
                         ),
                       ),
-                      tradesByMarket[
+                      orders[2][
                       (({ baseAsset, quoteAsset }) =>
                         (baseAsset === wethticker ? ethticker : baseAsset) +
                         (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -23127,7 +23071,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
                     const inputUSD = calculateUSDValue(
                       amountIn,
-                      tradesByMarket[
+                      orders[2][
                       (({ baseAsset, quoteAsset }) =>
                         (baseAsset === wethticker ? ethticker : baseAsset) +
                         (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -24206,7 +24150,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           10 ** Number(tokendict[tokenIn].decimals),
                         ),
                       ),
-                      tradesByMarket[
+                      orders[2][
                       (({ baseAsset, quoteAsset }) =>
                         (baseAsset === wethticker ? ethticker : baseAsset) +
                         (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -24464,7 +24408,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           10 ** Number(tokendict[tokenOut].decimals),
                         ),
                       ),
-                      tradesByMarket[
+                      orders[2][
                       (({ baseAsset, quoteAsset }) =>
                         (baseAsset === wethticker ? ethticker : baseAsset) +
                         (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -24479,7 +24423,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
                     const inputUSD = calculateUSDValue(
                       amountIn,
-                      tradesByMarket[
+                      orders[2][
                       (({ baseAsset, quoteAsset }) =>
                         (baseAsset === wethticker ? ethticker : baseAsset) +
                         (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -25808,7 +25752,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         <div
           className={`inputbg ${connected &&
             ((amountIn > tokenBalances[tokenIn]) ||
-              (amountIn != BigInt(0) &&
+              (amountIn != BigInt(0) && !['FAK', 'FOK'].includes(limitTif) &&
                 (tokenIn == activeMarket.quoteAddress
                   ? amountIn < activeMarket.minSize
                   : (amountIn * limitPrice) / activeMarket.scaleFactor <
@@ -25823,7 +25767,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               inputMode="decimal"
               className={`input ${connected &&
                 ((amountIn > tokenBalances[tokenIn]) ||
-                  (amountIn !== BigInt(0) &&
+                  (amountIn !== BigInt(0) && !['FAK', 'FOK'].includes(limitTif) &&
                     (tokenIn === activeMarket.quoteAddress
                       ? amountIn < activeMarket.minSize
                       : (amountIn * limitPrice) / activeMarket.scaleFactor <
@@ -26007,7 +25951,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             <button
               className={`button1 ${connected &&
                 ((amountIn > tokenBalances[tokenIn]) ||
-                  (amountIn != BigInt(0) &&
+                  (amountIn != BigInt(0) && !['FAK', 'FOK'].includes(limitTif) &&
                     (tokenIn == activeMarket.quoteAddress
                       ? amountIn < activeMarket.minSize
                       : (amountIn * limitPrice) / activeMarket.scaleFactor <
@@ -26052,7 +25996,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         10 ** Number(tokendict[tokenIn].decimals),
                       ),
                     ),
-                    tradesByMarket[
+                    orders[2][
                     (({ baseAsset, quoteAsset }) =>
                       (baseAsset === wethticker ? ethticker : baseAsset) +
                       (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -26432,7 +26376,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 : (() => {
                   const outputUSD = calculateUSDValue(
                     amountOutSwap,
-                    tradesByMarket[
+                    orders[2][
                     (({ baseAsset, quoteAsset }) =>
                       (baseAsset === wethticker ? ethticker : baseAsset) +
                       (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -26454,7 +26398,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         : (amountOutSwap * limitPrice) /
                         (activeMarket.scaleFactor || BigInt(1))
                       : BigInt(0),
-                    tradesByMarket[
+                    orders[2][
                     (({ baseAsset, quoteAsset }) =>
                       (baseAsset === wethticker ? ethticker : baseAsset) +
                       (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -26501,16 +26445,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           className={`limitbg ${connected &&
             !(
               amountIn > tokenBalances[tokenIn]) &&
-            addliquidityonly &&
+            limitTif == 'ALO' &&
             amountIn != BigInt(0) &&
             ((limitPrice >= lowestAsk &&
               tokenIn == activeMarket.quoteAddress) ||
               (limitPrice <= highestBid &&
                 tokenIn == activeMarket.baseAddress)) &&
-            !(tokenIn == activeMarket.quoteAddress
+            !(!['FAK', 'FOK'].includes(limitTif) && (tokenIn == activeMarket.quoteAddress
               ? amountIn < activeMarket.minSize
               : (amountIn * limitPrice) / activeMarket.scaleFactor <
-              activeMarket.minSize) && !txPending.current
+              activeMarket.minSize)) && !txPending.current
             ? 'exceed-balance'
             : ''
             }`}
@@ -26547,16 +26491,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               className={`limit-order ${connected &&
                 !(
                   amountIn > tokenBalances[tokenIn]) &&
-                addliquidityonly &&
+                limitTif == 'ALO' &&
                 amountIn != BigInt(0) &&
                 ((limitPrice >= lowestAsk &&
                   tokenIn == activeMarket.quoteAddress) ||
                   (limitPrice <= highestBid &&
                     tokenIn == activeMarket.baseAddress)) &&
-                !(tokenIn == activeMarket.quoteAddress
+                !(!['FAK', 'FOK'].includes(limitTif) && (tokenIn == activeMarket.quoteAddress
                   ? amountIn < activeMarket.minSize
                   : (amountIn * limitPrice) / activeMarket.scaleFactor <
-                  activeMarket.minSize) && !txPending.current
+                  activeMarket.minSize)) && !txPending.current
                 ? 'exceed-balance'
                 : ''
                 }`}
@@ -27425,14 +27369,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           onClick={async () => {
             if (connected && userchain === activechain) {
               let hash;
-              const limitOrderType = limitTif === 'FAK' ? BigInt(0) : limitTif === 'FOK' ? BigInt(1) : BigInt(2);
+              const marketOrderType = limitTif === 'FAK' ? BigInt(0) : limitTif === 'FOK' ? BigInt(1) : BigInt(2);
               setIsSigning(true)
               if (client) {
                 txPending.current = true
               }
               try {
                 if (tokenIn == eth) {
-                  if (addliquidityonly) {
+                  if (limitTif == 'ALO') {
                     hash = await sendUserOperationAsync({
                       uo: limitOrder(
                         router,
@@ -27452,7 +27396,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         eth,
                         tokenOut as `0x${string}`,
                         true,
-                        limitOrderType,
+                        marketOrderType,
                         amountIn,
                         limitPrice,
                         BigInt(Math.floor(Date.now() / 1000) + 900),
@@ -27469,7 +27413,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         router,
                         maxUint256,
                       ))
-                      if (addliquidityonly) {
+                      if (limitTif == 'ALO') {
                         uo.push(limitOrder(
                           router,
                           BigInt(0),
@@ -27486,7 +27430,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           tokenIn as `0x${string}`,
                           tokenOut as `0x${string}`,
                           true,
-                          limitOrderType,
+                          marketOrderType,
                           amountIn,
                           limitPrice,
                           BigInt(Math.floor(Date.now() / 1000) + 900),
@@ -27534,7 +27478,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     }
                   }
                   if (!client || !(allowance < amountIn)) {
-                    if (addliquidityonly) {
+                    if (limitTif == 'ALO') {
                       hash = await sendUserOperationAsync({
                         uo: limitOrder(
                           router,
@@ -27554,7 +27498,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           tokenIn as `0x${string}`,
                           tokenOut as `0x${string}`,
                           true,
-                          limitOrderType,
+                          marketOrderType,
                           amountIn,
                           limitPrice,
                           BigInt(Math.floor(Date.now() / 1000) + 900),
@@ -27641,23 +27585,23 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         <div className="trade-fee">
           <div className="label-container">
             <TooltipLabel
-              label="Order Type"
+              label="Order Type (TIF)"
               tooltipText={
                 <div>
                   <div className="tooltip-description">
-                    GTC: rests on the book until filled or cancelled.<br />
-                    ALO: post-only (maker), never takes liquidity.<br />
-                    FOK: fill the whole order now or cancel it.<br />
-                    FAK: fill what's available now, cancel the rest.
+                    GTC: Rests on the book until filled or cancelled.<br />
+                    ALO: Also known as post-only, exists only as a limit order.<br />
+                    FOK: Reverts if the entire order cannot be filled.<br />
+                    FAK: Also known as IOC, cancels what isn't immediately filled.
                   </div>
                 </div>
               }
               className="impact-label"
             />
           </div>
-          <div className="interval-selector" ref={limitTifRef}>
+          <div className="interval-selector" style={{ marginBottom: '-4px' }} ref={limitTifRef}>
             <div
-              className="spread-select-wrapper"
+              className="tif-selector"
               onClick={(e) => {
                 e.stopPropagation();
                 setLimitTifOpen((o) => !o);
@@ -27666,7 +27610,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               <span className="spread-selected">{limitTif}</span>
               <svg
                 className={`interval-arrow ${limitTifOpen ? 'open' : ''}`}
-                style={{ marginLeft: '8px' }}
+                style={{ marginLeft: '3px' }}
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 24 24"
                 width="16"
@@ -27681,14 +27625,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               </svg>
             </div>
             {limitTifOpen && (
-              <ul className="spread-options-list">
+              <ul className="spread-options-list" style={{ right: '-3px', marginTop: '5px' }}>
                 {(['GTC', 'ALO', 'FOK', 'FAK'] as const).map((mode) => (
                   <li
                     key={mode}
                     className={`option ${limitTif === mode ? 'selected' : ''}`}
                     onClick={(e) => {
                       e.stopPropagation();
-                      selectLimitTif(mode);
+                      localStorage.setItem('crystal_limit_tif', mode);
+                      setLimitTif(mode);
                       setLimitTifOpen(false);
                     }}
                   >
@@ -27734,7 +27679,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           </div>
         </div>
 
-        {!addliquidityonly && !limitChase &&
+        {!(limitTif == 'ALO') && !limitChase &&
           limitPrice != BigInt(0) &&
           ((limitPrice >= lowestAsk && tokenIn == activeMarket.quoteAddress) ||
             (limitPrice <= highestBid &&
@@ -27749,7 +27694,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       </div>
       {simpleView && <div className="orders-info-rectangle">
         <SimpleOrdersContainer
-          orders={orders}
+          orders={orders[0]}
           router={router}
           address={address}
           refetch={refetch}
@@ -27906,7 +27851,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
                       const tokenBigInt = calculateTokenAmount(
                         numericValue,
-                        tradesByMarket[
+                        orders[2][
                         (({ baseAsset, quoteAsset }) =>
                           (baseAsset === wethticker ? ethticker : baseAsset) +
                           (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -27969,7 +27914,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
                     const usd = calculateUSDValue(
                       tokenBigInt,
-                      tradesByMarket[
+                      orders[2][
                       (({ baseAsset, quoteAsset }) =>
                         (baseAsset === wethticker ? ethticker : baseAsset) +
                         (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -28044,7 +27989,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
                       const tokenBigInt = calculateTokenAmount(
                         numericValue,
-                        tradesByMarket[
+                        orders[2][
                         (({ baseAsset, quoteAsset }) =>
                           (baseAsset === wethticker ? ethticker : baseAsset) +
                           (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -28105,7 +28050,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
                     const usd = calculateUSDValue(
                       tokenBigInt,
-                      tradesByMarket[
+                      orders[2][
                       (({ baseAsset, quoteAsset }) =>
                         (baseAsset === wethticker ? ethticker : baseAsset) +
                         (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -28185,7 +28130,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     setsendInputString(
                       `$${calculateUSDValue(
                         amount,
-                        tradesByMarket[
+                        orders[2][
                         (({ baseAsset, quoteAsset }) =>
                           (baseAsset === wethticker ? ethticker : baseAsset) +
                           (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -28255,7 +28200,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               10 ** Number(tokendict[tokenIn].decimals),
                             ),
                           ),
-                          tradesByMarket[
+                          orders[2][
                           (({ baseAsset, quoteAsset }) =>
                             (baseAsset === wethticker ? ethticker : baseAsset) +
                             (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -28734,7 +28679,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         10 ** Number(tokendict[tokenIn].decimals),
                       ),
                     ),
-                    tradesByMarket[
+                    orders[2][
                     (({ baseAsset, quoteAsset }) =>
                       (baseAsset === wethticker ? ethticker : baseAsset) +
                       (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -29063,7 +29008,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 : (() => {
                   const outputUSD = calculateUSDValue(
                     amountOutSwap,
-                    tradesByMarket[
+                    orders[2][
                     (({ baseAsset, quoteAsset }) =>
                       (baseAsset === wethticker ? ethticker : baseAsset) +
                       (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -29083,7 +29028,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         10 ** Number(tokendict[tokenIn].decimals)
                       )
                     ),
-                    tradesByMarket[
+                    orders[2][
                     (({ baseAsset, quoteAsset }) =>
                       (baseAsset === wethticker ? ethticker : baseAsset) +
                       (quoteAsset === wethticker ? ethticker : quoteAsset)
@@ -30108,7 +30053,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       </div>
       {simpleView && <div className="orders-info-rectangle">
         <SimpleOrdersContainer
-          orders={orders}
+          orders={orders[0]}
           router={router}
           address={address}
           refetch={refetch}
@@ -30122,10 +30067,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const renderChartComponent = useMemo(() => (
     <ChartComponent
       activeMarket={activeMarket}
-      tradehistory={tradehistory}
+      tradehistory={orders[3]}
       isMarksVisible={isMarksVisible}
       setIsMarksVisible={setIsMarksVisible}
-      orders={orders}
+      orders={orders[0]}
       isOrdersVisible={isOrdersVisible}
       showChartOutliers={showChartOutliers}
       setShowChartOutliers={setShowChartOutliers}
@@ -30147,9 +30092,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     />
   ), [
     activeMarket,
-    tradehistory,
+    orders[3],
     isMarksVisible,
-    orders,
+    orders[0],
     isOrdersVisible,
     showChartOutliers,
     router,
@@ -30256,12 +30201,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 />
               </div>
               <OrderCenter
-                orders={orders}
-                tradehistory={tradehistory}
-                canceledorders={canceledorders}
+                orders={orders[0]}
+                tradehistory={orders[3]}
+                canceledorders={orders[1]}
                 router={router}
                 address={address}
-                trades={tradesByMarket}
+                trades={orders[2]}
                 currentMarket={
                   activeMarketKey.replace(
                     new RegExp(
@@ -30322,7 +30267,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 ? `translateY(${mobileDragY}px)`
                 : showTrade
                   ? 'translateY(0)'
-                  : 'translateY(calc(100% - 91px))'
+                  : 'translateY(calc(100% - 100px))'
             }}
             onTouchStart={(e: React.TouchEvent) => {
               if (windowWidth <= 1020 && showTrade) {
@@ -30366,10 +30311,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       <Header
         setTokenIn={setTokenIn}
         setTokenOut={setTokenOut}
-        setorders={setorders}
-        settradehistory={settradehistory}
-        settradesByMarket={settradesByMarket}
-        setcanceledorders={setcanceledorders}
         setpopup={setpopup}
         setChain={handleSetChain}
         account={{
@@ -30394,7 +30335,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         onMarketSelect={onMarketSelect}
         marketsData={sortedMarkets}
         tradesloading={tradesloading}
-        tradesByMarket={tradesByMarket}
+        tradesByMarket={orders[2]}
         currentWalletIcon={currentWalletIcon}
         subWallets={subWallets}
         walletTokenBalances={walletTokenBalances}
@@ -30633,7 +30574,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 address={address}
                 connected={connected}
                 refetch={refetch}
-                tradesByMarket={tradesByMarket}
+                tradesByMarket={orders[2]}
                 markets={markets}
                 usdc={usdc}
                 wethticker={wethticker}
@@ -30702,7 +30643,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 address={address}
                 connected={connected}
                 refetch={refetch}
-                tradesByMarket={tradesByMarket}
+                tradesByMarket={orders[2]}
                 markets={markets}
                 usdc={usdc}
                 wethticker={wethticker}
@@ -30759,10 +30700,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           <Route path="/portfolio"
             element={
               <Portfolio
-                orders={orders}
-                tradehistory={tradehistory}
-                trades={tradesByMarket}
-                canceledorders={canceledorders}
+                orders={orders[0]}
+                tradehistory={orders[3]}
+                trades={orders[2]}
+                canceledorders={orders[1]}
                 tokenList={memoizedTokenList}
                 router={router}
                 address={address ?? ''}
@@ -30823,7 +30764,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 createSubWallet={createSubWallet}
                 Wallet={Wallet}
                 setShowRefModal={undefined}
-                lastRefGroupFetch={lastRefGroupFetch}
                 scaAddress={scaAddress}
                 nonces={nonces}
                 setOneCTDepositAddress={setOneCTDepositAddress}
@@ -30849,7 +30789,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 allTrades={trackedWalletTrades}
                 tokenList={memoizedTokenList}
                 marketsData={marketsData}
-                tradesByMarket={tradesByMarket}
+                tradesByMarket={orders[2]}
                 setpopup={setpopup}
                 currentPopup={popup}
                 sendUserOperationAsync={sendUserOperationAsync}
@@ -31178,7 +31118,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             element={
               <Leaderboard
                 setpopup={setpopup}
-                orders={orders}
+                orders={orders[0]}
                 address={address}
                 username={username}
               />
@@ -31213,6 +31153,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 waitForTxReceipt={(hash: string) => waitForTransactionReceipt(config, { hash: hash as `0x${string}` })}
                 client={client}
                 monUsdPrice={monUsdPrice}
+                lastRefGroupFetch={lastRefGroupFetch}
               />
             } />
           <Route path="/launchpad/create"
@@ -31246,7 +31187,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 address={address}
                 connected={connected}
                 refetch={refetch}
-                tradesByMarket={tradesByMarket}
+                tradesByMarket={orders[2]}
                 markets={markets}
                 usdc={usdc}
                 wethticker={wethticker}
@@ -31326,7 +31267,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           allTrades={trackedWalletTrades}
           tokenList={memoizedTokenList}
           marketsData={marketsData}
-          tradesByMarket={tradesByMarket}
+          tradesByMarket={orders[2]}
           setpopup={setpopup}
           currentPopup={popup}
           sendUserOperationAsync={sendUserOperationAsync}

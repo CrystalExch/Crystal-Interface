@@ -39,6 +39,7 @@ interface ReferralProps {
   waitForTxReceipt: any;
   client: any;
   monUsdPrice: any;
+  lastRefGroupFetch: any;
 }
 
 const Referrals: React.FC<ReferralProps> = ({
@@ -63,7 +64,8 @@ const Referrals: React.FC<ReferralProps> = ({
   sendUserOperationAsync,
   waitForTxReceipt,
   client,
-  monUsdPrice
+  monUsdPrice,
+  lastRefGroupFetch,
 }) => {
   // const { t } = useLanguage(); // TODO: Uncomment when translations are needed
   const [bgLoaded, setBgLoaded] = useState(false);
@@ -359,8 +361,8 @@ const Referrals: React.FC<ReferralProps> = ({
                 address as `0x${string}`,
                 Array.from(
                   new Set(
-                    Object.values(markets).map(
-                      (market) => market.address as `0x${string}`,
+                    Object.values(tokenList).map(
+                      (token: any) => token.address as `0x${string}`,
                     ),
                   ),
                 ),
@@ -369,13 +371,13 @@ const Referrals: React.FC<ReferralProps> = ({
             value: 0n,
           },
         }, 10000000n);
-        console.log('Claim fees transaction hash:', hash);
 
         // Wait for transaction to be mined before refetching
         if (hash.hash) {
           await waitForTxReceipt(hash.hash);
         }
-
+        
+        lastRefGroupFetch.current = 0;
         refetch();
       } catch (error) {
         console.error('Claim fees error:', error);

@@ -1120,7 +1120,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
       case 'lsts':
         return market.pair.includes('aprMON') || market.pair.includes('sMON') || market.pair.includes('shMON');
       case 'stablecoins':
-        return market.pair.includes('USDT');
+        return market.pair.includes('AUSD');
       case 'memes':
         return market.pair.includes('YAKI') || market.pair.includes('CHOG') || market.pair.includes('DAK');
       case 'all':

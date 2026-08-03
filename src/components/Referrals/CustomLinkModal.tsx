@@ -82,7 +82,7 @@ const CustomLinkModal = ({
   return (
     <div className="ref-modal-overlay" onClick={onClose}>
       <div className="modal-container" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
+        <div className="custom-link-header">
           <h2 className="ref-popup-title">
             {refLink ? t('customize') : t('create')}
           </h2>

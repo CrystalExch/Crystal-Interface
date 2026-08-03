@@ -44,13 +44,12 @@
 
 .crystal-name {
   font-family: Orbitron, sans-serif;
-  font-size: 1.2rem;
+  font-size: 1.3rem;
+  font-weight: 450;
+  color: #ffffff;
   margin-left: 3px;
   margin-top: -3px;
   margin-bottom: -3px;
-  font-weight: 500;
-  color: #fff;
-  text-decoration: none;
 }
 
 .connect-button {
@@ -291,7 +290,7 @@
   }
 }
 
-@media(max-width: 1020px) {
+@media(max-width: 520px) {
   .crystal-name {
     display: none;
   }

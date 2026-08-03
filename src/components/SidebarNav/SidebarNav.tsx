@@ -173,7 +173,7 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
                 <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('Launchpad')}</span>
               </Link>
             )}
-            {<Link
+            <Link
               to="/swap"
               className={`view-mode-button ${path === '/swap' || (isTradingPage && simpleView) ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
               onClick={(e) => {
@@ -187,30 +187,20 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
             >
               <img src={swap} className="sidebar-icon" />
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('Swap')}</span>
-            </Link>}
-            {!isMobile && (
-              <Link
-                to="/earn"
-                className={`page-mode-button ${path === '/earn' || path.startsWith('/earn/liquidity') || path.startsWith('/earn/vaults')
-                    ? 'active'
-                    : ''
-                  } ${isResizing ? 'no-transition' : ''}`}
-                onClick={handleLinkClick}
-              >
-                <img src={liquidity} className="sidebar-icon" />
-                <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>
-                  {t('Earn')}
-                </span>
-              </Link>
-            )}
-            {<Link
-              to="/trackers"
-              className={`page-mode-button ${path === '/trackers' ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
+            </Link>
+            <Link
+              to="/earn"
+              className={`page-mode-button ${path === '/earn' || path.startsWith('/earn/liquidity') || path.startsWith('/earn/vaults')
+                  ? 'active'
+                  : ''
+                } ${isResizing ? 'no-transition' : ''}`}
               onClick={handleLinkClick}
             >
-              <img src={tracker} className="sidebar-icon" />
-              <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('Trackers')}</span>
-            </Link>}
+              <img src={liquidity} className="sidebar-icon" />
+              <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>
+                {t('Earn')}
+              </span>
+            </Link>
             <Link
               to="/portfolio"
               className={`page-mode-button ${path === '/portfolio' ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
@@ -229,6 +219,14 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
                 <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('referrals')}</span>
               </Link>
             )}
+            {!isMobile && <Link
+              to="/trackers"
+              className={`page-mode-button ${path === '/trackers' ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
+              onClick={handleLinkClick}
+            >
+              <img src={tracker} className="sidebar-icon" />
+              <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('Trackers')}</span>
+            </Link>}
             {!isMobile && (
               <Link
                 to="/leaderboard"
@@ -319,7 +317,7 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
             <div className="mobile-menu-header">
               <div className="mobile-menu-logo">
                 <img src={backgroundlesslogo} className="extitle-logo" />
-                <span className="crystal-name">CRYSTAL</span>
+                <span className="sidebar-mobile-text">CRYSTAL</span>
               </div>
               <button onClick={() => setMobileMenuOpen(false)} className="mobile-menu-close">
                 <svg
@@ -337,6 +335,42 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
             </div>
 
             <div className="mobile-menu-content">
+              <Link
+                to="/launchpad"
+                className="mobile-menu-item"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <img src={fun} className="mobile-menu-icon" />
+                <span>{t('Launchpad')}</span>
+              </Link>
+
+              <Link
+                to="/referrals"
+                className="mobile-menu-item"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <img src={referrals} className="mobile-menu-icon" />
+                <span>{t('referrals')}</span>
+              </Link>
+
+              <Link
+                to="/trackers"
+                className="mobile-menu-item"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <img src={tracker} className="mobile-menu-icon" />
+                <span>{t('Trackers')}</span>
+              </Link>
+
+              <Link
+                to="/leaderboard"
+                className="mobile-menu-item"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <img src={leaderboard} className="mobile-menu-icon" />
+                <span>{t('leaderboard')}</span>
+              </Link>
+
               <a
                 href="https://docs.crystal.exchange"
                 target="_blank"
@@ -367,33 +401,6 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
                 <img src={twitter} className="mobile-menu-icon" />
                 <span>{'X / ' + t('twitter')}</span>
               </a>
-
-              <Link
-                to="/earn"
-                className="mobile-menu-item"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                <img src={liquidity} className="mobile-menu-icon" />
-                <span>{t('Earn')}</span>
-              </Link>
-
-              <Link
-                to="/leaderboard"
-                className="mobile-menu-item"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                <img src={leaderboard} className="mobile-menu-icon" />
-                <span>{t('leaderboard')}</span>
-              </Link>
-
-              <Link
-                to="/referrals"
-                className="mobile-menu-item"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                <img src={referrals} className="mobile-menu-icon" />
-                <span>{t('referrals')}</span>
-              </Link>
             </div>
           </div>
         </>

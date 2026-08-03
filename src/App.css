@@ -19,7 +19,6 @@ body::-webkit-scrollbar {
   display: none;
 }
 
-
 body,
 html {
   flex-direction: column;
@@ -1787,6 +1786,18 @@ body {
   width: 100%;
 }
 
+.tif-selector {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  padding: 1.2px 3px 1.2px 7px;
+  border: 1px solid rgba(179, 184, 249, 0.15);
+  border-radius: 4px;
+  margin-right: -3px;
+  font-size: 0.75rem;
+}
+
 .label-container {
   color: #e0e3f473;
   flex: 1;
@@ -1993,7 +2004,6 @@ body {
   display: flex;
   flex: 1;
   height: 100px;
-
   transition: height.2s ease;
 }
 
@@ -4528,12 +4538,7 @@ input[type="email"] {
     flex: auto;
     box-sizing: content-box;
   }
-
-  .chartandorderbook {
-    margin-top: 55px !important;
-    border-top: 1px solid rgba(179, 184, 249, 0.1);
-  }
-
+  
   .app-wrapper {
     padding: 0 !important;
     max-height: 100%;
