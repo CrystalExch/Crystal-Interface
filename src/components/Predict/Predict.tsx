@@ -1718,6 +1718,20 @@ const Predict: React.FC<PredictProps> = ({
     return displayOutcomeData;
   }, [activeMarket]);
   const chartOutcomes = useMemo(() => outcomes.slice(0, 4), [outcomes]);
+  // Mutually exclusive outcomes can't sum far past 100%, so a big overshoot in
+  // the plotted top-4 means resolved sub-markets are polluting the ranking and
+  // the chart would be nonsense. Remove this gate once the ranking is trusted.
+  const chartLooksInconsistent = useMemo(() => {
+    const isMultiOutcomeEvent =
+      Array.isArray(activeMarket?.markets) && activeMarket.markets.length > 1;
+    if (!isMultiOutcomeEvent) return false;
+    const probabilitySum = chartOutcomes.reduce(
+      (sum: number, outcome: OutcomeData) =>
+        sum + (Number.isFinite(outcome.probability) ? outcome.probability : 0),
+      0,
+    );
+    return probabilitySum > 1.1;
+  }, [activeMarket, chartOutcomes]);
   const showChartOverlay = chartHistoryState !== 'ready' || chartOutcomes.length === 0;
   const chartOverlayMessage =
     chartHistoryState === 'empty' ? 'History unavailable' : 'Loading chart...';
@@ -3502,6 +3516,7 @@ const Predict: React.FC<PredictProps> = ({
           ref={leftPanelRef}
         >
           {/* Chart Section */}
+          {!chartLooksInconsistent && (
           <div className="predict-event-chart-section" style={{ flex: `0 0 ${chartSplitRatio}%` }}>
             {/* Chart Legend */}
             <div className="predict-event-chart-legend">
@@ -3537,7 +3552,9 @@ const Predict: React.FC<PredictProps> = ({
               ))}
             </div>
           </div>
+          )}
 
+          {!chartLooksInconsistent && (
           <button
             type="button"
             className={`predict-event-panel-splitter ${isChartSplitResizing ? 'active' : ''}`}
@@ -3548,9 +3565,13 @@ const Predict: React.FC<PredictProps> = ({
           >
             <span className="predict-event-panel-splitter-grip" />
           </button>
+          )}
 
           {/* Outcomes Table */}
-          <div className="predict-event-outcomes-table" style={{ flex: `1 1 ${100 - chartSplitRatio}%` }}>
+          <div
+            className="predict-event-outcomes-table"
+            style={{ flex: chartLooksInconsistent ? '1 1 100%' : `1 1 ${100 - chartSplitRatio}%` }}
+          >
             <div className="predict-event-outcomes-header">
               <div
                 className="predict-event-outcome-col predict-event-outcome-name-col"
