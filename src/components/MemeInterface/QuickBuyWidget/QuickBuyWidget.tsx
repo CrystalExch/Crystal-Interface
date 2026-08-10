@@ -1503,7 +1503,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
               args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
                 abi: zeroXActionsAbi,
                 functionName: 'nadFunExactInSell',
-                args: [settings.chainConfig[activechain].zeroXAllowanceHolder, addr as `0x${string}`, sellContractAddress, amountWei, inputAmountWei, sellToken, settler, deadline],
+                args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, addr as `0x${string}`, sellContractAddress, amountWei, inputAmountWei, sellToken, settler, deadline],
               })],
             }))
             actions.push(encodeFunctionData({
@@ -1672,7 +1672,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
               args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
                 abi: zeroXActionsAbi,
                 functionName: 'nadFunExactOutSell',
-                args: [settings.chainConfig[activechain].zeroXAllowanceHolder, addr as `0x${string}`, settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountWei, sellToken, settler, deadline],
+                args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, addr as `0x${string}`, settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountWei, sellToken, settler, deadline],
               })],
             }))
             actions.push(encodeFunctionData({

@@ -3,8 +3,6 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { encodeFunctionData, http } from 'viem';
 import { NadFunAbi } from '../../abis/NadFun.ts';
-import NadFunRouterV2Abi from '../../abi/NadFunRouterV2.json';
-
 import {
   showLoadingPopup,
   updatePopup,
@@ -1058,29 +1056,6 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
 
   const { activechain } = useSharedContext();
 
-  useEffect(() => {
-    let cancelled = false;
-    const cfg = settings.chainConfig[activechain];
-    if (!cfg?.router || !cfg?.httpurl) return;
-    const pc = createPublicClient({ transport: http(cfg.httpurl) });
-    const load = async () => {
-      try {
-        const res: any = await pc.readContract({
-          address: cfg.router as `0x${string}`,
-          abi: CrystalRouterAbi as any,
-          functionName: 'launchpadParams',
-        } as any);
-        const raw = Array.isArray(res) ? res[1] : undefined;
-        if (raw === undefined || raw === null) return;
-        const v = BigInt(raw);
-        if (!cancelled && v >= 90000n && v <= 100000n) setLaunchpadFeeKeep(v);
-      } catch { }
-    };
-    load();
-    const id = setInterval(load, 300000);
-    return () => { cancelled = true; clearInterval(id); };
-  }, [activechain]);
-
   const routerAddress = settings.chainConfig[activechain]?.router;
   const explorer = settings.chainConfig[activechain]?.explorer;
   const userAddr = address ?? account?.address ?? '';
@@ -1529,7 +1504,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'nadFunExactOutSell',
-                  args: [settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
+                  args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
                 })],
               }))
               actions.push(encodeFunctionData({
@@ -1569,7 +1544,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                     true,
                     position.tokenId as `0x${string}`,
                     amountTokenWei,
-                    await crystalSellMinOut(position.tokenId, amountTokenWei, position.lastPrice, undefined),
+                    0n
                   ],
                 }),
                 value: 0n,
@@ -1693,7 +1668,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'nadFunExactInSell',
-                  args: [settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
+                  args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
                 })],
               }))
               actions.push(encodeFunctionData({
@@ -1733,7 +1708,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                     true,
                     position.tokenId as `0x${string}`,
                     amountTokenWei,
-                    await crystalSellMinOut(position.tokenId, amountTokenWei, position.lastPrice, undefined),
+                    0n,
                   ],
                 }),
                 value: 0n,
@@ -1889,7 +1864,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'nadFunExactOutSell',
-              args: [settings.chainConfig[activechain].zeroXAllowanceHolder, account.address as `0x${string}`, settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
+              args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, account.address as `0x${string}`, settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
             })],
           }))
           actions.push(encodeFunctionData({
@@ -1987,7 +1962,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'nadFunExactInSell',
-              args: [settings.chainConfig[activechain].zeroXAllowanceHolder, account.address as `0x${string}`, sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
+              args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, account.address as `0x${string}`, sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
             })],
           }))
           actions.push(encodeFunctionData({
@@ -2027,7 +2002,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 isExactInput,
                 position.tokenId as `0x${string}`,
                 amountTokenWei,
-                await crystalSellMinOut(position.tokenId, amountTokenWei, position.lastPrice, undefined),
+                0n,
               ],
             }),
             value: 0n,
@@ -2402,7 +2377,6 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
       setChain();
       return;
     }
-
     let txId: string;
 
     try {
@@ -2415,8 +2389,10 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           const totalAmount = parseFloat(tradeAmount);
 
           const isNadFun = token.source === 'nadfun';
-          const contractAddress = isNadFun
-            ? token.migrated ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
+          const isV2 = isNadFun && token.nadfunVersion === 2;
+          const contractAddress = isNadFun ? isV2
+              ? settings.chainConfig[activechain].nadFunV2Router
+              : token.migrated ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
             : routerAddress;
 
           txId = `multibuy-${Date.now()}`;
@@ -2438,7 +2414,48 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
 
               let uo;
               if (isNadFun) {
-                if (token.migrated) {
+                if (isV2) {
+                  const fee = launchpadFeeKeep;
+                  const iva = value * fee / 100000n;
+                  const vNative = token.reserveQuote + iva;
+                  const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
+                  const output = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
+
+                  const actions: any = []
+                  actions.push(encodeFunctionData({
+                    abi: zeroXActionsAbi,
+                    functionName: 'BASIC',
+                    args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                      abi: NadFunAbi,
+                      functionName: 'buyWithNative',
+                      args: [{
+                        amountOutMin: BigInt(output),
+                        token: token.id as `0x${string}`,
+                        to: walletAddr as `0x${string}`,
+                        deadline: 0n,
+                      }],
+                    })],
+                  }))
+                  actions.push(encodeFunctionData({
+                    abi: zeroXActionsAbi,
+                    functionName: 'BASIC',
+                    args: [settings.chainConfig[activechain].eth, 10000n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+                  }))
+                  uo = {
+                    target: settings.chainConfig[activechain].zeroXSettler as `0x${string}`,
+                    data: encodeFunctionData({
+                      abi: zeroXAbi,
+                      functionName: 'execute',
+                      args: [{
+                        recipient: walletAddr as `0x${string}`,
+                        buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
+                        minAmountOut: BigInt(0n),
+                      }, actions, '0x0000000000000000000000000000000000000000000000000000000000000000'],
+                    }),
+                    value,
+                  };
+                }
+                else if (token.migrated) {
                   let minOutput = BigInt(Math.floor(Number(value) / (token.price || 1) * (1 - safePct(buySlippageValue) / 100)))
                   const actions: any = []
                   actions.push(encodeFunctionData({
@@ -2610,14 +2627,41 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           let uo;
           if (isNadFun) {
             if (isV2) {
-              let minOutput = BigInt(Math.floor(Number(value) / (token.price || 1) * (1 - safePct(buySlippageValue) / 100)))
-              const deadline = BigInt(Math.floor(Date.now() / 1000) + 1200);
-              uo = {
-                target: settings.chainConfig[activechain].nadFunV2Router as `0x${string}`,
-                data: encodeFunctionData({
-                  abi: NadFunRouterV2Abi as any,
+              const fee = launchpadFeeKeep;
+              const iva = value * fee / 100000n;
+              const vNative = token.reserveQuote + iva;
+              const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
+              const output = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
+              const actions: any = []
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: [settings.chainConfig[activechain].eth, 9900n, settings.chainConfig[activechain].nadFunV2Router, 100n, encodeFunctionData({
+                  abi: NadFunAbi,
                   functionName: 'buyWithNative',
-                  args: [{ amountOutMin: minOutput, token: token.id as `0x${string}`, to: account.address as `0x${string}`, deadline }],
+                  args: [{
+                    amountOutMin: BigInt(output),
+                    token: token.id as `0x${string}`,
+                    to: account.address as `0x${string}`,
+                    deadline: 0n,
+                  }],
+                })],
+              }))
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: [settings.chainConfig[activechain].eth, 10000n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+              }))
+              uo = {
+                target: settings.chainConfig[activechain].zeroXSettler as `0x${string}`,
+                data: encodeFunctionData({
+                  abi: zeroXAbi,
+                  functionName: 'execute',
+                  args: [{
+                    recipient: account.address as `0x${string}`,
+                    buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
+                    minAmountOut: BigInt(0n),
+                  }, actions, '0x0000000000000000000000000000000000000000000000000000000000000000'],
                 }),
                 value,
               };
@@ -2748,6 +2792,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           }
 
           const isNadFun = token.source === 'nadfun';
+          const isV2 = isNadFun && token.nadfunVersion === 2;
           const sellContractAddress = isNadFun
             ? token.migrated ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
             : routerAddress;
@@ -2837,15 +2882,28 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                     })],
                   }))
                 }
-                actions.push(encodeFunctionData({
-                  abi: zeroXActionsAbi,
-                  functionName: 'BASIC',
-                  args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                if (isV2) {
+                  actions.push(encodeFunctionData({
                     abi: zeroXActionsAbi,
-                    functionName: 'nadFunExactOutSell',
-                    args: [settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
-                  })],
-                }))
+                    functionName: 'BASIC',
+                    args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                      abi: zeroXActionsAbi,
+                      functionName: 'nadFunExactOutSell',
+                      args: [true, settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, settings.chainConfig[activechain].nadFunV2Router, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
+                    })],
+                  }))
+                }
+                else {
+                  actions.push(encodeFunctionData({
+                    abi: zeroXActionsAbi,
+                    functionName: 'BASIC',
+                    args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                      abi: zeroXActionsAbi,
+                      functionName: 'nadFunExactOutSell',
+                      args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
+                    })],
+                  }))     
+                }
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
@@ -2883,7 +2941,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       true,
                       token.id as `0x${string}`,
                       amountTokenWei,
-                      await crystalSellMinOut(token.id, amountTokenWei, token.price, { native: token.reserveQuote, tokens: token.reserveBase }),
+                      0n,
                     ],
                   }),
                   value: 0n,
@@ -3001,15 +3059,28 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                     })],
                   }))
                 }
-                actions.push(encodeFunctionData({
-                  abi: zeroXActionsAbi,
-                  functionName: 'BASIC',
-                  args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                if (isV2) {
+                  actions.push(encodeFunctionData({
                     abi: zeroXActionsAbi,
-                    functionName: 'nadFunExactInSell',
-                    args: [settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
-                  })],
-                }))
+                    functionName: 'BASIC',
+                    args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                      abi: zeroXActionsAbi,
+                      functionName: 'nadFunExactInSell',
+                      args: [true, settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, settings.chainConfig[activechain].nadFunV2Router, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
+                    })],
+                  }))         
+                }
+                else {
+                  actions.push(encodeFunctionData({
+                    abi: zeroXActionsAbi,
+                    functionName: 'BASIC',
+                    args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                      abi: zeroXActionsAbi,
+                      functionName: 'nadFunExactInSell',
+                      args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
+                    })],
+                  }))
+                }
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
@@ -3047,7 +3118,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       true,
                       token.id as `0x${string}`,
                       amountTokenWei,
-                      await crystalSellMinOut(token.id, amountTokenWei, token.price, { native: token.reserveQuote, tokens: token.reserveBase }),
+                      0n,
                     ],
                   }),
                   value: 0n,
@@ -3137,71 +3208,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             token.symbol,
           );
           let sellUo;
-          if (isV2) {
-            const cfg = settings.chainConfig[activechain];
-            const router = cfg.nadFunV2Router as `0x${string}`;
-            const sellToken = token.id as `0x${string}`;
-            const owner = account.address as `0x${string}`;
-            const to = account.address as `0x${string}`;
-            const deadline = BigInt(Math.floor(Date.now() / 1000) + 1200);
-            const slipBps = BigInt(Math.max(1, Math.floor((100 - safePct(sellSlippageValue)) * 100)));
-            const MAX_UINT = 115792089237316195423570985008687907853269984665640564039457584007913129639935n;
-            const erc20MinAbi = [
-              { name: 'allowance', type: 'function', stateMutability: 'view', inputs: [{ name: 'o', type: 'address' }, { name: 's', type: 'address' }], outputs: [{ type: 'uint256' }] },
-              { name: 'nonces', type: 'function', stateMutability: 'view', inputs: [{ name: 'o', type: 'address' }], outputs: [{ type: 'uint256' }] },
-            ] as const;
-            const pc = createPublicClient({ transport: http(cfg.httpurl) });
-            let amountIn: bigint;
-            let amountOutMin: bigint;
-            if (sellInputMode !== 'percentage') {
-              const desiredOut = amountTokenWei;
-              let expIn = 0n;
-              try {
-                expIn = await pc.readContract({ address: router, abi: NadFunRouterV2Abi as any, functionName: 'getAmountIn', args: [sellToken, desiredOut, false] }) as bigint;
-              } catch (e) { }
-              amountIn = expIn > 0n ? expIn : (walletTokenBalances?.[userAddr]?.[token.id] || 0n);
-              amountOutMin = desiredOut * slipBps / 10000n;
-            } else {
-              amountIn = amountTokenWei;
-              let expOut = 0n;
-              try {
-                expOut = await pc.readContract({ address: router, abi: NadFunRouterV2Abi as any, functionName: 'getAmountOut', args: [sellToken, amountIn, false] }) as bigint;
-              } catch (e) { }
-              amountOutMin = expOut > 0n ? (expOut * slipBps / 10000n) : 1n;
-            }
-            let allowance = 0n;
-            try {
-              allowance = await pc.readContract({ address: sellToken, abi: erc20MinAbi, functionName: 'allowance', args: [owner, router] }) as bigint;
-            } catch (e) { }
-            if (allowance >= amountIn) {
-              sellUo = {
-                target: router,
-                data: encodeFunctionData({ abi: NadFunRouterV2Abi as any, functionName: 'sellToNative', args: [{ amountIn, amountOutMin, token: sellToken, to, deadline }] }),
-                value: 0n,
-              };
-            } else {
-              let nonce = 0n;
-              try {
-                nonce = await pc.readContract({ address: sellToken, abi: erc20MinAbi, functionName: 'nonces', args: [owner] }) as bigint;
-              } catch (e) { }
-              const signature = await signTypedDataAsync({
-                domain: { name: token.name, version: '1', chainId: activechain, verifyingContract: sellToken },
-                types: { Permit: [{ name: 'owner', type: 'address' }, { name: 'spender', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] },
-                primaryType: 'Permit',
-                message: { owner, spender: router, value: MAX_UINT, nonce, deadline },
-              });
-              const sigHex = signature.slice(2);
-              const r = (`0x${sigHex.slice(0, 64)}`) as `0x${string}`;
-              const s = (`0x${sigHex.slice(64, 128)}`) as `0x${string}`;
-              const v = Number(`0x${sigHex.slice(128, 130)}`);
-              sellUo = {
-                target: router,
-                data: encodeFunctionData({ abi: NadFunRouterV2Abi as any, functionName: 'sellToNativeWithPermit', args: [{ amountIn, amountOutMin, amountAllowance: MAX_UINT, token: sellToken, to, deadline, v, r, s }] }),
-                value: 0n,
-              };
-            }
-          }
-          else if (isNadFun && sellInputMode != 'percentage') {
+          if (isNadFun && sellInputMode != 'percentage') {
             const actions: any = []
             let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (token.price || 1) * (1 + safePct(sellSlippageValue) / 100)))
             const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
@@ -3262,15 +3269,28 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 })],
               }))
             }
-            actions.push(encodeFunctionData({
-              abi: zeroXActionsAbi,
-              functionName: 'BASIC',
-              args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+            if (isV2) {
+              actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
-                functionName: 'nadFunExactOutSell',
-                args: [settings.chainConfig[activechain].zeroXAllowanceHolder, account.address as `0x${string}`, settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
-              })],
-            }))
+                functionName: 'BASIC',
+                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                  abi: zeroXActionsAbi,
+                  functionName: 'nadFunExactOutSell',
+                  args: [true, settings.chainConfig[activechain].zeroXAllowanceHolder, account.address as `0x${string}`, settings.chainConfig[activechain].nadFunV2Router, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
+                })],
+              }))
+            }
+            else {
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                  abi: zeroXActionsAbi,
+                  functionName: 'nadFunExactOutSell',
+                  args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, account.address as `0x${string}`, settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
+                })],
+              }))
+            }
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'BASIC',
@@ -3360,15 +3380,28 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 })],
               }))
             }
-            actions.push(encodeFunctionData({
-              abi: zeroXActionsAbi,
-              functionName: 'BASIC',
-              args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+            if (isV2) {
+              actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
-                functionName: 'nadFunExactInSell',
-                args: [settings.chainConfig[activechain].zeroXAllowanceHolder, account.address as `0x${string}`, sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
-              })],
-            }))
+                functionName: 'BASIC',
+                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                  abi: zeroXActionsAbi,
+                  functionName: 'nadFunExactInSell',
+                  args: [true, settings.chainConfig[activechain].zeroXAllowanceHolder, account.address as `0x${string}`, settings.chainConfig[activechain].nadFunV2Router, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
+                })],
+              }))
+            }
+            else {
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                  abi: zeroXActionsAbi,
+                  functionName: 'nadFunExactInSell',
+                  args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, account.address as `0x${string}`, sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
+                })],
+              }))
+            }
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'BASIC',
@@ -3406,7 +3439,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                   isExactInput,
                   token.id as `0x${string}`,
                   amountTokenWei,
-                  await crystalSellMinOut(token.id, amountTokenWei, token.price, { native: token.reserveQuote, tokens: token.reserveBase }),
+                  0n,
                 ],
               }),
               value: 0n,
@@ -3496,49 +3529,6 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
     const n = parseFloat(v);
     if (!Number.isFinite(n) || n < 0) return 0;
     return Math.min(n, 10000);
-  };
-
-  const crystalSellMinOut = async (
-    tokenId: string,
-    amountTokenWei: bigint,
-    fallbackPrice: number,
-    reserves?: { native: any; tokens: any },
-  ): Promise<bigint> => {
-    if (amountTokenWei <= 0n) return 0n;
-    const slip = safePct(sellSlippageValue);
-    const scale = BigInt(Math.max(1, Math.round((1 / (1 + slip / 100)) * 1e9)));
-
-    const n = reserves?.native;
-    const t = reserves?.tokens;
-    if (typeof n === 'bigint' && typeof t === 'bigint' && n > 0n && t > 0n) {
-      const newTokens = t + amountTokenWei;
-      const newNative = ((n * t) + newTokens - 1n) / newTokens;
-      if (newNative < n) {
-        const gross = n - newNative;
-        const afterFee = (gross * launchpadFeeKeep) / 100000n;
-        if (afterFee > 0n) return (afterFee * scale) / 1000000000n;
-      }
-    }
-
-    try {
-      const cfg = settings.chainConfig[activechain];
-      const pc = createPublicClient({ transport: http(cfg.httpurl) });
-      const res: any = await pc.simulateContract({
-        address: cfg.router as `0x${string}`,
-        abi: CrystalRouterAbi as any,
-        functionName: 'quoteSell',
-        args: [true, tokenId as `0x${string}`, amountTokenWei, 0n],
-      });
-      const out = Array.isArray(res?.result) ? res.result[1] : undefined;
-      if (typeof out === 'bigint' && out > 0n) return (out * scale) / 1000000000n;
-    } catch { }
-
-    const px = Number(fallbackPrice);
-    if (Number.isFinite(px) && px > 0) {
-      const est = Math.floor(Number(amountTokenWei) * px * (1 - slip / 100));
-      if (Number.isFinite(est) && est > 0) return BigInt(est);
-    }
-    return 0n;
   };
 
   const readTf = (tf: '5m' | '1h' | '6h' | '24h') => {

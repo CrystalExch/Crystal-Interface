@@ -9,7 +9,6 @@ import { NadFunAbi } from '../../abis/NadFun';
 import { zeroXAbi } from '../../abis/zeroXAbi';
 import { zeroXActionsAbi } from '../../abis/zeroXActionsAbi';
 import { CrystalDataHelperAbi } from '../../abis/CrystalDataHelperAbi';
-import NadFunRouterV2Abi from '../../abi/NadFunRouterV2.json';
 import { useSharedContext } from '../../contexts/SharedContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { subscribeBackendChannel } from '../../utils/backendSocket';
@@ -366,29 +365,6 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
   const [imageError, setImageError] = useState(false);
   const [launchpadFeeKeep, setLaunchpadFeeKeep] = useState<bigint>(99000n);
 
-  useEffect(() => {
-    let cancelled = false;
-    const cfg = settings.chainConfig[activechain];
-    if (!cfg?.router || !cfg?.httpurl) return;
-    const pc = createPublicClient({ transport: http(cfg.httpurl) });
-    const load = async () => {
-      try {
-        const res: any = await pc.readContract({
-          address: cfg.router as `0x${string}`,
-          abi: CrystalRouterAbi as any,
-          functionName: 'launchpadParams',
-        } as any);
-        const raw = Array.isArray(res) ? res[1] : undefined;
-        if (raw === undefined || raw === null) return;
-        const v = BigInt(raw);
-        if (!cancelled && v >= 90000n && v <= 100000n) setLaunchpadFeeKeep(v);
-      } catch { }
-    };
-    load();
-    const id = setInterval(load, 300000);
-    return () => { cancelled = true; clearInterval(id); };
-  }, [activechain]);
-
   const [priceStats, setPriceStats] = useState({
     ath: 0,
     change5m: 0,
@@ -579,54 +555,6 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
     return { native, tokens };
   };
 
-  const quoteExpectedOut = async (isBuy: boolean, amountIn: bigint): Promise<bigint> => {
-    const cfg = settings.chainConfig[activechain];
-    if (!cfg?.router || !cfg?.httpurl || !tokenAddress || amountIn <= 0n) return 0n;
-    try {
-      const pc = createPublicClient({ transport: http(cfg.httpurl) });
-      const res: any = await pc.simulateContract({
-        address: cfg.router as `0x${string}`,
-        abi: CrystalRouterAbi as any,
-        functionName: isBuy ? 'quoteBuy' : 'quoteSell',
-        args: [true, tokenAddress as `0x${string}`, amountIn, 0n],
-      });
-      const out = Array.isArray(res?.result) ? res.result[1] : undefined;
-      return typeof out === 'bigint' && out > 0n ? out : 0n;
-    } catch {
-      return 0n;
-    }
-  };
-
-  const minTokensOutForBuy = async (nativeIn: bigint): Promise<bigint> => {
-    if (nativeIn <= 0n) return 0n;
-    const r = curveReserves();
-    if (!r) {
-      const quoted = await quoteExpectedOut(true, nativeIn);
-      return quoted > 0n ? (quoted * slippageDownScale()) / 1000000000n : 0n;
-    }
-    const afterFee = (nativeIn * launchpadFeeKeep) / 100000n;
-    const newNative = r.native + afterFee;
-    if (newNative <= 0n) return 0n;
-    const newTokens = ((r.native * r.tokens) + newNative - 1n) / newNative;
-    if (newTokens >= r.tokens) return 0n;
-    return ((r.tokens - newTokens) * slippageDownScale()) / 1000000000n;
-  };
-
-  const minNativeOutForSell = async (tokensIn: bigint): Promise<bigint> => {
-    if (tokensIn <= 0n) return 0n;
-    const r = curveReserves();
-    if (!r) {
-      const quoted = await quoteExpectedOut(false, tokensIn);
-      return quoted > 0n ? (quoted * slippageDownScale()) / 1000000000n : 0n;
-    }
-    const newTokens = r.tokens + tokensIn;
-    const newNative = ((r.native * r.tokens) + newTokens - 1n) / newTokens;
-    if (newNative >= r.native) return 0n;
-    const gross = r.native - newNative;
-    const afterFee = (gross * launchpadFeeKeep) / 100000n;
-    return (afterFee * slippageDownScale()) / 1000000000n;
-  };
-
   const maxNativeInForExactTokens = (tokensOut: bigint, fallback: bigint): bigint => {
     const r = curveReserves();
     if (!r || tokensOut <= 0n || tokensOut >= r.tokens) return fallback;
@@ -649,31 +577,50 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
     return BigInt(Math.max(1, Math.floor((100 - safe) * 100)));
   };
 
-  const buildNadFunV2Buy = async (value: bigint) => {
+  const buildNadFunV2Buy = (value: bigint) => {
     const cfg = settings.chainConfig[activechain];
-    let expOut = 0n;
-    try {
-      const pc = createPublicClient({ transport: http(cfg.httpurl) });
-      expOut = await pc.readContract({
-        address: cfg.nadFunV2Router as `0x${string}`,
-        abi: NadFunRouterV2Abi as any,
-        functionName: 'getAmountOut',
-        args: [token.id as `0x${string}`, value, true],
-      }) as bigint;
-    } catch { }
-    const slipBps = nadFunSlipBps(slippagePct);
-    const minOut = expOut > 0n ? (expOut * slipBps / 10000n) : 1n;
-    const deadline = BigInt(Math.floor(Date.now() / 1000) + 1200);
-    return {
-      target: cfg.nadFunV2Router as `0x${string}`,
-      data: encodeFunctionData({
-        abi: NadFunRouterV2Abi as any,
+    const contractAddress = token.migrated ? cfg.nadFunDexRouter : cfg.nadFunRouter;
+    const fee = launchpadFeeKeep;
+    const iva = value * fee / 100000n;
+    const vNative = token.reserveQuote + iva;
+    const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
+    const output = (token.reserveBase - vToken) * slippageDownScale() / 1000000000n;
+
+    const actions: any = [];
+    actions.push(encodeFunctionData({
+      abi: zeroXActionsAbi,
+      functionName: 'BASIC',
+      args: [cfg.eth, 9900n, contractAddress, 100n, encodeFunctionData({
+        abi: NadFunAbi,
         functionName: 'buyWithNative',
-        args: [{ amountOutMin: minOut, token: token.id as `0x${string}`, to: account.address as `0x${string}`, deadline }],
+        args: [{
+          amountOutMin: BigInt(output),
+          token: token.id as `0x${string}`,
+          to: account.address as `0x${string}`,
+          deadline: 0n,
+        }],
+      })],
+    }));
+    actions.push(encodeFunctionData({
+      abi: zeroXActionsAbi,
+      functionName: 'BASIC',
+      args: [cfg.eth, 10000n, cfg.feeAddress, 0n, '0x'],
+    }));
+    return {
+      target: cfg.zeroXSettler as `0x${string}`,
+      data: encodeFunctionData({
+        abi: zeroXAbi,
+        functionName: 'execute',
+        args: [{
+          recipient: account.address as `0x${string}`,
+          buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
+          minAmountOut: BigInt(0n),
+        }, actions, '0x0000000000000000000000000000000000000000000000000000000000000000'],
       }),
       value,
     };
   };
+
 
   const buildNadFunV1Buy = (value: bigint) => {
     const cfg = settings.chainConfig[activechain];
@@ -719,81 +666,88 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
     };
   };
 
-  const buildNadFunV2Sell = async (amountIn: bigint, onPermit?: () => void) => {
+  const buildNadFunV2Sell = async (amountTokenWei: bigint, onPermit?: () => void) => {
     const cfg = settings.chainConfig[activechain];
-    const router = cfg.nadFunV2Router as `0x${string}`;
+    const actions: any = [];
+    const inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * token.price * (1 - Number(slippagePct) / 100)));
+    const settler = cfg.zeroXSettler as `0x${string}`;
     const sellToken = token.id as `0x${string}`;
-    const owner = account.address as `0x${string}`;
-    const deadline = BigInt(Math.floor(Date.now() / 1000) + 1200);
-    const slipBps = nadFunSlipBps(slippagePct);
-    const erc20MinAbi = [
-      { name: 'allowance', type: 'function', stateMutability: 'view', inputs: [{ name: 'o', type: 'address' }, { name: 's', type: 'address' }], outputs: [{ type: 'uint256' }] },
-      { name: 'nonces', type: 'function', stateMutability: 'view', inputs: [{ name: 'o', type: 'address' }], outputs: [{ type: 'uint256' }] },
-    ] as const;
-    const pc = createPublicClient({ transport: http(cfg.httpurl) });
+    const sellContractAddress = cfg.nadFunRouter;
+    const deadline = BigInt(Math.floor(Date.now() / 1000) + 600);
 
-    let expOut = 0n;
-    try {
-      expOut = await pc.readContract({
-        address: router, abi: NadFunRouterV2Abi as any, functionName: 'getAmountOut', args: [sellToken, amountIn, false],
-      }) as bigint;
-    } catch { }
-    const amountOutMin = expOut > 0n ? (expOut * slipBps / 10000n) : 1n;
-
-    let allowance = 0n;
-    try {
-      allowance = await pc.readContract({
-        address: sellToken, abi: erc20MinAbi, functionName: 'allowance', args: [owner, router],
-      }) as bigint;
-    } catch { }
-
-    if (allowance >= amountIn) {
-      return {
-        target: router,
-        data: encodeFunctionData({
-          abi: NadFunRouterV2Abi as any,
-          functionName: 'sellToNative',
-          args: [{ amountIn, amountOutMin, token: sellToken, to: owner, deadline }],
-        }),
-        value: 0n,
-      };
+    if ((token?.allowances?.[account.address.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
+      if (!signTypedDataAsync) throw new Error('Token approval is required but signing is unavailable');
+      onPermit?.();
+      const nonce = token?.allowances?.[account.address.toLowerCase()]?.nonce ?? 0n;
+      const signature = await signTypedDataAsync({
+        domain: { name: token.name, version: '1', chainId: activechain, verifyingContract: sellToken },
+        types: {
+          Permit: [
+            { name: 'owner', type: 'address' },
+            { name: 'spender', type: 'address' },
+            { name: 'value', type: 'uint256' },
+            { name: 'nonce', type: 'uint256' },
+            { name: 'deadline', type: 'uint256' },
+          ],
+        },
+        primaryType: 'Permit',
+        message: {
+          owner: account.address,
+          spender: cfg.zeroXAllowanceHolder,
+          value: MAX_UINT256,
+          nonce,
+          deadline,
+        },
+      });
+      const sigHex = signature.slice(2);
+      const r = (`0x${sigHex.slice(0, 64)}`) as `0x${string}`;
+      const s = (`0x${sigHex.slice(64, 128)}`) as `0x${string}`;
+      const v = Number(`0x${sigHex.slice(128, 130)}`);
+      actions.push(encodeFunctionData({
+        abi: zeroXActionsAbi,
+        functionName: 'BASIC',
+        args: ['0x0000000000000000000000000000000000000000', 0n, cfg.balancegetter, 0n, encodeFunctionData({
+          abi: CrystalDataHelperAbi,
+          functionName: 'tryPermit',
+          args: [sellToken, account.address as `0x${string}`, cfg.zeroXAllowanceHolder, MAX_UINT256, deadline, v, r, s],
+        })],
+      }));
     }
 
-    if (!signTypedDataAsync) throw new Error('Token approval is required but signing is unavailable');
-    onPermit?.();
-
-    let nonce = 0n;
-    try {
-      nonce = await pc.readContract({
-        address: sellToken, abi: erc20MinAbi, functionName: 'nonces', args: [owner],
-      }) as bigint;
-    } catch { }
-
-    const signature = await signTypedDataAsync({
-      domain: { name: token.name, version: '1', chainId: activechain, verifyingContract: sellToken },
-      types: {
-        Permit: [
-          { name: 'owner', type: 'address' },
-          { name: 'spender', type: 'address' },
-          { name: 'value', type: 'uint256' },
-          { name: 'nonce', type: 'uint256' },
-          { name: 'deadline', type: 'uint256' },
-        ],
-      },
-      primaryType: 'Permit',
-      message: { owner, spender: router, value: MAX_UINT256, nonce, deadline },
-    });
-    const sigHex = signature.slice(2);
-    const r = (`0x${sigHex.slice(0, 64)}`) as `0x${string}`;
-    const s = (`0x${sigHex.slice(64, 128)}`) as `0x${string}`;
-    const v = Number(`0x${sigHex.slice(128, 130)}`);
+    actions.push(encodeFunctionData({
+      abi: zeroXActionsAbi,
+      functionName: 'BASIC',
+      args: ['0x0000000000000000000000000000000000000000', 0n, cfg.balancegetter, 0n, encodeFunctionData({
+        abi: zeroXActionsAbi,
+        functionName: 'nadFunExactInSell',
+        args: [true, cfg.zeroXAllowanceHolder, account.address as `0x${string}`, cfg.nadFunV2Router, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
+      })],
+    }));
+    actions.push(encodeFunctionData({
+      abi: zeroXActionsAbi,
+      functionName: 'BASIC',
+      args: [cfg.eth, 100n, cfg.feeAddress, 0n, '0x'],
+    }));
+    actions.push(encodeFunctionData({
+      abi: zeroXActionsAbi,
+      functionName: 'BASIC',
+      args: [cfg.eth, 10000n, account.address as `0x${string}`, 0n, '0x'],
+    }));
 
     return {
-      target: router,
+      target: cfg.zeroXAllowanceHolder as `0x${string}`,
       data: encodeFunctionData({
-        abi: NadFunRouterV2Abi as any,
-        functionName: 'sellToNativeWithPermit',
-        args: [{ amountIn, amountOutMin, amountAllowance: MAX_UINT256, token: sellToken, to: owner, deadline, v, r, s }],
+        abi: zeroXActionsAbi,
+        functionName: 'exec',
+        args: [cfg.balancegetter, sellToken, MAX_UINT256, settler, encodeFunctionData({
+          abi: zeroXAbi,
+          functionName: 'execute',
+          args: [{
+            recipient: account.address as `0x${string}`,
+            buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
+            minAmountOut: BigInt(0n),
+          }, actions, '0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'],
+        })],
       }),
       value: 0n,
     };
@@ -853,7 +807,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
       args: ['0x0000000000000000000000000000000000000000', 0n, cfg.balancegetter, 0n, encodeFunctionData({
         abi: zeroXActionsAbi,
         functionName: 'nadFunExactInSell',
-        args: [cfg.zeroXAllowanceHolder, account.address as `0x${string}`, sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
+        args: [false, cfg.zeroXAllowanceHolder, account.address as `0x${string}`, sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
       })],
     }));
     actions.push(encodeFunctionData({
@@ -1007,7 +961,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
               data: encodeFunctionData({
                 abi: CrystalRouterAbi,
                 functionName: 'buy',
-                args: [true, tokenAddress as `0x${string}`, value, await minTokensOutForBuy(value)],
+                args: [true, tokenAddress as `0x${string}`, value, 0n],
               }),
               value,
             };
@@ -1020,18 +974,6 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
 
           if (isNadFun) {
             let nativeIn = 0n;
-            if (isNadFunV2) {
-              try {
-                const cfg = settings.chainConfig[activechain];
-                const pc = createPublicClient({ transport: http(cfg.httpurl) });
-                nativeIn = await pc.readContract({
-                  address: cfg.nadFunV2Router as `0x${string}`,
-                  abi: NadFunRouterV2Abi as any,
-                  functionName: 'getAmountIn',
-                  args: [token.id as `0x${string}`, tokenAmount, true],
-                }) as bigint;
-              } catch { }
-            }
             if (nativeIn <= 0n && token?.price > 0) {
               nativeIn = BigInt(Math.floor(Number(tokenAmount) * token.price));
             }
@@ -1119,7 +1061,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
               data: encodeFunctionData({
                 abi: CrystalRouterAbi,
                 functionName: 'sell',
-                args: [true, tokenAddress as `0x${string}`, amountTokenWei, await minNativeOutForSell(amountTokenWei)],
+                args: [true, tokenAddress as `0x${string}`, amountTokenWei, 0n],
               }),
               value: 0n,
             };

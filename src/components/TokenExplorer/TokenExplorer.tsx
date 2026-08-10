@@ -98,6 +98,7 @@ interface Token {
   source?: 'crystal' | 'nadfun';
   market?: string;
   circulatingSupply: number;
+  nadfunVersion?: number;
 }
 
 type ColumnKey = 'new' | 'graduating' | 'graduated';
@@ -4341,6 +4342,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
         }
 
         const isNadFun = token.source === 'nadfun';
+        const isV2 = isNadFun && token.nadfunVersion === 2;
         const contractAddress = isNadFun
           ? token.status == 'graduated' ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
           : appSettings.chainConfig[activechain].router;

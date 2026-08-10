@@ -1898,6 +1898,11 @@ export const zeroXActionsAbi = [
 	  },
 	  {
 		"inputs": [
+			{
+          "internalType": "bool",
+          "name": "isV2",
+          "type": "bool"
+        },
 		  { "internalType": "address", "name": "allowanceHolder", "type": "address" },
 		  { "internalType": "address", "name": "from", "type": "address" },
 		  { "internalType": "address", "name": "lens", "type": "address" },
@@ -1914,6 +1919,11 @@ export const zeroXActionsAbi = [
 	  },
 	  {
 		"inputs": [
+			{
+          "internalType": "bool",
+          "name": "isV2",
+          "type": "bool"
+        },
 		  { "internalType": "address", "name": "allowanceHolder", "type": "address" },
 		  { "internalType": "address", "name": "from", "type": "address" },
 		  { "internalType": "address", "name": "router", "type": "address" },
@@ -1927,6 +1937,5 @@ export const zeroXActionsAbi = [
 		"outputs": [],
 		"stateMutability": "nonpayable",
 		"type": "function"
-	  }
-	  
+	  },
 ] as const;
