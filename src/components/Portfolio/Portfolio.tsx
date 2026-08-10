@@ -3285,8 +3285,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
             )}
           </div>
         );
-      case 'predict':
-        return <PredictPortfolio address={address} proxyWallet={proxyWallet} />;
+      // case 'predict':
+      //   return <PredictPortfolio address={address} proxyWallet={proxyWallet} />;
       case 'trenches':
         return (
           <div className="trenches-container">
@@ -4721,12 +4721,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
             >
               Wallets
             </span>
-            <span
+            {/* <span
               className={`portfolio-tab-title ${activeTab === 'predict' ? 'active' : 'nonactive'}`}
               onClick={() => setActiveTab('predict')}
             >
               Predict
-            </span>
+            </span> */}
             <span
               className="portfolio-tab-title perpetuals"
             >
@@ -4776,12 +4776,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
             >
               Wallets
             </span>
-            <span
+            {/* <span
               className={`portfolio-tab-title ${activeTab === 'predict' ? 'active' : 'nonactive'}`}
               onClick={() => setActiveTab('predict')}
             >
               Predict
-            </span>
+            </span> */}
             <span
               className="portfolio-tab-title perpetuals"
             >

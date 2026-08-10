@@ -726,7 +726,7 @@ const Predict: React.FC<PredictProps> = ({
         const client = new ClobClient({
           host: import.meta.env.VITE_SERVER_URL,
           chain: Chain.POLYGON,
-          signer: walletClient,
+          signer: walletClient as any,
           signatureType: SignatureTypeV2.POLY_1271,
           funderAddress: proxyWallet,
           creds,
@@ -2573,7 +2573,7 @@ const Predict: React.FC<PredictProps> = ({
       const client = new ClobClient({
         host: HOST,
         chain: Chain.POLYGON,
-        signer: walletClient,
+        signer: walletClient as any,
         signatureType: SignatureTypeV2.POLY_1271,
         funderAddress: resolvedProxy,
         creds,

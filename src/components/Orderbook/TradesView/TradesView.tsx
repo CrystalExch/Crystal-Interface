@@ -12,7 +12,7 @@ interface TradesViewProps {
 
 const TradesView: React.FC<TradesViewProps> = ({ trades, show, symbolQuote }) => {
   const listRef = useRef<HTMLDivElement>(null);
-  
+
   const isTradesLoading = !trades || !Array.isArray(trades) || trades.length === 0;
     const loadingTrades = useMemo(() => (
     <div className="trades-loading-list">
