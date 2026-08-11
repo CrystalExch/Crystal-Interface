@@ -3392,6 +3392,7 @@ const Perps: React.FC<PerpsProps> = ({
             reserveBase={0n}
             isOrderbookLoading={isOrderbookLoading}
             perps={true}
+            tradesloading={false}
           />
         </div>
         <div
