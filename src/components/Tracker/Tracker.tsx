@@ -457,6 +457,16 @@ useEffect(() => {
     setNotificationPrefs(preferences);
   }, [masterNotificationsEnabled, localWallets]);
 
+  const setNewWalletNotificationPreferences = useCallback((wallets: TrackedWallet[]) => {
+    const preferences = getWalletNotificationPreferences();
+    wallets.forEach(wallet => {
+      preferences[wallet.address.toLowerCase()] = masterNotificationsEnabled;
+    });
+
+    setWalletNotificationPreferences(preferences);
+    setNotificationPrefs(preferences);
+  }, [masterNotificationsEnabled]);
+
   const updatePreviewPosition = useCallback((containerElement: HTMLElement) => {
     if (!containerElement) return;
 
@@ -966,11 +976,6 @@ const handleTradeQuickBuy = useCallback(
 );
 
   useEffect(() => {
-    const walletAddresses = localWallets.map(w => w.address.toLowerCase());
-    const allEnabled = !walletAddresses.some(addr => notificationPrefs[addr] === false);
-    setMasterNotificationsEnabled(allEnabled);
-  }, [notificationPrefs, localWallets]);
-  useEffect(() => {
     const fetchAllBalances = async () => {
       if (!localWallets || localWallets.length === 0) return;
 
@@ -1229,6 +1234,7 @@ const handleTradeQuickBuy = useCallback(
         createdAt: new Date().toISOString(),
       }));
 
+      setNewWalletNotificationPreferences(newWallets);
       setLocalWallets((prev) => [...prev, ...newWallets]);
       setShowImportPopup(false);
     } catch (error) {
@@ -1236,6 +1242,7 @@ const handleTradeQuickBuy = useCallback(
   };
 
   const handleAddWallet = (wallet: TrackedWallet) => {
+    setNewWalletNotificationPreferences([wallet]);
     setLocalWallets((prev) => [...prev, wallet]);
     setShowAddWalletModal(false);
   };
@@ -2046,6 +2053,7 @@ const handleTradeQuickBuy = useCallback(
                 lastActiveAt: Date.now(),
                 createdAt: new Date().toISOString(),
               };
+              setNewWalletNotificationPreferences([newWallet]);
               setLocalWallets(prev => [...prev, newWallet]);
             }
           }}

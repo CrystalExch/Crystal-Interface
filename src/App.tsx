@@ -17846,9 +17846,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                 type="text"
                                 className="input-field"
                                 value={graphUrl}
-                                placeholder={DEFAULT_GRAPH_URL}
+                                placeholder={'https://gateway.thegraph.com/api/...'}
                                 onChange={e => {
-                                  const nextGraphUrl = e.target.value.trim() === '' ? DEFAULT_GRAPH_URL : e.target.value;
+                                  const nextGraphUrl = e.target.value.trim() === '' ? 'https://gateway.thegraph.com/api/...' : e.target.value;
                                   settings.chainConfig[activechain].graphurl = nextGraphUrl;
                                   if (e.target.value.trim() === '') {
                                     localStorage.removeItem('crystal_graph_url')
@@ -17891,19 +17891,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             </button>
 
                             <button
-                              className={`control-layout-option ${activeTradingMode === 'perps' ? 'active' : ''}`}
-                              onClick={() => {
-                                setActiveTradingMode('perps');
-                                localStorage.setItem('crystal_trading_mode', 'perps');
-                              }}
-                              style={{ flex: 1 }}
-                            >
-                              <div className="layout-label">
-                                <span className="control-layout-name">{t('perps')}</span>
-                              </div>
-                            </button>
-
-                            <button
                               className={`control-layout-option ${activeTradingMode === 'spectra' ? 'active' : ''}`}
                               onClick={() => {
                                 setActiveTradingMode('spectra');
@@ -17913,6 +17900,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             >
                               <div className="layout-label">
                                 <span className="control-layout-name">{t('spectra')}</span>
+                              </div>
+                            </button>
+                            
+                            <button
+                              disabled
+                              className={`control-layout-option ${activeTradingMode === 'perps' ? 'active' : ''}`}
+                              onClick={() => {
+                                setActiveTradingMode('perps');
+                                localStorage.setItem('crystal_trading_mode', 'perps');
+                              }}
+                              style={{ flex: 1 }}
+                            >
+                              <div className="layout-label">
+                                <span className="control-layout-name">{t('perps')}</span>
                               </div>
                             </button>
                           </div>

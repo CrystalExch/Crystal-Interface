@@ -4727,11 +4727,11 @@ const Portfolio: React.FC<PortfolioProps> = ({
             >
               Predict
             </span> */}
-            <span
+            {/* <span
               className="portfolio-tab-title perpetuals"
             >
               Perpetuals
-            </span>
+            </span> */}
           </div>
           <div className="search-wallet-wrapper">
             <div className="portfolio-wallet-search-container">
@@ -4782,11 +4782,11 @@ const Portfolio: React.FC<PortfolioProps> = ({
             >
               Predict
             </span> */}
-            <span
+            {/* <span
               className="portfolio-tab-title perpetuals"
             >
               Perpetuals
-            </span>
+            </span> */}
           </div>
           <div className="search-wallet-wrapper">
             <div className="portfolio-wallet-search-container">
