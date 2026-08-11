@@ -6,14 +6,15 @@ import './TradesView.css';
 
 interface TradesViewProps {
   trades: any[];
+  tradesloading: boolean;
   show: boolean;
   symbolQuote: string;
 }
 
-const TradesView: React.FC<TradesViewProps> = ({ trades, show, symbolQuote }) => {
+const TradesView: React.FC<TradesViewProps> = ({ trades, tradesloading, show, symbolQuote }) => {
   const listRef = useRef<HTMLDivElement>(null);
 
-  const isTradesLoading = !trades || !Array.isArray(trades) || trades.length === 0;
+  const isTradesLoading = tradesloading;
     const loadingTrades = useMemo(() => (
     <div className="trades-loading-list">
       {Array.from({ length: 50 }).map((_, i) => (

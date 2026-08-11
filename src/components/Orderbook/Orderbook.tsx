@@ -27,6 +27,7 @@ interface OrderBookProps {
   setLayoutMode: any;
   isOrderbookLoading?: boolean;
   perps?: boolean;
+  tradesloading: boolean;
 }
 
 const OrderBook: React.FC<OrderBookProps> = ({
@@ -50,7 +51,8 @@ const OrderBook: React.FC<OrderBookProps> = ({
   layoutMode,
   setLayoutMode,
   isOrderbookLoading,
-  perps
+  perps,
+  tradesloading
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const indicatorRef = useRef<HTMLDivElement>(null);
@@ -201,6 +203,7 @@ const OrderBook: React.FC<OrderBookProps> = ({
       />
       <TradesView
         trades={trades}
+        tradesloading={tradesloading}
         show={activeTab === 'trades'}
         symbolQuote={perps ? orderdata.symbolIn : orderdata.symbolOut}
       />
@@ -246,6 +249,7 @@ const OrderBook: React.FC<OrderBookProps> = ({
         </div>
         <TradesView
           trades={trades}
+          tradesloading={tradesloading}
           show={true}
           symbolQuote={perps ? orderdata.symbolIn : orderdata.symbolOut}
         />
@@ -292,6 +296,7 @@ const OrderBook: React.FC<OrderBookProps> = ({
         </div>
         <TradesView
           trades={trades}
+          tradesloading={tradesloading}
           show={true}
           symbolQuote={perps ? orderdata.symbolIn : orderdata.symbolOut}
         />

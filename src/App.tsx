@@ -2704,10 +2704,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     (tokenIn == eth && tokenOut == weth) ||
     (tokenIn == weth && tokenOut == eth);
 
-  const loading = stateloading
-  // (stateloading ||
-  //   tradesloading ||
-  //   addressinfoloading);
+  const loading = (stateloading || tradesloading || addressinfoloading);
 
   const { data: storkData } = useQuery({
     queryKey: ['stork'],
@@ -30190,6 +30187,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   renderChartComponent={renderChartComponent}
                   reserveQuote={reserveQuote}
                   reserveBase={reserveBase}
+                  tradesloading={tradesloading}
                 />
               </div>
               <div
@@ -30334,7 +30332,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }}
         onMarketSelect={onMarketSelect}
         marketsData={sortedMarkets}
-        tradesloading={tradesloading}
         tradesByMarket={orders[2]}
         currentWalletIcon={currentWalletIcon}
         subWallets={subWallets}

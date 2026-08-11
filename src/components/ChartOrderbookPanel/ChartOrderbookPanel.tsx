@@ -30,6 +30,7 @@ interface ChartOrderbookPanelProps {
   isOrderbookLoading?: boolean;
   perps?: boolean;
   activeTradingMode?: 'spot' | 'perps' | 'spectra';  
+  tradesloading: boolean;
 }
 
 const ChartOrderbookPanel: React.FC<ChartOrderbookPanelProps> = ({
@@ -58,6 +59,7 @@ const ChartOrderbookPanel: React.FC<ChartOrderbookPanelProps> = ({
   isOrderbookLoading,
   perps,
   activeTradingMode,
+  tradesloading
 }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [layoutMode, setLayoutMode] = useState<'tab' | 'stacked' | 'large'>(() => {
@@ -246,6 +248,7 @@ const ChartOrderbookPanel: React.FC<ChartOrderbookPanelProps> = ({
           setLayoutMode={setLayoutMode}
           isOrderbookLoading={isOrderbookLoading}
           perps={perps}
+          tradesloading={tradesloading}
         />
       </div>
     </div>

@@ -57,7 +57,6 @@ interface HeaderProps {
   onMarketSelect?: any;
   marketsData?: any;
   isChartLoading?: boolean;
-  tradesloading?: boolean;
   tradesByMarket: any;
   currentWalletIcon?: string;
   subWallets?: Array<{ address: string, privateKey: string }>;
