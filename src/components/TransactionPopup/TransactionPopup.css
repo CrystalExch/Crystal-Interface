@@ -10,6 +10,7 @@
   position: relative;
   transition: all 0.3s ease;
   width: 270px;
+  z-index: 11;
 }
 
 .txpopup-inner,

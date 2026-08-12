@@ -17902,7 +17902,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                 <span className="control-layout-name">{t('spectra')}</span>
                               </div>
                             </button>
-                            
+
                             <button
                               disabled
                               className={`control-layout-option ${activeTradingMode === 'perps' ? 'active' : ''}`}
@@ -30254,7 +30254,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     <div className="app-wrapper" key={language}>
       <NavigationProgress location={location} />
       <MemeTransactionPopupManager trackedWallets={trackedWallets} />
-
+      <TransactionPopupManager
+        transactions={transactions}
+        setTransactions={setTransactions}
+        tokendict={tokendict}
+        showPreview={showPreview}
+        previewPosition={previewPosition}
+        previewExiting={previewExiting}
+      />
       {Modals}
       <SidebarNav simpleView={simpleView} setSimpleView={setSimpleView} />
       {windowWidth <= 1020 && !simpleView && ['swap', 'limit', 'send', 'scale', 'market'].includes(location.pathname.slice(1)) && (
@@ -30995,14 +31002,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           <Route path="/send" element={TradeLayout(send)} />
           <Route path="/scale" element={TradeLayout(scale)} />
         </Routes>
-        <TransactionPopupManager
-          transactions={transactions}
-          setTransactions={setTransactions}
-          tokendict={tokendict}
-          showPreview={showPreview}
-          previewPosition={previewPosition}
-          previewExiting={previewExiting}
-        />
         <TrackerWidget
           isOpen={isTrackerWidgetOpen}
           onClose={() => setIsTrackerWidgetOpen(false)}

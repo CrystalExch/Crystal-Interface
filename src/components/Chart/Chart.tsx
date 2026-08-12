@@ -66,7 +66,7 @@ const ChartComponent: React.FC<ChartComponentProps> = ({
   perps = false,
   pendingBarsRef,
 }) => {
-  const [overlayVisible, setOverlayVisible] = useState(false);
+  const [overlayVisible, setOverlayVisible] = useState(true);
   const [_lastPair, setLastPair] = useState('');
 
   if (perps) return (

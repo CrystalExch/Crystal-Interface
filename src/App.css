@@ -1890,7 +1890,7 @@ body {
   border-bottom: 1px solid rgba(179, 184, 249, 0.1);
   box-sizing: border-box;
   display: flex;
-  height: 30px;
+  height: 35px;
   position: relative;
   margin-top: 50px;
 }
@@ -1914,7 +1914,7 @@ body {
 
 .mobile-sliding-indicator {
   border-bottom: 1.5px solid #aaaecf;
-  height: 30px;
+  height: 35px;
   position: absolute;
   transition: transform.2s ease;
   width: 33.33333%;
@@ -4599,6 +4599,7 @@ input[type="email"] {
   .chartandorderbookandordercenter {
     box-sizing: border-box;
     width: 100%;
+    padding-bottom: 43px;
   }
 
   .main-content-wrapper.simple-view {

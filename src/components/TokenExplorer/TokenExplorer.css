@@ -1251,6 +1251,9 @@
     border: none;
     border-top: 1px solid rgba(179, 184, 249, 0.1);
   }
+  .explorer-app-title.inactive {
+    display: none;
+  }
 }
 
 
@@ -1949,6 +1952,7 @@
   font-size: 0.8rem;
   gap: 6px;
   transition: all 0.2s ease;
+  flex-shrink: 0;
 }
 
 .alerts-popup-trigger:hover {

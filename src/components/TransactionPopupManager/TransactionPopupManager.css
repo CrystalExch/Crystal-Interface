@@ -38,6 +38,7 @@
   pointer-events: auto;
   width: 270px;
   --expanded-y: 0px;
+  z-index: 11;
 }
 
 .popup-stack-container.bottom-right .popup-stack-item,

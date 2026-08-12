@@ -31,6 +31,7 @@
   width: 47px;
   padding-top: 10px;
   overflow: hidden;
+  pointer-events: auto;
 }
 
 .sidebar-nav-inner:not(.no-transition) {
@@ -86,6 +87,7 @@ body.sidebar-hover-overlay::before {
     margin-left: -4px !important;
     border-top: 1px solid rgba(179, 184, 249, 0.1);
     background-color: rgb(6, 6, 6);
+    pointer-events: auto;
   }
 
   .sidebar-bottom {
@@ -602,8 +604,10 @@ body.sidebar-hover-overlay::before {
   color: #aaaecf;
 }
 
-.sidebar-nav-inner {
-  pointer-events: auto;
+@media (max-width: 1020px) {
+  .sidebar-nav-inner {
+    pointer-events: none;
+  }
 }
 
 @media (min-width: 1021px) {

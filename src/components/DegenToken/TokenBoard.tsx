@@ -272,7 +272,7 @@ const TokenBoard: React.FC<TokenBoardProps> = ({
       ...(tokens.new ?? []),
       ...(tokens.graduating ?? []),
       ...(tokens.graduated ?? []),
-    ];
+    ].filter(token => (token.source == "crystal"));
 
     return groups.map((t: any) => {
       const id = (t.id ?? t.id ?? '').toLowerCase();
@@ -335,7 +335,7 @@ const TokenBoard: React.FC<TokenBoardProps> = ({
   }, [tokens]);
 
   const filteredAndSortedTokens = useMemo(() => {
-    let filtered = normalizedTokens;
+    let filtered = normalizedTokens
 
     if (searchTerm.trim()) {
       const term = searchTerm.toLowerCase();
