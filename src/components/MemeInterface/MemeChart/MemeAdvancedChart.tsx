@@ -420,7 +420,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
         '240',
         '1D',
       ],
-      enabled_features: ['seconds_resolution', 'two_character_bar_marks_labels'],
+      enabled_features: ['seconds_resolution', 'two_character_bar_marks_labels', 'iframe_loading_compatibility_mode'],
       auto_save_delay: 0.5,
       disabled_features: [
         'header_symbol_search',

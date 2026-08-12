@@ -491,6 +491,7 @@ const PerpsAdvancedChart: React.FC<ChartCanvasProps> = ({
       theme: 'dark',
       supported_resolutions: ['1', '5', '15', '60', '240', '1D'],
       auto_save_delay: 0.5,
+      enabled_features: ['iframe_loading_compatibility_mode'],
       disabled_features: [
         'header_symbol_search',
         'symbol_search_hot_key',
