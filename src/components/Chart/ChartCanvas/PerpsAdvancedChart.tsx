@@ -481,7 +481,7 @@ const PerpsAdvancedChart: React.FC<ChartCanvasProps> = ({
     activeMarketRef.current = activeMarket;
     widgetRef.current = new (window as any).TradingView.widget({
       container: chartRef.current,
-      library_path: `${import.meta.env.BASE_URL}charting_library/`,
+      library_path: `/charting_library/`,
       autosize: true,
       symbol: `${normalizeTicker(activeMarket.baseAsset, activechain)}/${normalizeTicker(activeMarket.quoteAsset, activechain)}`,
       interval: localStorage.getItem('crystal_chart_timeframe') || '5',
@@ -505,7 +505,7 @@ const PerpsAdvancedChart: React.FC<ChartCanvasProps> = ({
         'symbol_info',
         'create_volume_indicator_by_default'
       ],
-      custom_css_url: `${import.meta.env.BASE_URL}AdvancedTradingChart.css`,
+      custom_css_url: `/AdvancedTradingChart.css`,
       custom_font_family: 'Funnel Display',
       loading_screen: {
         backgroundColor: 'rgb(6,6,6)',
