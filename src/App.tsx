@@ -3876,14 +3876,41 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         const data = await summaryRes.json();
         data.history = await historyRes.json();
 
+        const toBigIntAmount = (value: any): bigint => {
+          if (typeof value === 'bigint') return value;
+          if (value === undefined || value === null || value === '') return 0n;
+
+          const raw = String(value).trim();
+          if (!raw) return 0n;
+          if (/^-?\d+$/.test(raw)) return BigInt(raw);
+
+          const exponential = raw.match(/^(-?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/);
+          if (exponential) {
+            const [, sign, whole, fraction = '', exponentRaw] = exponential;
+            const exponent = Number(exponentRaw);
+            const digits = `${whole}${fraction}`.replace(/^0+(?=\d)/, '') || '0';
+            const decimalIndex = whole.length + exponent;
+            const integerDigits =
+              decimalIndex >= digits.length
+                ? `${digits}${'0'.repeat(decimalIndex - digits.length)}`
+                : decimalIndex > 0
+                  ? digits.slice(0, decimalIndex)
+                  : '0';
+            return BigInt(`${sign}${integerDigits}`);
+          }
+
+          const numeric = Number(raw);
+          return Number.isFinite(numeric) ? BigInt(Math.trunc(numeric)) : 0n;
+        };
+
         const respDepositors = Array.isArray(data?.depositors) ? data.depositors : [];
         const paramsTotal = data?.vault?.params?.circulatingShares ?? 0;
-        const paramsBI = typeof paramsTotal === 'bigint' ? paramsTotal : BigInt(String(paramsTotal || 0));
-        const sumBI = respDepositors.reduce((acc: bigint, d: any) => acc + BigInt(String(d.shares ?? 0)), 0n);
+        const paramsBI = toBigIntAmount(paramsTotal);
+        const sumBI = respDepositors.reduce((acc: bigint, d: any) => acc + toBigIntAmount(d.shares), 0n);
         const totalShares = paramsBI > 0n ? paramsBI : sumBI;
 
         const normDepositors = respDepositors.map((d: any) => {
-          const shares = BigInt(String(d.shares ?? 0));
+          const shares = toBigIntAmount(d.shares);
           const pct = totalShares > 0n ? Number(shares) / Number(totalShares) : 0;
           return {
             id: `${(d.address || '').toLowerCase()}-${String(selectedVaultStrategy).toLowerCase()}`,
@@ -3901,9 +3928,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         const toRow = (e: any) => ({
           id: e.id ?? `${String(e.hash || e.txHash || '')}-${String(e.timestamp || 0)}`,
           account: { id: (e.user || e.account?.id || '').toLowerCase() },
-          shares: BigInt(String(e.shares ?? 0)),
-          amountQuote: BigInt(String(e.quoteAmount ?? e.amountQuote ?? 0)),
-          amountBase: BigInt(String(e.baseAmount ?? e.amountBase ?? 0)),
+          shares: toBigIntAmount(e.shares),
+          amountQuote: toBigIntAmount(e.quoteAmount ?? e.amountQuote),
+          amountBase: toBigIntAmount(e.baseAmount ?? e.amountBase),
           txHash: e.hash ?? e.txHash ?? '',
           timestamp: Number(e.timestamp ?? 0),
         });
@@ -3949,9 +3976,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           (v: any) => (v?.address || '').toLowerCase() === String(selectedVaultStrategy).toLowerCase()
         );
 
-        const latestQuote = BigInt(String(data?.latestBalance?.quoteBalance ?? 0));
-        const latestBase = BigInt(String(data?.latestBalance?.baseBalance ?? 0));
-        const userSharesBI = BigInt(String(data?.userBalance?.shares ?? 0));
+        const latestQuote = toBigIntAmount(data?.latestBalance?.quoteBalance);
+        const latestBase = toBigIntAmount(data?.latestBalance?.baseBalance);
+        const userSharesBI = toBigIntAmount(data?.userBalance?.shares);
 
         if (baseVault) {
           const nextSelected = {
@@ -3969,8 +3996,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             closed: !!data?.status?.closed,
             lockup: Number(data?.vault?.params?.lockup ?? baseVault?.lockup ?? 0),
             tvlUsd: data?.tvlUsd ?? data?.latestBalance?.usdValue,
-            userQuoteBalance: BigInt(String(data?.userBalance?.quoteBalance ?? 0)),
-            userBaseBalance: BigInt(String(data?.userBalance?.baseBalance ?? 0)),
+            userQuoteBalance: toBigIntAmount(data?.userBalance?.quoteBalance),
+            userBaseBalance: toBigIntAmount(data?.userBalance?.baseBalance),
             desc: data?.vault?.description ?? baseVault?.desc,
             social1: data?.vault?.socials?.social1 ?? baseVault?.social1,
             social2: data?.vault?.socials?.social2 ?? baseVault?.social2,

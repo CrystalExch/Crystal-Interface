@@ -197,6 +197,41 @@ const LP: React.FC<LPProps> = ({
     return m;
   }, [tokendict]);
   const imgFor = (addr: any) => tokenImageByLower[String(addr || '').toLowerCase()];
+  const isAddressLike = (value: any) => /^0x[a-f0-9]{40}$/i.test(String(value || ''));
+  const tokenForAddress = (addr: any) => {
+    const target = String(addr || '').toLowerCase();
+    if (!target) return undefined;
+    return tokendict[target] || Object.values(tokendict || {}).find((token: any) =>
+      String(token?.address || '').toLowerCase() === target
+    );
+  };
+  const symbolForPoolToken = (symbolLike: any, addressLike: any, fallback = '') => {
+    const raw = String(symbolLike || '').trim();
+    const token = tokenForAddress(addressLike) || (isAddressLike(raw) ? tokenForAddress(raw) : undefined);
+    const symbol = String(token?.ticker || token?.symbol || '').trim();
+    if (symbol) return symbol === 'WMON' ? 'MON' : symbol;
+    if (raw && !isAddressLike(raw)) return raw === 'WMON' ? 'MON' : raw;
+    return fallback;
+  };
+  const numberFromStats = (stats: any, keys: string[]) => {
+    for (const key of keys) {
+      const value = stats?.[key];
+      if (value === undefined || value === null || value === '') continue;
+      const n = Number(value);
+      if (Number.isFinite(n)) return n;
+    }
+    return 0;
+  };
+  const poolTokenAddress = (pool: any, side: 'base' | 'quote') => {
+    const token = pool?.[side];
+    const asset = pool?.[`${side}Asset`];
+    return (
+      (typeof token === 'string' ? token : token?.address) ||
+      (isAddressLike(asset) ? asset : undefined) ||
+      pool?.[`${side}Address`] ||
+      ''
+    );
+  };
 
   const [selectedVaultData, setSelectedVaultData] = useState<any>(undefined);
   const [poolsList, setPoolsList] = useState<any[]>([]);
@@ -210,7 +245,15 @@ const LP: React.FC<LPProps> = ({
     try {
       const tvlHistory = selectedVaultData.tvlHistory as { timestamp: number; tvl: number }[] | undefined;
       if (Array.isArray(tvlHistory) && tvlHistory.length > 0) {
-        const sorted = [...tvlHistory]
+        const byTimestamp = new Map<number, number>();
+        for (const point of tvlHistory) {
+          const ts = Number(point?.timestamp || 0);
+          const tvl = Number(point?.tvl || 0);
+          if (!Number.isFinite(ts) || !Number.isFinite(tvl)) continue;
+          byTimestamp.set(ts, tvl);
+        }
+        const sorted = Array.from(byTimestamp.entries())
+          .map(([timestamp, tvl]) => ({ timestamp, tvl }))
           .map((p) => ({ timestamp: Number(p.timestamp || 0), tvl: Number(p.tvl || 0) }))
           .filter((p) => Number.isFinite(p.timestamp) && Number.isFinite(p.tvl))
           .sort((a, b) => a.timestamp - b.timestamp);
@@ -231,14 +274,22 @@ const LP: React.FC<LPProps> = ({
         return [];
       }
 
-      return sampleSeriesEvenlyByTime(history
-        .map(point => ({
-          ts: Number(point.timestamp || 0),
-          name: new Date(Number(point.timestamp || 0) * 1000).toLocaleDateString('en-US', {
+      const byTimestamp = new Map<number, number>();
+      for (const point of history) {
+        const ts = Number(point?.timestamp || 0);
+        const apy = Number(point?.apy || 0);
+        if (!Number.isFinite(ts) || !Number.isFinite(apy)) continue;
+        byTimestamp.set(ts, apy);
+      }
+
+      return sampleSeriesEvenlyByTime(Array.from(byTimestamp.entries())
+        .map(([timestamp, apy]) => ({
+          ts: timestamp,
+          name: new Date(timestamp * 1000).toLocaleDateString('en-US', {
             month: 'short',
             day: 'numeric',
           }),
-          value: Number(point.apy) * 100,
+          value: apy * 100,
         }))
         .sort((a, b) => a.ts - b.ts));
     } catch {
@@ -326,10 +377,19 @@ const LP: React.FC<LPProps> = ({
               `${String(p?.baseTicker === 'WMON' ? 'MON' : p?.baseTicker || '')}${String(p?.quoteTicker === 'WMON' ? 'MON' : p?.quoteTicker || '')}`.toLowerCase();
             return addr === selectedKey || marketAddr === selectedKey || mk === selectedKey;
           }) || null;
+        const poolSeedBaseAddress = poolTokenAddress(poolSeedRaw, 'base');
+        const poolSeedQuoteAddress = poolTokenAddress(poolSeedRaw, 'quote');
+        const poolSeedBaseTicker = symbolForPoolToken(poolSeedRaw?.baseTicker || poolSeedRaw?.baseAsset || poolSeedRaw?.base?.symbol, poolSeedBaseAddress, 'BASE');
+        const poolSeedQuoteTicker = symbolForPoolToken(poolSeedRaw?.quoteTicker || poolSeedRaw?.quoteAsset || poolSeedRaw?.quote?.symbol, poolSeedQuoteAddress, 'QUOTE');
         const poolSeed = poolSeedRaw ? {
           ...poolSeedRaw,
-          marketKey:
-            `${String(poolSeedRaw?.baseTicker === 'WMON' ? 'MON' : poolSeedRaw?.baseTicker || '')}${String(poolSeedRaw?.quoteTicker === 'WMON' ? 'MON' : poolSeedRaw?.quoteTicker || '')}`,
+          baseAddress: poolSeedBaseAddress || poolSeedRaw?.baseAddress,
+          quoteAddress: poolSeedQuoteAddress || poolSeedRaw?.quoteAddress,
+          baseAsset: poolSeedBaseTicker,
+          quoteAsset: poolSeedQuoteTicker,
+          baseTicker: poolSeedBaseTicker,
+          quoteTicker: poolSeedQuoteTicker,
+          marketKey: `${poolSeedBaseTicker}${poolSeedQuoteTicker}`,
         } : null;
 
         const poolAddressRaw = String(
@@ -394,17 +454,37 @@ const LP: React.FC<LPProps> = ({
         const reserveQuote = poolStats?.reserveQuote != null ? BigInt(poolStats.reserveQuote) : 0n;
         const reserveBase = poolStats?.reserveBase != null ? BigInt(poolStats.reserveBase) : 0n;
 
-        const tvlUsd = Number(poolStats?.tvlUsd ?? poolSeed?.tvlUsd ?? 0);
+        const tvlUsd = numberFromStats(poolStats || poolSeed, ['tvlUsd', 'tvl24hUsd', 'tvl', 'liquidityUsd']);
         let userBalanceUsd = 0;
         if (tvlUsd > 0 && totalShares > 0n && userShares > 0n) {
           const frac = Number(userShares) / Number(totalShares);
           userBalanceUsd = tvlUsd * frac;
         }
 
-        const baseAddress = String(localMarketInfo?.baseAddress || poolSeed?.baseAddress || poolStats?.base || poolStats?.baseAddress || '');
-        const quoteAddress = String(localMarketInfo?.quoteAddress || poolSeed?.quoteAddress || poolStats?.quote || poolStats?.quoteAddress || '');
-        const baseAsset = localMarketInfo?.baseAsset || poolSeed?.baseAsset || poolStats?.baseTicker || '';
-        const quoteAsset = localMarketInfo?.quoteAsset || poolSeed?.quoteAsset || poolStats?.quoteTicker || '';
+        const statsBaseAddress = poolTokenAddress(poolStats, 'base');
+        const statsQuoteAddress = poolTokenAddress(poolStats, 'quote');
+        const baseAddress = String(localMarketInfo?.baseAddress || poolSeed?.baseAddress || statsBaseAddress || '');
+        const quoteAddress = String(localMarketInfo?.quoteAddress || poolSeed?.quoteAddress || statsQuoteAddress || '');
+        const baseAsset = symbolForPoolToken(
+          localMarketInfo?.baseAsset || poolSeed?.baseAsset || poolStats?.baseTicker || poolStats?.baseAsset || poolStats?.base?.symbol,
+          baseAddress,
+          'BASE'
+        );
+        const quoteAsset = symbolForPoolToken(
+          localMarketInfo?.quoteAsset || poolSeed?.quoteAsset || poolStats?.quoteTicker || poolStats?.quoteAsset || poolStats?.quote?.symbol,
+          quoteAddress,
+          'QUOTE'
+        );
+        const apy24hPercent = poolStats?.apy24hPercent != null
+          ? Number(poolStats.apy24hPercent)
+          : poolStats?.apy24h != null
+            ? Number(poolStats.apy24h) * 100
+            : Number(poolSeed?.apy24hPercent ?? 0);
+        const dailyYieldPercent = poolStats?.dailyYieldPercent != null
+          ? Number(poolStats.dailyYieldPercent)
+          : tvlUsd > 0
+            ? (numberFromStats(poolStats, ['fees24hUsd', 'feesUsd24h', 'fees24h', 'feesUsd', 'fees']) / tvlUsd) * 100
+            : Number(poolSeed?.dailyYieldPercent ?? 0);
 
         const vaultDict = {
           ...(localMarketInfo || {}),
@@ -421,6 +501,9 @@ const LP: React.FC<LPProps> = ({
           baseBalance: reserveBase,
           userShares,
           totalShares,
+          tvlUsd,
+          apy24hPercent,
+          dailyYieldPercent,
           userBalanceUsd,
         };
 
@@ -463,7 +546,21 @@ const LP: React.FC<LPProps> = ({
   }, [selectedVault, refreshSelectedPoolDetail]);
 
   const showVaultDetail = (vault: any) => {
-    setSelectedVault(vault.marketKey || (vault.baseAsset + vault.quoteAsset));
+    const poolKey = String(
+      vault.address ||
+      vault.poolAddress ||
+      vault.market ||
+      vault.marketKey ||
+      `${vault.baseAsset || vault.baseTicker || ''}${vault.quoteAsset || vault.quoteTicker || ''}`,
+    ).toLowerCase();
+
+    setSelectedVault(poolKey);
+    setSelectedVaultData({
+      ...vault,
+      address: vault.address || vault.poolAddress || vault.market,
+      poolAddress: vault.poolAddress || vault.address || vault.market,
+      market: String(vault.market || vault.address || vault.poolAddress || '').toLowerCase(),
+    });
     setActiveVaultDetailTab('deposit');
     setVaultInputStrings({ base: '', quote: '' });
     setWithdrawAmount('');
@@ -553,22 +650,26 @@ const LP: React.FC<LPProps> = ({
   if (poolsList.length > 0) {
     filteredVaults = poolsList
       .map((pool: any) => {
+        const poolBaseAddress = poolTokenAddress(pool, 'base');
+        const poolQuoteAddress = poolTokenAddress(pool, 'quote');
+        const poolBaseTicker = symbolForPoolToken(pool.baseTicker || pool.baseAsset || pool.base?.symbol, poolBaseAddress, 'BASE');
+        const poolQuoteTicker = symbolForPoolToken(pool.quoteTicker || pool.quoteAsset || pool.quote?.symbol, poolQuoteAddress, 'QUOTE');
         const marketKey =
-          (pool.baseTicker === 'WMON'
+          (poolBaseTicker === 'WMON'
             ? 'MON'
-            : pool.base === settings.chainConfig[activechain]?.weth
+            : String(poolBaseAddress || '').toLowerCase() === String(settings.chainConfig[activechain]?.weth || '').toLowerCase()
             ? settings.chainConfig[activechain]?.eth
-            : pool.baseTicker) +
-          (pool.quoteTicker === 'WMON'
+            : poolBaseTicker) +
+          (poolQuoteTicker === 'WMON'
             ? 'MON'
-            : pool.quote === settings.chainConfig[activechain]?.weth
+            : String(poolQuoteAddress || '').toLowerCase() === String(settings.chainConfig[activechain]?.weth || '').toLowerCase()
             ? settings.chainConfig[activechain]?.eth
-            : pool.quoteTicker);
+            : poolQuoteTicker);
 
         const marketInfo = markets[marketKey];
         const poolAddressRaw = String(pool.address || pool.poolAddress || pool.market || marketInfo?.address || '');
-        const baseAddressRaw = String(marketInfo?.baseAddress || pool.baseAsset || pool.base?.address || pool.baseAddress || '');
-        const quoteAddressRaw = String(marketInfo?.quoteAddress || pool.quoteAsset || pool.quote?.address || pool.quoteAddress || '');
+        const baseAddressRaw = String(marketInfo?.baseAddress || poolBaseAddress || pool.baseAddress || '');
+        const quoteAddressRaw = String(marketInfo?.quoteAddress || poolQuoteAddress || pool.quoteAddress || '');
         const poolAddress = poolAddressRaw.toLowerCase();
         if (!poolAddress || !baseAddressRaw || !quoteAddressRaw) return null;
 
@@ -582,8 +683,8 @@ const LP: React.FC<LPProps> = ({
           market: String(pool.market || poolAddress).toLowerCase(),
           baseAddress: baseAddressRaw,
           quoteAddress: quoteAddressRaw,
-          baseAsset: marketInfo?.baseAsset || pool.baseTicker || '',
-          quoteAsset: marketInfo?.quoteAsset || pool.quoteTicker || '',
+          baseAsset: marketInfo?.baseAsset || poolBaseTicker,
+          quoteAsset: marketInfo?.quoteAsset || poolQuoteTicker,
           verified: marketInfo?.verified ?? false,
         };
       })
@@ -592,13 +693,15 @@ const LP: React.FC<LPProps> = ({
     filteredVaults = [];
   }
 
+  const nativeEthAddress = String(settings.chainConfig[activechain]?.eth || '').toLowerCase();
+  const wrappedEthAddress = String(settings.chainConfig[activechain]?.weth || '').toLowerCase();
   if (filteredVaults.some((m: any) =>
-    m.baseAddress === settings.chainConfig[activechain]?.eth ||
-    m.quoteAddress === settings.chainConfig[activechain]?.eth
+    String(m.baseAddress || '').toLowerCase() === nativeEthAddress ||
+    String(m.quoteAddress || '').toLowerCase() === nativeEthAddress
   )) {
     filteredVaults = filteredVaults.filter((m: any) =>
-      m.baseAddress !== settings.chainConfig[activechain]?.weth &&
-      m.quoteAddress !== settings.chainConfig[activechain]?.weth
+      String(m.baseAddress || '').toLowerCase() !== wrappedEthAddress &&
+      String(m.quoteAddress || '').toLowerCase() !== wrappedEthAddress
     );
   }
 
@@ -658,76 +761,80 @@ const LP: React.FC<LPProps> = ({
 
   const handleVaultDepositAmountChange = (type: 'quote' | 'base', value: string) => {
     if (/^\d*\.?\d{0,18}$/.test(value) && selectedVaultData) {
-      const tokenData = type == 'quote' ? tokendict[selectedVaultData?.quoteAddress] : tokendict[selectedVaultData?.baseAddress];
+      const tokenAddress = type === 'quote' ? selectedVaultData?.quoteAddress : selectedVaultData?.baseAddress;
+      const pairedTokenAddress = type === 'quote' ? selectedVaultData?.baseAddress : selectedVaultData?.quoteAddress;
+      const tokenData = tokenForAddress(tokenAddress);
+      const pairedTokenData = tokenForAddress(pairedTokenAddress);
+      setVaultInputStrings(prev => ({
+        ...prev,
+        [type]: value,
+      }));
       if (tokenData) {
         const tokenDecimals = Number(tokenData.decimals) || 18;
+        const pairedTokenDecimals = Number(pairedTokenData?.decimals) || 18;
         const enteredAmount = parseFloat(value) || 0;
+        const enteredAmountRaw = BigInt(Math.round(enteredAmount * 10 ** tokenDecimals));
+        const quoteBalance = BigInt(selectedVaultData?.quoteBalance || 0);
+        const baseBalance = BigInt(selectedVaultData?.baseBalance || 0);
+        const totalShares = BigInt(selectedVaultData?.totalShares || 0);
 
         if (type === 'quote') {
-          if (selectedVaultData?.totalShares) {
-            const amountBase = BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) * selectedVaultData?.baseBalance / selectedVaultData?.quoteBalance
-            const a = BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) * selectedVaultData?.totalShares / selectedVaultData?.quoteBalance;
-            const b = amountBase * selectedVaultData?.totalShares / selectedVaultData?.baseBalance
+          if (totalShares > 0n && quoteBalance > 0n && baseBalance > 0n) {
+            const amountBase = enteredAmountRaw * baseBalance / quoteBalance
+            const a = enteredAmountRaw * totalShares / quoteBalance;
+            const b = amountBase * totalShares / baseBalance
             const shares = a > b ? b : a
             setVaultInputStrings({
               [type]: value,
               'base': amountBase == 0n ? '' : customRound(
                 Number(amountBase) /
-                10 ** Number(tokendict[selectedVaultData?.baseAddress].decimals),
+                10 ** pairedTokenDecimals,
                 3,
               ).toString()
             })
             setVaultDepositAmounts({
               shares,
-              [type]: BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)),
+              [type]: enteredAmountRaw,
               'base': amountBase,
             });
-            setVaultSecondTokenExceedsBalance(BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) > tokenBalances[tokenData.address]);
-            setVaultFirstTokenExceedsBalance(amountBase > tokenBalances[selectedVaultData?.baseAddress]);
+            setVaultSecondTokenExceedsBalance(enteredAmountRaw > BigInt(tokenBalances[String(tokenData.address || tokenAddress).toLowerCase()] || 0));
+            setVaultFirstTokenExceedsBalance(amountBase > BigInt(tokenBalances[String(pairedTokenData?.address || pairedTokenAddress).toLowerCase()] || 0));
           }
           else {
-            setVaultInputStrings(prev => ({
-              ...prev,
-              [type]: value,
-            }));
             setVaultDepositAmounts((prev: any) => ({
               ...prev,
-              [type]: BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)),
+              [type]: enteredAmountRaw,
             }));
-            setVaultSecondTokenExceedsBalance(BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) > tokenBalances[tokenData.address]);
+            setVaultSecondTokenExceedsBalance(enteredAmountRaw > BigInt(tokenBalances[String(tokenData.address || tokenAddress).toLowerCase()] || 0));
           }
         } else {
-          if (selectedVaultData?.totalShares) {
-            const amountQuote = BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) * selectedVaultData?.quoteBalance / selectedVaultData?.baseBalance
-            const a = BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) * selectedVaultData?.totalShares / selectedVaultData?.baseBalance;
-            const b = amountQuote * selectedVaultData?.totalShares / selectedVaultData?.quoteBalance
+          if (totalShares > 0n && quoteBalance > 0n && baseBalance > 0n) {
+            const amountQuote = enteredAmountRaw * quoteBalance / baseBalance
+            const a = enteredAmountRaw * totalShares / baseBalance;
+            const b = amountQuote * totalShares / quoteBalance
             const shares = a > b ? b : a
             setVaultInputStrings({
               [type]: value,
               'quote': amountQuote == 0n ? '' : customRound(
                 Number(amountQuote) /
-                10 ** Number(tokendict[selectedVaultData?.quoteAddress].decimals),
+                10 ** pairedTokenDecimals,
                 3,
               ).toString()
             })
             setVaultDepositAmounts({
               shares,
-              [type]: BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)),
+              [type]: enteredAmountRaw,
               'quote': amountQuote,
             });
-            setVaultFirstTokenExceedsBalance(BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) > tokenBalances[tokenData.address]);
-            setVaultSecondTokenExceedsBalance(amountQuote > tokenBalances[selectedVaultData?.quoteAddress]);
+            setVaultFirstTokenExceedsBalance(enteredAmountRaw > BigInt(tokenBalances[String(tokenData.address || tokenAddress).toLowerCase()] || 0));
+            setVaultSecondTokenExceedsBalance(amountQuote > BigInt(tokenBalances[String(pairedTokenData?.address || pairedTokenAddress).toLowerCase()] || 0));
           }
           else {
-            setVaultInputStrings(prev => ({
-              ...prev,
-              [type]: value,
-            }));
             setVaultDepositAmounts((prev: any) => ({
               ...prev,
-              [type]: BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)),
+              [type]: enteredAmountRaw,
             }));
-            setVaultFirstTokenExceedsBalance(BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) > tokenBalances[tokenData.address]);
+            setVaultFirstTokenExceedsBalance(enteredAmountRaw > BigInt(tokenBalances[String(tokenData.address || tokenAddress).toLowerCase()] || 0));
           }
         }
       }
@@ -1661,14 +1768,15 @@ const LP: React.FC<LPProps> = ({
             {filteredVaults.length > 0 ? (
               filteredVaults.map((vault) => {
                 const stats =
-                  vault ||
                   poolStatsMap[vault.address?.toLowerCase() || ''] ||
+                  poolStatsMap[String(vault.market || '').toLowerCase()] ||
                   poolStatsMap[(vault.baseAsset + vault.quoteAsset).toLowerCase()] ||
+                  vault ||
                   {};
 
-                const tvlUsd = Number(stats?.tvlUsd ?? 0);
-                const vol24 = Number(stats?.volume24hUsd ?? 0);
-                const fees24 = Number(stats?.fees24hUsd ?? 0);
+                const tvlUsd = numberFromStats(stats, ['tvlUsd', 'tvl24hUsd', 'tvl', 'liquidityUsd']);
+                const vol24 = numberFromStats(stats, ['volume24hUsd', 'volumeUsd24h', 'volume24h', 'volumeUsd', 'volume']);
+                const fees24 = numberFromStats(stats, ['fees24hUsd', 'feesUsd24h', 'fees24h', 'feesUsd', 'fees']);
                 const apy24 =
                   stats && stats.apy24h != null
                     ? Number(stats.apy24h) * 100

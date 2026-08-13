@@ -24,6 +24,10 @@
 
 .lp-listname {
     font-size: .9rem;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .add-liquidity-breadcrumb {
@@ -387,6 +391,11 @@
     display: flex;
     align-items: center;
     gap: .3rem;
+    min-width: 0;
+}
+
+.lp-asset-info {
+    min-width: 0;
 }
 
 .lp-supply-col,
