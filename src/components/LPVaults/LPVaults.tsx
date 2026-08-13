@@ -656,7 +656,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
       const availableTabs = [
         'Balances',
-        'Open Orders',
         'Depositors',
         'Deposit History',
         'Withdraw History'
@@ -1433,7 +1432,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     {(
                       [
                         'Balances',
-                        'Open Orders',
                         'Depositors',
                         'Deposit History',
                         'Withdraw History',
@@ -1578,7 +1576,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                                 Last Deposit
                               </div>
                               <div className="vault-depositors-col-header">
-                                Last Withdraw
+                                Last Withdrawal
                               </div>
                             </div>
                             {depositors.map((d: any) => (
@@ -1767,164 +1765,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                                 <div className="vault-dh-col">
                                   <a
                                     href={`${explorer}/tx/${e.txHash}`}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                  >
-                                    <svg
-                                      className="txn-link"
-                                      xmlns="http://www.w3.org/2000/svg"
-                                      width="13"
-                                      height="13"
-                                      viewBox="0 0 24 24"
-                                      fill="currentColor"
-                                      onMouseEnter={(e) =>
-                                      (e.currentTarget.style.color =
-                                        '#73758b')
-                                      }
-                                      onMouseLeave={(e) =>
-                                      (e.currentTarget.style.color =
-                                        '#b7bad8')
-                                      }
-                                    >
-                                      <path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7z" />
-                                      <path d="M14 3h7v7h-2V6.41l-9.41 9.41-1.41-1.41L17.59 5H14V3z" />
-                                    </svg>
-                                  </a>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {activeVaultStrategyTab === 'Open Orders' && (
-                    <div className="balances-tab">
-                      <div className="vault-oo">
-                        {openOrders.length === 0 ? (
-                          <p>No open orders.</p>
-                        ) : (
-                          <div className="vault-oo-table">
-                            <div className="vault-oo-header">
-                              <div className="vault-oo-col-header">ID</div>
-                              <div className="vault-oo-col-header">Market</div>
-                              <div className="vault-oo-col-header">Side</div>
-                              <div className="vault-oo-col-header">Price</div>
-                              <div className="vault-oo-col-header">
-                                Original
-                              </div>
-                              <div className="vault-oo-col-header">
-                                Remaining
-                              </div>
-                              <div className="vault-oo-col-header">Status</div>
-                              <div className="vault-oo-col-header">
-                                Timestamp
-                              </div>
-                              <div className="vault-oo-col-header">Tx</div>
-                            </div>
-                            {openOrders.map((o: any) => (
-                              <div key={o.id} className="vault-oo-row">
-                                <div className="vault-oo-col">
-                                  {o.id.split(':').slice(-1)[0]}
-                                </div>
-                                <div className="vault-oo-col">
-                                  {(() => {
-                                    const m =
-                                      markets?.[
-                                      addresstomarket?.[o.market?.id]
-                                      ];
-                                    if (!m) return String(o.market?.id ?? '-');
-                                    return `${m.baseAsset} / ${m.quoteAsset}`;
-                                  })()}
-                                </div>
-                                <div className="vault-oo-col">
-                                  {o.isBuy ? 'BUY' : 'SELL'}
-                                </div>
-                                <div className="vault-oo-col">
-                                  {(() => {
-                                    const m =
-                                      markets?.[
-                                      addresstomarket?.[o.market?.id]
-                                      ];
-                                    if (!m) return String(o.price);
-                                    const pf =
-                                      typeof m.priceFactor === 'bigint'
-                                        ? Number(m.priceFactor)
-                                        : m.priceFactor;
-                                    const pNum = Number(o.price) / (pf || 1);
-                                    return `${formatSig(pNum.toString())}`;
-                                  })()}
-                                </div>
-                                <div className="vault-oo-col">
-                                  {(() => {
-                                    const m =
-                                      markets?.[
-                                      addresstomarket?.[o.market?.id]
-                                      ];
-                                    if (!m) return String(o.originalSize);
-                                    const dec = o.isBuy
-                                      ? m.quoteDecimals
-                                      : m.baseDecimals;
-                                    const d =
-                                      typeof dec === 'bigint'
-                                        ? Number(dec)
-                                        : dec;
-                                    const denom = 10 ** (d || 0);
-                                    const amt = Number(o.originalSize) / denom;
-                                    const sym = o.isBuy
-                                      ? m.quoteAsset
-                                      : m.baseAsset;
-                                    return `${amt.toFixed(2)} ${sym}`;
-                                  })()}
-                                </div>
-                                <div className="vault-oo-col">
-                                  {(() => {
-                                    const m =
-                                      markets?.[
-                                      addresstomarket?.[o.market?.id]
-                                      ];
-                                    if (!m) return String(o.remainingSize);
-                                    const dec = o.isBuy
-                                      ? m.quoteDecimals
-                                      : m.baseDecimals;
-                                    const d =
-                                      typeof dec === 'bigint'
-                                        ? Number(dec)
-                                        : dec;
-                                    const denom = 10 ** (d || 0);
-                                    const amt = Number(o.remainingSize) / denom;
-                                    const sym = o.isBuy
-                                      ? m.quoteAsset
-                                      : m.baseAsset;
-                                    return `${amt.toFixed(2)} ${sym}`;
-                                  })()}
-                                </div>
-                                <div className="vault-oo-col">
-                                  {(() => {
-                                    const s = Number(o.status);
-                                    return s === 2
-                                      ? 'Open'
-                                      : s === 1
-                                        ? 'Filled'
-                                        : s === 0
-                                          ? 'Cancelled'
-                                          : String(o.status);
-                                  })()}
-                                </div>
-                                <div className="vault-oo-col">
-                                  {(() => {
-                                    const ts = o.placedAt ?? o.updatedAt;
-                                    if (!ts) return 'N/A';
-                                    const dt = new Date(ts * 1000);
-                                    const pad = (n: number) =>
-                                      n.toString().padStart(2, '0');
-                                    return `${pad(dt.getMonth() + 1)}/${pad(dt.getDate())}, ${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}`;
-                                  })()}
-                                </div>
-                                <div className="vault-oo-col">
-                                  <a
-                                    href={`${explorer}/tx/${o.txHash}`}
                                     target="_blank"
                                     rel="noreferrer"
                                   >
