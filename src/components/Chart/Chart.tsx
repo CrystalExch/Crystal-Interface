@@ -156,6 +156,8 @@ const ChartComponent: React.FC<ChartComponentProps> = ({
                   low
                   close
                   baseVolume
+                  quoteVolume
+                  usdVolume
                 }
                 series2: klines(first: 1000, skip: 1000, orderBy: time, orderDirection: desc) {
                   id
@@ -165,6 +167,8 @@ const ChartComponent: React.FC<ChartComponentProps> = ({
                   low
                   close
                   baseVolume
+                  quoteVolume
+                  usdVolume
                 }
                 series3: klines(first: 1000, skip: 2000, orderBy: time, orderDirection: desc) {
                   id
@@ -174,6 +178,8 @@ const ChartComponent: React.FC<ChartComponentProps> = ({
                   low
                   close
                   baseVolume
+                  quoteVolume
+                  usdVolume
                 }
               }
             }

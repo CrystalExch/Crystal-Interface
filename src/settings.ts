@@ -16,7 +16,7 @@ import iconxaut from './assets/iconxaut.png';
 import MonadLogo from './assets/monad.svg';
 
 export const DEFAULT_RPC_URL = 'https://rpc.monad.xyz';
-export const DEFAULT_GRAPH_URL = 'https://gateway.thegraph.com/api/95767afd668f34593027c5487b67523e/subgraphs/id/CbkzZ5sJ9sTMExCXGTxKkhZpd5CTUKGkNcuCxiNgiApx';
+export const DEFAULT_GRAPH_URL = 'https://api.goldsky.com/api/public/project_cmssodtytvdwv01onckcx2jvl/subgraphs/crystal/1.0.0/gn';
 
 const getCachedSetting = (key: string) => {
   if (typeof window === 'undefined') return null;
@@ -112,7 +112,7 @@ export const settings: any = {
           tickSize: BigInt(1),
           minSize: BigInt(1000000),
           maxPrice: BigInt(1000000000000000),
-          fee: BigInt(99970),
+          fee: BigInt(99965),
           makerRebate: BigInt(99995),
           image: iconmonad,
           website: 'https://www.monad.xyz/',
@@ -136,7 +136,7 @@ export const settings: any = {
           tickSize: BigInt(1),
           minSize: BigInt(1000000),
           maxPrice: BigInt(1000000000000000),
-          fee: BigInt(99970),
+          fee: BigInt(99965),
           makerRebate: BigInt(99995),
           image: iconwmonad,
           website: 'https://www.monad.xyz/',
@@ -183,7 +183,7 @@ export const settings: any = {
           tickSize: BigInt(1),
           minSize: BigInt(1000000),
           maxPrice: BigInt(1000000000000000),
-          fee: BigInt(99970),
+          fee: BigInt(99965),
           makerRebate: BigInt(99995),
           image: iconxaut,
           website: 'https://usdt0.to/gold',

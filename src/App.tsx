@@ -12354,6 +12354,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   high
                   low
                   close
+                  baseVolume
+                  quoteVolume
                   usdVolume
                 }
               }
@@ -12425,7 +12427,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             tickSize: BigInt(m.tickSize ?? 1),
             minSize: BigInt(m.minSize ?? 0),
             maxPrice: BigInt(m.maxPrice ?? 0),
-            fee: BigInt(m.takerFee ?? 100000),
+            fee: BigInt(m.takerFee ?? 100000) - (100000n - BigInt(m.makerRebate ?? 100000)),
             makerRebate: BigInt(m.makerRebate ?? 100000),
             baseDecimals: BigInt(baseDec),
             quoteDecimals: BigInt(quoteDec),
