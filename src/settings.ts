@@ -16,7 +16,7 @@ import iconxaut from './assets/iconxaut.png';
 import MonadLogo from './assets/monad.svg';
 
 export const DEFAULT_RPC_URL = 'https://rpc.monad.xyz';
-export const DEFAULT_GRAPH_URL = 'https://api.goldsky.com/api/public/project_cmssodtytvdwv01onckcx2jvl/subgraphs/crystal/1.0.0/gn';
+export const DEFAULT_GRAPH_URL = 'https://api.goldsky.com/api/public/project_cmssodtytvdwv01onckcx2jvl/subgraphs/crystal/1.0.2/gn';
 
 const getCachedSetting = (key: string) => {
   if (typeof window === 'undefined') return null;
