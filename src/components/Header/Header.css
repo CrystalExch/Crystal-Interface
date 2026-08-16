@@ -505,6 +505,12 @@
   color: #d8dcff;
 }
 
+.header-wallet-dropdown-address-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
 .header-wallet-dropdown-address {
   font-size: 0.85rem;
   color: #c9cbddde;
@@ -515,6 +521,19 @@
 }
 
 .header-wallet-dropdown-address:hover {
+  color: #d8dcff;
+}
+
+.header-wallet-dropdown-explorer-link {
+  color: #c9cbddde;
+  font-size: 0.72rem;
+  letter-spacing: -0.15px;
+  text-decoration: none;
+  transition: color 0.2s ease;
+  margin-top: -1px;
+}
+
+.header-wallet-dropdown-explorer-link:hover {
   color: #d8dcff;
 }
 

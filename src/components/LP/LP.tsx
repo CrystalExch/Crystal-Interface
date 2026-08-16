@@ -352,6 +352,49 @@ const LP: React.FC<LPProps> = ({
       return [];
     }
   }, [selectedVaultData]);
+  const performanceYDomain = useMemo(() => {
+    const vals = Array.isArray(performanceSeries)
+      ? performanceSeries.map((p: any) => Number(p?.value)).filter((v: number) => Number.isFinite(v))
+      : [];
+
+    let yMin = Number.POSITIVE_INFINITY;
+    let yMax = Number.NEGATIVE_INFINITY;
+    for (const v of vals) {
+      if (v < yMin) yMin = v;
+      if (v > yMax) yMax = v;
+    }
+
+    if (!Number.isFinite(yMin) || !Number.isFinite(yMax)) {
+      yMin = 0;
+      yMax = 1;
+    }
+
+    if (yMin === yMax) {
+      const pad = Math.max(1, Math.abs(yMax) * 0.001);
+      yMin -= pad;
+      yMax += pad;
+    } else {
+      const pad = (yMax - yMin) * 0.06;
+      yMin -= pad;
+      yMax += pad;
+    }
+
+    return [yMin, yMax] as [number, number];
+  }, [performanceSeries]);
+  const performanceXTicks = useMemo(() => {
+    const values = Array.isArray(performanceSeries)
+      ? performanceSeries.map((p: any) => Number(p?.ts)).filter((v: number) => Number.isFinite(v))
+      : [];
+    const maxTicks = 5;
+    if (values.length === 0) return [];
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    if (min === max) return [min];
+    const step = (max - min) / (maxTicks - 1);
+    return Array.from({ length: maxTicks }, (_, i) =>
+      i === maxTicks - 1 ? max : min + step * i
+    );
+  }, [performanceSeries]);
 
   const hasInitializedFavorites = useRef(false);
 
@@ -363,10 +406,11 @@ const LP: React.FC<LPProps> = ({
   const formatPerformanceTick = (ts: number) => {
     const d = new Date(Number(ts || 0) * 1000);
     if (!Number.isFinite(Number(ts || 0))) return '';
-    if ((performanceSeries?.length || 0) > 48) {
-      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    }
-    return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const hours = String(d.getHours()).padStart(2, '0');
+    const minutes = String(d.getMinutes()).padStart(2, '0');
+    return `${month}/${day} ${hours}:${minutes}`;
   };
 
   const poolTokenFilterParam = useMemo(() => {
@@ -2072,7 +2116,7 @@ const LP: React.FC<LPProps> = ({
                       </h4>
                       {performanceSeries.length > 0 ? (
                         <ResponsiveContainer width="100%" height="100%">
-                          <AreaChart data={performanceSeries} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
+                          <AreaChart data={performanceSeries} margin={{ top: 5, right: 76, left: 76, bottom: 5 }}>
                             <defs>
                               <linearGradient id="performanceGrad" x1="0" y1="0" x2="0" y2="1">
                                 <stop offset="0%" stopColor="#aaaecf" stopOpacity={0.4} />
@@ -2083,25 +2127,41 @@ const LP: React.FC<LPProps> = ({
                             <XAxis
                               type="number"
                               dataKey="ts"
+                              ticks={performanceXTicks}
                               domain={['dataMin', 'dataMax']}
                               scale="time"
+                              interval={0}
                               tickFormatter={formatPerformanceTick}
+                              minTickGap={0}
                               axisLine={false}
                               tickLine={false}
                               tick={{ fill: '#e0e8fd90', fontSize: 12 }}
                             />
-                            <YAxis hide />
+                            <YAxis hide domain={performanceYDomain} />
                             <Tooltip
-                              contentStyle={{ display: 'none' }}
+                              cursor={{ stroke: '#2b2b2bff', strokeWidth: 1 }}
+                              contentStyle={{ background: 'none', border: 'none', color: '#aaaecf', fontSize: '0.8rem', lineHeight: '.9' }}
+                              formatter={(v: any) => [`$${Number(v).toLocaleString()}`, 'Value']}
+                              labelFormatter={(l: any) => {
+                                const d = new Date(Number(l || 0) * 1000);
+                                if (Number.isNaN(d.getTime())) return String(l);
+                                const month = String(d.getMonth() + 1).padStart(2, '0');
+                                const day = String(d.getDate()).padStart(2, '0');
+                                const hours = String(d.getHours()).padStart(2, '0');
+                                const minutes = String(d.getMinutes()).padStart(2, '0');
+                                return `${month}/${day} ${hours}:${minutes}`;
+                              }}
                             />
                             <Area
-                              type="monotone"
+                              type="monotoneX"
                               dataKey="value"
                               stroke="#aaaecf"
                               strokeWidth={2}
                               fill="url(#performanceGrad)"
                               dot={false}
                               activeDot={{ r: 4, fill: "rgb(6,6,6)", stroke: "#aaaecf", strokeWidth: 2 }}
+                              isAnimationActive={false}
+                              connectNulls
                             />
                           </AreaChart>
                         </ResponsiveContainer>

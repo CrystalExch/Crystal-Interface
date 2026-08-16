@@ -5477,7 +5477,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                         copyToClipboard(token.id, 'Contract address copied')
                       }
                     >
-                      <Tooltip content="Copy contract address">
+                      <Tooltip content="Copy Contract Address">
                         <img className="meme-contract-icon" src={contract} />
                         <span className="meme-address-title">CA:</span>{' '}
                         <span className="meme-explorer-link">
@@ -5485,7 +5485,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                         </span>
                       </Tooltip>
                     </div>
-                    <Tooltip content="View on explorer">
+                    <Tooltip content="View on Explorer">
                       <svg
                         className="meme-address-link"
                         xmlns="http://www.w3.org/2000/svg"
@@ -5509,7 +5509,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                         copyToClipboard(token.dev, 'Dev address copied')
                       }
                     >
-                      <Tooltip content="Copy developer address">
+                      <Tooltip content="Copy Developer Address">
                         <img className="meme-contract-icon" src={contract} />
                         <span className="meme-address-title">DA:</span>{' '}
                         <span className="meme-explorer-link">
@@ -5517,7 +5517,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                         </span>
                       </Tooltip>
                     </div>
-                    <Tooltip content="View on explorer">
+                    <Tooltip content="View on Explorer">
                       <svg
                         className="meme-address-link"
                         xmlns="http://www.w3.org/2000/svg"

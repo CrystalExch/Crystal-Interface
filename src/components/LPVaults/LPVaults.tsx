@@ -813,7 +813,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
               <div className="vaults-list-header">
                 <div className="col vault-name-col">Vault</div>
                 <div className="col vault-leader-col">Leader</div>
-                <div className="col vault-type-col">Type</div>
                 <div className="col vault-tokens-col">Assets</div>
                 <div
                   className="col vault-apy-col"
@@ -876,9 +875,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     <div className="col vault-leader-col">
                       <div className="vault-skeleton vault-skeleton-leader"></div>
                     </div>
-                    <div className="col vault-type-col">
-                      <div className="vault-skeleton vault-skeleton-type"></div>
-                    </div>
                     <div className="col vault-tokens-col">
                       <div className="vault-tokens">
                         <div className="vault-skeleton vault-skeleton-token-icon"></div>
@@ -923,14 +919,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                           {vault.owner.slice(0, 6)}...{vault.owner.slice(-4)}
                         </span>
                       </div>
-                    </div>
-
-                    <div className="col vault-type-col">
-                      <span
-                        className={`vault-type-badge ${vault.type.toLowerCase()}`}
-                      >
-                        {vault.type}
-                      </span>
                     </div>
 
                     <div className="col vault-tokens-col">
@@ -1379,6 +1367,17 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                         yMax = Math.max(yMax, 0);
                       }
 
+                      const xTicks = (() => {
+                        const labels = chartData.map((p: any) => p?.name).filter(Boolean);
+                        const maxTicks = 7;
+                        if (labels.length <= maxTicks) return labels;
+                        const step = (labels.length - 1) / (maxTicks - 1);
+                        const indexes = Array.from({ length: maxTicks }, (_, i) =>
+                          i === maxTicks - 1 ? labels.length - 1 : Math.floor(i * step)
+                        );
+                        return indexes.map((index) => labels[index]);
+                      })();
+
                       return (
                         <ResponsiveContainer width="100%" height="100%">
                           <AreaChart data={chartData}>
@@ -1392,6 +1391,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
                             <XAxis
                               dataKey="name"
+                              ticks={xTicks}
                               axisLine={false}
                               tickLine={false}
                               tick={{ fill: '#e0e8fd90', fontSize: 12 }}

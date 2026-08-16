@@ -84,6 +84,7 @@ const Earn: React.FC<EarnProps> = (props) => {
     if (tab === 'liquidity') {
       navigate('/earn/liquidity');
     } else {
+      props.setSelectedVaultStrategy(null);
       navigate('/earn/vaults');
     }
   };

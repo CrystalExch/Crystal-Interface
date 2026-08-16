@@ -1356,24 +1356,37 @@ const Header: React.FC<HeaderProps> = ({
                         ) + getWalletBalance(scaAddress) * monUsdPrice, 2)}
                     </span>
                   </div>
-                  <div className="header-wallet-dropdown-address"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (displayAddress) {
-                        copyToClipboard(displayAddress, 'Wallet address copied');
-                      }
-                    }}
-                    style={{ cursor: 'pointer' }}>
-                    {displayAddress ? `${displayAddress.slice(0, 6)}...${displayAddress.slice(-4)}` : 'No Address'}
-                    <svg
-                      className="wallet-dropdown-address-copy-icon"
-                      width="11"
-                      height="11"
-                      viewBox="0 0 24 24"
-                      fill="currentColor"
-                    >
-                      <path d="M4 2c-1.1 0-2 .9-2 2v14h2V4h14V2H4zm4 4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2H8zm0 2h14v14H8V8z" />
-                    </svg>
+                  <div className="header-wallet-dropdown-address-group">
+                    <div className="header-wallet-dropdown-address"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (displayAddress) {
+                          copyToClipboard(displayAddress, 'Wallet address copied');
+                        }
+                      }}
+                      style={{ cursor: 'pointer' }}>
+                      {displayAddress ? `${displayAddress.slice(0, 6)}...${displayAddress.slice(-4)}` : 'No Address'}
+                      <svg
+                        className="wallet-dropdown-address-copy-icon"
+                        width="11"
+                        height="11"
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                      >
+                        <path d="M4 2c-1.1 0-2 .9-2 2v14h2V4h14V2H4zm4 4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2H8zm0 2h14v14H8V8z" />
+                      </svg>
+                    </div>
+                    {displayAddress && (
+                      <a
+                        className="header-wallet-dropdown-explorer-link"
+                        href={`${settings.chainConfig[activechain]?.explorer}/address/${displayAddress}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        View on Explorer
+                      </a>
+                    )}
                   </div>
                 </div>
 

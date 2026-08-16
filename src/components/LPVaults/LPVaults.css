@@ -3896,12 +3896,10 @@
 }
 
 .time-range-dropdown-portal {
-  backdrop-filter: blur(10px);
-  background-color: rgba(0, 0, 0, .5);
+  background-color: rgba(6, 6, 6);
   border: 1px solid rgb(163, 164, 185, .2);
   border-radius: 4px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, .4);
-  min-width: 120px;
   overflow: hidden;
   position: absolute;
   right: 0;
@@ -3932,7 +3930,7 @@
   font-size: .75rem;
   letter-spacing: -.3px;
   margin: 4px;
-  padding: .5rem .75rem;
+  padding: .25rem .4rem;
   text-align: left;
   transition: background-color.2s ease;
   width: calc(100% - 8px)
@@ -3940,7 +3938,6 @@
 
 .time-range-option.active {
   background: rgba(170, 174, 207, .1);
-  color: #aaaecf
 }
 
 .withdraw-percentage-symbol {

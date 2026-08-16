@@ -5675,19 +5675,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     initialState,
   );
 
-  const tokensByStatusRef = useRef(tokensByStatus);
-
-  useEffect(() => {
-    tokensByStatusRef.current = tokensByStatus;
-  }, [tokensByStatus]);
-
   // pairMigrating and migrated had no trigger at all - only newPairs ever played.
   // edge-triggered off an id -> status map, seeded on first pass so a page load does
   // not fire one sound per token already on screen
   const alertStatusSeenRef = useRef<Map<string, string> | null>(null);
   const alertFiredRef = useRef<Set<string>>(new Set());
+  const tokensByStatusRef = useRef(tokensByStatus);
 
   useEffect(() => {
+    tokensByStatusRef.current = tokensByStatus;
     const next = new Map<string, string>();
     (['new', 'graduating', 'graduated'] as const).forEach((bucket) => {
       (tokensByStatus?.[bucket] ?? []).forEach((t: any) => {
@@ -5761,6 +5757,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       window.removeEventListener('keydown', onGesture);
     };
   }, []);
+  
   const trackedWalletsRef = useRef<any>(
     (() => {
       try {
