@@ -42,6 +42,8 @@ interface LPProps {
 }
 
 const BACKEND_BASE_URL = 'https://crystal-api.yellowfield-3f176fc9.japaneast.azurecontainerapps.io';
+const LST_TICKERS = ['sMON', 'shMON', 'aprMON'];
+const STABLE_TICKERS = ['USDC', 'AUSD'];
 const LP_CHART_MAX_POINTS = 48;
 const LP_CHART_WINDOW_SECONDS = 24 * 3600;
 
@@ -123,7 +125,6 @@ const LP: React.FC<LPProps> = ({
   const [withdrawVaultError, setWithdrawVaultError] = useState('');
   const { activechain } = useSharedContext();
   const [withdrawPercentage, setWithdrawPercentage] = useState('');
-  const [withdrawPreview, setWithdrawPreview] = useState<any>(null);
 
   const router = settings.chainConfig[activechain]?.router;
   const [activeTab, setActiveTab] = useState<'all' | 'deposited'>('all');
@@ -673,7 +674,6 @@ const LP: React.FC<LPProps> = ({
     setVaultInputStrings({ base: '', quote: '' });
     setWithdrawAmount('');
     setWithdrawPercentage('');
-    setWithdrawPreview(null);
     setVaultFirstTokenExceedsBalance(false);
     setVaultSecondTokenExceedsBalance(false);
     setWithdrawExceedsBalance(false);
@@ -815,6 +815,19 @@ const LP: React.FC<LPProps> = ({
     filteredVaults = filteredVaults.filter((m: any) =>
       String(m.baseAddress || '').toLowerCase() !== wrappedEthAddress &&
       String(m.quoteAddress || '').toLowerCase() !== wrappedEthAddress
+    );
+  }
+
+  if (activeFilter === 'Unverified') {
+    filteredVaults = [];
+  } else if (activeFilter === 'LSTs') {
+    filteredVaults = filteredVaults.filter((m: any) =>
+      (LST_TICKERS.includes(m.baseAsset) && m.quoteAsset === 'MON') ||
+      (LST_TICKERS.includes(m.quoteAsset) && m.baseAsset === 'MON')
+    );
+  } else if (activeFilter === 'Stables') {
+    filteredVaults = filteredVaults.filter((m: any) =>
+      STABLE_TICKERS.includes(m.baseAsset) && STABLE_TICKERS.includes(m.quoteAsset)
     );
   }
 
@@ -967,43 +980,34 @@ const LP: React.FC<LPProps> = ({
     }
     setWithdrawPercentage(cappedPercentage);
 
-    if (cappedPercentage === '' || !selectedVaultData) {
-      if (cappedPercentage === '') {
-        setWithdrawAmount('');
-        setWithdrawExceedsBalance(false);
-        setWithdrawPreview(null);
-        return;
-      }
+    if (cappedPercentage === '') {
+      setWithdrawAmount('');
     }
+    setWithdrawExceedsBalance(false);
+  };
 
-    const percentageValue = parseFloat(cappedPercentage);
-    if (percentageValue > 100) {
-      setWithdrawExceedsBalance(true);
-      setWithdrawPreview(null);
-      return;
-    }
+  // Derived from the live pool snapshot so the preview (and the submitted
+  // amounts) can never go stale against the 5s silent refresh.
+  const withdrawPreview = useMemo(() => {
+    if (!selectedVaultData || withdrawPercentage === '') return null;
+    const percentageValue = parseFloat(withdrawPercentage);
+    if (!Number.isFinite(percentageValue) || percentageValue <= 0 || percentageValue > 100) return null;
+
+    const totalShares = BigInt(selectedVaultData.totalShares || 0);
+    if (totalShares <= 0n) return null;
 
     const userLPBalance = BigInt(selectedVaultData.userShares || 0);
+    const quoteBalance = BigInt(selectedVaultData.quoteBalance || 0);
+    const baseBalance = BigInt(selectedVaultData.baseBalance || 0);
     const percentageBigInt = BigInt(Math.round(percentageValue * 100));
     const sharesToWithdraw = (userLPBalance * percentageBigInt) / 10000n;
 
-    const totalShares = BigInt(selectedVaultData.totalShares || 0);
-    const quoteBalance = BigInt(selectedVaultData.quoteBalance || 0);
-    const baseBalance = BigInt(selectedVaultData.baseBalance || 0);
-
-    if (totalShares > 0n) {
-      const amountQuote = (quoteBalance * sharesToWithdraw) / totalShares;
-      const amountBase = (baseBalance * sharesToWithdraw) / totalShares;
-
-      setWithdrawAmount(sharesToWithdraw.toString());
-      setWithdrawPreview({
-        amountQuote,
-        amountBase,
-        shares: sharesToWithdraw
-      });
-      setWithdrawExceedsBalance(false);
-    }
-  };
+    return {
+      shares: sharesToWithdraw,
+      amountQuote: (quoteBalance * sharesToWithdraw) / totalShares,
+      amountBase: (baseBalance * sharesToWithdraw) / totalShares,
+    };
+  }, [withdrawPercentage, selectedVaultData]);
 
   const isWithdrawEnabled = () => {
     return withdrawPercentage !== '' && parseFloat(withdrawPercentage) > 0 && !withdrawExceedsBalance && withdrawPreview;
@@ -1193,7 +1197,6 @@ const LP: React.FC<LPProps> = ({
       setTimeout(() => {
         setWithdrawAmount('');
         setWithdrawPercentage('');
-        setWithdrawPreview(null);
         setWithdrawExceedsBalance(false);
         setWithdrawVaultStep('idle');
         setWithdrawVaultError('');
