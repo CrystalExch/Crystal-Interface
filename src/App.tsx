@@ -1381,10 +1381,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       else if (validOneCT && !mainWallet) {
         gasLimit = gasLimit > 0n ? gasLimit : 1000000n;
         const wallet = nonces.current.get(onectclient.address);
-        // the nonce map is only populated by the balance/nonce poll; a trade fired
-        // before that first poll would read undefined here and crash. fail cleanly and
-        // retryably rather than sending with a wrong (0) nonce.
-        if (!wallet) throw new Error('1CT not ready yet — try again in a moment');
         nonce = wallet.nonce
         const tx = {
           to: params.uo.target,
@@ -1430,7 +1426,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             receipt = r
           }),
           new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('transaction timeout — not confirmed in time, it may be underpriced; retry with a higher priority fee')), 3000)
+            setTimeout(() => reject(new Error('transaction timeout; retry with a higher priority fee')), 3000)
           ),
         ]);
       }
@@ -1438,14 +1434,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         err = e
         if (retryCount > 0 && e?.message.includes("execution reverted")) {
           const wallet = nonces.current.get(addr);
-          // no nonce entry means we cannot safely re-sign; surface the original error
-          if (!wallet) throw err;
-          // the old retry reused the same fee (+retryCount was a wei, not gwei, bump),
-          // so an underpriced tx would just fail again. bump the priority fee by 50 gwei
-          // on the retry so it can actually outbid and land.
-          const basePrio = prioFee > 0n ? prioFee : BigInt(parseInt(buyPriorityFee || '0') * 1e9);
-          const bumpedPrio = basePrio + 50000000000n;
-          const retryParams = [params, gasLimit * 5n, bumpedPrio, mainWallet, pk, wallet.nonce, noReceipt, returnReceipt, retryCount - 1, addr] as [
+          const retryParams = [params, gasLimit * 5n, prioFee, mainWallet, pk, wallet.nonce, noReceipt, returnReceipt, retryCount - 1, addr] as [
             any,
             bigint,
             bigint,
@@ -1469,8 +1458,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       } finally {
         if (!pk && validOneCT && !mainWallet) {
           const wallet = nonces.current.get(onectclient.address);
-          // guard so cleanup never throws and masks the real error above
-          if (wallet) wallet.pendingtxs = wallet.pendingtxs.filter(
+          wallet.pendingtxs = wallet.pendingtxs.filter(
             (p: any) => p[5] != nonce,
           );
         }
@@ -2731,92 +2719,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   })
 
   const monUsdPrice = storkData?.price || 0.05;
-
   const [walletTokenBalances, setWalletTokenBalances] = useState<any>({});
-  const [oneCTBusy, setOneCTBusy] = useState<'' | 'withdrawing' | 'disabling'>('');
-  const [oneCTError, setOneCTError] = useState('');
-
-  // deactivate 1CT (stop auto-signing) but KEEP the derived wallet + its authorizing
-  // signature in storage. the session wallet is deterministic, so re-enabling must
-  // reactivate the exact same address — deleting the wallet would force a re-derivation
-  // and, for anything but a single-wallet setup, could hand back a different address.
-  // "Disable" is a sweep-and-pause (disableOneCT withdraws first), not a key wipe.
-  const clearOneCT = useCallback(() => {
-    const signerKey = `crystal_active_wallet_private_key_${scaAddress?.toLowerCase() || 'default'}`;
-    try {
-      localStorage.removeItem(signerKey);
-    } catch { }
-    setOneCTSigner('');
-  }, [scaAddress]);
-
-  // move the session EOA's native balance back to the smart account, signed by the
-  // session key itself. returns true only once a receipt confirms it landed.
-  const withdrawFromOneCT = useCallback(async (): Promise<boolean> => {
-    setOneCTError('');
-    if (!validOneCT || !oneCTSigner || !scaAddress) {
-      setOneCTError('1CT is not active');
-      return false;
-    }
-    const bal = BigInt(walletTokenBalances?.[address]?.[eth] ?? 0);
-    // a plain transfer is 21000 gas; reserve it at the max fee the signer uses, with a
-    // 2x margin so the tx is comfortably affordable across base-fee variance / node
-    // strictness. the small remainder stays in the EOA rather than risking a failed tx.
-    const maxFee = 220000000000n;
-    const gasReserve = 21000n * maxFee * 2n;
-    const amount = bal - gasReserve;
-    if (amount <= 0n) {
-      setOneCTError('No balance to withdraw');
-      return false;
-    }
-    try {
-      setOneCTBusy('withdrawing');
-      // pk='' so this goes through the validOneCT branch, which reads and increments
-      // the real session-EOA nonce from the nonces map. passing pk here would use the
-      // raw-tx branch that trusts the nonce arg (0) and get rejected as "nonce too low".
-      const res = await sendUserOperationAsync(
-        { uo: { target: scaAddress as `0x${string}`, value: amount, data: '0x' } },
-        21000n, 0n, false, '', 0, false, true,
-      );
-      if (!res?.receipt && !res?.hash) throw new Error('withdrawal did not confirm');
-      return true;
-    } catch (e: any) {
-      setOneCTError(e?.message?.includes('timeout') ? 'Withdrawal timed out — check your balance and retry' : (e?.shortMessage || e?.message || 'Withdrawal failed'));
-      return false;
-    } finally {
-      setOneCTBusy('');
-    }
-  }, [validOneCT, oneCTSigner, scaAddress, walletTokenBalances, address, eth]);
-
-  // withdraw everything first, then revoke. refuses to strand funds: if the sweep
-  // fails, the key is kept so the user can retry rather than lose access to the balance.
-  const disableOneCT = useCallback(async (): Promise<boolean> => {
-    setOneCTError('');
-    const bal = BigInt(walletTokenBalances?.[address]?.[eth] ?? 0);
-    const maxFee = 220000000000n;
-    // match withdraw's reserve: below this there is nothing worth sweeping, so just
-    // revoke rather than let un-sweepable dust block disabling.
-    const dust = 21000n * maxFee * 2n;
-    setOneCTBusy('disabling');
-    try {
-      if (bal > dust) {
-        const ok = await withdrawFromOneCT();
-        if (!ok) return false;
-      }
-      clearOneCT();
-      return true;
-    } finally {
-      setOneCTBusy('');
-    }
-  }, [walletTokenBalances, address, eth, withdrawFromOneCT, clearOneCT]);
-
-  // disconnecting must also drop the session key so it does not linger in storage on a
-  // shared machine. this does NOT auto-withdraw — the balance stays recoverable by
-  // re-enabling and re-deriving; use "Disable 1CT" when you want to sweep funds out.
-  const handleLogout = useCallback(() => {
-    clearOneCT();
-    try { logout(); } catch { }
-  }, [clearOneCT, logout]);
-
   const [walletsLoading, _setWalletsLoading] = useState(false);
   const [isTokenExplorerLoading, setIsTokenExplorerLoading] = useState(true);
   const [isUsernameSigning, setIsUsernameSigning] = useState(false);
@@ -15856,7 +15759,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 <button
                   className="popup-disconnect-button"
                   onClick={() => {
-                    handleLogout()
+                    logout()
                   }}
                 >
                   <svg
@@ -17466,42 +17369,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             <div className="deposit-page-header">
               <h2>{t("deposit")}</h2>
               <div className="deposit-right-header">
-                <button className="deposit-close-button" onClick={() => { setpopup(0) }}>
-                  <img src={closebutton} className="deposit-close-icon" />
-                </button>
-              </div>
-            </div>
-            {!client && validOneCT && (
-              <div className="onect-action-row">
-                <button
-                  className="onect-action-btn"
-                  disabled={!!oneCTBusy}
+                {!client && validOneCT && (<button
+                  className={`deposit-right-header-btn`}
                   onClick={() => {
                     setOneCTDepositAddress(address);
                     setpopup(25)
                   }}
                 >
                   Deposit from EOA
-                </button>
-                <button
-                  className="onect-action-btn"
-                  disabled={!!oneCTBusy}
-                  onClick={async () => { await withdrawFromOneCT(); }}
-                >
-                  {oneCTBusy === 'withdrawing' ? 'Withdrawing…' : 'Withdraw'}
-                </button>
-                <button
-                  className="onect-action-btn danger"
-                  disabled={!!oneCTBusy}
-                  onClick={async () => { const ok = await disableOneCT(); if (ok) setpopup(0); }}
-                >
-                  {oneCTBusy === 'disabling' ? 'Disabling…' : 'Disable 1CT'}
+                </button>)}
+                <button className="deposit-close-button" onClick={() => { setpopup(0) }}>
+                  <img src={closebutton} className="deposit-close-icon" />
                 </button>
               </div>
-            )}
-            {!client && validOneCT && oneCTError && (
-              <div style={{ color: '#eb7070', fontSize: '0.75rem', padding: '4px 8px' }}>{oneCTError}</div>
-            )}
+            </div>
             <div className={`token-dropdown-container ${dropdownOpen ? 'open' : ''}`}>
               <div
                 className="selected-token-display"
@@ -27556,7 +27437,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         isBlurred={isBlurred}
         terminalRefetch={terminalRefetch}
         tokenList={memoizedTokenList}
-        logout={handleLogout}
+        logout={logout}
         tokenBalances={tokenBalances}
         lastRefGroupFetch={lastRefGroupFetch}
         tokenData={token}
@@ -27620,7 +27501,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 activeWalletPrivateKey={oneCTSigner}
                 refetch={refetch}
                 activechain={activechain}
-                logout={handleLogout}
+                logout={logout}
                 lastRefGroupFetch={lastRefGroupFetch}
                 lastNonceGroupFetch={lastNonceGroupFetch}
                 isBlurred={isBlurred}
@@ -27950,7 +27831,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   connected: connected,
                   address: address,
                   chainId: userchain,
-                  logout: handleLogout,
+                  logout: logout,
                 }}
                 refetch={refetch}
                 sendUserOperationAsync={sendUserOperationAsync}
@@ -28146,7 +28027,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   connected: connected,
                   address: address,
                   chainId: userchain,
-                  logout: handleLogout,
+                  logout: logout,
                 }}
                 refetch={refetch}
                 sendUserOperationAsync={sendUserOperationAsync}
@@ -28165,7 +28046,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   connected: connected,
                   address: address,
                   chainId: userchain,
-                  logout: handleLogout,
+                  logout: logout,
                 }}
                 setChain={handleSetChain}
                 setpopup={setpopup}
