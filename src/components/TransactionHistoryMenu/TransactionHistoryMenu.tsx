@@ -193,7 +193,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
               <div className="txhistory-title-failed">{t('swapFailed')}
                 <div className="txhistory-item-time">{formatTimeAgo(tx.timestamp)}</div>
               </div>
-              <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer">
+              <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
                 {t('viewOnExplorer')}
               </a>
             </div>
@@ -223,7 +223,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
               </div>
             </div>
           </div>
-          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer">
+          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
             {t('viewOnExplorer')}
           </a>
         </div>
@@ -255,7 +255,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
               </div>
             </div>
           </div>
-          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer">
+          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
             {t('viewOnExplorer')}
           </a>
         </div>
@@ -282,7 +282,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
               </div>
             </div>
           </div>
-          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer">
+          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
             {t('viewOnExplorer')}
           </a>
         </div>
@@ -314,7 +314,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
               </div>
             </div>
           </div>
-          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer">
+          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
             {t('viewOnExplorer')}
           </a>
         </div>
@@ -346,7 +346,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
               </div>
             </div>
           </div>
-          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer">
+          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
             {t('viewOnExplorer')}
           </a>
         </div>
@@ -374,7 +374,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
               </div>
             </div>
           </div>
-          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer">
+          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
             {t('viewOnExplorer')}
           </a>
         </div>
@@ -402,7 +402,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
               </div>
             </div>
           </div>
-          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer">
+          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
             {t('viewOnExplorer')}
           </a>
         </div>
@@ -430,7 +430,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
               </div>
             </div>
           </div>
-          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer">
+          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
             {t('viewOnExplorer')}
           </a>
         </div>
@@ -457,7 +457,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
               </div>
             </div>
           </div>
-          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer">
+          <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
             {t('viewOnExplorer')}
           </a>
         </div>
@@ -474,7 +474,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
               <div className="txhistory-title-failed">{t('sendFailed')}
                 <div className="txhistory-item-time">{formatTimeAgo(tx.timestamp)}</div>
               </div>
-              <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer">
+              <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
                 {t('viewOnExplorer')}
               </a>
             </div>
@@ -492,7 +492,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
               <div className="txhistory-title-failed">{t('swapFailed')}
                 <div className="txhistory-item-time">{formatTimeAgo(tx.timestamp)}</div>
               </div>
-              <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer">
+              <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
                 {t('viewOnExplorer')}
               </a>
             </div>
@@ -510,7 +510,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
               <div className="txhistory-title-failed">{t('limitFailed')}
                 <div className="txhistory-item-time">{formatTimeAgo(tx.timestamp)}</div>
               </div>
-              <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer">
+              <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
                 {t('viewOnExplorer')}
               </a>
             </div>
@@ -724,6 +724,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
             href={tx.explorerLink} 
             target="_blank" 
             rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
           >
             {t('viewOnExplorer')}
           </a>
