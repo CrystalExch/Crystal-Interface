@@ -2215,8 +2215,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [limitButtonDisabled, setLimitButtonDisabled] = useState(true);
   const [sendButton, setSendButton] = useState(5);
   const [sendButtonDisabled, setSendButtonDisabled] = useState(true);
-  const [sendPopupButton, setSendPopupButton] = useState(5);
-  const [sendPopupButtonDisabled, setSendPopupButtonDisabled] = useState(true);
   const [scaleStart, setScaleStart] = useState(BigInt(0));
   const [scaleStartString, setScaleStartString] = useState('');
   const [scaleEnd, setScaleEnd] = useState(BigInt(0));
@@ -3317,12 +3315,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   };
 
   const handleVaultDepositAmountChange = (type: 'quote' | 'base', value: string) => {
-    if (/^\d*\.?\d{0,18}$/.test(value) && selectedVault) {
-      const vaultTokenData = type == 'quote' ? tokendict[selectedVault?.quoteAsset] : tokendict[selectedVault?.baseAsset];
-      if (vaultTokenData) {
-        const tokenDecimals = Number(vaultTokenData.decimals) || 18;
+    const vaultTokenData = type == 'quote' ? tokendict[selectedVault?.quoteAsset] : tokendict[selectedVault?.baseAsset];
+    if (vaultTokenData) {
+      const tokenDecimals = Number(vaultTokenData.decimals) || 18;
+      if (new RegExp(`^\\d*\\.?\\d{0,${tokenDecimals}}$`).test(value) && selectedVault) {
         const enteredAmount = parseFloat(value) || 0;
-
         if (type === 'quote') {
           const amountBase = BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) * selectedVault?.baseBalance / selectedVault?.quoteBalance
           const a = BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) * selectedVault?.totalShares / selectedVault?.quoteBalance;
@@ -5757,7 +5754,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       window.removeEventListener('keydown', onGesture);
     };
   }, []);
-  
+
   const trackedWalletsRef = useRef<any>(
     (() => {
       try {
@@ -10547,26 +10544,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             ? 4
             : 5,
       );
-      setSendPopupButtonDisabled(
-        (sendAmountIn === BigInt(0) ||
-          sendAmountIn > tokenBalances[sendTokenIn] ||
-          !/^(0x[0-9a-fA-F]{40})$/.test(recipient)) &&
-        connected &&
-        userchain == activechain,
-      );
-      setSendPopupButton(
-        connected && userchain == activechain
-          ? sendAmountIn === BigInt(0)
-            ? 0
-            : !/^(0x[0-9a-fA-F]{40})$/.test(recipient)
-              ? 1
-              : sendAmountIn <= tokenBalances[sendTokenIn]
-                ? 2
-                : 3
-          : connected
-            ? 4
-            : 5,
-      );
       setScaleButtonDisabled(
         (amountIn === BigInt(0) ||
           scaleStart == BigInt(0) || scaleEnd == BigInt(0) || scaleOrders == BigInt(0) || scaleOrders == BigInt(1) || scaleSkew == 0 ||
@@ -10663,17 +10640,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   // const refetch = () => { };
   // const isLoading = false;
   // const rpcQueryData = { gasEstimate: 0n };
-  /* const tempsendPopupButton = connected && userchain == activechain
-    ? sendAmountIn === BigInt(0)
-      ? 0
-      : !/^(0x[0-9a-fA-F]{40})$/.test(recipient)
-        ? 1
-        : sendAmountIn <= walletTokenBalances[address]?.[sendTokenIn]
-          ? 2
-          : 3
-    : connected
-      ? 4
-      : 5 */
 
   // trades processing
   useEffect(() => {
@@ -13279,233 +13245,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }
   }, [popup, connected, scaAddress, typedRefCode, user != null, loading]);
 
-  /* const { data: tempQueryData, isFetching: isQuoteFetching, dataUpdatedAt: quoteUpdatedAt, refetch: quoteRefetch } = useQuery({
-    queryKey: ['madhouse_quote', tokenIn, tokenOut, address, activechain, slippage.toString(), amountIn ? amountIn.toString() : null],
-    queryFn: async () => {
-      const allowanceBody = address ? JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'eth_call',
-        params: [{
-          to: tokenIn,
-          data: '0xdd62ed3e' + address.replace('0x', '').padStart(64, '0') + settings.chainConfig[activechain]?.madHouseRouter.replace('0x', '').padStart(64, '0')
-        }, 'latest']
-      }) : ''
-
-      let gasEstimateCall: any = null;
-      if (address && tempQueryData?.aggregatorRes?.tx?.data) {
-        try {
-          let tx: any = null;
-
-          tx = {
-            target: settings.chainConfig[activechain].madHouseRouter,
-            data: tempQueryData?.aggregatorRes?.tx?.data,
-            value: BigInt(tempQueryData?.aggregatorRes?.tx?.value)
-          }
-
-          if (tx) {
-            gasEstimateCall = JSON.stringify({
-              jsonrpc: '2.0',
-              id: 1,
-              method: 'eth_estimateGas',
-              params: [{
-                from: address as `0x${string}`,
-                to: tx.target,
-                data: tx.data,
-                value: tx.value ? `0x${BigInt(tx.value).toString(16)}` : '0x',
-              }]
-            });
-          }
-        } catch (e) {
-          gasEstimateCall = null;
-        }
-      }
-
-      const [aggregatorRes, allowanceRes, gasEstimateRes] = await Promise.all([
-        fetch(`https://api.madhouse.ag/swap/v1/quote?chain=${activechain}&tokenIn=${tokenIn == eth ? '0x0000000000000000000000000000000000000000' : tokenIn}&tokenOut=${tokenOut == eth ? '0x0000000000000000000000000000000000000000' : tokenOut}&amountIn=${amountIn.toString()}&slippage=${(10000 - Number(slippage)) / 10000}`).then(r => r.json()),
-        allowanceBody ? fetch(HTTP_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: allowanceBody }).then(r => r.json()) : Promise.resolve({ result: '0x0' }),
-        gasEstimateCall ? fetch(HTTP_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: gasEstimateCall }).then(r => r.json()) : Promise.resolve({ result: '0x0' })
-      ])
-      return { aggregatorRes, allowanceRes: BigInt(allowanceRes?.result == '0x' ? 0 : allowanceRes?.result), gasEstimateRes: BigInt(gasEstimateRes?.result == '0x' ? 0 : gasEstimateRes?.result) }
-    },
-    enabled: !!tokenIn && !!tokenOut && !!activechain && !!amountIn && ['swap'].includes(location.pathname.split('/')[1]),
-    refetchInterval: 3000,
-    gcTime: 0
-  }) */
-
-  /* useLayoutEffect(() => {
-    if (!isQuoteFetching && tempQueryData?.aggregatorRes) {
-      if (!txPending.current && !debounceTimerRef.current) {
-        if (tempQueryData?.allowanceRes != null) {
-          setallowance(tempQueryData?.allowanceRes);
-        }
-        if (tempQueryData?.aggregatorRes != null) {
-          setStateIsLoading(false);
-          setstateloading(false);
-          setamountOutSwap(BigInt(tempQueryData?.aggregatorRes?.amountOut || 0))
-          setoutputString(Number(tempQueryData?.aggregatorRes?.amountOut || 0) == 0 ? '' : customRound(Number(tempQueryData?.aggregatorRes?.amountOut || 0) / (10 ** Number(tokendict[tokenOut].decimals)), 3))
-        }
-      }
-    } else {
-    }
-  }, [tempQueryData, activechain, isQuoteFetching, quoteUpdatedAt, location.pathname.slice(1)]); */
-
-  // temp update display values when loading is finished
-  /* useLayoutEffect(() => {
-    if (!isLoading && !stateIsLoading && tempQueryData?.aggregatorRes) {
-      setDisplayValuesLoading(false);
-      if (location.pathname.slice(1) == 'swap' || location.pathname.slice(1) == 'market') {
-        let estPrice = 0;
-        setAveragePrice(amountOutSwap == 0n ? '0' : `${customRound((Number(amountIn) / 10 ** Number(tokendict[tokenIn].decimals)) / (Number(amountOutSwap) / 10 ** Number(tokendict[tokenOut].decimals)), 2)}`);
-        setPriceImpact(() => {
-          let temppriceimpact;
-          if (multihop) {
-            let price = 1;
-            let mid;
-            for (let i = 0; i < activeMarket.path.length - 1; i++) {
-              let market = getMarket(
-                activeMarket.path[i],
-                activeMarket.path[i + 1],
-              );
-              mid = Number(mids[(market.baseAsset + market.quoteAsset).replace(
-                new RegExp(
-                  `^${wethticker}|${wethticker}$`,
-                  'g'
-                ),
-                ethticker
-              )][0]);
-              if (activeMarket.path[i] == market.quoteAddress) {
-                price *= mid / Number(market.priceFactor);
-              } else {
-                price /= mid / Number(market.priceFactor);
-              }
-            }
-            temppriceimpact = `${customRound(
-              0.001 > Math.abs(((estPrice - price) / price) * 100)
-                ? 0
-                : Math.abs(((estPrice - price) / price) * 100),
-              3,
-            )}%`;
-          } else {
-            temppriceimpact = `${customRound(
-              0.001 >
-                Math.abs(
-                  ((estPrice -
-                    (tokenIn == activeMarket.quoteAddress
-                      ? Number(lowestAsk) / Number(activeMarket.priceFactor)
-                      : Number(highestBid) / Number(activeMarket.priceFactor))) /
-                    (tokenIn == activeMarket.quoteAddress
-                      ? Number(lowestAsk) / Number(activeMarket.priceFactor)
-                      : Number(highestBid) / Number(activeMarket.priceFactor))) *
-                  100,
-                )
-                ? 0
-                : Math.abs(
-                  ((estPrice -
-                    (tokenIn == activeMarket.quoteAddress
-                      ? Number(lowestAsk) / Number(activeMarket.priceFactor)
-                      : Number(highestBid) /
-                      Number(activeMarket.priceFactor))) /
-                    (tokenIn == activeMarket.quoteAddress
-                      ? Number(lowestAsk) / Number(activeMarket.priceFactor)
-                      : Number(highestBid) /
-                      Number(activeMarket.priceFactor))) *
-                  100,
-                ),
-              3,
-            )}%`;
-          }
-          setSwapButtonDisabled(
-            (amountIn === BigInt(0) ||
-              amountIn > walletTokenBalances[address]?.[tokenIn] ||
-              ((orderType == 1 || multihop) &&
-                !isWrap && !((tokenIn == eth && tokendict[tokenOut]?.lst == true) && isStake) &&
-                tempQueryData?.aggregatorRes == undefined)) &&
-            connected &&
-            userchain == activechain,
-          );
-          setSwapButton(
-            connected && userchain == activechain
-              ? (switched &&
-                amountOutSwap != BigInt(0) &&
-                amountIn == BigInt(0)) ||
-                ((orderType == 1 || multihop) &&
-                  !isWrap && !((tokenIn == eth && tokendict[tokenOut]?.lst == true) && isStake) &&
-                  tempQueryData?.aggregatorRes == undefined)
-                ? 0
-                : amountIn === BigInt(0)
-                  ? 1
-                  : amountIn <= walletTokenBalances[address]?.[tokenIn]
-                    ? allowance < amountIn && tokenIn != eth && !isWrap && !((tokenIn == eth && tokendict[tokenOut]?.lst == true) && isStake)
-                      ? 6
-                      : 2
-                    : 3
-              : connected
-                ? 4
-                : 5,
-          );
-          setwarning(
-            !isWrap && !((tokenIn == eth && tokendict[tokenOut]?.lst == true) && isStake) &&
-              ((amountIn == BigInt(0) && amountOutSwap != BigInt(0)) ||
-                ((orderType == 1 || multihop) &&
-                  tempQueryData?.aggregatorRes == undefined))
-              ? multihop
-                ? 3
-                : 2
-              : parseFloat(temppriceimpact.slice(0, -1)) > 5 &&
-                !isWrap && !((tokenIn == eth && tokendict[tokenOut]?.lst == true) && isStake) &&
-                (orderType != 0 || (slippage < BigInt(9500))) &&
-                !isLoading &&
-                !stateIsLoading
-                ? 1
-                : 0,
-          );
-          return temppriceimpact == 'NaN%' ? '0%' : temppriceimpact;
-        });
-        setTradeFee(
-          `${(Number(amountIn) * (100000 - Number(activeMarket.fee))) /
-            100000 /
-            10 ** Number(tokendict[tokenIn].decimals) >
-            0.0001
-            ? customRound(
-              (Number(amountIn) * (100000 - Number(activeMarket.fee))) /
-              100000 /
-              10 ** Number(tokendict[tokenIn].decimals),
-              2,
-            )
-            : (Number(amountIn) * (100000 - Number(activeMarket.fee))) /
-              100000 /
-              10 ** Number(tokendict[tokenIn].decimals) ==
-              0
-              ? '0'
-              : '<0.0001'
-          } ${tokendict[tokenIn].ticker}`,
-        );
-      }
-    } else if (stateIsLoading && !isWrap) {
-      setDisplayValuesLoading(true);
-    }
-    else {
-      setSwapButtonDisabled(true)
-    }
-  }, [
-    isLoading,
-    stateIsLoading,
-    amountIn,
-    amountOutSwap,
-    tokenIn,
-    tokenOut,
-    activechain,
-    isWrap,
-    orderType,
-    slippage,
-    connected,
-    userchain,
-    walletTokenBalances[address],
-    multihop,
-    recipient,
-  ]); */
-
   // changed to quoteRefetch
   const handleRefreshQuote = useCallback(async (e: any) => {
     e.preventDefault();
@@ -14044,6 +13783,117 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return () => { disposed = true; inFlight?.abort(); clearInterval(handle); };
   }, [popup, scaAddress]);
 
+  const [displayNotifications, setDisplayNotifications] = useState(true);
+  const [toastPosition, setToastPosition] = useState<string>(() => {
+    try {
+      return localStorage.getItem('crystal_toast_position') || 'top-center';
+    } catch {
+      return 'top-center';
+    }
+  });
+  const [transactionSounds, setTransactionSounds] = useState(true);
+  const [volume, setVolume] = useState(75);
+  const [buySound, setBuySound] = useState('Step Audio');
+  const [sellSound, setSellSound] = useState('Step Audio');
+  const [openDropdowns, setOpenDropdowns] = useState<Record<string, boolean>>({});
+  const audioRef = useRef<HTMLAudioElement | null>(audio);
+  const lastVolumeRef = useRef<number>(volume);
+
+  const toggleDropdown = (key: string) => {
+    setOpenDropdowns((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
+  };
+
+  const closeDropdown = (key: string) => {
+    setOpenDropdowns((prev) => ({
+      ...prev,
+      [key]: false,
+    }));
+  };
+
+  const getSoundDisplayName = (soundPath: string) => {
+    if (soundPath === stepaudio) return 'Step Audio';
+    if (soundPath === kaching) return 'Ka-ching';
+    if (soundPath.includes('blob:')) return 'Custom Audio';
+    return 'Step Audio';
+  };
+
+  const playSound = (soundType: 'buy' | 'sell') => {
+    if (!audioRef.current) return;
+
+    const soundUrl = soundType === 'buy' ? buySound : sellSound;
+
+    if (
+      soundUrl === stepaudio ||
+      soundUrl === kaching ||
+      soundUrl === 'Default'
+    ) {
+      const audio = new Audio(soundUrl === 'Default' ? stepaudio : soundUrl);
+      audio.volume = volume / 100;
+      audio.currentTime = 0;
+      audio.play().catch(console.error);
+    } else {
+      const customAudio = new Audio(soundUrl);
+      customAudio.volume = volume / 100;
+      customAudio.play().catch(console.error);
+    }
+  };
+
+  const handleFileUpload = (
+    soundType: 'buy' | 'sell',
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const url = URL.createObjectURL(file);
+      if (soundType === 'buy') {
+        setBuySound(url);
+      } else {
+        setSellSound(url);
+      }
+    }
+    event.target.value = '';
+  };
+
+  const selectSound = (
+    soundType: 'buy' | 'sell',
+    soundValue: string,
+  ) => {
+    if (soundType === 'buy') {
+      setBuySound(soundValue);
+    } else {
+      setSellSound(soundValue);
+    }
+  };
+
+  const handleVolumeSliderChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const newVolume = parseInt(e.target.value, 10);
+      setVolume(newVolume);
+    },
+    [],
+  );
+
+  const handleVolumeChangeEnd = useCallback(() => {
+    if (
+      audioRef.current &&
+      Math.abs(volume - lastVolumeRef.current) > 0
+    ) {
+      audioRef.current.currentTime = 0;
+      audioRef.current.play().catch(console.error);
+    }
+    lastVolumeRef.current = volume;
+    setIsDragging(false);
+  }, [volume]);
+
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.volume = volume / 100;
+    }
+  }, [volume]);
+
   // input tokenlist
   const TokenList1 = (
     <div className="tokenlistcontainer">
@@ -14213,6 +14063,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             (amountIn * BigInt(10) ** token.decimals) /
                             BigInt(10) ** tokendict[tokenIn].decimals
                           );
+                          const [whole, fraction] = inputString.split('.');
+                          const newInputString = fraction !== undefined ? `${whole}.${fraction.slice(0, Number(token.decimals))}` : whole;
+                          setInputString(
+                            amountIn === BigInt(0)
+                              ? ''
+                              : newInputString
+                          );
                           setamountOutSwap(BigInt(0));
                           setoutputString('');
                           const percentage = !tokenBalances[token.address]
@@ -14244,6 +14101,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             (amountOutSwap *
                               BigInt(10) ** tokendict[newTokenOut].decimals) /
                             BigInt(10) ** tokendict[tokenOut].decimals,
+                          );
+                          const [whole, fraction] = outputString.split('.');
+                          const newoutputString = fraction !== undefined ? `${whole}.${fraction.slice(0, Number(tokendict[newTokenOut].decimals))}` : whole;
+                          setoutputString(
+                            amountOutSwap === BigInt(0)
+                              ? ''
+                              : newoutputString
                           );
                           setamountIn(BigInt(0));
                           setInputString('');
@@ -14359,11 +14223,25 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           (amountOutSwap * BigInt(10) ** tokendict[newTokenOut].decimals) /
                           BigInt(10) ** tokendict[tokenOut].decimals
                         )
+                        const [whole, fraction] = outputString.split('.');
+                        const newoutputString = fraction !== undefined ? `${whole}.${fraction.slice(0, Number(tokendict[newTokenOut].decimals))}` : whole;
+                        setoutputString(
+                          amountOutSwap === BigInt(0)
+                            ? ''
+                            : newoutputString
+                        );
                       }
                       else {
                         setamountIn(
                           (amountIn * BigInt(10) ** token.decimals) /
                           BigInt(10) ** tokendict[tokenIn].decimals
+                        );
+                        const [whole, fraction] = inputString.split('.');
+                        const newInputString = fraction !== undefined ? `${whole}.${fraction.slice(0, Number(token.decimals))}` : whole;
+                        setInputString(
+                          amountIn === BigInt(0)
+                            ? ''
+                            : newInputString
                         );
                         const percentage = !tokenBalances[token.address]
                           ? 0
@@ -14585,6 +14463,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       setamountIn(
                         (amountIn * BigInt(10) ** token.decimals) /
                         BigInt(10) ** tokendict[tokenIn].decimals
+                      );
+                      const [whole, fraction] = inputString.split('.');
+                      const newInputString = fraction !== undefined ? `${whole}.${fraction.slice(0, Number(token.decimals))}` : whole;
+                      setInputString(
+                        amountIn === BigInt(0)
+                          ? ''
+                          : newInputString
                       );
                       setsendInputString(
                         `$${calculateUSDValue(
@@ -14938,6 +14823,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               BigInt(10) ** tokendict[newTokenIn].decimals) /
                             BigInt(10) ** tokendict[tokenIn].decimals
                           );
+                          const [whole, fraction] = inputString.split('.');
+                          const newInputString = fraction !== undefined ? `${whole}.${fraction.slice(0, Number(tokendict[newTokenIn].decimals))}` : whole;
+                          setInputString(
+                            amountIn === BigInt(0)
+                              ? ''
+                              : newInputString
+                          );
                           setamountOutSwap(BigInt(0));
                           setoutputString('');
                           const percentage = !tokenBalances[newTokenIn]
@@ -14969,6 +14861,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           setamountOutSwap(
                             (amountOutSwap * BigInt(10) ** token.decimals) /
                             BigInt(10) ** tokendict[tokenOut].decimals,
+                          );
+                          const [whole, fraction] = outputString.split('.');
+                          const newoutputString = fraction !== undefined ? `${whole}.${fraction.slice(0, Number(token.decimals))}` : whole;
+                          setoutputString(
+                            amountOutSwap === BigInt(0)
+                              ? ''
+                              : newoutputString
                           );
                           setamountIn(BigInt(0));
                           setInputString('');
@@ -15084,12 +14983,26 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           (amountOutSwap * BigInt(10) ** token.decimals) /
                           BigInt(10) ** tokendict[tokenOut].decimals
                         )
+                        const [whole, fraction] = outputString.split('.');
+                        const newoutputString = fraction !== undefined ? `${whole}.${fraction.slice(0, Number(token.decimals))}` : whole;
+                        setoutputString(
+                          amountOutSwap === BigInt(0)
+                            ? ''
+                            : newoutputString
+                        );
                       }
                       else {
                         setamountIn(
                           (amountIn *
                             BigInt(10) ** tokendict[newTokenIn].decimals) /
                           BigInt(10) ** tokendict[tokenIn].decimals,
+                        );
+                        const [whole, fraction] = inputString.split('.');
+                        const newInputString = fraction !== undefined ? `${whole}.${fraction.slice(0, Number(tokendict[newTokenIn].decimals))}` : whole;
+                        setInputString(
+                          amountIn === BigInt(0)
+                            ? ''
+                            : newInputString
                         );
                         const percentage = !tokenBalances[newTokenIn]
                           ? 0
@@ -15376,1449 +15289,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     </div>
   );
 
-  // input tokenlist
-  /* const tempTokenList1 = (
-    <div className="tokenlistcontainer">
-      <ul className="tokenlist">
-        {Object.values(tokendict).filter(
-          (token) =>
-            token.ticker.toLowerCase().includes(tokenString.toLowerCase()) ||
-            token.name.toLowerCase().includes(tokenString.toLowerCase()) ||
-            token.address.toLowerCase().includes(tokenString.toLowerCase()),
-        ).length === 0 ? (
-          <div className="empty-token-list">
-            <div className="empty-token-list-content">
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="empty-token-list-icon"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <path d="M21 21l-4.35-4.35" />
-              </svg>
-              <div className="empty-token-list-text">{t('noTokens')}</div>
-            </div>
-          </div>
-        ) : (
-          Object.values(tokendict)
-            .filter(
-              (token) =>
-                token.ticker.toLowerCase().includes(tokenString.toLowerCase()) ||
-                token.name.toLowerCase().includes(tokenString.toLowerCase()) ||
-                token.address.toLowerCase().includes(tokenString.toLowerCase()),
-            )
-            .sort((a, b) => {
-              return (Number(walletTokenBalances[address]?.[b.address] ?? 0) == 0) !== (Number(walletTokenBalances[address]?.[a.address] ?? 0) == 0)
-                ? (Number(walletTokenBalances[address]?.[a.address] ?? 0) == 0 ? 1 : -1)
-                : a?.autofetched && !b?.autofetched ? 1 : !a?.autofetched && b?.autofetched ? -1 : (Number(walletTokenBalances[address]?.[b.address] ?? 0) / 10 ** Number(b.decimals)) - (Number(walletTokenBalances[address]?.[a.address] ?? 0) / 10 ** Number(a.decimals));
-            })
-            .map((token, index) => (
-              <button
-                className={`tokenbutton ${index === selectedTokenIndex ? 'selected' : ''}`}
-                key={token.address}
-                onMouseEnter={() => setSelectedTokenIndex(index)}
-                onClick={() => {
-                  if ((location.pathname.slice(1) == 'lending' || location.pathname.slice(1) == 'earn/liquidity') && onSelectTokenCallback) {
-                    onSelectTokenCallback({
-                      icon: token.image,
-                      symbol: token.ticker
-                    });
-                    setpopup(0);
-                    settokenString('');
-                    return;
-                  }
-                  let pricefetchmarket;
-                  let newTokenOut;
-                  setpopup(0);
-                  settokenString('');
-                  setTokenIn(token.address);
-                  setStateIsLoading(true);
-                  if (location.pathname.slice(1) == 'swap' || location.pathname.slice(1) == 'market') {
-                    if (token.address !== tokenOut) {
-                      if (
-                        markets[
-                        `${tokendict[token.address].ticker}${tokendict[tokenOut].ticker}`
-                        ] ||
-                        markets[
-                        `${tokendict[tokenOut].ticker}${tokendict[token.address].ticker}`
-                        ]
-                      ) {
-                        newTokenOut = tokenOut;
-                      } else {
-                        const path = findShortestPath(token.address, tokenOut);
-                        if (path && path.length > 1 && (location.pathname.slice(1) == 'swap' || location.pathname.slice(1) == 'market')) {
-                          newTokenOut = tokenOut;
-                        } else {
-                          let found = false;
-                          for (const market in markets) {
-                            if (
-                              markets[market].baseAddress === token.address
-                            ) {
-                              setTokenOut(markets[market].quoteAddress);
-                              newTokenOut = markets[market].quoteAddress;
-                              found = true;
-                              break;
-                            }
-                          }
-                          if (!found) {
-                            for (const market in markets) {
-                              if (
-                                markets[market].quoteAddress === token.address
-                              ) {
-                                setTokenOut(markets[market].baseAddress);
-                                newTokenOut = markets[market].baseAddress;
-                                break;
-                              }
-                            }
-                          }
-                        }
-                      }
-                      if (
-                        (tokenOut == eth && token.address == weth) ||
-                        (tokenOut == weth && token.address == eth)
-                      ) {
-                        if (switched == false) {
-                          setamountIn((amountIn * BigInt(10) ** token.decimals) / BigInt(10) ** tokendict[tokenIn].decimals)
-                          setamountOutSwap((amountIn * BigInt(10) ** token.decimals) / BigInt(10) ** tokendict[tokenIn].decimals);
-                          setoutputString(inputString);
-                          const percentage = !walletTokenBalances[address]?.[token.address]
-                            ? 0
-                            : Math.min(
-                              100,
-                              Math.floor(
-                                Number(
-                                  ((amountIn * BigInt(10) ** token.decimals) /
-                                    BigInt(10) ** tokendict[tokenIn].decimals * BigInt(100)) /
-                                  walletTokenBalances[address]?.[token.address],
-                                ),
-                              ),
-                            );
-                          setSliderPercent(percentage);
-                          const slider = document.querySelector(
-                            '.balance-amount-slider',
-                          );
-                          const popup = document.querySelector(
-                            '.slider-percentage-popup',
-                          );
-                          if (slider && popup) {
-                            const rect = slider.getBoundingClientRect();
-                            (popup as HTMLElement).style.left =
-                              `${(rect.width - 15) * (percentage / 100) + 15 / 2}px`;
-                          }
-                        }
-                        else {
-                          setamountIn(amountOutSwap);
-                          setInputString(outputString);
-                          const percentage = !walletTokenBalances[address]?.[token.address]
-                            ? 0
-                            : Math.min(
-                              100,
-                              Math.floor(
-                                Number(
-                                  (amountOutSwap * BigInt(100)) /
-                                  walletTokenBalances[address]?.[token.address],
-                                ),
-                              ),
-                            );
-                          setSliderPercent(percentage);
-                          const slider = document.querySelector(
-                            '.balance-amount-slider',
-                          );
-                          const popup = document.querySelector(
-                            '.slider-percentage-popup',
-                          );
-                          if (slider && popup) {
-                            const rect = slider.getBoundingClientRect();
-                            (popup as HTMLElement).style.left =
-                              `${(rect.width - 15) * (percentage / 100) + 15 / 2}px`;
-                          }
-                        }
-                      } else {
-                        if (switched === false && token.address != tokenIn) {
-                          setamountIn(
-                            (amountIn * BigInt(10) ** token.decimals) /
-                            BigInt(10) ** tokendict[tokenIn].decimals
-                          );
-                          setamountOutSwap(BigInt(0));
-                          setoutputString('');
-                          const percentage = !walletTokenBalances[address]?.[token.address]
-                            ? 0
-                            : Math.min(
-                              100,
-                              Math.floor(
-                                Number(
-                                  ((amountIn * BigInt(10) ** token.decimals) /
-                                    BigInt(10) ** tokendict[tokenIn].decimals * BigInt(100)) /
-                                  walletTokenBalances[address]?.[token.address],
-                                ),
-                              ),
-                            );
-                          setSliderPercent(percentage);
-                          const slider = document.querySelector(
-                            '.balance-amount-slider',
-                          );
-                          const popup = document.querySelector(
-                            '.slider-percentage-popup',
-                          );
-                          if (slider && popup) {
-                            const rect = slider.getBoundingClientRect();
-                            (popup as HTMLElement).style.left =
-                              `${(rect.width - 15) * (percentage / 100) + 15 / 2}px`;
-                          }
-                        } else if (newTokenOut != tokenOut) {
-                          setamountOutSwap(
-                            (amountOutSwap *
-                              BigInt(10) ** tokendict[newTokenOut].decimals) /
-                            BigInt(10) ** tokendict[tokenOut].decimals,
-                          );
-                          setamountIn(BigInt(0));
-                          setInputString('');
-                        }
-                      }
-                      setlimitChase(true);
-                      setScaleStart(BigInt(0))
-                      setScaleEnd(BigInt(0))
-                      setScaleStartString('')
-                      setScaleEndString('')
-                    } else {
-                      setTokenOut(tokenIn);
-                      if (
-                        (amountIn != BigInt(0) || amountOutSwap != BigInt(0)) &&
-                        !isWrap
-                      ) {
-                        if (switched == false) {
-                          setswitched(true);
-                          setStateIsLoading(true);
-                          setInputString('');
-                          setamountIn(BigInt(0));
-                          setamountOutSwap(amountIn);
-                          setoutputString(
-                            amountIn === BigInt(0)
-                              ? ''
-                              : String(
-                                customRound(
-                                  Number(amountIn) /
-                                  10 ** Number(tokendict[tokenIn].decimals),
-                                  3,
-                                ),
-                              ),
-                          );
-                        } else {
-                          setswitched(false);
-                          setStateIsLoading(true);
-                          setoutputString('');
-                          setamountOutSwap(BigInt(0));
-                          setamountIn(amountOutSwap);
-                          setInputString(
-                            amountOutSwap === BigInt(0)
-                              ? ''
-                              : String(
-                                customRound(
-                                  Number(amountOutSwap) /
-                                  10 **
-                                  Number(tokendict[tokenOut].decimals),
-                                  3,
-                                ),
-                              ),
-                          );
-                          const percentage = !walletTokenBalances[address]?.[tokenOut]
-                            ? 0
-                            : Math.min(
-                              100,
-                              Math.floor(
-                                Number(
-                                  (amountOutSwap * BigInt(100)) /
-                                  walletTokenBalances[address]?.[tokenOut],
-                                ),
-                              ),
-                            );
-                          setSliderPercent(percentage);
-                          const slider = document.querySelector(
-                            '.balance-amount-slider',
-                          );
-                          const popup = document.querySelector(
-                            '.slider-percentage-popup',
-                          );
-                          if (slider && popup) {
-                            const rect = slider.getBoundingClientRect();
-                            (popup as HTMLElement).style.left =
-                              `${(rect.width - 15) * (percentage / 100) + 15 / 2}px`;
-                          }
-                        }
-                      }
-                    }
-                  } else if (location.pathname.slice(1) == 'limit') {
-                    if ((token.address == weth ? eth : token.address) != (tokenOut == weth ? eth : tokenOut)) {
-                      if (
-                        markets[
-                        `${tokendict[token.address].ticker}${tokendict[tokenOut].ticker}`
-                        ] ||
-                        markets[
-                        `${tokendict[tokenOut].ticker}${tokendict[token.address].ticker}`
-                        ]
-                      ) {
-                        newTokenOut = tokenOut;
-                      } else {
-                        let found = false;
-                        for (const market in markets) {
-                          if (
-                            markets[market].baseAddress === token.address
-                          ) {
-                            newTokenOut = markets[market].quoteAddress;
-                            setTokenOut(markets[market].quoteAddress);
-                            found = true;
-                            break;
-                          }
-                        }
-                        if (!found) {
-                          for (const market in markets) {
-                            if (markets[market].quoteAddress === token.address) {
-                              newTokenOut = markets[market].baseAddress;
-                              setTokenOut(markets[market].baseAddress);
-                              break;
-                            }
-                          }
-                        }
-                      }
-                      if (switched) {
-                        setamountOutSwap(
-                          (amountOutSwap * BigInt(10) ** tokendict[newTokenOut].decimals) /
-                          BigInt(10) ** tokendict[tokenOut].decimals
-                        )
-                      }
-                      else {
-                        setamountIn(
-                          (amountIn * BigInt(10) ** token.decimals) /
-                          BigInt(10) ** tokendict[tokenIn].decimals
-                        );
-                        const percentage = !walletTokenBalances[address]?.[token.address]
-                          ? 0
-                          : Math.min(
-                            100,
-                            Math.floor(
-                              Number(
-                                ((amountIn * BigInt(10) ** token.decimals) /
-                                  BigInt(10) ** tokendict[tokenIn].decimals * BigInt(100)) /
-                                walletTokenBalances[address]?.[token.address],
-                              ),
-                            ),
-                          );
-                        setSliderPercent(percentage);
-                        const slider = document.querySelector(
-                          '.balance-amount-slider',
-                        );
-                        const popup = document.querySelector(
-                          '.slider-percentage-popup',
-                        );
-                        if (slider && popup) {
-                          const rect = slider.getBoundingClientRect();
-                          (popup as HTMLElement).style.left =
-                            `${(rect.width - 15) * (percentage / 100) + 15 / 2}px`;
-                        }
-                      }
-                      setlimitChase(true);
-                      setScaleStart(BigInt(0))
-                      setScaleEnd(BigInt(0))
-                      setScaleStartString('')
-                      setScaleEndString('')
-                    } else {
-                      setTokenOut(tokenIn);
-                      setswitched((switched) => { return !switched });
-                      if (amountIn != BigInt(0)) {
-                        if (limitChase && mids?.[activeMarketKey]?.[0]) {
-                          const price = tokenOut === activeMarket?.baseAddress ? mids[activeMarketKey][0] == mids[activeMarketKey][1] ? mids[activeMarketKey][2] : mids[activeMarketKey][0] : mids[activeMarketKey][0] == mids[activeMarketKey][2] ? mids[activeMarketKey][1] : mids[activeMarketKey][0]
-                          setlimitPrice(price);
-                          setlimitPriceString(
-                            (
-                              Number(price) / Number(activeMarket.priceFactor)
-                            ).toFixed(Math.floor(Math.log10(activeMarket?.marketType != 0 ? Math.min(10 ** Math.max(0, 5 - Math.floor(Math.log10((Number(price) / Number(activeMarket.priceFactor)) || 1)) - 1), Number(activeMarket.priceFactor)) : Number(activeMarket.priceFactor)))),
-                          );
-                          setamountOutSwap(
-                            price != BigInt(0) && amountIn != BigInt(0)
-                              ? tokenOut === activeMarket?.baseAddress
-                                ? (amountIn * price) /
-                                (activeMarket.scaleFactor || BigInt(1))
-                                : (amountIn * (activeMarket.scaleFactor || BigInt(1))) /
-                                price
-                              : BigInt(0),
-                          );
-                          setoutputString(
-                            (price != BigInt(0) && amountIn != BigInt(0)
-                              ? tokenOut === activeMarket?.baseAddress
-                                ? customRound(
-                                  Number(
-                                    (amountIn * price) /
-                                    (activeMarket.scaleFactor || BigInt(1)),
-                                  ) /
-                                  10 ** Number(tokendict[tokenIn].decimals),
-                                  3,
-                                )
-                                : customRound(
-                                  Number(
-                                    (amountIn * (activeMarket.scaleFactor || BigInt(1))) /
-                                    price,
-                                  ) /
-                                  10 ** Number(tokendict[tokenIn].decimals),
-                                  3,
-                                )
-                              : ''
-                            ).toString(),
-                          );
-                        }
-                        setInputString(outputString);
-                        setoutputString(inputString);
-                        setamountIn(amountOutSwap);
-                        setamountOutSwap(amountIn);
-                        const percentage = !walletTokenBalances[address]?.[tokenOut]
-                          ? 0
-                          : Math.min(
-                            100,
-                            Math.floor(
-                              Number(
-                                (amountOutSwap * BigInt(100)) /
-                                walletTokenBalances[address]?.[tokenOut],
-                              ),
-                            ),
-                          );
-                        setSliderPercent(percentage);
-                        const slider = document.querySelector(
-                          '.balance-amount-slider',
-                        );
-                        const popup = document.querySelector(
-                          '.slider-percentage-popup',
-                        );
-                        if (slider && popup) {
-                          const rect = slider.getBoundingClientRect();
-                          (popup as HTMLElement).style.left =
-                            `${(rect.width - 15) * (percentage / 100) + 15 / 2}px`;
-                        }
-                      }
-                    }
-                  } else if (location.pathname.slice(1) == 'send') {
-                    if (token.address == tokenIn) return;
-                    setlimitChase(true);
-                    setScaleStart(BigInt(0))
-                    setScaleEnd(BigInt(0))
-                    setScaleStartString('')
-                    setScaleEndString('')
-                    if (((token.address == weth ? eth : token.address) != (tokenOut == weth ? eth : tokenOut)) && multihop == false) {
-                      setTokenOut(tokenIn);
-                      pricefetchmarket = getMarket(token.address, tokenIn);
-                    } else if (
-                      markets[
-                      `${tokendict[token.address].ticker}${tokendict[tokenOut].ticker}`
-                      ] ||
-                      markets[
-                      `${tokendict[tokenOut].ticker}${tokendict[token.address].ticker}`
-                      ]
-                    ) {
-                      pricefetchmarket = getMarket(token.address, tokenOut);
-                    } else {
-                      let found = false;
-                      for (const market in markets) {
-                        if (
-                          markets[market].baseAddress === token.address
-                        ) {
-                          setTokenOut(markets[market].quoteAddress);
-                          pricefetchmarket = getMarket(
-                            token.address,
-                            markets[market].quoteAddress,
-                          );
-                          found = true;
-                          break;
-                        }
-                      }
-                      if (!found) {
-                        for (const market in markets) {
-                          if (markets[market].quoteAddress === token.address) {
-                            setTokenOut(markets[market].baseAddress);
-                            pricefetchmarket = getMarket(
-                              token.address,
-                              markets[market].baseAddress,
-                            );
-                            break;
-                          }
-                        }
-                      }
-                    }
-                    if (displayMode == 'usd') {
-                      setInputString(
-                        customRound(
-                          Number(
-                            calculateTokenAmount(
-                              sendInputString.replace(/^\$|,/g, ''),
-                              orders[2][
-                              (({ baseAsset, quoteAsset }) =>
-                                (baseAsset === wethticker ? ethticker : baseAsset) +
-                                (quoteAsset === wethticker ? ethticker : quoteAsset)
-                              )(pricefetchmarket)
-                              ],
-                              token.address,
-                              pricefetchmarket,
-                            ),
-                          ) /
-                          10 ** Number(token.decimals),
-                          3,
-                        ).toString(),
-                      );
-                      setamountIn(
-                        calculateTokenAmount(
-                          sendInputString.replace(/^\$|,/g, ''),
-                          orders[2][
-                          (({ baseAsset, quoteAsset }) =>
-                            (baseAsset === wethticker ? ethticker : baseAsset) +
-                            (quoteAsset === wethticker ? ethticker : quoteAsset)
-                          )(pricefetchmarket)
-                          ],
-                          token.address,
-                          pricefetchmarket,
-                        ),
-                      );
-                      const percentage = !walletTokenBalances[address]?.[token.address]
-                        ? 0
-                        : Math.min(
-                          100,
-                          Math.floor(
-                            Number(
-                              (calculateTokenAmount(
-                                sendInputString.replace(/^\$|,/g, ''),
-                                orders[2][
-                                (({ baseAsset, quoteAsset }) =>
-                                  (baseAsset === wethticker ? ethticker : baseAsset) +
-                                  (quoteAsset === wethticker ? ethticker : quoteAsset)
-                                )(pricefetchmarket)
-                                ],
-                                token.address,
-                                pricefetchmarket,
-                              ) * BigInt(100)) /
-                              walletTokenBalances[address]?.[token.address],
-                            ),
-                          ),
-                        );
-                      setSliderPercent(percentage);
-                      const slider = document.querySelector(
-                        '.balance-amount-slider',
-                      );
-                      const popup = document.querySelector(
-                        '.slider-percentage-popup',
-                      );
-                      if (slider && popup) {
-                        const rect = slider.getBoundingClientRect();
-                        (popup as HTMLElement).style.left =
-                          `${(rect.width - 15) * (percentage / 100) + 15 / 2}px`;
-                      }
-                    } else {
-                      setamountIn(
-                        (amountIn * BigInt(10) ** token.decimals) /
-                        BigInt(10) ** tokendict[tokenIn].decimals
-                      );
-                      setsendInputString(
-                        `$${calculateUSDValue(
-                          (amountIn * BigInt(10) ** token.decimals) /
-                          BigInt(10) ** tokendict[tokenIn].decimals,
-                          orders[2][
-                          (({ baseAsset, quoteAsset }) =>
-                            (baseAsset === wethticker ? ethticker : baseAsset) +
-                            (quoteAsset === wethticker ? ethticker : quoteAsset)
-                          )(pricefetchmarket)
-                          ],
-                          token.address,
-                          pricefetchmarket,
-                        ).toFixed(2)}`,
-                      );
-                      const percentage = !walletTokenBalances[address]?.[token.address]
-                        ? 0
-                        : Math.min(
-                          100,
-                          Math.floor(
-                            Number(
-                              ((amountIn * BigInt(10) ** token.decimals) /
-                                BigInt(10) ** tokendict[tokenIn].decimals * BigInt(100)) /
-                              walletTokenBalances[address]?.[token.address],
-                            ),
-                          ),
-                        );
-                      setSliderPercent(percentage);
-                      const slider = document.querySelector(
-                        '.balance-amount-slider',
-                      );
-                      const popup = document.querySelector(
-                        '.slider-percentage-popup',
-                      );
-                      if (slider && popup) {
-                        const rect = slider.getBoundingClientRect();
-                        (popup as HTMLElement).style.left =
-                          `${(rect.width - 15) * (percentage / 100) + 15 / 2}px`;
-                      }
-                    }
-                  } else if (location.pathname.slice(1) == 'scale') {
-                    if ((token.address == weth ? eth : token.address) != (tokenOut == weth ? eth : tokenOut)) {
-                      if (
-                        markets[
-                        `${tokendict[token.address].ticker}${tokendict[tokenOut].ticker}`
-                        ] ||
-                        markets[
-                        `${tokendict[tokenOut].ticker}${tokendict[token.address].ticker}`
-                        ]
-                      ) {
-                      } else {
-                        let found = false;
-                        for (const market in markets) {
-                          if (
-                            markets[market].baseAddress === token.address
-                          ) {
-                            setTokenOut(markets[market].quoteAddress);
-                            found = true;
-                            break;
-                          }
-                        }
-                        if (!found) {
-                          for (const market in markets) {
-                            if (markets[market].quoteAddress === token.address) {
-                              setTokenOut(markets[market].baseAddress);
-                              break;
-                            }
-                          }
-                        }
-                      }
-                      setamountIn(
-                        BigInt(0)
-                      );
-                      setInputString('')
-                      setScaleStart(BigInt(0))
-                      setScaleEnd(BigInt(0))
-                      setScaleStartString('')
-                      setScaleEndString('')
-                      setlimitChase(true);
-                      const percentage = !walletTokenBalances[address]?.[token.address]
-                        ? 0
-                        : Math.min(
-                          100,
-                          Math.floor(
-                            Number(
-                              BigInt(0) /
-                              walletTokenBalances[address]?.[token.address],
-                            ),
-                          ),
-                        );
-                      setSliderPercent(percentage);
-                      const slider = document.querySelector(
-                        '.balance-amount-slider',
-                      );
-                      const popup = document.querySelector(
-                        '.slider-percentage-popup',
-                      );
-                      if (slider && popup) {
-                        const rect = slider.getBoundingClientRect();
-                        (popup as HTMLElement).style.left =
-                          `${(rect.width - 15) * (percentage / 100) + 15 / 2}px`;
-                      }
-                    } else {
-                      setTokenOut(tokenIn);
-                      setswitched((switched) => { return !switched });
-                      if (amountIn != BigInt(0) && scaleStart && scaleEnd && scaleOrders && scaleSkew) {
-                        setInputString(outputString);
-                        setoutputString(inputString);
-                        setamountIn(amountOutSwap);
-                        setamountOutSwap(amountIn);
-                        const percentage = !walletTokenBalances[address]?.[tokenOut]
-                          ? 0
-                          : Math.min(
-                            100,
-                            Math.floor(
-                              Number(
-                                (amountOutSwap * BigInt(100)) /
-                                walletTokenBalances[address]?.[tokenOut],
-                              ),
-                            ),
-                          );
-                        setSliderPercent(percentage);
-                        const slider = document.querySelector('.balance-amount-slider');
-                        const popup = document.querySelector('.slider-percentage-popup');
-                        if (slider && popup) {
-                          const rect = slider.getBoundingClientRect();
-                          (popup as HTMLElement).style.left =
-                            `${(rect.width - 15) * (percentage / 100) + 15 / 2}px`;
-                        }
-                      }
-                      else {
-                        setamountIn(BigInt(0))
-                        setInputString('')
-                      }
-                    }
-                  }
-                }}
-              >
-                <img className="tokenlistimage" src={token.image} />
-                <div className="tokenlisttext">
-                  <div className="tokenlistname">
-                    {token.ticker}
-                  </div>
-                  <div className="tokenlistticker">{token.name}</div>
-                </div>
-                <div className="token-right-content">
-                  <div className="tokenlistbalance">
-                    {formatSubscript(customRound(
-                      Number(walletTokenBalances[address]?.[token.address] ?? 0) /
-                      10 ** Number(token.decimals ?? 18),
-                      3,
-                    )
-                      .replace(/(\.\d*?[1-9])0+$/g, '$1')
-                      .replace(/\.0+$/, ''))}
-                  </div>
-                  <div className="token-address-container">
-                    <span className="token-address">
-                      {`${token.address.slice(0, 6)}...${token.address.slice(-4)}`}
-                    </span>
-                    <div
-                      className="copy-address-button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigator.clipboard.writeText(token.address);
-                        const copyIcon =
-                          e.currentTarget.querySelector('.copy-icon');
-                        const checkIcon =
-                          e.currentTarget.querySelector('.check-icon');
-                        if (copyIcon && checkIcon) {
-                          copyIcon.classList.add('hidden');
-                          checkIcon.classList.add('visible');
-                          setTimeout(() => {
-                            copyIcon.classList.remove('hidden');
-                            checkIcon.classList.remove('visible');
-                          }, 2000);
-                        }
-                      }}
-                    >
-                      <svg
-                        className="copy-icon"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <rect
-                          x="9"
-                          y="9"
-                          width="13"
-                          height="13"
-                          rx="2"
-                          ry="2"
-                        ></rect>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                      </svg>
-                      <svg
-                        className="check-icon"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <circle cx="12" cy="12" r="10" />
-                        <path d="M8 12l3 3 6-6" />
-                      </svg>
-                    </div>
-                  </div>
-                </div>
-              </button>
-            ))
-        )}
-      </ul>
-    </div>
-  );
-
-  // output tokenlist
-  const tempTokenList2 = (
-    <div className="tokenlistcontainer">
-      <ul className="tokenlist">
-        {Object.values(tokendict).filter(
-          (token) =>
-            token.ticker.toLowerCase().includes(tokenString.toLowerCase()) ||
-            token.name.toLowerCase().includes(tokenString.toLowerCase()) ||
-            token.address.toLowerCase().includes(tokenString.toLowerCase()),
-        ).length === 0 ? (
-          <div className="empty-token-list">
-            <div className="empty-token-list-content">
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="empty-token-list-icon"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <path d="M21 21l-4.35-4.35" />
-              </svg>
-              <div className="empty-token-list-text">{t('noTokens')}</div>
-            </div>
-          </div>
-        ) : (
-          Object.values(tokendict)
-            .filter(
-              (token) =>
-                token.ticker.toLowerCase().includes(tokenString.toLowerCase()) ||
-                token.name.toLowerCase().includes(tokenString.toLowerCase()) ||
-                token.address.toLowerCase().includes(tokenString.toLowerCase()),
-            )
-            .map((token, index) => (
-              <button
-                className={`tokenbutton ${index === selectedTokenIndex ? 'selected' : ''}`}
-                key={token.address}
-                onMouseEnter={() => setSelectedTokenIndex(index)}
-                onClick={() => {
-                  let newTokenIn;
-                  setpopup(0);
-                  settokenString('');
-                  setTokenOut(token.address);
-                  setStateIsLoading(true);
-                  if (location.pathname.slice(1) == 'swap' || location.pathname.slice(1) == 'market') {
-                    if (token.address != tokenIn) {
-                      if (
-                        markets[
-                        `${tokendict[token.address].ticker}${tokendict[tokenIn].ticker}`
-                        ] ||
-                        markets[
-                        `${tokendict[tokenIn].ticker}${tokendict[token.address].ticker}`
-                        ]
-                      ) {
-                        newTokenIn = tokenIn;
-                      } else {
-                        const path = findShortestPath(
-                          tokendict[tokenIn].address,
-                          token.address,
-                        );
-                        if (path && path.length > 1) {
-                          newTokenIn = tokenIn;
-                        } else {
-                          let found = false;
-                          for (const market in markets) {
-                            if (
-                              markets[market].baseAddress === token.address
-                            ) {
-                              setTokenIn(markets[market].quoteAddress);
-                              newTokenIn = markets[market].quoteAddress;
-                              found = true;
-                              break;
-                            }
-                          }
-                          if (!found) {
-                            for (const market in markets) {
-                              if (
-                                markets[market].quoteAddress === token.address
-                              ) {
-                                setTokenIn(markets[market].baseAddress);
-                                newTokenIn = markets[market].baseAddress;
-                                break;
-                              }
-                            }
-                          }
-                        }
-                      }
-                      if (
-                        (tokenIn == eth && token.address == weth) ||
-                        (tokenIn == weth && token.address == eth)
-                      ) {
-                        if (switched == false) {
-                          setamountOutSwap(amountIn);
-                          setoutputString(inputString);
-                        }
-                        else {
-                          setamountOutSwap((amountOutSwap * BigInt(10) ** token.decimals) / BigInt(10) ** tokendict[tokenOut].decimals)
-                          setamountIn((amountOutSwap * BigInt(10) ** token.decimals) / BigInt(10) ** tokendict[tokenOut].decimals);
-                          setInputString(outputString);
-                          const percentage = !walletTokenBalances[address]?.[tokenIn]
-                            ? 0
-                            : Math.min(
-                              100,
-                              Math.floor(
-                                Number(
-                                  ((amountOutSwap * BigInt(10) ** token.decimals) / BigInt(10) ** tokendict[tokenOut].decimals * BigInt(100)) /
-                                  walletTokenBalances[address]?.[tokenIn],
-                                ),
-                              ),
-                            );
-                          setSliderPercent(percentage);
-                          const slider = document.querySelector(
-                            '.balance-amount-slider',
-                          );
-                          const popup = document.querySelector(
-                            '.slider-percentage-popup',
-                          );
-                          if (slider && popup) {
-                            const rect = slider.getBoundingClientRect();
-                            (popup as HTMLElement).style.left =
-                              `${(rect.width - 15) * (percentage / 100) + 15 / 2}px`;
-                          }
-                        }
-                      } else {
-                        if (switched == false) {
-                          setamountIn(
-                            (amountIn *
-                              BigInt(10) ** tokendict[newTokenIn].decimals) /
-                            BigInt(10) ** tokendict[tokenIn].decimals
-                          );
-                          setamountOutSwap(BigInt(0));
-                          setoutputString('');
-                          const percentage = !walletTokenBalances[address]?.[newTokenIn]
-                            ? 0
-                            : Math.min(
-                              100,
-                              Math.floor(
-                                Number(
-                                  ((amountIn *
-                                    BigInt(10) ** tokendict[newTokenIn].decimals) /
-                                    BigInt(10) ** tokendict[tokenIn].decimals * BigInt(100)) /
-                                  walletTokenBalances[address]?.[newTokenIn],
-                                ),
-                              ),
-                            );
-                          setSliderPercent(percentage);
-                          const slider = document.querySelector(
-                            '.balance-amount-slider',
-                          );
-                          const popup = document.querySelector(
-                            '.slider-percentage-popup',
-                          );
-                          if (slider && popup) {
-                            const rect = slider.getBoundingClientRect();
-                            (popup as HTMLElement).style.left =
-                              `${(rect.width - 15) * (percentage / 100) + 15 / 2}px`;
-                          }
-                        } else if (token.address != tokenOut) {
-                          setamountOutSwap(
-                            (amountOutSwap * BigInt(10) ** token.decimals) /
-                            BigInt(10) ** tokendict[tokenOut].decimals,
-                          );
-                          setamountIn(BigInt(0));
-                          setInputString('');
-                        }
-                      }
-                      setlimitChase(true);
-                      setScaleStart(BigInt(0))
-                      setScaleEnd(BigInt(0))
-                      setScaleStartString('')
-                      setScaleEndString('')
-                    } else {
-                      setTokenIn(tokenOut);
-                      if (
-                        (amountIn != BigInt(0) || amountOutSwap != BigInt(0)) &&
-                        !isWrap
-                      ) {
-                        if (switched == false) {
-                          setswitched(true);
-                          setStateIsLoading(true);
-                          setInputString('');
-                          setamountIn(BigInt(0));
-                          setamountOutSwap(amountIn);
-                          setoutputString(
-                            amountIn === BigInt(0)
-                              ? ''
-                              : String(
-                                customRound(
-                                  Number(amountIn) /
-                                  10 ** Number(tokendict[tokenIn].decimals),
-                                  3,
-                                ),
-                              ),
-                          );
-                        } else {
-                          setswitched(false);
-                          setStateIsLoading(true);
-                          setoutputString('');
-                          setamountOutSwap(BigInt(0));
-                          setamountIn(amountOutSwap);
-                          setInputString(
-                            amountOutSwap === BigInt(0)
-                              ? ''
-                              : String(
-                                customRound(
-                                  Number(amountOutSwap) /
-                                  10 **
-                                  Number(tokendict[tokenOut].decimals),
-                                  3,
-                                ),
-                              ),
-                          );
-                          const percentage = !walletTokenBalances[address]?.[tokenOut]
-                            ? 0
-                            : Math.min(
-                              100,
-                              Math.floor(
-                                Number(
-                                  (amountOutSwap * BigInt(100)) /
-                                  walletTokenBalances[address]?.[tokenOut],
-                                ),
-                              ),
-                            );
-                          setSliderPercent(percentage);
-                          const slider = document.querySelector(
-                            '.balance-amount-slider',
-                          );
-                          const popup = document.querySelector(
-                            '.slider-percentage-popup',
-                          );
-                          if (slider && popup) {
-                            const rect = slider.getBoundingClientRect();
-                            (popup as HTMLElement).style.left =
-                              `${(rect.width - 15) * (percentage / 100) + 15 / 2}px`;
-                          }
-                        }
-                      }
-                    }
-                  } else if (location.pathname.slice(1) == 'limit') {
-                    if ((token.address == weth ? eth : token.address) != (tokenIn == weth ? eth : tokenIn)) {
-                      if (
-                        markets[
-                        `${tokendict[token.address].ticker}${tokendict[tokenIn].ticker}`
-                        ] ||
-                        markets[
-                        `${tokendict[tokenIn].ticker}${tokendict[token.address].ticker}`
-                        ]
-                      ) {
-                        newTokenIn = tokenIn;
-                      } else {
-                        let found = false;
-                        for (const market in markets) {
-                          if (
-                            markets[market].baseAddress === token.address
-                          ) {
-                            setTokenIn(markets[market].quoteAddress);
-                            newTokenIn = markets[market].quoteAddress;
-                            found = true;
-                            break;
-                          }
-                        }
-                        if (!found) {
-                          for (const market in markets) {
-                            if (markets[market].quoteAddress === token.address) {
-                              setTokenIn(markets[market].baseAddress);
-                              newTokenIn = markets[market].baseAddress;
-                              break;
-                            }
-                          }
-                        }
-                      }
-                      if (switched) {
-                        setamountOutSwap(
-                          (amountOutSwap * BigInt(10) ** token.decimals) /
-                          BigInt(10) ** tokendict[tokenOut].decimals
-                        )
-                      }
-                      else {
-                        setamountIn(
-                          (amountIn *
-                            BigInt(10) ** tokendict[newTokenIn].decimals) /
-                          BigInt(10) ** tokendict[tokenIn].decimals,
-                        );
-                        const percentage = !walletTokenBalances[address]?.[newTokenIn]
-                          ? 0
-                          : Math.min(
-                            100,
-                            Math.floor(
-                              Number(
-                                ((amountIn * BigInt(10) ** tokendict[newTokenIn].decimals) /
-                                  BigInt(10) ** tokendict[tokenIn].decimals * BigInt(100)) /
-                                walletTokenBalances[address]?.[newTokenIn],
-                              ),
-                            ),
-                          );
-                        setSliderPercent(percentage);
-                        const slider = document.querySelector(
-                          '.balance-amount-slider',
-                        );
-                        const popup = document.querySelector(
-                          '.slider-percentage-popup',
-                        );
-                        if (slider && popup) {
-                          const rect = slider.getBoundingClientRect();
-                          (popup as HTMLElement).style.left =
-                            `${(rect.width - 15) * (percentage / 100) + 15 / 2}px`;
-                        }
-                      }
-                      setlimitChase(true);
-                      setScaleStart(BigInt(0))
-                      setScaleEnd(BigInt(0))
-                      setScaleStartString('')
-                      setScaleEndString('')
-                    } else {
-                      setTokenIn(tokenOut);
-                      setswitched((switched) => { return !switched });
-                      if (amountIn != BigInt(0)) {
-                        if (limitChase && mids?.[activeMarketKey]?.[0]) {
-                          const price = tokenOut === activeMarket?.baseAddress ? mids[activeMarketKey][0] == mids[activeMarketKey][1] ? mids[activeMarketKey][2] : mids[activeMarketKey][0] : mids[activeMarketKey][0] == mids[activeMarketKey][2] ? mids[activeMarketKey][1] : mids[activeMarketKey][0]
-                          setlimitPrice(price);
-                          setlimitPriceString(
-                            (
-                              Number(price) / Number(activeMarket.priceFactor)
-                            ).toFixed(Math.floor(Math.log10(activeMarket?.marketType != 0 ? Math.min(10 ** Math.max(0, 5 - Math.floor(Math.log10((Number(price) / Number(activeMarket.priceFactor)) || 1)) - 1), Number(activeMarket.priceFactor)) : Number(activeMarket.priceFactor)))),
-                          );
-                          setamountOutSwap(
-                            price != BigInt(0) && amountIn != BigInt(0)
-                              ? tokenOut === activeMarket?.baseAddress
-                                ? (amountIn * price) /
-                                (activeMarket.scaleFactor || BigInt(1))
-                                : (amountIn * (activeMarket.scaleFactor || BigInt(1))) /
-                                price
-                              : BigInt(0),
-                          );
-                          setoutputString(
-                            (price != BigInt(0) && amountIn != BigInt(0)
-                              ? tokenOut === activeMarket?.baseAddress
-                                ? customRound(
-                                  Number(
-                                    (amountIn * price) /
-                                    (activeMarket.scaleFactor || BigInt(1)),
-                                  ) /
-                                  10 ** Number(tokendict[tokenIn].decimals),
-                                  3,
-                                )
-                                : customRound(
-                                  Number(
-                                    (amountIn * (activeMarket.scaleFactor || BigInt(1))) /
-                                    price,
-                                  ) /
-                                  10 ** Number(tokendict[tokenIn].decimals),
-                                  3,
-                                )
-                              : ''
-                            ).toString(),
-                          );
-                        }
-                        setInputString(outputString);
-                        setoutputString(inputString);
-                        setamountIn(amountOutSwap);
-                        setamountOutSwap(amountIn);
-                        const percentage = !walletTokenBalances[address]?.[tokenOut]
-                          ? 0
-                          : Math.min(
-                            100,
-                            Math.floor(
-                              Number(
-                                (amountOutSwap * BigInt(100)) /
-                                walletTokenBalances[address]?.[tokenOut],
-                              ),
-                            ),
-                          );
-                        setSliderPercent(percentage);
-                        const slider = document.querySelector(
-                          '.balance-amount-slider',
-                        );
-                        const popup = document.querySelector(
-                          '.slider-percentage-popup',
-                        );
-                        if (slider && popup) {
-                          const rect = slider.getBoundingClientRect();
-                          (popup as HTMLElement).style.left =
-                            `${(rect.width - 15) * (percentage / 100) + 15 / 2}px`;
-                        }
-                      }
-                    }
-                  } else if (location.pathname.slice(1) == 'scale') {
-                    if ((token.address == weth ? eth : token.address) != (tokenIn == weth ? eth : tokenIn)) {
-                      if (
-                        markets[
-                        `${tokendict[token.address].ticker}${tokendict[tokenIn].ticker}`
-                        ] ||
-                        markets[
-                        `${tokendict[tokenIn].ticker}${tokendict[token.address].ticker}`
-                        ]
-                      ) {
-                        newTokenIn = tokenIn;
-                      } else {
-                        let found = false;
-                        for (const market in markets) {
-                          if (
-                            markets[market].baseAddress === token.address
-                          ) {
-                            setTokenIn(markets[market].quoteAddress);
-                            newTokenIn = markets[market].quoteAddress;
-                            found = true;
-                            break;
-                          }
-                        }
-                        if (!found) {
-                          for (const market in markets) {
-                            if (markets[market].quoteAddress === token.address) {
-                              setTokenIn(markets[market].baseAddress);
-                              newTokenIn = markets[market].baseAddress;
-                              break;
-                            }
-                          }
-                        }
-                      }
-                      setamountIn(
-                        BigInt(0)
-                      );
-                      setInputString('')
-                      setScaleStart(BigInt(0))
-                      setScaleEnd(BigInt(0))
-                      setScaleStartString('')
-                      setScaleEndString('')
-                      setlimitChase(true);
-                      const percentage = !walletTokenBalances[address]?.[newTokenIn]
-                        ? 0
-                        : Math.min(
-                          100,
-                          Math.floor(
-                            Number(
-                              BigInt(0) /
-                              walletTokenBalances[address]?.[newTokenIn],
-                            ),
-                          ),
-                        );
-                      setSliderPercent(percentage);
-                      const slider = document.querySelector(
-                        '.balance-amount-slider',
-                      );
-                      const popup = document.querySelector(
-                        '.slider-percentage-popup',
-                      );
-                      if (slider && popup) {
-                        const rect = slider.getBoundingClientRect();
-                        (popup as HTMLElement).style.left =
-                          `${(rect.width - 15) * (percentage / 100) + 15 / 2}px`;
-                      }
-                    } else {
-                      setTokenIn(tokenOut);
-                      setswitched((switched) => { return !switched });
-                      if (amountIn != BigInt(0) && scaleStart && scaleEnd && scaleOrders && scaleSkew) {
-                        setInputString(outputString);
-                        setoutputString(inputString);
-                        setamountIn(amountOutSwap);
-                        setamountOutSwap(amountIn);
-                        const percentage = !walletTokenBalances[address]?.[tokenOut]
-                          ? 0
-                          : Math.min(
-                            100,
-                            Math.floor(
-                              Number(
-                                (amountOutSwap * BigInt(100)) /
-                                walletTokenBalances[address]?.[tokenOut],
-                              ),
-                            ),
-                          );
-                        setSliderPercent(percentage);
-                        const slider = document.querySelector('.balance-amount-slider');
-                        const popup = document.querySelector('.slider-percentage-popup');
-                        if (slider && popup) {
-                          const rect = slider.getBoundingClientRect();
-                          (popup as HTMLElement).style.left =
-                            `${(rect.width - 15) * (percentage / 100) + 15 / 2}px`;
-                        }
-                      }
-                      else {
-                        setamountIn(BigInt(0))
-                        setInputString('')
-                      }
-                    }
-                  }
-                }}
-              >
-                <img className="tokenlistimage" src={token.image} />
-                <div className="tokenlisttext">
-                  <div className="tokenlistname">
-                    {token.ticker}
-                  </div>
-                  <div className="tokenlistticker">{token.name}</div>
-                </div>
-                <div className="token-right-content">
-                  <div className="tokenlistbalance">
-                    {formatSubscript(customRound(
-                      Number(walletTokenBalances[address]?.[token.address] ?? 0) /
-                      10 ** Number(token.decimals ?? 18),
-                      3,
-                    )
-                      .replace(/(\.\d*?[1-9])0+$/g, '$1')
-                      .replace(/\.0+$/, ''))}
-                  </div>
-                  <div className="token-address-container">
-                    <span className="token-address">
-                      {`${token.address.slice(0, 6)}...${token.address.slice(-4)}`}
-                    </span>
-                    <div
-                      className="copy-address-button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigator.clipboard.writeText(token.address);
-                        const copyIcon =
-                          e.currentTarget.querySelector('.copy-icon');
-                        const checkIcon =
-                          e.currentTarget.querySelector('.check-icon');
-                        if (copyIcon && checkIcon) {
-                          copyIcon.classList.add('hidden');
-                          checkIcon.classList.add('visible');
-                          setTimeout(() => {
-                            copyIcon.classList.remove('hidden');
-                            checkIcon.classList.remove('visible');
-                          }, 2000);
-                        }
-                      }}
-                    >
-                      <svg
-                        className="copy-icon"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <rect
-                          x="9"
-                          y="9"
-                          width="13"
-                          height="13"
-                          rx="2"
-                          ry="2"
-                        ></rect>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                      </svg>
-                      <svg
-                        className="check-icon"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <circle cx="12" cy="12" r="10" />
-                        <path d="M8 12l3 3 6-6" />
-                      </svg>
-                    </div>
-                  </div>
-                </div>
-              </button>
-            ))
-        )}
-      </ul>
-    </div>
-  ); */
-
-  const [displayNotifications, setDisplayNotifications] = useState(true);
-  const [toastPosition, setToastPosition] = useState<string>(() => {
-    try {
-      return localStorage.getItem('crystal_toast_position') || 'top-center';
-    } catch {
-      return 'top-center';
-    }
-  });
-  const [transactionSounds, setTransactionSounds] = useState(true);
-  const [volume, setVolume] = useState(75);
-  const [buySound, setBuySound] = useState('Step Audio');
-  const [sellSound, setSellSound] = useState('Step Audio');
-  const [openDropdowns, setOpenDropdowns] = useState<Record<string, boolean>>({});
-  const audioRef = useRef<HTMLAudioElement | null>(audio);
-  const lastVolumeRef = useRef<number>(volume);
-
-  const toggleDropdown = (key: string) => {
-    setOpenDropdowns((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }));
-  };
-
-  const closeDropdown = (key: string) => {
-    setOpenDropdowns((prev) => ({
-      ...prev,
-      [key]: false,
-    }));
-  };
-
-  const getSoundDisplayName = (soundPath: string) => {
-    if (soundPath === stepaudio) return 'Step Audio';
-    if (soundPath === kaching) return 'Ka-ching';
-    if (soundPath.includes('blob:')) return 'Custom Audio';
-    return 'Step Audio';
-  };
-
-  const playSound = (soundType: 'buy' | 'sell') => {
-    if (!audioRef.current) return;
-
-    const soundUrl = soundType === 'buy' ? buySound : sellSound;
-
-    if (
-      soundUrl === stepaudio ||
-      soundUrl === kaching ||
-      soundUrl === 'Default'
-    ) {
-      const audio = new Audio(soundUrl === 'Default' ? stepaudio : soundUrl);
-      audio.volume = volume / 100;
-      audio.currentTime = 0;
-      audio.play().catch(console.error);
-    } else {
-      const customAudio = new Audio(soundUrl);
-      customAudio.volume = volume / 100;
-      customAudio.play().catch(console.error);
-    }
-  };
-
-  const handleFileUpload = (
-    soundType: 'buy' | 'sell',
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      if (soundType === 'buy') {
-        setBuySound(url);
-      } else {
-        setSellSound(url);
-      }
-    }
-    event.target.value = '';
-  };
-
-  const selectSound = (
-    soundType: 'buy' | 'sell',
-    soundValue: string,
-  ) => {
-    if (soundType === 'buy') {
-      setBuySound(soundValue);
-    } else {
-      setSellSound(soundValue);
-    }
-  };
-
-  const handleVolumeSliderChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const newVolume = parseInt(e.target.value, 10);
-      setVolume(newVolume);
-    },
-    [],
-  );
-
-  const handleVolumeChangeEnd = useCallback(() => {
-    if (
-      audioRef.current &&
-      Math.abs(volume - lastVolumeRef.current) > 0
-    ) {
-      audioRef.current.currentTime = 0;
-      audioRef.current.play().catch(console.error);
-    }
-    lastVolumeRef.current = volume;
-    setIsDragging(false);
-  }, [volume]);
-
-  useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.volume = volume / 100;
-    }
-  }, [volume]);
-
   // popup modals
   const Modals = (
     <>
@@ -16912,7 +15382,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         {popup === 3 ? ( // send popup
           <div ref={popupref} className="send-popup-container">
             <div className="send-popup-background">
-              <div className={`sendbg ${connected && sendAmountIn > walletTokenBalances[address]?.[sendTokenIn] ? 'exceed-balance' : ''}`}>
+              <div className={`sendbg ${connected && sendAmountIn > walletTokenBalances[address]?.[sendTokenIn] && !txPending.current && !isSigning ? 'exceed-balance' : ''}`}>
 
                 <div className="sendbutton1container">
                   <div className="send-Send">{t('send')}</div>
@@ -16930,7 +15400,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 <div className="sendinputcontainer">
                   <input
                     inputMode="decimal"
-                    className={`send-input ${connected && sendAmountIn > walletTokenBalances[address]?.[sendTokenIn] ? 'exceed-balance' : ''}`}
+                    className={`send-input ${connected && sendAmountIn > walletTokenBalances[address]?.[sendTokenIn] && !txPending.current && !isSigning ? 'exceed-balance' : ''}`}
                     onCompositionStart={() => {
                       setIsComposing(true);
                     }}
@@ -16938,8 +15408,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       e: React.CompositionEvent<HTMLInputElement>,
                     ) => {
                       setIsComposing(false);
-                      if (/^\$?\d*\.?\d{0,18}$/.test(e.currentTarget.value)) {
-                        if (displayMode == 'usd') {
+                      if (displayMode == 'usd') {
+                        if (/^\$?\d*\.?\d{0,6}$/.test(e.currentTarget.value)) {
                           if (e.currentTarget.value == '$') {
                             setSendUsdValue('');
                             setSendInputAmount('');
@@ -16965,7 +15435,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               ).toString()
                             );
                           }
-                        } else {
+                        }
+                      } else {
+                        if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[sendTokenIn].decimals)}}$`).test(e.currentTarget.value)) {
                           const inputValue = BigInt(
                             Math.round((parseFloat(e.currentTarget.value || '0') || 0) * 10 ** Number(tokendict[sendTokenIn].decimals))
                           );
@@ -16992,8 +15464,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         setSendInputAmount(e.target.value);
                         return;
                       }
-                      if (/^\$?\d*\.?\d{0,18}$/.test(e.target.value)) {
-                        if (displayMode == 'usd') {
+                      if (displayMode == 'usd') {
+                        if (/^\$?\d*\.?\d{0,6}$/.test(e.target.value)) {
                           if (e.target.value == '$') {
                             setSendUsdValue('');
                             setSendInputAmount('');
@@ -17019,7 +15491,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               ).toString()
                             );
                           }
-                        } else {
+                        }
+                      } else {
+                        if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[sendTokenIn].decimals)}}$`).test(e.target.value)) {
                           const inputValue = BigInt(
                             Math.round((parseFloat(e.target.value || '0') || 0) * 10 ** Number(tokendict[sendTokenIn].decimals))
                           );
@@ -17230,8 +15704,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       setSendUsdValue('')
                       setSendInputAmount('');
                       setSendAmountIn(BigInt(0));
-                      setSendPopupButton(0);
-                      setSendPopupButtonDisabled(true);
                       setIsSigning(false)
                       await refetch()
                       txPending.current = false
@@ -17274,22 +15746,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   </div>
                 ) : !connected ? (
                   t('connectWallet')
-                ) : sendPopupButton == 0 ? (
-                  t('enterAmount')
-                ) : sendPopupButton == 1 ? (
-                  t('enterWalletAddress')
-                ) : sendPopupButton == 2 ? (
-                  t('send')
-                ) : sendPopupButton == 3 ? (
-                  t('insufficient') +
-                  (tokendict[sendTokenIn].ticker || '?') +
-                  ' ' +
-                  t('bal')
-                ) : sendPopupButton == 4 ? (
-                  `${t('switchto')} ${t(settings.chainConfig[activechain].name)}`
-                ) : (
-                  t('connectWallet')
-                )}
+                ) : connected && userchain == activechain
+                ? (sendAmountIn === BigInt(0)
+                  ? t('enterAmount')
+                  : !/^(0x[0-9a-fA-F]{40})$/.test(recipient)
+                    ? t('enterWalletAddress')
+                    : sendAmountIn <= tokenBalances[sendTokenIn]
+                      ? t('send')
+                      : t('insufficient') + (tokendict[sendTokenIn].ticker || '?') + ' ' + t('bal'))
+                      : connected ? `${t('switchto')} ${t(settings.chainConfig[activechain].name)}`
+                      : t('connectWallet')}
               </button>
             </div>
           </div>
@@ -20660,7 +19126,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         {popup === 25 ? ( // deposit popup
           <div ref={popupref} className="send-popup-container">
             <div className="send-popup-background">
-              <div className={`sendbg ${connected && sendAmountIn > walletTokenBalances[scaAddress]?.[sendTokenIn] && !txPending.current ? 'exceed-balance' : ''}`}>
+              <div className={`sendbg ${connected && sendAmountIn > walletTokenBalances[scaAddress]?.[sendTokenIn] && !txPending.current && !isSigning ? 'exceed-balance' : ''}`}>
 
                 <div className="sendbutton1container">
                   <div className="send-Send">{t('deposit')}</div>
@@ -20678,7 +19144,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 <div className="sendinputcontainer">
                   <input
                     inputMode="decimal"
-                    className={`send-input ${connected && sendAmountIn > walletTokenBalances[scaAddress]?.[sendTokenIn] && !txPending.current ? 'exceed-balance' : ''}`}
+                    className={`send-input ${connected && sendAmountIn > walletTokenBalances[scaAddress]?.[sendTokenIn] && !txPending.current && !isSigning ? 'exceed-balance' : ''}`}
                     onCompositionStart={() => {
                       setIsComposing(true);
                     }}
@@ -20686,8 +19152,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       e: React.CompositionEvent<HTMLInputElement>,
                     ) => {
                       setIsComposing(false);
-                      if (/^\$?\d*\.?\d{0,18}$/.test(e.currentTarget.value)) {
-                        if (displayMode == 'usd') {
+                      if (displayMode == 'usd') {
+                        if (/^\$?\d*\.?\d{0,6}$/.test(e.currentTarget.value)) {
                           if (e.currentTarget.value == '$') {
                             setSendUsdValue('');
                             setSendInputAmount('');
@@ -20713,7 +19179,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               ).toString()
                             );
                           }
-                        } else {
+                        }
+                      } else {
+                        if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[sendTokenIn].decimals)}}$`).test(e.currentTarget.value)) {
                           const inputValue = BigInt(
                             Math.round((parseFloat(e.currentTarget.value || '0') || 0) * 10 ** Number(tokendict[sendTokenIn].decimals))
                           );
@@ -20740,8 +19208,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         setSendInputAmount(e.target.value);
                         return;
                       }
-                      if (/^\$?\d*\.?\d{0,18}$/.test(e.target.value)) {
-                        if (displayMode == 'usd') {
+                      if (displayMode == 'usd') {
+                        if (/^\$?\d*\.?\d{0,6}$/.test(e.target.value)) {
                           if (e.target.value == '$') {
                             setSendUsdValue('');
                             setSendInputAmount('');
@@ -20767,7 +19235,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               ).toString()
                             );
                           }
-                        } else {
+                        }
+                      } else {
+                        if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[sendTokenIn].decimals)}}$`).test(e.target.value)) {
                           const inputValue = BigInt(
                             Math.round((parseFloat(e.target.value || '0') || 0) * 10 ** Number(tokendict[sendTokenIn].decimals))
                           );
@@ -20980,8 +19450,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       setSendUsdValue('')
                       setSendInputAmount('');
                       setSendAmountIn(BigInt(0));
-                      setSendPopupButton(0);
-                      setSendPopupButtonDisabled(true);
                       setIsSigning(false)
                       await refetch()
                       txPending.current = false
@@ -21367,7 +19835,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           <input
                             type="text"
                             value=""
-                            onFocus={() => setCreateVaultForm(prev => ({ ...prev, showMarketDropdown: true }))}
+                            onClick={() => setCreateVaultForm(prev => ({ ...prev, showMarketDropdown: !prev.showMarketDropdown }))}
                             className="form-input market-selector-input"
                             placeholder={createVaultForm.selectedMarket ? "" : "Select trading market..."}
                             readOnly
@@ -22601,1297 +21069,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     </>
   );
 
-  /* const tempswap = (
-    <div className="rectangle">
-      <div className="navlinkwrapper" onClick={() => {
-        if (windowWidth <= 1020 && !simpleView && !showTrade) {
-          setShowTrade(true);
-          document.querySelector('.trade-mobile-switch')?.classList.add('open');
-        }
-      }} data-active={location.pathname.slice(1)}>
-        <div className="innernavlinkwrapper">
-          <Link
-            to={simpleView ? "/swap" : "/market"}
-            className={`navlink ${location.pathname.slice(1) === 'market' || location.pathname.slice(1) === 'swap' ? 'active' : ''}`}
-            onClick={(e) => {
-              if ((location.pathname === '/swap' && simpleView) ||
-                (location.pathname === '/market' && !simpleView)) {
-                e.preventDefault();
-              }
-            }}
-          >
-            {simpleView ? t('swap') : t('market')}
-          </Link>
-          <Link
-            to="/send"
-            className={`navlink ${location.pathname.slice(1) === 'send' || location.pathname.slice(1) === 'scale' ? 'active' : ''}`}
-            onClick={() => {
-              setShowSendDropdown(false);
-              setCurrentProText('send');
-            }}
-          >
-            {t('send')}
-          </Link>
-          <button
-            className={`refresh-quote-button ${isRefreshing ? 'refreshing' : ''}`}
-            onClick={handleRefreshQuote}
-            disabled={isRefreshing}
-          >
-            <img src={reset} className="refresh-quote-icon"></img>
-            <svg className="refresh-timer-circle" viewBox="0 0 24 24">
-              <circle className="timer-circle-border" cx="12" cy="12" r="9" />
-            </svg>
-          </button>
-          {showSendDropdown && (
-            <div className="navlink-dropdown" ref={sendDropdownRef}>
-              <Link
-                to="/send"
-                className="dropdown-item"
-                onClick={() => {
-                  setShowSendDropdown(false);
-                  setCurrentProText('send');
-                }}
-              >
-                {t('send')}
-              </Link>
-              <Link
-                to="/scale"
-                className="dropdown-item"
-                onClick={() => {
-                  setShowSendDropdown(false);
-                  setCurrentProText('scale');
-                }}
-              >
-                <TooltipLabel
-                  label={t('scale')}
-                  tooltipText={
-                    <div>
-                      <div className="tooltip-description">
-                        {t('scaleTooltip')}
-                      </div>
-                    </div>
-                  }
-                  className="impact-label"
-                />
-              </Link>
-
-            </div>
-          )}
-        </div>
-        <div className="sliding-tab-indicator" />
-      </div>
-      <div className="swapmodal">
-        <div
-          className={`inputbg ${connected && amountIn > walletTokenBalances[address]?.[tokenIn] && !txPending.current
-            ? 'exceed-balance'
-            : ''
-            }`}
-        >
-          <div className="Pay">{t('pay')}</div>
-          <div className="inputbutton1container">
-            {displayValuesLoading &&
-              switched == true &&
-              !(inputString == '' && outputString == '') ? (
-              <div className="output-skeleton" />
-            ) : (
-              <input
-                inputMode="decimal"
-                className={`input ${connected &&
-                  amountIn > walletTokenBalances[address]?.[tokenIn] && !txPending.current
-                  ? 'exceed-balance'
-                  : ''
-                  }`}
-                onCompositionStart={() => {
-                  setIsComposing(true);
-                }}
-                onCompositionEnd={(
-                  e: React.CompositionEvent<HTMLInputElement>,
-                ) => {
-                  setIsComposing(false);
-                  if (/^\d*\.?\d{0,18}$/.test(e.currentTarget.value)) {
-                    setInputString(e.currentTarget.value);
-                    if (
-                      (inputString.endsWith('.') && e.currentTarget.value === inputString.slice(0, -1)) ||
-                      (e.currentTarget.value.endsWith('.') && e.currentTarget.value.slice(0, -1) === inputString)
-                    ) {
-                      return;
-                    }
-                    const inputValue = BigInt(
-                      Math.round(
-                        (parseFloat(e.currentTarget.value || '0') || 0) *
-                        10 ** Number(tokendict[tokenIn].decimals),
-                      ),
-                    );
-                    debouncedSetAmount(inputValue);
-                    setswitched(false);
-                    if (isWrap) {
-                      setamountOutSwap(inputValue);
-                      setoutputString(e.currentTarget.value);
-                    }
-                    const percentage = !walletTokenBalances[address]?.[tokenIn]
-                      ? 0
-                      : Math.min(
-                        100,
-                        Math.floor(
-                          Number(
-                            (inputValue * BigInt(100)) /
-                            walletTokenBalances[address]?.[tokenIn],
-                          ),
-                        ),
-                      );
-                    setSliderPercent(percentage);
-                    const slider = document.querySelector(
-                      '.balance-amount-slider',
-                    );
-                    const popup = document.querySelector(
-                      '.slider-percentage-popup',
-                    );
-                    if (slider && popup) {
-                      const rect = slider.getBoundingClientRect();
-                      (popup as HTMLElement).style.left = `${(rect.width - 15) * (percentage / 100) + 15 / 2
-                        }px`;
-                    }
-                    if (inputValue == 0n) {
-                      setoutputString('')
-                      setamountOutSwap(0n)
-                      setStateIsLoading(false);
-                      setstateloading(false);
-                      setDisplayValuesLoading(false);
-                    }
-                  }
-                }}
-                onChange={(e) => {
-                  if (isComposing) {
-                    setInputString(e.target.value);
-                    return;
-                  }
-                  if (/^\d*\.?\d{0,18}$/.test(e.target.value)) {
-                    setInputString(e.target.value);
-                    if (
-                      (inputString.endsWith('.') && e.target.value === inputString.slice(0, -1)) ||
-                      (e.target.value.endsWith('.') && e.target.value.slice(0, -1) === inputString)
-                    ) {
-                      return;
-                    }
-                    const inputValue = BigInt(
-                      Math.round(
-                        (parseFloat(e.target.value || '0') || 0) *
-                        10 ** Number(tokendict[tokenIn].decimals),
-                      ),
-                    );
-                    debouncedSetAmount(inputValue);
-                    setswitched(false);
-                    if (isWrap) {
-                      setamountOutSwap(inputValue);
-                      setoutputString(e.target.value);
-                    }
-                    const percentage = !walletTokenBalances[address]?.[tokenIn]
-                      ? 0
-                      : Math.min(
-                        100,
-                        Math.floor(
-                          Number(
-                            (inputValue * BigInt(100)) /
-                            walletTokenBalances[address]?.[tokenIn],
-                          ),
-                        ),
-                      );
-                    setSliderPercent(percentage);
-                    const slider = document.querySelector(
-                      '.balance-amount-slider',
-                    );
-                    const popup = document.querySelector(
-                      '.slider-percentage-popup',
-                    );
-                    if (slider && popup) {
-                      const rect = slider.getBoundingClientRect();
-                      (popup as HTMLElement).style.left = `${(rect.width - 15) * (percentage / 100) + 15 / 2
-                        }px`;
-                    }
-                    if (inputValue == 0n) {
-                      setoutputString('')
-                      setamountOutSwap(0n)
-                      setStateIsLoading(false);
-                      setstateloading(false);
-                      setDisplayValuesLoading(false);
-                    }
-                  }
-                }}
-                placeholder="0.00"
-                value={inputString}
-                autoFocus={
-                  outputString === '' &&
-                  switched === false &&
-                  !(windowWidth <= 1020)
-                }
-              />
-            )}
-            <button
-              className={`button1 ${connected &&
-                amountIn > walletTokenBalances[address]?.[tokenIn] && !txPending.current
-                ? 'exceed-balance'
-                : ''
-                }`}
-              onClick={() => {
-                setpopup(1);
-              }}
-            >
-              <img className="button1pic" src={tokendict[tokenIn].image} />
-              <span>{tokendict[tokenIn].ticker || '?'}</span>
-              <svg
-                className={`button-arrow ${popup == 1 ? 'open' : ''}`}
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                width="16"
-                height="16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
-            </button>
-          </div>
-          <div className="balance1maxcontainer">
-            {displayValuesLoading &&
-              switched == true &&
-              !(inputString == '' && outputString == '') ? (
-              <div className="output-usd-skeleton" />
-            ) : (
-              <span className="usd-value">
-                {Math.round(
-                  (parseFloat(inputString || '0') || 0) *
-                  10 ** Number(tokendict[tokenIn].decimals),
-                ) == 0
-                  ? '$0.00'
-                  : formatUSDDisplay(
-                    calculateUSDValue(
-                      BigInt(
-                        Math.round(
-                          (parseFloat(inputString || '0') || 0) *
-                          10 ** Number(tokendict[tokenIn].decimals),
-                        ),
-                      ),
-                      orders[2][
-                      (({ baseAsset, quoteAsset }) =>
-                        (baseAsset === wethticker ? ethticker : baseAsset) +
-                        (quoteAsset === wethticker ? ethticker : quoteAsset)
-                      )(getMarket(activeMarket.path.at(0), activeMarket.path.at(1)))
-                      ],
-                      tokenIn,
-                      getMarket(
-                        activeMarket.path.at(0),
-                        activeMarket.path.at(1),
-                      ),
-                    ),
-                  )}
-              </span>
-            )}
-            <div className="balance1">
-              <img src={walleticon} className="balance-wallet-icon" />{' '}
-              {formatSubscript(formatDisplayValue(
-                walletTokenBalances[address]?.[tokenIn],
-                Number(tokendict[tokenIn].decimals),
-              ))}
-            </div>
-            <div
-              className="max-button"
-              onClick={() => {
-                if (walletTokenBalances[address]?.[tokenIn] != BigInt(0)) {
-                  let amount =
-                    (tokenIn == eth && !client)
-                      ? walletTokenBalances[address]?.[tokenIn] -
-                        settings.chainConfig[activechain].gasamount >
-                        BigInt(0)
-                        ? walletTokenBalances[address]?.[tokenIn] -
-                        settings.chainConfig[activechain].gasamount
-                        : BigInt(0)
-                      : walletTokenBalances[address]?.[tokenIn];
-                  debouncedSetAmount(BigInt(amount));
-                  setswitched(false);
-                  setInputString(
-                    customRound(
-                      Number(amount) /
-                      10 ** Number(tokendict[tokenIn].decimals),
-                      3,
-                    ).toString(),
-                  );
-                  if (isWrap) {
-                    setamountOutSwap(BigInt(amount));
-                    setoutputString(
-                      customRound(
-                        Number(amount) /
-                        10 ** Number(tokendict[tokenIn].decimals),
-                        3,
-                      ).toString(),
-                    );
-                  }
-                  setSliderPercent(100);
-                  const slider = document.querySelector(
-                    '.balance-amount-slider',
-                  );
-                  const popup = document.querySelector(
-                    '.slider-percentage-popup',
-                  );
-                  if (slider && popup) {
-                    const rect = slider.getBoundingClientRect();
-                    const trackWidth = rect.width - 15;
-                    const thumbPosition = trackWidth + 15 / 2;
-                    (popup as HTMLElement).style.left = `${thumbPosition}px`;
-                  }
-                }
-              }}
-            >
-              {t('max')}{' '}
-            </div>
-          </div>
-        </div>
-        <div
-          className="switch-button"
-          onClick={() => {
-            setTokenIn(tokenOut);
-            setTokenOut(tokenIn);
-            if (amountIn != BigInt(0) || amountOutSwap != BigInt(0)) {
-              if (!isWrap) {
-                setStateIsLoading(true);
-                setInputString(outputString);
-                setamountIn(amountOutSwap);
-                setamountOutSwap(BigInt(0));
-                setoutputString('');
-              }
-            }
-          }}
-        >
-          <img src={tradearrow} className="switch-arrow" />
-        </div>
-        <div className="swap-container-divider" />
-        <div className="outputbg">
-          <div className="Recieve">{t('receive')}</div>
-          <div className="outputbutton2container">
-            {displayValuesLoading &&
-              switched == false &&
-              !(inputString == '' && outputString == '') ? (
-              <div className="output-skeleton" />
-            ) : (
-              <input
-                inputMode="decimal"
-                className="output"
-                disabled
-                onCompositionStart={() => {
-                  setIsComposing(true);
-                }}
-                onCompositionEnd={(
-                  e: React.CompositionEvent<HTMLInputElement>,
-                ) => {
-                  setIsComposing(false);
-                  if (/^\d*\.?\d{0,18}$/.test(e.currentTarget.value)) {
-                    setoutputString(e.currentTarget.value);
-                    if (
-                      (outputString.endsWith('.') && e.currentTarget.value === outputString.slice(0, -1)) ||
-                      (e.currentTarget.value.endsWith('.') && e.currentTarget.value.slice(0, -1) === outputString)
-                    ) {
-                      return;
-                    }
-                    const outputValue = BigInt(
-                      Math.round(
-                        (parseFloat(e.currentTarget.value || '0') || 0) *
-                        10 ** Number(tokendict[tokenOut].decimals),
-                      ),
-                    );
-                    if (isWrap) {
-                      setamountIn(outputValue);
-                      setInputString(e.currentTarget.value);
-                    }
-                    debouncedSetAmountOut(outputValue);
-                    setswitched(true);
-                  }
-                }}
-                onChange={(e) => {
-                  if (isComposing) {
-                    setoutputString(e.target.value);
-                    return;
-                  }
-                  if (/^\d*\.?\d{0,18}$/.test(e.target.value)) {
-                    setoutputString(e.target.value);
-                    if (
-                      (outputString.endsWith('.') && e.target.value === outputString.slice(0, -1)) ||
-                      (e.target.value.endsWith('.') && e.target.value.slice(0, -1) === outputString)
-                    ) {
-                      return;
-                    }
-                    const outputValue = BigInt(
-                      Math.round(
-                        (parseFloat(e.target.value || '0') || 0) *
-                        10 ** Number(tokendict[tokenOut].decimals),
-                      ),
-                    );
-                    if (isWrap) {
-                      setamountIn(outputValue);
-                      setInputString(e.target.value);
-                    }
-                    debouncedSetAmountOut(outputValue);
-                    setswitched(true);
-                  }
-                }}
-                value={outputString}
-                placeholder="0.00"
-              />
-            )}
-            <button
-              className="button2"
-              onClick={() => {
-                setpopup(2);
-              }}
-            >
-              <img className="button2pic" src={tokendict[tokenOut].image} />
-              <span>{tokendict[tokenOut].ticker || '?'}</span>
-              <svg
-                className={`button-arrow ${popup == 2 ? 'open' : ''}`}
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                width="16"
-                height="16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
-            </button>
-          </div>
-          <div className="balance1maxcontainer">
-            {displayValuesLoading &&
-              switched == false &&
-              !(inputString == '' && outputString == '') ? (
-              <div className="output-usd-skeleton" />
-            ) : (
-              <div className="output-usd-value">
-                {amountOutSwap === BigInt(0)
-                  ? '$0.00'
-                  : (() => {
-                    const outputUSD = calculateUSDValue(
-                      BigInt(
-                        Math.round(
-                          (parseFloat(outputString || '0') || 0) *
-                          10 ** Number(tokendict[tokenOut].decimals),
-                        ),
-                      ),
-                      orders[2][
-                      (({ baseAsset, quoteAsset }) =>
-                        (baseAsset === wethticker ? ethticker : baseAsset) +
-                        (quoteAsset === wethticker ? ethticker : quoteAsset)
-                      )(getMarket(activeMarket.path.at(-2), activeMarket.path.at(-1)))
-                      ],
-                      tokenOut,
-                      getMarket(
-                        activeMarket.path.at(-2),
-                        activeMarket.path.at(-1),
-                      ),
-                    );
-
-                    const inputUSD = calculateUSDValue(
-                      amountIn,
-                      orders[2][
-                      (({ baseAsset, quoteAsset }) =>
-                        (baseAsset === wethticker ? ethticker : baseAsset) +
-                        (quoteAsset === wethticker ? ethticker : quoteAsset)
-                      )(getMarket(activeMarket.path.at(0), activeMarket.path.at(1)))
-                      ],
-                      tokenIn,
-                      getMarket(
-                        activeMarket.path.at(0),
-                        activeMarket.path.at(1),
-                      ),
-                    );
-
-                    const percentageDiff =
-                      inputUSD > 0
-                        ? ((outputUSD - inputUSD) / inputUSD) * 100
-                        : 0;
-
-                    return (
-                      <div className="output-usd-container">
-                        <span>{formatUSDDisplay(outputUSD)}</span>
-                        {inputUSD > 0 && !displayValuesLoading && !stateIsLoading && (
-                          <span
-                            className={`output-percentage ${percentageDiff >= 0 ? 'positive' : 'negative'}`}
-                          >
-                            ({percentageDiff >= 0 ? '+' : ''}
-                            {percentageDiff.toFixed(2)}%)
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })()}
-              </div>
-            )}
-            <div className="balance2">
-              <img src={walleticon} className="balance-wallet-icon" />{' '}
-              {formatSubscript(formatDisplayValue(
-                walletTokenBalances[address]?.[tokenOut],
-                Number(tokendict[tokenOut].decimals),
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="balance-slider-wrapper">
-          {spotSliderMode === 'presets' ? (
-            <div className="slider-container presets-mode">
-              <div className="preset-buttons">
-                {spotSliderPresets.map((preset: number, index: number) => (
-                  <button
-                    key={index}
-                    className={`preset-button ${sliderPercent === preset ? 'active' : ''}`}
-                    onClick={() => {
-                      if (connected) {
-                        const newAmount =
-                          (((tokenIn == eth && !client)
-                            ? walletTokenBalances[address]?.[tokenIn] -
-                              settings.chainConfig[activechain].gasamount >
-                              BigInt(0)
-                              ? walletTokenBalances[address]?.[tokenIn] -
-                              settings.chainConfig[activechain].gasamount
-                              : BigInt(0)
-                            : walletTokenBalances[address]?.[tokenIn]) *
-                            BigInt(preset)) /
-                          100n;
-                        setSliderPercent(preset);
-                        setInputString(
-                          newAmount == BigInt(0)
-                            ? ''
-                            : customRound(
-                              Number(newAmount) /
-                              10 ** Number(tokendict[tokenIn].decimals),
-                              3,
-                            ).toString(),
-                        );
-                        debouncedSetAmount(newAmount);
-                        setswitched(false);
-                        if (isWrap) {
-                          setoutputString(
-                            newAmount == BigInt(0)
-                              ? ''
-                              : customRound(
-                                Number(newAmount) /
-                                10 ** Number(tokendict[tokenIn].decimals),
-                                3,
-                              ).toString(),
-                          );
-                          setamountOutSwap(newAmount);
-                        }
-                        if (location.pathname.slice(1) === 'limit') {
-                          setamountOutSwap(
-                            limitPrice !== BigInt(0) && newAmount !== BigInt(0)
-                              ? tokenIn === activeMarket?.baseAddress
-                                ? (newAmount * limitPrice) / (activeMarket.scaleFactor || BigInt(1))
-                                : (newAmount * (activeMarket.scaleFactor || BigInt(1))) / limitPrice
-                              : BigInt(0),
-                          );
-                          setoutputString(
-                            (limitPrice !== BigInt(0) && newAmount !== BigInt(0)
-                              ? tokenIn === activeMarket?.baseAddress
-                                ? customRound(
-                                  Number((newAmount * limitPrice) / (activeMarket.scaleFactor || BigInt(1))) /
-                                  10 ** Number(tokendict[tokenOut].decimals),
-                                  3,
-                                )
-                                : customRound(
-                                  Number((newAmount * (activeMarket.scaleFactor || BigInt(1))) / limitPrice) /
-                                  10 ** Number(tokendict[tokenOut].decimals),
-                                  3,
-                                )
-                              : ''
-                            ).toString(),
-                          );
-                        }
-                        const slider = document.querySelector('.balance-amount-slider');
-                        const popup = document.querySelector('.slider-percentage-popup');
-                        if (slider && popup) {
-                          const rect = slider.getBoundingClientRect();
-                          (popup as HTMLElement).style.left = `${(rect.width - 15) * (preset / 100) + 15 / 2}px`;
-                        }
-                      }
-                    }}
-                    disabled={!connected}
-                  >
-                    {preset}%
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : spotSliderMode === 'increment' ? (
-            <div className="slider-container increment-mode">
-              <button
-                className="increment-button minus"
-                onClick={() => {
-                  if (connected && sliderPercent > 0) {
-                    const newPercent = Math.max(0, sliderPercent - spotSliderIncrement);
-                    const newAmount =
-                      (((tokenIn == eth && !client)
-                        ? walletTokenBalances[address]?.[tokenIn] -
-                          settings.chainConfig[activechain].gasamount >
-                          BigInt(0)
-                          ? walletTokenBalances[address]?.[tokenIn] -
-                          settings.chainConfig[activechain].gasamount
-                          : BigInt(0)
-                        : walletTokenBalances[address]?.[tokenIn]) *
-                        BigInt(newPercent)) /
-                      100n;
-                    setSliderPercent(newPercent);
-                    setInputString(
-                      newAmount == BigInt(0)
-                        ? ''
-                        : customRound(
-                          Number(newAmount) /
-                          10 ** Number(tokendict[tokenIn].decimals),
-                          3,
-                        ).toString(),
-                    );
-                    debouncedSetAmount(newAmount);
-                    setswitched(false);
-                    if (isWrap) {
-                      setoutputString(
-                        newAmount == BigInt(0)
-                          ? ''
-                          : customRound(
-                            Number(newAmount) /
-                            10 ** Number(tokendict[tokenIn].decimals),
-                            3,
-                          ).toString(),
-                      );
-                      setamountOutSwap(newAmount);
-                    }
-                    if (location.pathname.slice(1) === 'limit') {
-                      setamountOutSwap(
-                        limitPrice !== BigInt(0) && newAmount !== BigInt(0)
-                          ? tokenIn === activeMarket?.baseAddress
-                            ? (newAmount * limitPrice) / (activeMarket.scaleFactor || BigInt(1))
-                            : (newAmount * (activeMarket.scaleFactor || BigInt(1))) / limitPrice
-                          : BigInt(0),
-                      );
-                      setoutputString(
-                        (limitPrice !== BigInt(0) && newAmount !== BigInt(0)
-                          ? tokenIn === activeMarket?.baseAddress
-                            ? customRound(
-                              Number((newAmount * limitPrice) / (activeMarket.scaleFactor || BigInt(1))) /
-                              10 ** Number(tokendict[tokenOut].decimals),
-                              3,
-                            )
-                            : customRound(
-                              Number((newAmount * (activeMarket.scaleFactor || BigInt(1))) / limitPrice) /
-                              10 ** Number(tokendict[tokenOut].decimals),
-                              3,
-                            )
-                          : ''
-                        ).toString(),
-                      );
-                    }
-                    const slider = document.querySelector('.balance-amount-slider');
-                    const popup = document.querySelector('.slider-percentage-popup');
-                    if (slider && popup) {
-                      const rect = slider.getBoundingClientRect();
-                      (popup as HTMLElement).style.left = `${(rect.width - 15) * (newPercent / 100) + 15 / 2}px`;
-                    }
-                  }
-                }}
-                disabled={!connected || sliderPercent === 0}
-              >
-                −
-              </button>
-              <div className="increment-display">
-                <div className="increment-amount">{spotSliderIncrement}%</div>
-              </div>
-              <button
-                className="increment-button plus"
-                onClick={() => {
-                  if (connected && sliderPercent < 100) {
-                    const newPercent = Math.min(100, sliderPercent + spotSliderIncrement);
-                    const newAmount =
-                      (((tokenIn == eth && !client)
-                        ? walletTokenBalances[address]?.[tokenIn] -
-                          settings.chainConfig[activechain].gasamount >
-                          BigInt(0)
-                          ? walletTokenBalances[address]?.[tokenIn] -
-                          settings.chainConfig[activechain].gasamount
-                          : BigInt(0)
-                        : walletTokenBalances[address]?.[tokenIn]) *
-                        BigInt(newPercent)) /
-                      100n;
-                    setSliderPercent(newPercent);
-                    setInputString(
-                      newAmount == BigInt(0)
-                        ? ''
-                        : customRound(
-                          Number(newAmount) /
-                          10 ** Number(tokendict[tokenIn].decimals),
-                          3,
-                        ).toString(),
-                    );
-                    debouncedSetAmount(newAmount);
-                    setswitched(false);
-                    if (isWrap) {
-                      setoutputString(
-                        newAmount == BigInt(0)
-                          ? ''
-                          : customRound(
-                            Number(newAmount) /
-                            10 ** Number(tokendict[tokenIn].decimals),
-                            3,
-                          ).toString(),
-                      );
-                      setamountOutSwap(newAmount);
-                    }
-                    if (location.pathname.slice(1) === 'limit') {
-                      setamountOutSwap(
-                        limitPrice !== BigInt(0) && newAmount !== BigInt(0)
-                          ? tokenIn === activeMarket?.baseAddress
-                            ? (newAmount * limitPrice) / (activeMarket.scaleFactor || BigInt(1))
-                            : (newAmount * (activeMarket.scaleFactor || BigInt(1))) / limitPrice
-                          : BigInt(0),
-                      );
-                      setoutputString(
-                        (limitPrice !== BigInt(0) && newAmount !== BigInt(0)
-                          ? tokenIn === activeMarket?.baseAddress
-                            ? customRound(
-                              Number((newAmount * limitPrice) / (activeMarket.scaleFactor || BigInt(1))) /
-                              10 ** Number(tokendict[tokenOut].decimals),
-                              3,
-                            )
-                            : customRound(
-                              Number((newAmount * (activeMarket.scaleFactor || BigInt(1))) / limitPrice) /
-                              10 ** Number(tokendict[tokenOut].decimals),
-                              3,
-                            )
-                          : ''
-                        ).toString(),
-                      );
-                    }
-                    const slider = document.querySelector('.balance-amount-slider');
-                    const popup = document.querySelector('.slider-percentage-popup');
-                    if (slider && popup) {
-                      const rect = slider.getBoundingClientRect();
-                      (popup as HTMLElement).style.left = `${(rect.width - 15) * (newPercent / 100) + 15 / 2}px`;
-                    }
-                  }
-                }}
-                disabled={!connected || sliderPercent === 100}
-              >
-                +
-              </button>
-            </div>
-          ) : (
-            <div className="slider-container slider-mode">
-              <input
-                type="range"
-                className={`balance-amount-slider ${isDragging ? 'dragging' : ''}`}
-                min="0"
-                max="100"
-                step="1"
-                value={sliderPercent}
-                disabled={!connected}
-                onChange={(e) => {
-                  const percent = parseInt(e.target.value);
-                  const newAmount =
-                    (((tokenIn == eth && !client)
-                      ? walletTokenBalances[address]?.[tokenIn] -
-                        settings.chainConfig[activechain].gasamount >
-                        BigInt(0)
-                        ? walletTokenBalances[address]?.[tokenIn] -
-                        settings.chainConfig[activechain].gasamount
-                        : BigInt(0)
-                      : walletTokenBalances[address]?.[tokenIn]) *
-                      BigInt(percent)) /
-                    100n;
-                  setSliderPercent(percent);
-                  setInputString(
-                    newAmount == BigInt(0)
-                      ? ''
-                      : customRound(
-                        Number(newAmount) /
-                        10 ** Number(tokendict[tokenIn].decimals),
-                        3,
-                      ).toString(),
-                  );
-                  debouncedSetAmount(newAmount);
-                  setswitched(false);
-                  if (isWrap) {
-                    setoutputString(
-                      newAmount == BigInt(0)
-                        ? ''
-                        : customRound(
-                          Number(newAmount) /
-                          10 ** Number(tokendict[tokenIn].decimals),
-                          3,
-                        ).toString(),
-                    );
-                    setamountOutSwap(newAmount);
-                  }
-                  if (location.pathname.slice(1) === 'limit') {
-                    setamountOutSwap(
-                      limitPrice !== BigInt(0) && newAmount !== BigInt(0)
-                        ? tokenIn === activeMarket?.baseAddress
-                          ? (newAmount * limitPrice) / (activeMarket.scaleFactor || BigInt(1))
-                          : (newAmount * (activeMarket.scaleFactor || BigInt(1))) / limitPrice
-                        : BigInt(0),
-                    );
-                    setoutputString(
-                      (limitPrice !== BigInt(0) && newAmount !== BigInt(0)
-                        ? tokenIn === activeMarket?.baseAddress
-                          ? customRound(
-                            Number((newAmount * limitPrice) / (activeMarket.scaleFactor || BigInt(1))) /
-                            10 ** Number(tokendict[tokenOut].decimals),
-                            3,
-                          )
-                          : customRound(
-                            Number((newAmount * (activeMarket.scaleFactor || BigInt(1))) / limitPrice) /
-                            10 ** Number(tokendict[tokenOut].decimals),
-                            3,
-                          )
-                        : ''
-                      ).toString(),
-                    );
-                  }
-                  const slider = e.target;
-                  const rect = slider.getBoundingClientRect();
-                  const trackWidth = rect.width - 15;
-                  const thumbPosition = (percent / 100) * trackWidth + 15 / 2;
-                  const popup: HTMLElement | null = document.querySelector(
-                    '.slider-percentage-popup',
-                  );
-                  if (popup) {
-                    popup.style.left = `${thumbPosition}px`;
-                  }
-                }}
-                onMouseDown={() => {
-                  setIsDragging(true);
-                  const popup: HTMLElement | null = document.querySelector(
-                    '.slider-percentage-popup',
-                  );
-                  if (popup) popup.classList.add('visible');
-                }}
-                onMouseUp={() => {
-                  setIsDragging(false);
-                  const popup: HTMLElement | null = document.querySelector(
-                    '.slider-percentage-popup',
-                  );
-                  if (popup) popup.classList.remove('visible');
-                }}
-                style={{
-                  background: `linear-gradient(to right,rgb(171, 176, 224) ${sliderPercent}%,rgb(21, 21, 27, 1) ${sliderPercent}%)`,
-                }}
-              />
-              <div className="slider-percentage-popup">{sliderPercent}%</div>
-              <div className="balance-slider-marks">
-                {[0, 25, 50, 75, 100].map((markPercent) => (
-                  <span
-                    key={markPercent}
-                    className="balance-slider-mark"
-                    data-active={sliderPercent >= markPercent}
-                    data-percentage={markPercent}
-                    onClick={() => {
-                      if (connected) {
-                        const newAmount =
-                          (((tokenIn == eth && !client)
-                            ? walletTokenBalances[address]?.[tokenIn] -
-                              settings.chainConfig[activechain].gasamount >
-                              BigInt(0)
-                              ? walletTokenBalances[address]?.[tokenIn] -
-                              settings.chainConfig[activechain].gasamount
-                              : BigInt(0)
-                            : walletTokenBalances[address]?.[tokenIn]) *
-                            BigInt(markPercent)) /
-                          100n;
-                        setSliderPercent(markPercent);
-                        setInputString(
-                          newAmount == BigInt(0)
-                            ? ''
-                            : customRound(
-                              Number(newAmount) /
-                              10 ** Number(tokendict[tokenIn].decimals),
-                              3,
-                            ).toString(),
-                        );
-                        debouncedSetAmount(newAmount);
-                        setswitched(false);
-                        if (isWrap) {
-                          setoutputString(
-                            newAmount == BigInt(0)
-                              ? ''
-                              : customRound(
-                                Number(newAmount) /
-                                10 ** Number(tokendict[tokenIn].decimals),
-                                3,
-                              ).toString(),
-                          );
-                          setamountOutSwap(newAmount);
-                        }
-                        if (location.pathname.slice(1) === 'limit') {
-                          setamountOutSwap(
-                            limitPrice !== BigInt(0) && newAmount !== BigInt(0)
-                              ? tokenIn === activeMarket?.baseAddress
-                                ? (newAmount * limitPrice) / (activeMarket.scaleFactor || BigInt(1))
-                                : (newAmount * (activeMarket.scaleFactor || BigInt(1))) / limitPrice
-                              : BigInt(0),
-                          );
-                          setoutputString(
-                            (limitPrice !== BigInt(0) && newAmount !== BigInt(0)
-                              ? tokenIn === activeMarket?.baseAddress
-                                ? customRound(
-                                  Number((newAmount * limitPrice) / (activeMarket.scaleFactor || BigInt(1))) /
-                                  10 ** Number(tokendict[tokenOut].decimals),
-                                  3,
-                                )
-                                : customRound(
-                                  Number((newAmount * (activeMarket.scaleFactor || BigInt(1))) / limitPrice) /
-                                  10 ** Number(tokendict[tokenOut].decimals),
-                                  3,
-                                )
-                              : ''
-                            ).toString(),
-                          );
-                        }
-                        const slider = document.querySelector(
-                          '.balance-amount-slider',
-                        );
-                        const popup: HTMLElement | null = document.querySelector(
-                          '.slider-percentage-popup',
-                        );
-                        if (slider && popup) {
-                          const rect = slider.getBoundingClientRect();
-                          popup.style.left = `${(rect.width - 15) * (markPercent / 100) + 15 / 2
-                            }px`;
-                        }
-                      }
-                    }}
-                  >
-                    {markPercent}%
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-        <button
-          className={`swap-button ${isSigning ? 'signing' : ''}`}
-          onClick={async () => {
-            if (connected && userchain === activechain) {
-              if (warning == 1) {
-                setpopup(13);
-                const confirmed = await new Promise((resolve) => {
-                  const handleConfirm = () => {
-                    cleanup();
-                    resolve(true);
-                  };
-
-                  const handleCancel = () => {
-                    cleanup();
-                    resolve(false);
-                  };
-
-                  const cleanup = () => {
-                    window.removeEventListener('high-impact-confirm', handleConfirm);
-                    window.removeEventListener('high-impact-cancel', handleCancel);
-                  };
-
-                  window.addEventListener('high-impact-confirm', handleConfirm);
-                  window.addEventListener('high-impact-cancel', handleCancel);
-
-                });
-                if (!confirmed) return;
-              }
-              let hash: any;
-              setIsSigning(true);
-              if (client) {
-                txPending.current = true;
-              }
-              try {
-                if (tokenIn == eth && tokenOut == weth) {
-                  hash = await sendUserOperationAsync({ uo: wrapeth(amountIn, weth) }, (rpcQueryData?.gasEstimate ?? 0n));
-                  newTxPopup(
-                    hash,
-                    'wrap',
-                    eth,
-                    weth,
-                    customRound(Number(amountIn) / 10 ** Number(tokendict[eth].decimals), 3),
-                    customRound(Number(amountIn) / 10 ** Number(tokendict[eth].decimals), 3),
-                    '',
-                    ''
-                  );
-                } else if (tokenIn == weth && tokenOut == eth) {
-                  hash = await sendUserOperationAsync({ uo: unwrapeth(amountIn, weth) }, (rpcQueryData?.gasEstimate ?? 0n));
-                  newTxPopup(
-                    hash,
-                    'unwrap',
-                    weth,
-                    eth,
-                    customRound(Number(amountIn) / 10 ** Number(tokendict[eth].decimals), 3),
-                    customRound(Number(amountIn) / 10 ** Number(tokendict[eth].decimals), 3),
-                    '',
-                    ''
-                  );
-                } else {
-                  if (tokenIn == eth) {
-                    hash = await sendUserOperationAsync({
-                      uo: {
-                        target: settings.chainConfig[activechain].madHouseRouter,
-                        data: tempQueryData?.aggregatorRes?.tx?.data,
-                        value: BigInt(tempQueryData?.aggregatorRes?.tx?.value)
-                      }
-                    }, tempQueryData?.gasEstimateRes)
-                  } else {
-                    if (allowance < amountIn) {
-                      hash = await sendUserOperationAsync({
-                        uo: approve(
-                          tokenIn as `0x${string}`,
-                          settings.chainConfig[activechain].madHouseRouter,
-                          maxUint256
-                        )
-                      })
-                      newTxPopup(
-                        hash,
-                        'approve',
-                        tokenIn,
-                        '',
-                        customRound(Number(amountIn) / 10 ** Number(tokendict[tokenIn].decimals), 3),
-                        0,
-                        '',
-                        settings.chainConfig[activechain].madHouseRouter
-                      );
-                    }
-                    hash = await sendUserOperationAsync({
-                      uo: {
-                        target: settings.chainConfig[activechain].madHouseRouter,
-                        data: tempQueryData?.aggregatorRes?.tx?.data,
-                        value: BigInt(tempQueryData?.aggregatorRes?.tx?.value)
-                      }
-                    }, tempQueryData?.gasEstimateRes)
-                  }
-                }
-                setswitched(false);
-                setInputString('');
-                setamountIn(BigInt(0));
-                setoutputString('')
-                setamountOutSwap(BigInt(0));
-                setSliderPercent(0);
-                setSwapButtonDisabled(true);
-                setSwapButton(1);
-                setIsSigning(false)
-                const slider = document.querySelector('.balance-amount-slider');
-                const popup = document.querySelector('.slider-percentage-popup');
-                if (slider && popup) {
-                  (popup as HTMLElement).style.left = `${15 / 2}px`;
-                }
-                newTxPopup(
-                  hash?.hash,
-                  'swap',
-                  tokenIn,
-                  tokenOut,
-                  customRound(Number(amountIn) / 10 ** Number(tokendict[tokenIn == eth ? eth : tokenIn].decimals), 3),
-                  customRound(Number(amountOutSwap) / 10 ** Number(tokendict[tokenOut == eth ? eth : tokenOut].decimals), 3),
-                  '',
-                  '',
-                );
-                await terminalRefetch()
-                txPending.current = false
-              } catch (error) {
-                if (!(error instanceof TransactionExecutionError)) {
-                  newTxPopup(
-                    hash?.hash,
-                    "swapFailed",
-                    tokenIn == eth ? eth : tokenIn,
-                    tokenOut == eth ? eth : tokenOut,
-                    customRound(Number(amountIn) / 10 ** Number(tokendict[tokenIn == eth ? eth : tokenIn].decimals), 3),
-                    customRound(Number(amountOutSwap) / 10 ** Number(tokendict[tokenOut == eth ? eth : tokenOut].decimals), 3),
-                    "",
-                    "",
-                  );
-                }
-              } finally {
-                txPending.current = false
-                setIsSigning(false)
-              }
-            } else {
-              !connected ? setpopup(4) : handleSetChain();
-            }
-          }}
-          disabled={swapButtonDisabled || displayValuesLoading || isSigning}
-        >
-          {isSigning ? (
-            <div className="button-content">
-              <div className="loading-spinner" />
-              {validOneCT ? t('') : t('signTransaction')}
-            </div>
-          ) : swapButton == 0 ? (
-            t('insufficientLiquidity')
-          ) : swapButton == 1 ? (
-            t('enterAmount')
-          ) : swapButton == 2 ? (
-            t('swap')
-          ) : swapButton == 3 ? (
-            t('insufficient') +
-            (tokendict[tokenIn].ticker || '?') +
-            ' ' +
-            t('bal')
-          ) : swapButton == 4 ? (
-            `${t('switchto')} ${t(settings.chainConfig[activechain].name)}`
-          ) : swapButton == 5 ? (
-            t('connectWallet')
-          ) : (
-            client ? t('swap') : t('approve')
-          )}
-        </button>
-      </div>
-      <div className="trade-info-rectangle">
-        {!isWrap && !((tokenIn == eth && tokendict[tokenOut]?.lst == true) && isStake) && (
-          <div className="slippage-row">
-            <div className="label-container">
-              <div className="slippage-group">
-                <TooltipLabel
-                  label={t('slippage')}
-                  tooltipText={
-                    <div>
-                      <div className="tooltip-description">
-                        {t('slippageHelp')}
-                      </div>
-                    </div>
-                  }
-                  className="slippage-label"
-                />
-              </div>
-            </div>
-            <div className="slippage-input-container">
-              <input
-                inputMode="decimal"
-                className={`slippage-inline-input ${parseFloat(slippageString) > 5 ? 'red' : ''
-                  }`}
-                type="text"
-                value={slippageString}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    (e.target as HTMLInputElement).blur()
-                    e.stopPropagation()
-                  };
-                }}
-                onChange={(e) => {
-                  const value = e.target.value;
-
-                  if (
-                    /^(?!0{2})\d*\.?\d{0,2}$/.test(value) &&
-                    !/^\d{2}\.\d{2}$/.test(value)
-                  ) {
-                    if (value === '') {
-                      setSlippageString('');
-                      setSlippage(BigInt(9900));
-                      localStorage.setItem('crystal_slippage_string', '1');
-                      localStorage.setItem('crystal_slippage', '9900');
-                    } else if (parseFloat(value) <= 50) {
-                      setSlippageString(value);
-                      localStorage.setItem('crystal_slippage_string', value);
-
-                      const newSlippage = BigInt(
-                        10000 - parseFloat(value) * 100,
-                      );
-                      setSlippage(newSlippage);
-                      localStorage.setItem(
-                        'crystal_slippage',
-                        newSlippage.toString(),
-                      );
-                    }
-                  }
-                }}
-                onBlur={() => {
-                  if (slippageString === '') {
-                    setSlippageString('1');
-                    localStorage.setItem('crystal_slippage_string', '1');
-
-                    setSlippage(BigInt(9900));
-                    localStorage.setItem('crystal_slippage', '9900');
-                  }
-                }}
-              />
-              <span
-                className={`slippage-symbol ${parseFloat(slippageString) > 5 ? 'red' : ''
-                  }`}
-              >
-                %
-              </span>
-            </div>
-          </div>
-        )}
-
-        {!isWrap && (
-          <div className="average-price">
-            <div className="label-container">
-              <TooltipLabel
-                label={t('averagePrice')}
-                tooltipText={
-                  <div>
-                    <div className="tooltip-description">
-                      {t('averagePriceHelp')}
-                    </div>
-                  </div>
-                }
-                className="impact-label"
-              />
-            </div>
-            <div className="value-container">
-              {displayValuesLoading ? (
-                <div className="limit-fee-skeleton" style={{ width: 80 }} />
-              ) : isWrap ? (
-                `1 ${tokendict[tokenOut].ticker}`
-              ) : (
-                `${formatSubscript(averagePrice)} ${tokendict[tokenIn].ticker}`
-              )}
-            </div>
-          </div>
-        )}
-
-        <div className="trade-fee">
-          <div className="label-container">
-            <TooltipLabel
-              label={`${t('fee')} (0.${isWrap || ((tokenIn == eth && tokendict[tokenOut]?.lst == true) && isStake) ? '00' : String(Number(BigInt(100000) - activeMarket.fee) / 100).replace(/\./g, "")}%)`}
-              tooltipText={
-                <div>
-                  <div className="tooltip-description">
-                    {isWrap ? t('nofeeforwrap') : t('takerfeeexplanation')}
-                  </div>
-                </div>
-              }
-              className="impact-label"
-            />
-          </div>
-          <div className="value-container">
-            {displayValuesLoading ? (
-              <div className="limit-fee-skeleton" style={{ width: 70 }} />
-            ) : isWrap || ((tokenIn == eth && tokendict[tokenOut]?.lst == true) && isStake) ? (
-              `0 ${tokendict[tokenIn].ticker}`
-            ) : (
-              formatCommas(tradeFee)
-            )}
-          </div>
-        </div>
-
-        {(warning == 1 && (
-          <div className="price-impact-warning">{t('Warning')}</div>
-        )) ||
-          (warning == 2 && (
-            <div className="price-impact-warning">
-              {t('insufficientLiquidityWarning')}
-            </div>
-          )) ||
-          (warning == 3 && (
-            <div className="price-impact-warning">
-              {t('insufficientLiquidityWarningMultihop')}
-            </div>
-          ))}
-      </div>
-    </div>
-  ); */
-
   // trade ui component
   const swap = (
     <div className="rectangle">
@@ -23996,7 +21173,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       </div>
       <div className="swapmodal">
         <div
-          className={`inputbg ${connected && amountIn > tokenBalances[tokenIn] && !txPending.current
+          className={`inputbg ${connected && amountIn > tokenBalances[tokenIn] && !txPending.current && !isSigning
             ? 'exceed-balance'
             : ''
             }`}
@@ -24011,7 +21188,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               <input
                 inputMode="decimal"
                 className={`input ${connected &&
-                  amountIn > tokenBalances[tokenIn] && !txPending.current
+                  amountIn > tokenBalances[tokenIn] && !txPending.current && !isSigning
                   ? 'exceed-balance'
                   : ''
                   }`}
@@ -24022,7 +21199,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   e: React.CompositionEvent<HTMLInputElement>,
                 ) => {
                   setIsComposing(false);
-                  if (/^\d*\.?\d{0,18}$/.test(e.currentTarget.value)) {
+                  if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[tokenIn].decimals)}}$`).test(e.currentTarget.value)) {
                     setInputString(e.currentTarget.value);
                     if (
                       (inputString.endsWith('.') && e.currentTarget.value === inputString.slice(0, -1)) ||
@@ -24072,7 +21249,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     setInputString(e.target.value);
                     return;
                   }
-                  if (/^\d*\.?\d{0,18}$/.test(e.target.value)) {
+                  if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[tokenIn].decimals)}}$`).test(e.target.value)) {
                     setInputString(e.target.value);
                     if (
                       (inputString.endsWith('.') && e.target.value === inputString.slice(0, -1)) ||
@@ -24128,7 +21305,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             )}
             <button
               className={`button1 ${connected &&
-                amountIn > tokenBalances[tokenIn] && !txPending.current
+                amountIn > tokenBalances[tokenIn] && !txPending.current && !isSigning
                 ? 'exceed-balance'
                 : ''
                 }`}
@@ -24338,7 +21515,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   e: React.CompositionEvent<HTMLInputElement>,
                 ) => {
                   setIsComposing(false);
-                  if (/^\d*\.?\d{0,18}$/.test(e.currentTarget.value)) {
+                  if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[tokenOut].decimals)}}$`).test(e.currentTarget.value)) {
                     setoutputString(e.currentTarget.value);
                     if (
                       (outputString.endsWith('.') && e.currentTarget.value === outputString.slice(0, -1)) ||
@@ -24365,7 +21542,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     setoutputString(e.target.value);
                     return;
                   }
-                  if (/^\d*\.?\d{0,18}$/.test(e.target.value)) {
+                  if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[tokenOut].decimals)}}$`).test(e.target.value)) {
                     setoutputString(e.target.value);
                     if (
                       (outputString.endsWith('.') && e.target.value === outputString.slice(0, -1)) ||
@@ -25780,7 +22957,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 (tokenIn == activeMarket.quoteAddress
                   ? amountIn < activeMarket.minSize
                   : (amountIn * limitPrice) / activeMarket.scaleFactor <
-                  activeMarket.minSize))) && !txPending.current
+                  activeMarket.minSize))) && !txPending.current && !isSigning
             ? 'exceed-balance'
             : ''
             }`}
@@ -25795,7 +22972,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     (tokenIn === activeMarket.quoteAddress
                       ? amountIn < activeMarket.minSize
                       : (amountIn * limitPrice) / activeMarket.scaleFactor <
-                      activeMarket.minSize))) && !txPending.current
+                      activeMarket.minSize))) && !txPending.current && !isSigning
                 ? 'exceed-balance'
                 : ''
                 }`}
@@ -25806,7 +22983,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 e: React.CompositionEvent<HTMLInputElement>,
               ) => {
                 setIsComposing(false);
-                if (/^\d*\.?\d{0,18}$/.test(e.currentTarget.value)) {
+                if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[tokenIn].decimals)}}$`).test(e.currentTarget.value)) {
                   setInputString(e.currentTarget.value);
                   if (
                     (inputString.endsWith('.') && e.currentTarget.value === inputString.slice(0, -1)) ||
@@ -25890,7 +23067,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   return;
                 }
 
-                if (/^\d*\.?\d{0,18}$/.test(e.target.value)) {
+                if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[tokenIn].decimals)}}$`).test(e.target.value)) {
                   setInputString(e.target.value);
                   if (
                     (inputString.endsWith('.') && e.target.value === inputString.slice(0, -1)) ||
@@ -25979,7 +23156,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     (tokenIn == activeMarket.quoteAddress
                       ? amountIn < activeMarket.minSize
                       : (amountIn * limitPrice) / activeMarket.scaleFactor <
-                      activeMarket.minSize))) && !txPending.current
+                      activeMarket.minSize))) && !txPending.current && !isSigning
                 ? 'exceed-balance'
                 : ''
                 }`}
@@ -26206,7 +23383,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   e: React.CompositionEvent<HTMLInputElement>,
                 ) => {
                   setIsComposing(false);
-                  if (/^\d*\.?\d{0,18}$/.test(e.currentTarget.value)) {
+                  if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[tokenOut].decimals)}}$`).test(e.currentTarget.value)) {
                     setoutputString(e.currentTarget.value);
                     const outputValue = BigInt(
                       Math.round(
@@ -26288,7 +23465,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     setoutputString(e.target.value);
                     return;
                   }
-                  if (/^\d*\.?\d{0,18}$/.test(e.target.value)) {
+                  if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[tokenOut].decimals)}}$`).test(e.target.value)) {
                     setoutputString(e.target.value);
                     const outputValue = BigInt(
                       Math.round(
@@ -26478,7 +23655,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             !(!['FAK', 'FOK'].includes(limitTif) && (tokenIn == activeMarket.quoteAddress
               ? amountIn < activeMarket.minSize
               : (amountIn * limitPrice) / activeMarket.scaleFactor <
-              activeMarket.minSize)) && !txPending.current
+              activeMarket.minSize)) && !txPending.current && !isSigning
             ? 'exceed-balance'
             : ''
             }`}
@@ -26524,7 +23701,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 !(!['FAK', 'FOK'].includes(limitTif) && (tokenIn == activeMarket.quoteAddress
                   ? amountIn < activeMarket.minSize
                   : (amountIn * limitPrice) / activeMarket.scaleFactor <
-                  activeMarket.minSize)) && !txPending.current
+                  activeMarket.minSize)) && !txPending.current && !isSigning
                 ? 'exceed-balance'
                 : ''
                 }`}
@@ -27818,7 +24995,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       </div>
       <div className="swapmodal">
         <div
-          className={`sendbg ${connected && amountIn > walletTokenBalances[address]?.[tokenIn] && !txPending.current
+          className={`sendbg ${connected && amountIn > walletTokenBalances[address]?.[tokenIn] && !txPending.current && !isSigning
             ? 'exceed-balance'
             : ''
             }`}
@@ -27839,7 +25016,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             <input
               inputMode="decimal"
               className={`send-input ${connected &&
-                amountIn > walletTokenBalances[address]?.[tokenIn] && !txPending.current
+                amountIn > walletTokenBalances[address]?.[tokenIn] && !txPending.current && !isSigning
                 ? 'exceed-balance'
                 : ''
                 }`}
@@ -27851,9 +25028,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               ) => {
                 setIsComposing(false);
                 const value = e.currentTarget.value;
-
-                if (/^\$?\d*\.?\d{0,18}$/.test(value)) {
-                  if (displayMode === 'usd') {
+                if (displayMode === 'usd') {
+                  if (/^\$?\d*\.?\d{0,6}$/.test(value)) {
                     if (value === '$') {
                       setsendInputString('');
                       setInputString('');
@@ -27924,7 +25100,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           }px`;
                       }
                     }
-                  } else {
+                  }
+                } else {
+                  if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[tokenIn].decimals)}}$`).test(value)) {
                     setInputString(value);
 
                     const tokenBigInt = BigInt(
@@ -27990,8 +25168,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 }
 
                 const value = e.target.value;
-                if (/^\$?\d*\.?\d{0,18}$/.test(value)) {
-                  if (displayMode === 'usd') {
+                if (displayMode === 'usd') {
+                  if (/^\$?\d*\.?\d{0,6}$/.test(value)) {
                     if (value === '$') {
                       setsendInputString('');
                       setInputString('');
@@ -28061,7 +25239,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           }px`;
                       }
                     }
-                  } else {
+                  }
+                } else {
+                  if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[tokenIn].decimals)}}$`).test(value)) {
                     setInputString(value);
                     const tokenBigInt = BigInt(
                       Math.round(
@@ -28517,7 +25697,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 (tokenIn == activeMarket.quoteAddress
                   ? amountIn < activeMarket.minSize
                   : (amountIn * limitPrice) / activeMarket.scaleFactor <
-                  activeMarket.minSize))) && !txPending.current
+                  activeMarket.minSize))) && !txPending.current && !isSigning
             ? 'exceed-balance'
             : ''
             }`}
@@ -28534,7 +25714,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     (tokenIn === activeMarket.quoteAddress
                       ? amountIn < activeMarket.minSize
                       : (amountIn * limitPrice) / activeMarket.scaleFactor <
-                      activeMarket.minSize))) && !txPending.current
+                      activeMarket.minSize))) && !txPending.current && !isSigning
                 ? 'exceed-balance'
                 : ''
                 }`}
@@ -28545,7 +25725,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 e: React.CompositionEvent<HTMLInputElement>,
               ) => {
                 setIsComposing(false);
-                if (/^\d*\.?\d{0,18}$/.test(e.currentTarget.value)) {
+                if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[tokenIn].decimals)}}$`).test(e.currentTarget.value)) {
                   setInputString(e.currentTarget.value);
                   if (
                     (inputString.endsWith('.') && e.currentTarget.value === inputString.slice(0, -1)) ||
@@ -28600,7 +25780,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   return;
                 }
 
-                if (/^\d*\.?\d{0,18}$/.test(e.target.value)) {
+                if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[tokenIn].decimals)}}$`).test(e.target.value)) {
                   setInputString(e.target.value);
                   if (
                     (inputString.endsWith('.') && e.target.value === inputString.slice(0, -1)) ||
@@ -28662,7 +25842,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     (tokenIn == activeMarket.quoteAddress
                       ? amountIn < activeMarket.minSize
                       : (amountIn * limitPrice) / activeMarket.scaleFactor <
-                      activeMarket.minSize))) && !txPending.current
+                      activeMarket.minSize))) && !txPending.current && !isSigning
                 ? 'exceed-balance'
                 : ''
                 }`}
@@ -28826,7 +26006,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   e: React.CompositionEvent<HTMLInputElement>,
                 ) => {
                   setIsComposing(false);
-                  if (/^\d*\.?\d{0,18}$/.test(e.currentTarget.value)) {
+                  if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[tokenOut].decimals)}}$`).test(e.currentTarget.value)) {
                     setoutputString(e.currentTarget.value);
                     const outputValue = BigInt(
                       Math.round(
@@ -28914,7 +26094,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     setoutputString(e.target.value);
                     return;
                   }
-                  if (/^\d*\.?\d{0,18}$/.test(e.target.value)) {
+                  if (new RegExp(`^\\d*\\.?\\d{0,${Number(tokendict[tokenOut].decimals)}}$`).test(e.target.value)) {
                     setoutputString(e.target.value);
                     const outputValue = BigInt(
                       Math.round(
@@ -29109,7 +26289,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               !(tokenIn == activeMarket.quoteAddress
                 ? amountIn < activeMarket.minSize
                 : (amountIn * scaleStart) / activeMarket.scaleFactor <
-                activeMarket.minSize) && !txPending.current
+                activeMarket.minSize) && !txPending.current && !isSigning
               ? 'exceed-balance'
               : ''
               }`}
@@ -29132,7 +26312,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   !(tokenIn == activeMarket.quoteAddress
                     ? amountIn < activeMarket.minSize
                     : (amountIn * scaleStart) / activeMarket.scaleFactor <
-                    activeMarket.minSize) && !txPending.current
+                    activeMarket.minSize) && !txPending.current && !isSigning
                   ? 'exceed-balance'
                   : ''
                   }`}
@@ -29198,7 +26378,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               !(tokenIn == activeMarket.quoteAddress
                 ? amountIn < activeMarket.minSize
                 : (amountIn * scaleEnd) / activeMarket.scaleFactor <
-                activeMarket.minSize) && !txPending.current
+                activeMarket.minSize) && !txPending.current && !isSigning
               ? 'exceed-balance'
               : ''
               }`}
@@ -29221,7 +26401,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   !(tokenIn == activeMarket.quoteAddress
                     ? amountIn < activeMarket.minSize
                     : (amountIn * scaleEnd) / activeMarket.scaleFactor <
-                    activeMarket.minSize) && !txPending.current
+                    activeMarket.minSize) && !txPending.current && !isSigning
                   ? 'exceed-balance'
                   : ''
                   }`}
