@@ -4334,14 +4334,11 @@ export const TokenRow = React.memo<{
     </>
   );
 }, (prevProps, nextProps) => {
-  if (prevProps.token.id !== nextProps.token.id) return false;
-
-  if (
-    prevProps.token.price !== nextProps.token.price ||
-    prevProps.token.marketCap !== nextProps.token.marketCap ||
-    prevProps.token.volume24h !== nextProps.token.volume24h ||
-    prevProps.token.bondingPercentage !== nextProps.token.bondingPercentage
-  ) return false;
+  // identity, not a field whitelist: the merge reducer creates a new object only
+  // for tokens that actually changed, so identity is exact -- and a whitelist here
+  // meant any field not listed (holders, change24h, reserves) never repainted.
+  // same lesson as the displaySettings comparator below
+  if (prevProps.token !== nextProps.token) return false;
 
   if (
     prevProps.isLoadingPrimary !== nextProps.isLoadingPrimary ||
