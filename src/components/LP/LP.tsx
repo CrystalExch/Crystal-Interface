@@ -41,7 +41,13 @@ interface LPProps {
   setShowAddLiquidity: any;
 }
 
-const BACKEND_BASE_URL = 'https://crystal-api.yellowfield-3f176fc9.japaneast.azurecontainerapps.io';
+const feePctLabel = (takerFee: any): string => {
+  const tf = Number(takerFee);
+  if (!Number.isFinite(tf) || tf <= 0 || tf > 100000) return '—';
+  return `${((100000 - tf) / 1000).toFixed(2)}%`;
+};
+
+const BACKEND_BASE_URL = settings.backend;
 const LST_TICKERS = ['sMON', 'shMON', 'aprMON'];
 const STABLE_TICKERS = ['USDC', 'AUSD'];
 const LP_CHART_MAX_POINTS = 48;
@@ -831,7 +837,9 @@ const LP: React.FC<LPProps> = ({
   }
 
   if (activeFilter === 'Unverified') {
-    filteredVaults = [];
+    filteredVaults = filteredVaults.filter((m: any) => !m.verified);
+  } else if (activeFilter === 'Verified') {
+    filteredVaults = filteredVaults.filter((m: any) => !!m.verified);
   } else if (activeFilter === 'LSTs') {
     filteredVaults = filteredVaults.filter((m: any) =>
       (LST_TICKERS.includes(m.baseAsset) && m.quoteAsset === 'MON') ||
@@ -1994,7 +2002,7 @@ const LP: React.FC<LPProps> = ({
                             {vault.baseAsset + '/' + vault.quoteAsset}
                           </h3>
                           <div className="lp-fee-amounts">
-                            <span className="lp-fee-amount">0.25%</span>
+                            <span className="lp-fee-amount">{feePctLabel(vault?.takerFee)}</span>
                           </div>
                           {vault?.verified && (
                             <img
@@ -2146,7 +2154,7 @@ const LP: React.FC<LPProps> = ({
                         <div>
                           <h2 className="lp-detail-name">{selectedVaultData.baseAsset + '/' + selectedVaultData.quoteAsset}</h2>
                           <div className="lp-fee-amounts-detail">
-                            <span className="lp-fee-amount">0.25%</span>
+                            <span className="lp-fee-amount">{feePctLabel(selectedVaultData?.takerFee)}</span>
                           </div>
                         </div>
                       </div>
