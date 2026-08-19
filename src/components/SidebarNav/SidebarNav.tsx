@@ -3,7 +3,6 @@ import { Link, useLocation } from 'react-router-dom';
 import './SidebarNav.css';
 import { useLanguage } from '../../contexts/LanguageContext';
 import candlestick from '../../assets/candlestick.png';
-import fun from '../../assets/fun.png';
 import portfolio from '../../assets/wallet_icon.svg';
 import leaderboard from '../../assets/leaderboard.png';
 import referrals from '../../assets/referrals.png';
@@ -163,16 +162,6 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
               <img src={explorer} className="sidebar-icon" />
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('Spectra')}</span>
             </Link>
-            {!isMobile && (
-              <Link
-                to="/launchpad"
-                className={`page-mode-button ${path === '/launchpad' ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
-                onClick={handleLinkClick}
-              >
-                <img src={fun} className="sidebar-icon" />
-                <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('Launchpad')}</span>
-              </Link>
-            )}
             <Link
               to="/swap"
               className={`view-mode-button ${path === '/swap' || (isTradingPage && simpleView) ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
@@ -335,15 +324,6 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
             </div>
 
             <div className="mobile-menu-content">
-              <Link
-                to="/launchpad"
-                className="mobile-menu-item"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                <img src={fun} className="mobile-menu-icon" />
-                <span>{t('Launchpad')}</span>
-              </Link>
-
               <Link
                 to="/referrals"
                 className="mobile-menu-item"
