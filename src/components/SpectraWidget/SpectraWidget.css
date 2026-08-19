@@ -129,7 +129,6 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  padding: 8px 0;
   scrollbar-width: thin;
   scrollbar-color: rgba(203, 206, 238, 0.2) transparent;
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { Search, Trash2, Clock, TrendingUp, BarChart3, Droplet, Users } from 'lucide-react';
+import { Search, Trash2, Clock, TrendingUp, BarChart3, Droplet, Users, Settings2 } from 'lucide-react';
 import './MemeSearch.css';
 import { TwitterHover } from '../TwitterHover/TwitterHover';
 import telegram from '../../assets/telegram.png';
@@ -8,7 +8,9 @@ import avatar from '../../assets/avatar.png';
 import tweet from '../../assets/tweet.png';
 import communities from '../../assets/community.png';
 import lightning from '../../assets/flash.png';
+import gas from '../../assets/gas.svg';
 import monadicon from '../../assets/monad.svg';
+import slippage from '../../assets/slippage.svg';
 import walleticon from '../../assets/wallet_icon.svg';
 import { showLoadingPopup, updatePopup } from '../MemeTransactionPopup/MemeTransactionPopupManager';
 import { createPortal } from 'react-dom';
@@ -84,12 +86,12 @@ interface MemeSearchProps {
     onMarketSelect?: (market: Market) => void;
     onQuickBuy?: (token: Token, amount: string) => void;
     sendUserOperationAsync?: any;
-    quickAmounts?: { [key: string]: string };
-    setQuickAmount?: (category: string, amount: string) => void;
-    activePresets?: { [key: string]: number };
-    setActivePreset?: (category: string, preset: number) => void;
-    handleInputFocus?: () => void;
-    buyPresets?: { [key: number]: { slippage: string; priority: string; amount: string } };
+    quickAmounts: { [key: string]: string };
+    setQuickAmount: (category: string, amount: string) => void;
+    activePresets: { [key: string]: number };
+    setActivePreset: (category: string, preset: number) => void;
+    handleInputFocus: () => void;
+    buyPresets: { [key: number]: { slippage: string; priority: string; amount: string } };
     marketsData?: Market[];
     tokendict: any;
     setpopup: any;
@@ -106,10 +108,11 @@ interface MemeSearchProps {
 }
 
 const Tooltip: React.FC<{
-    content: string;
+    content: string | React.ReactNode;
     children: React.ReactNode;
     position?: 'top' | 'bottom' | 'left' | 'right';
-}> = ({ content, children, position = 'top' }) => {
+    offset?: number;
+}> = ({ content, children, position = 'top', offset = 10 }) => {
     const [shouldRender, setShouldRender] = useState(false);
     const [isVisible, setIsVisible] = useState(false);
     const [isLeaving, setIsLeaving] = useState(false);
@@ -131,20 +134,20 @@ const Tooltip: React.FC<{
 
         switch (position) {
             case 'top':
-                top = rect.top + scrollY - tooltipRect.height - 20;
+                top = rect.top + scrollY - tooltipRect.height - offset - 15;
                 left = rect.left + scrollX + rect.width / 2;
                 break;
             case 'bottom':
-                top = rect.bottom + scrollY + 10;
+                top = rect.bottom + scrollY + offset;
                 left = rect.left + scrollX + rect.width / 2;
                 break;
             case 'left':
                 top = rect.top + scrollY + rect.height / 2;
-                left = rect.left + scrollX - tooltipRect.width - 10;
+                left = rect.left + scrollX - tooltipRect.width - offset;
                 break;
             case 'right':
                 top = rect.top + scrollY + rect.height / 2;
-                left = rect.right + scrollX + 10;
+                left = rect.right + scrollX + offset;
                 break;
         }
 
@@ -165,7 +168,7 @@ const Tooltip: React.FC<{
         }
 
         setTooltipPosition({ top, left });
-    }, [position]);
+    }, [position, offset]);
 
     const handleMouseEnter = useCallback(() => {
         if (fadeTimeoutRef.current) {
@@ -434,7 +437,7 @@ const InteractiveTooltip: React.FC<{
     return (
         <div
             ref={containerRef}
-            className="meme-search-tooltip-container"
+            className="tooltip-container"
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
         >
@@ -1231,28 +1234,93 @@ const abortRef = useRef<AbortController | null>(null);
                     </div>
 
                     <div className="meme-search-sort-right-controls">
-                        <div className="meme-search-explorer-quickbuy-container">
-                            <img className="meme-search-explorer-quick-buy-search-icon" src={lightning} alt="" />
-                            <input
-                                type="text"
-                                placeholder="0.0"
-                                value={quickAmounts?.new}
-                                onChange={(e) => setQuickAmount?.('new', e.target.value)}
-                                onFocus={handleInputFocus}
-                                className="meme-search-explorer-quickbuy-input"
-                            />
-                            <img className="meme-search-quickbuy-monad-icon" src={monadicon} />
-                            <div className="meme-search-explorer-preset-controls">
-                                {[1, 2, 3].map((p) => (
-                                    <button
-                                        key={p}
-                                        className={`meme-search-explorer-preset-pill ${activePresets?.new === p ? 'meme-search-active' : ''}`}
-                                        onClick={() => setActivePreset?.('new', p)}
+                        <div className="explorer-quickbuy-container">
+                          <img
+                            className="explorer-quick-buy-search-icon"
+                            src={lightning}
+                            alt=""
+                          />
+                          <input
+                            type="text"
+                            placeholder="0.0"
+                            value={quickAmounts.new}
+                            onChange={(e) =>
+                              setQuickAmount('new', e.target.value)
+                            }
+                            onFocus={handleInputFocus}
+                            className="explorer-quickbuy-input"
+                          />
+                          <img
+                            className="quickbuy-monad-icon"
+                            src={monadicon}
+                          />
+                          <div className="explorer-preset-controls">
+                            <Tooltip content="Edit preset amounts">
+                              <button className="explorer-preset-edit" onClick={() => setpopup(37)}>
+                                <Settings2 size={13} />
+                              </button>
+                            </Tooltip>
+                            {[1, 2, 3].map((p) => (
+                              <Tooltip
+                                key={p}
+                                offset={35}
+                                content={
+                                  <div
+                                    style={{
+                                      display: 'flex',
+                                      flexDirection: 'column',
+                                      gap: '4px',
+                                    }}
+                                  >
+                                    <div
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '6px',
+                                      }}
                                     >
-                                        P{p}
-                                    </button>
-                                ))}
-                            </div>
+                                      <img
+                                        src={slippage}
+                                        style={{
+                                          width: '14px',
+                                          height: '14px',
+                                        }}
+                                        alt="Slippage"
+                                      />
+                                      <span>
+                                        {buyPresets[p]?.slippage || '0'}%
+                                      </span>
+                                    </div>
+                                    <div
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '6px',
+                                      }}
+                                    >
+                                      <img
+                                        src={gas}
+                                        style={{
+                                          width: '14px',
+                                          height: '14px',
+                                        }}
+                                      />
+                                      <span>
+                                        {buyPresets[p]?.priority || '0'}{' '}
+                                      </span>
+                                    </div>
+                                  </div>
+                                }
+                              >
+                                <button
+                                  className={`explorer-preset-pill ${activePresets.new === p ? 'active' : ''}`}
+                                  onClick={() => setActivePreset('new', p)}
+                                >
+                                  P{p}
+                                </button>
+                              </Tooltip>
+                            ))}
+                          </div>
                         </div>
                         <div ref={walletDropdownRef} style={{ position: 'relative' }}>
                             <button
@@ -1265,30 +1333,87 @@ const abortRef = useRef<AbortController | null>(null);
                                     }
                                 }}
                             >
-                                <img src={walleticon} className="meme-search-wallet-icon" alt="Wallet" />
-                                <span>{selectedWallets.size}</span>
-                                {totalSelectedBalance > 0 ? (
-                                    <>
-                                        <img src={monadicon} className="meme-search-mon-icon" alt="MON" />
-                                        <span>{formatNumberWithCommas(totalSelectedBalance, 2)}</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <img src={monadicon} className="meme-search-mon-icon" alt="MON" />
-                                        <span>0</span>
-                                    </>
-                                )}
-                                <svg
-                                    className={`meme-search-wallet-dropdown-arrow ${isWalletDropdownOpen ? 'meme-search-open' : ''}`}
-                                    width="16"
-                                    height="16"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
+                                <span
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '2px',
+                                        width: '100%',
+                                    }}
                                 >
-                                    <polyline points="6 9 12 15 18 9"></polyline>
-                                </svg>
+                                    <img
+                                        src={walleticon}
+                                        style={{
+                                            width: '16px',
+                                            height: '16px',
+                                            opacity: 0.5,
+                                        }}
+                                        alt="Wallet"
+                                    />
+                                    {selectedWallets.size == 0 || !activeWalletPrivateKey ? (
+                                        <Tooltip content="Primary Wallet">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#d8dcff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '6px', verticalAlign: 'middle' }}>
+                                                <path d="M4 20a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" />
+                                                <path d="m12.474 5.943 1.567 5.34a1 1 0 0 0 1.75.328l2.616-3.402" />
+                                                <path d="m20 9-3 9" />
+                                                <path d="m5.594 8.209 2.615 3.403a1 1 0 0 0 1.75-.329l1.567-5.34" />
+                                                <path d="M7 18 4 9" />
+                                                <circle cx="12" cy="4" r="2" />
+                                                <circle cx="20" cy="7" r="2" />
+                                                <circle cx="4" cy="7" r="2" />
+                                            </svg>
+                                        </Tooltip>
+                                    ) : (
+                                        <span style={{ fontSize: '0.85rem', fontWeight: '300', marginRight: '6px', color: '#e3e5f4' }}>
+                                            {selectedWallets.size}
+                                        </span>
+                                    )}
+                                    <span
+                                        style={{
+                                            fontSize: '0.85rem',
+                                            fontWeight: '300',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            color: '#e3e5f4',
+                                        }}
+                                    >
+                                        {totalSelectedBalance > 0 ? (
+                                            <>
+                                                <img
+                                                    src={monadicon}
+                                                    className="meme-search-mon-icon"
+                                                    alt="MON"
+                                                />
+                                                <span>{formatNumberWithCommas(totalSelectedBalance, 2)}</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <img
+                                                    src={monadicon}
+                                                    className="meme-search-mon-icon"
+                                                    style={{
+                                                        width: '13px',
+                                                        height: '13px',
+                                                        marginRight: '4px',
+                                                    }}
+                                                    alt="MON"
+                                                />
+                                                <span>0</span>
+                                            </>
+                                        )}
+                                    </span>
+                                    <svg
+                                        className={`meme-search-wallet-dropdown-arrow ${isWalletDropdownOpen ? 'meme-search-open' : ''}`}
+                                        width="16"
+                                        height="16"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                    >
+                                        <polyline points="6 9 12 15 18 9"></polyline>
+                                    </svg>
+                                </span>
                             </button>
 
                             <div className={`wallet-dropdown-panel ${isWalletDropdownOpen ? 'visible' : ''}`}>
@@ -1334,16 +1459,18 @@ const abortRef = useRef<AbortController | null>(null);
                                                             <div className="meme-search-quickbuy-wallet-name">
                                                                 {getWalletName(wallet.address, index)}
                                                                 {isActive && (
-                                                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginLeft: '4px', verticalAlign: 'middle' }}>
-                                                                        <path d="M4 20a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" />
-                                                                        <path d="m12.474 5.943 1.567 5.34a1 1 0 0 0 1.75.328l2.616-3.402" />
-                                                                        <path d="m20 9-3 9" />
-                                                                        <path d="m5.594 8.209 2.615 3.403a1 1 0 0 0 1.75-.329l1.567-5.34" />
-                                                                        <path d="M7 18 4 9" />
-                                                                        <circle cx="12" cy="4" r="2" />
-                                                                        <circle cx="20" cy="7" r="2" />
-                                                                        <circle cx="4" cy="7" r="2" />
-                                                                    </svg>
+                                                                    <Tooltip content="Primary Wallet">
+                                                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginLeft: '4px', verticalAlign: 'middle' }}>
+                                                                            <path d="M4 20a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" />
+                                                                            <path d="m12.474 5.943 1.567 5.34a1 1 0 0 0 1.75.328l2.616-3.402" />
+                                                                            <path d="m20 9-3 9" />
+                                                                            <path d="m5.594 8.209 2.615 3.403a1 1 0 0 0 1.75-.329l1.567-5.34" />
+                                                                            <path d="M7 18 4 9" />
+                                                                            <circle cx="12" cy="4" r="2" />
+                                                                            <circle cx="20" cy="7" r="2" />
+                                                                            <circle cx="4" cy="7" r="2" />
+                                                                        </svg>
+                                                                    </Tooltip>
                                                                 )}
                                                             </div>
                                                             <div

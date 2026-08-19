@@ -27759,6 +27759,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           sendUserOperationAsync={sendUserOperationAsync}
           showLoadingPopup={showLoadingPopup}
           updatePopup={updatePopup}
+          setpopup={setpopup}
           setTokenData={setTokenData}
           selectedWallets={selectedWallets}
           subWallets={subWallets}

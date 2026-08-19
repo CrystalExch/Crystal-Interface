@@ -73,9 +73,9 @@
     cursor: pointer;
     font-size: 0.9rem;
     font-weight: 300;
-    height: 23px;
+    height: 24px;
     overflow: hidden;
-    padding: 6px 8px 6px 12px;
+    padding: 2px 5px 2px 10px;
     transition: all .1s ease;
     align-items: center;
     display: flex;

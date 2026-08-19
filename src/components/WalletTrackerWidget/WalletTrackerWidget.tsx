@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, X, Edit2 } from 'lucide-react';
+import { Search, X, Edit2, Settings2 } from 'lucide-react';
 import './WalletTrackerWidget.css';
 import monadicon from '../../assets/monadlogo.svg';
 import copy from '../../assets/copy.svg';
@@ -18,6 +18,8 @@ import MonitorFiltersPopup, { MonitorFilterState } from '../Tracker/MonitorFilte
 import TraderPortfolioPopup from '../MemeInterface/MemeTradesComponent/TraderPortfolioPopup/TraderPortfolioPopup.tsx';
 import circle from '../../assets/circle_handle.png';
 import lightning from '../../assets/flash.png';
+import gas from '../../assets/gas.svg';
+import slippage from '../../assets/slippage.svg';
 import SortArrow from '../OrderCenter/SortArrow/SortArrow';
 import { useNavigate } from 'react-router-dom';
 import { encodeFunctionData } from 'viem';
@@ -356,7 +358,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
   marketsData = {},
   tradesByMarket = {},
   marketsRef,
-  setpopup,
+  setpopup = () => {},
   currentPopup = 0,
   sendUserOperationAsync,
   terminalRefetch,
@@ -480,6 +482,21 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
     graduating: parseInt(localStorage.getItem('tracker-preset-graduating') ?? '1'),
     graduated: parseInt(localStorage.getItem('tracker-preset-graduated') ?? '1'),
   }));
+  const [quickAmounts, setQuickAmounts] = useState<Record<'new' | 'graduating' | 'graduated', string>>(() => ({
+    new: localStorage.getItem('tracker-quickbuy-new') ?? '1000',
+    graduating: localStorage.getItem('tracker-quickbuy-graduating') ?? '1000',
+    graduated: localStorage.getItem('tracker-quickbuy-graduated') ?? '1000',
+  }));
+  const setQuickAmount = useCallback((status: 'new' | 'graduating' | 'graduated', value: string) => {
+    const clean = value.replace(/[^0-9.]/g, '');
+    setQuickAmounts((prev) => ({ ...prev, [status]: clean }));
+    localStorage.setItem(`tracker-quickbuy-${status}`, clean);
+  }, []);
+  const setActivePreset = useCallback((status: 'new' | 'graduating' | 'graduated', preset: number) => {
+    setActivePresets((prev) => ({ ...prev, [status]: preset }));
+    localStorage.setItem(`tracker-preset-${status}`, preset.toString());
+  }, []);
+  const handleInputFocus = () => {};
   const crystal = '/CrystalLogo.png';
   const widgetRef = useRef<HTMLDivElement>(null);
 
@@ -1727,10 +1744,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
   const renderLiveTrades = () => {
     const filteredTrades = getFilteredTrades();
 
-    const getQuickbuyAmount = () => {
-      const input = document.querySelector('.wtw-combined-input') as HTMLInputElement;
-      return input?.value || '1';
-    };
+    const getQuickbuyAmount = () => quickAmounts.new || '1';
 
     return (
       <div className="wtw-live-trades">
@@ -2008,24 +2022,93 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                     <img src={filtericon} className="wtw-filter-image" />
                   </button>
                 </Tooltip>
-                <Tooltip content="Presets">
-                  <button className="wtw-header-button" onClick={() => setpopup?.(37)}>P1</button>
-                </Tooltip>
-                <div className="wtw-combined-flash-input">
-                  <img className="edit-spectra-quick-buy-icon" src={lightning} alt="" />
-
+                <div className="explorer-quickbuy-container">
+                  <img
+                    className="explorer-quick-buy-search-icon"
+                    src={lightning}
+                    alt=""
+                  />
                   <input
                     type="text"
-                    className="wtw-combined-input"
                     placeholder="0.0"
-                    onFocus={(e) => e.target.placeholder = ''}
-                    onBlur={(e) => {
-                      if (e.target.value === '') {
-                        e.target.placeholder = '0.0';
-                      }
-                    }}
+                    value={quickAmounts.new}
+                    onChange={(e) =>
+                      setQuickAmount('new', e.target.value)
+                    }
+                    onFocus={handleInputFocus}
+                    className="explorer-quickbuy-input"
                   />
-                  <img src={monadicon} className="wtw-combined-mon-icon" alt="MON" />
+                  <img
+                    className="quickbuy-monad-icon"
+                    src={monadicon}
+                  />
+                  <div className="explorer-preset-controls">
+                    <Tooltip content="Edit preset amounts">
+                      <button className="explorer-preset-edit" onClick={() => setpopup(37)}>
+                        <Settings2 size={13} />
+                      </button>
+                    </Tooltip>
+                    {[1, 2, 3].map((p) => (
+                      <Tooltip
+                        key={p}
+                        offset={35}
+                        content={
+                          <div
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '4px',
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                              }}
+                            >
+                              <img
+                                src={slippage}
+                                style={{
+                                  width: '14px',
+                                  height: '14px',
+                                }}
+                                alt="Slippage"
+                              />
+                              <span>
+                                {buyPresets[p]?.slippage || '0'}%
+                              </span>
+                            </div>
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                              }}
+                            >
+                              <img
+                                src={gas}
+                                style={{
+                                  width: '14px',
+                                  height: '14px',
+                                }}
+                              />
+                              <span>
+                                {buyPresets[p]?.priority || '0'}{' '}
+                              </span>
+                            </div>
+                          </div>
+                        }
+                      >
+                        <button
+                          className={`explorer-preset-pill ${activePresets.new === p ? 'active' : ''}`}
+                          onClick={() => setActivePreset('new', p)}
+                        >
+                          P{p}
+                        </button>
+                      </Tooltip>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}

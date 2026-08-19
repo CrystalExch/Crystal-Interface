@@ -4357,8 +4357,13 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       {(subWallets.length < 10 || !activeWalletPrivateKey) && (
                         <div
                           className="quickbuy-add-wallet-button"
-                          title="1CT — Coming Soon!"
-                          style={{ opacity: 0.4, cursor: 'not-allowed', pointerEvents: 'none' }}
+                          onClick={async () => {
+                            let isSuccess = await createSubWallet(true, !activeWalletPrivateKey);
+                            if (isSuccess) {
+                              setOneCTDepositAddress(isSuccess);
+                              setpopup(25);
+                            }
+                          }}
                         >
                           <svg
                             width="16"
@@ -4373,7 +4378,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                             <line x1="12" y1="5" x2="12" y2="19"></line>
                             <line x1="5" y1="12" x2="19" y2="12"></line>
                           </svg>
-                          <span>{!activeWalletPrivateKey ? '1CT — Coming Soon!' : 'Add Wallet — Coming Soon!'}</span>
+                          <span>{!activeWalletPrivateKey ? 'Enable 1CT' : 'Add Wallet'}</span>
                         </div>
                       )}
                     </>

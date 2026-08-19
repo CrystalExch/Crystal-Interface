@@ -1065,7 +1065,7 @@ const AlertsPopup: React.FC<{
           </div>
 
           {settings.soundAlertsEnabled && (
-            <div>
+            <>
               <div className="alerts-volume-slider">
                 <div className="volume-label">
                   <span className="volume-text">Volume</span>
@@ -1208,7 +1208,7 @@ const AlertsPopup: React.FC<{
                   Maximum 5 seconds and 0.2MB file size
                 </p>
               </div>
-            </div>
+            </>
           )}
           <button className="alerts-continue-btn" onClick={onClose}>
             Continue
@@ -4971,7 +4971,6 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
           ? isV2 ? settings.chainConfig[activechain].nadFunV2Router
           : token.status == 'graduated' ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
           : appSettings.chainConfig[activechain].router;
-        console.log(token)
         let remaining = val;
         const plan: { addr: string; amount: bigint }[] = [];
         const transferPromises = [];

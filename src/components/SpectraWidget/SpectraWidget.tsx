@@ -11,6 +11,7 @@ import {
   Play,
   RotateCcw,
   Search,
+  Settings2,
   Volume2,
 } from 'lucide-react';
 import avatar from '../../assets/avatar.png';
@@ -34,6 +35,7 @@ import './SpectraWidget.css';
 import { HexColorPicker } from 'react-colorful';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { settings } from '../../settings';
+import { loadBuyPresets } from '../../utils/presetManager';
 
 
 const crystal = '/CrystalLogo.png';
@@ -177,6 +179,7 @@ interface SpectraWidgetProps {
   sendUserOperationAsync?: any;
   showLoadingPopup?: any;
   updatePopup?: any;
+  setpopup?: (popupId: number) => void;
   setTokenData: any;
   selectedWallets?: Set<string>;
   subWallets?: Array<{ address: string; privateKey: string }>;
@@ -725,10 +728,10 @@ const TokenCard: React.FC<{
     const isHidden = hiddenTokens.has(tokenId);
     const isLoadingPrimary = loadingTokens.has(`${tokenId}-primary`);
     const isLoadingSecondary = loadingTokens.has(`${tokenId}-secondary`);
-const bondingPercentage = useMemo(
-  () => token.bondingPercentage / 100,
-  [token.bondingPercentage],
-);
+    const bondingPercentage = useMemo(
+      () => token.bondingPercentage / 100,
+      [token.bondingPercentage],
+    );
 
     const gradient = useMemo(
       () => createColorGradient(getBondingColor(bondingPercentage)),
@@ -2538,6 +2541,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
   sendUserOperationAsync,
   showLoadingPopup,
   updatePopup,
+  setpopup = () => {},
   setTokenData,
   selectedWallets = new Set(),
   subWallets = [],
@@ -2678,10 +2682,10 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
   const [hoveredImage, setHoveredImage] = useState<string | null>(null);
   const [hoveredToken, setHoveredToken] = useState<string | null>(null);
 
-  const [quickbuyAmounts, setQuickbuyAmounts] = useState<Record<'new' | 'graduating' | 'graduated', string>>(() => ({
-    new: localStorage.getItem('spectra-quickbuy-new') ?? '1',
-    graduating: localStorage.getItem('spectra-quickbuy-graduating') ?? '1',
-    graduated: localStorage.getItem('spectra-quickbuy-graduated') ?? '1',
+  const [quickAmounts, setQuickAmounts] = useState<Record<'new' | 'graduating' | 'graduated', string>>(() => ({
+    new: localStorage.getItem('spectra-quickbuy-new') ?? '1000',
+    graduating: localStorage.getItem('spectra-quickbuy-graduating') ?? '1000',
+    graduated: localStorage.getItem('spectra-quickbuy-graduated') ?? '1000',
   }));
   const rafId = useRef<number | null>(null);
   const currentPosition = useRef(position);
@@ -2697,6 +2701,12 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
     graduating: parseInt(localStorage.getItem('spectra-preset-graduating') ?? '1'),
     graduated: parseInt(localStorage.getItem('spectra-preset-graduated') ?? '1'),
   }));
+  const [buyPresets, setBuyPresets] = useState(() => loadBuyPresets());
+  useEffect(() => {
+    const handleBuyPresetsUpdate = (event: CustomEvent) => setBuyPresets(event.detail);
+    window.addEventListener('buyPresetsUpdated', handleBuyPresetsUpdate as EventListener);
+    return () => window.removeEventListener('buyPresetsUpdated', handleBuyPresetsUpdate as EventListener);
+  }, []);
   useEffect(() => {
     localStorage.setItem('spectra-widget-position', JSON.stringify(position));
     localStorage.setItem('spectra-widget-size', JSON.stringify(size));
@@ -3160,7 +3170,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
   }, [dispatch]);
   const setQuickAmount = useCallback((status: 'new' | 'graduating' | 'graduated', value: string) => {
     const clean = value.replace(/[^0-9.]/g, '');
-    setQuickbuyAmounts((prev) => ({ ...prev, [status]: clean }));
+    setQuickAmounts((prev) => ({ ...prev, [status]: clean }));
     localStorage.setItem(`spectra-quickbuy-${status}`, clean);
   }, []);
 
@@ -3168,6 +3178,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
     setActivePresets((prev) => ({ ...prev, [status]: preset }));
     localStorage.setItem(`spectra-preset-${status}`, preset.toString());
   }, []);
+  const handleInputFocus = () => {};
 
   const getMaxSpendableWei = useCallback(
     (addr: string): bigint => {
@@ -3529,25 +3540,91 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
             </div>
           </div>
           <div className="spectra-header-second-row">
-            <div className="spectra-quickbuy-container">
-              <img className="edit-spectra-quick-buy-icon" src={lightning} alt="" />
+            <div className="explorer-quickbuy-container">
+              <img
+                className="explorer-quick-buy-search-icon"
+                src={lightning}
+                alt=""
+              />
               <input
                 type="text"
                 placeholder="0.0"
-                value={quickbuyAmounts[activeTab]}
-                onChange={(e) => setQuickAmount(activeTab, e.target.value)}
-                className="spectra-quickbuy-input"
+                value={quickAmounts.new}
+                onChange={(e) =>
+                  setQuickAmount('new', e.target.value)
+                }
+                onFocus={handleInputFocus}
+                className="explorer-quickbuy-input"
               />
-              <img className="spectra-monad-icon" src={monadicon} alt="MON" />
-              <div className="spectra-preset-controls">
-                {[1, 2, 3].map((p) => (
-                  <button
-                    key={p}
-                    className={`spectra-preset-pill ${activePresets[activeTab] === p ? 'active' : ''}`}
-                    onClick={() => setActivePreset(activeTab, p)}
-                  >
-                    P{p}
+              <img
+                className="quickbuy-monad-icon"
+                src={monadicon}
+              />
+              <div className="explorer-preset-controls">
+                <Tooltip content="Edit preset amounts">
+                  <button className="explorer-preset-edit" onClick={() => setpopup(37)}>
+                    <Settings2 size={13} />
                   </button>
+                </Tooltip>
+                {[1, 2, 3].map((p) => (
+                  <Tooltip
+                    key={p}
+                    offset={35}
+                    content={
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '4px',
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                          }}
+                        >
+                          <img
+                            src={slippage}
+                            style={{
+                              width: '14px',
+                              height: '14px',
+                            }}
+                            alt="Slippage"
+                          />
+                          <span>
+                            {buyPresets[p]?.slippage || '0'}%
+                          </span>
+                        </div>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                          }}
+                        >
+                          <img
+                            src={gas}
+                            style={{
+                              width: '14px',
+                              height: '14px',
+                            }}
+                          />
+                          <span>
+                            {buyPresets[p]?.priority || '0'}{' '}
+                          </span>
+                        </div>
+                      </div>
+                    }
+                  >
+                    <button
+                      className={`explorer-preset-pill ${activePresets.new === p ? 'active' : ''}`}
+                      onClick={() => setActivePreset('new', p)}
+                    >
+                      P{p}
+                    </button>
+                  </Tooltip>
                 ))}
               </div>
             </div>
@@ -3609,7 +3686,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
                     hiddenTokens={hiddenTokens}
                     blacklistedDevs={blacklistedDevs}
                     loadingTokens={loadingTokens}
-                    quickbuyAmount={quickbuyAmounts[activeTab]}
+                    quickbuyAmount={quickAmounts[activeTab]}
                     quickbuyAmountSecond={quickAmountsSecond[activeTab]}
                     isLoadingPrimary={loadingTokens.has(`${token.id || token.id}-primary`)}
                     isLoadingSecondary={loadingTokens.has(`${token.id || token.id}-secondary`)}

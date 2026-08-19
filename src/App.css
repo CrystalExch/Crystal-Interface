@@ -2054,6 +2054,7 @@ body {
   font-size: 1rem;
   font-weight: 300;
   margin-top: 6px;
+  margin-left: 8px;
   margin-bottom: -6px;
 }
 
@@ -8185,12 +8186,11 @@ input::-webkit-inner-spin-button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 15px;
-  border-bottom: 1px solid rgba(179, 184, 249, 0.1);
+  padding: 8px 15px 10px 20px;
 }
 
 .presets-settings-popup-title {
-  color: #cdd0ddf4;
+  color: #fff;
   font-size: 1rem;
   letter-spacing: -0.2px;
   margin: 0;
@@ -8217,7 +8217,7 @@ input::-webkit-inner-spin-button {
 }
 
 .presets-settings-popup-content {
-  padding: 20px;
+  padding: 0px 20px 20px 20px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -8539,7 +8539,6 @@ input::-webkit-inner-spin-button {
 
 .notification-manager-content {
   overflow-y: auto;
-  padding: 20px;
+  padding: 0px 20px 20px 20px;
   max-height: 85vh;
-
 }
