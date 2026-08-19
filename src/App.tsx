@@ -5872,8 +5872,65 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     loadTokens();
     fullReloadTokensRef.current = () => { loadTokens(); };
 
+    // the tokens ws channel is the primary feed; the poll only runs when the
+    // socket has been quiet long enough to be presumed dead, so it is the fallback
+    // rather than a second loop
+    let tokensWsAt = 0;
+    let tokensWsSeq = 0;
+    const tokensRaw = new Map<string, any>();
+    const bucketStatus: Record<string, Token['status']> = {
+      recent_created: 'new', recent_approaching: 'graduating', recent_graduated: 'graduated',
+    };
+    const statusOf = (addr: string, ids: any): Token['status'] | null => {
+      for (const [k, st] of Object.entries(bucketStatus)) {
+        if (((ids?.[k] ?? []) as string[]).some(x => x.toLowerCase() === addr)) return st;
+      }
+      return null;
+    };
+    const unsubTokensChannel = subscribeBackendChannel('tokens', 'tokens' as any, (msg: any) => {
+      tokensWsAt = Date.now();
+      const seq = Number(msg.seq ?? 0);
+      if (msg.kind === 'snapshot') {
+        tokensWsSeq = seq;
+        tokensRaw.clear();
+        const tokens: Token[] = [];
+        for (const [k, st] of Object.entries(bucketStatus)) {
+          for (const m of msg[k] ?? []) {
+            tokensRaw.set(String(m.token).toLowerCase(), m);
+            tokens.push(normalizeTokenRow(m, st));
+          }
+        }
+        dispatch({ type: 'INIT', tokens });
+      } else {
+        // a gap means a missed frame: one authoritative refetch, then resume
+        if (tokensWsSeq && seq !== tokensWsSeq + 1) { tokensWsSeq = seq; loadTokens(); return; }
+        tokensWsSeq = seq;
+        const ids = msg.ids ?? {};
+        const touched: Token[] = [];
+        for (const m of msg.new ?? []) {
+          const addr = String(m.token).toLowerCase();
+          tokensRaw.set(addr, m);
+          const st = statusOf(addr, ids) ?? 'new';
+          touched.push(normalizeTokenRow(m, st));
+        }
+        for (const [addr, patch] of Object.entries(msg.u ?? {})) {
+          const base = tokensRaw.get(addr);
+          if (!base) continue; // unknown row: membership ids still reconcile it
+          const merged = { ...base, ...(patch as any) };
+          tokensRaw.set(addr, merged);
+          const st = statusOf(addr, ids) ?? undefined;
+          if (st) touched.push(normalizeTokenRow(merged, st));
+        }
+        for (const addr of msg.gone ?? []) tokensRaw.delete(String(addr).toLowerCase());
+        if (touched.length > 0 || msg.ids) dispatch({ type: 'MERGE_DELTA', tokens: touched, ids: msg.ids });
+      }
+      const nextBlock = Number(msg.as_of_block ?? 0) || 0;
+      if (nextBlock > tokensSinceBlockRef.current) tokensSinceBlockRef.current = nextBlock;
+    });
+
     const tokensPollId = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
+      if (Date.now() - tokensWsAt < 10000) return;
       const wm = tokensSinceBlockRef.current;
       if (wm > 0) loadTokens(wm);
     }, 3000);
@@ -7660,6 +7717,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return () => {
       cancelled = true;
       clearInterval(tokensPollId);
+      unsubTokensChannel();
       if (explorerPingIntervalRef.current) {
         clearInterval(explorerPingIntervalRef.current);
         explorerPingIntervalRef.current = null;

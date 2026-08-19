@@ -9,7 +9,7 @@ type Subscription = {
   addresses?: string[];
 };
 
-const CHANNELS = ['token', 'stats', 'trades', 'holders', 'positions', 'top_traders', 'dev_tokens'] as const;
+const CHANNELS = ['token', 'stats', 'trades', 'holders', 'positions', 'top_traders', 'dev_tokens', 'tokens'] as const;
 export type BackendChannel = typeof CHANNELS[number];
 
 let socket: WebSocket | null = null;
