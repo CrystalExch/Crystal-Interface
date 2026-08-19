@@ -230,6 +230,8 @@ interface Token {
   change24h: number;
   changeSinceLaunch: number;
   volume24h: number;
+  reserveQuote?: string;
+  reserveBase?: string;
   mini: any;
   holders: number;
   proTraders: number;
@@ -961,6 +963,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     buyTransactions: Number(m.tx?.buy ?? 0),
     sellTransactions: Number(m.tx?.sell ?? 0),
     volume24h: volume,
+    reserveQuote: String(m.reserveQuote ?? '0'),
+    reserveBase: String(m.reserveBase ?? '0'),
     volumeDelta: 0,
     launchedTokens: Number(m.developer_tokens_created ?? 0),
     graduatedTokens: Number(m.developer_tokens_graduated ?? 0),
