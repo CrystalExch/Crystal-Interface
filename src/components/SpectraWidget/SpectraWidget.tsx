@@ -170,7 +170,6 @@ interface SpectraWidgetProps {
   isOpen: boolean;
   onClose: () => void;
   appliedFilters?: TabFilters;
-  onOpenFiltersForColumn: (c: Token['status']) => void;
   onSnapChange?: (snapSide: 'left' | 'right' | null, width: number) => void;
   tokensByStatus?: { new: any[]; graduating: any[]; graduated: any[] };
   monUsdPrice?: number;
@@ -2533,7 +2532,6 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
   onClose,
   onSnapChange,
   appliedFilters,
-  onOpenFiltersForColumn,
   tokensByStatus = { new: [], graduating: [], graduated: [] },
   monUsdPrice = 1,
   routerAddress,
@@ -3577,7 +3575,6 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
               <Tooltip content="Filters">
                 <button
                   className={`column-filter-icon ${appliedFilters?.new ? 'active' : ''}`}
-                  onClick={() => onOpenFiltersForColumn('new')}
                 >
                   <img className="filter-icon" src={filter} />
                   {appliedFilters?.new && (

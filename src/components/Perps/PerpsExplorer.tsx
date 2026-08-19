@@ -3850,7 +3850,6 @@ export const TokenRow = React.memo<{
 interface PerpsExplorerProps {
   setpopup: (popup: number) => void;
   appliedFilters?: TabFilters;
-  onOpenFiltersForColumn: (c: Token['status']) => void;
   sendUserOperationAsync: any;
   terminalQueryData: any;
   terminalRefetch: any;
@@ -3943,7 +3942,6 @@ interface PerpsExplorerProps {
 
 const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
   appliedFilters,
-  onOpenFiltersForColumn,
   sendUserOperationAsync,
   terminalRefetch,
   setTokenData,
@@ -6482,7 +6480,6 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                             <Tooltip content="Filters">
                               <button
                                 className={`column-filter-icon ${appliedFilters?.new ? 'active' : ''}`}
-                                onClick={() => onOpenFiltersForColumn('new')}
                               >
                                 <img className="filter-icon" src={filtericon} />
                                 {appliedFilters?.new && (
@@ -6724,9 +6721,6 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                             <Tooltip content="Filters">
                               <button
                                 className={`column-filter-icon ${appliedFilters?.graduating ? 'active' : ''}`}
-                                onClick={() =>
-                                  onOpenFiltersForColumn('graduating')
-                                }
                               >
                                 <img className="filter-icon" src={filtericon} />
                                 {appliedFilters?.graduating && (
@@ -6970,9 +6964,6 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                             <Tooltip content="Filters">
                               <button
                                 className={`column-filter-icon ${appliedFilters?.graduated ? 'active' : ''}`}
-                                onClick={() =>
-                                  onOpenFiltersForColumn('graduated')
-                                }
                               >
                                 <img className="filter-icon" src={filtericon} />
                                 {appliedFilters?.graduated && (
