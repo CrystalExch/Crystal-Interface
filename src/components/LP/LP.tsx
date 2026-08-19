@@ -734,22 +734,6 @@ const LP: React.FC<LPProps> = ({
     const formattedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return `${formattedInteger}.${decimalPart}`;
   };
-  // Exact string -> raw units (floors extra decimals) so amounts derived from
-  // wallet balances can never round up past the real balance.
-  const parseTokenAmount = (value: string, decimals: any): bigint => {
-    const dec = Number(decimals || 18);
-    const [whole = '', frac = ''] = String(value || '').split('.');
-    if (!/^\d*$/.test(whole) || !/^\d*$/.test(frac) || (!whole && !frac)) return 0n;
-    return BigInt(whole || '0') * 10n ** BigInt(dec) + BigInt(frac.slice(0, dec).padEnd(dec, '0') || '0');
-  };
-
-  const formatRawTokenAmount = (raw: bigint, decimals: number): string => {
-    const unit = 10n ** BigInt(decimals);
-    const whole = raw / unit;
-    const frac = (raw % unit).toString().padStart(decimals, '0').replace(/0+$/, '');
-    return frac ? `${whole}.${frac}` : whole.toString();
-  };
-
   const formatUsd = (value: number): string => {
     if (!Number.isFinite(value) || value <= 0) return '$0.00';
     if (value < 0.01) return '<$0.01';
@@ -1028,7 +1012,7 @@ const LP: React.FC<LPProps> = ({
       // clicked side (same as typing does) and leaves the other field free.
       const wallet = type === 'quote' ? quoteWallet : baseWallet;
       const decimals = Number((type === 'quote' ? quoteTokenData : baseTokenData)?.decimals) || 18;
-      setVaultInputStrings((prev: any) => ({ ...prev, [type]: formatRawTokenAmount(wallet, decimals) }));
+      setVaultInputStrings((prev: any) => ({ ...prev, [type]: customRound(Number(wallet) / 10 ** decimals, 3).toString() }));
       setVaultDepositAmounts((prev: any) => ({ ...prev, [type]: wallet }));
       if (type === 'quote') setVaultSecondTokenExceedsBalance(false);
       else setVaultFirstTokenExceedsBalance(false);
@@ -1063,10 +1047,11 @@ const LP: React.FC<LPProps> = ({
     const quoteDecimals = Number(quoteTokenData?.decimals) || 18;
     const baseDecimals = Number(baseTokenData?.decimals) || 18;
 
-    // Both strings stay exact because handleVaultDeposit re-parses them.
+    // Display-only rounding (same as the swap max button); the raw amounts
+    // below keep full precision for the tx.
     setVaultInputStrings({
-      quote: formatRawTokenAmount(amountQuote, quoteDecimals),
-      base: formatRawTokenAmount(amountBase, baseDecimals),
+      quote: customRound(Number(amountQuote) / 10 ** quoteDecimals, 3).toString(),
+      base: customRound(Number(amountBase) / 10 ** baseDecimals, 3).toString(),
     });
     setVaultDepositAmounts({ shares, quote: amountQuote, base: amountBase });
     setVaultFirstTokenExceedsBalance(false);
@@ -1147,10 +1132,9 @@ const LP: React.FC<LPProps> = ({
         await new Promise(resolve => setTimeout(resolve, 500));
       }
 
-      const quoteTokenData = tokenForAddress(selectedVaultData?.quoteAddress);
-      const baseTokenData = tokenForAddress(selectedVaultData?.baseAddress);
-      const amountQuoteDesired = parseTokenAmount(vaultInputStrings.quote, quoteTokenData?.decimals);
-      const amountBaseDesired = parseTokenAmount(vaultInputStrings.base, baseTokenData?.decimals);
+      // Input strings are display-rounded; the stored raw amounts keep full precision.
+      const amountQuoteDesired = BigInt(vaultDepositAmounts.quote || 0);
+      const amountBaseDesired = BigInt(vaultDepositAmounts.base || 0);
 
       if (selectedVaultData?.baseAddress?.toLowerCase() !== settings.chainConfig[activechain]?.eth?.toLowerCase() && vaultInputStrings.base && parseFloat(vaultInputStrings.base) > 0) {
         setDepositVaultStep('approve-base');
