@@ -704,10 +704,20 @@ const LP: React.FC<LPProps> = ({
     const formattedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return `${formattedInteger}.${decimalPart}`;
   };
+  // Exact string -> raw units (floors extra decimals) so amounts derived from
+  // wallet balances can never round up past the real balance.
   const parseTokenAmount = (value: string, decimals: any): bigint => {
-    const parsed = Number(value || 0);
-    if (!Number.isFinite(parsed) || parsed <= 0) return 0n;
-    return BigInt(Math.round(parsed * 10 ** Number(decimals || 18)));
+    const dec = Number(decimals || 18);
+    const [whole = '', frac = ''] = String(value || '').split('.');
+    if (!/^\d*$/.test(whole) || !/^\d*$/.test(frac) || (!whole && !frac)) return 0n;
+    return BigInt(whole || '0') * 10n ** BigInt(dec) + BigInt(frac.slice(0, dec).padEnd(dec, '0') || '0');
+  };
+
+  const formatRawTokenAmount = (raw: bigint, decimals: number): string => {
+    const unit = 10n ** BigInt(decimals);
+    const whole = raw / unit;
+    const frac = (raw % unit).toString().padStart(decimals, '0').replace(/0+$/, '');
+    return frac ? `${whole}.${frac}` : whole.toString();
   };
 
   const formatUsd = (value: number): string => {
@@ -967,6 +977,55 @@ const LP: React.FC<LPProps> = ({
         }
       }
     }
+  };
+
+  const handleVaultDepositMax = (type: 'quote' | 'base') => {
+    if (!selectedVaultData) return;
+    const quoteTokenData = tokenForAddress(selectedVaultData.quoteAddress);
+    const baseTokenData = tokenForAddress(selectedVaultData.baseAddress);
+    const quoteReserve = BigInt(selectedVaultData.quoteBalance || 0);
+    const baseReserve = BigInt(selectedVaultData.baseBalance || 0);
+    if (quoteReserve <= 0n || baseReserve <= 0n) return;
+    const totalShares = BigInt(selectedVaultData.totalShares || 0);
+    const quoteWallet = balanceForAddress(selectedVaultData.quoteAddress, selectedVaultData.quoteAsset);
+    const baseWallet = balanceForAddress(selectedVaultData.baseAddress, selectedVaultData.baseAsset);
+
+    // Deposits must match the pool ratio, so the max is capped by BOTH wallet
+    // balances; all math floors in raw units so we can never exceed a balance.
+    let amountQuote: bigint;
+    let amountBase: bigint;
+    if (type === 'quote') {
+      const quoteLimitFromBase = (baseWallet * quoteReserve) / baseReserve;
+      amountQuote = quoteWallet <= quoteLimitFromBase ? quoteWallet : quoteLimitFromBase;
+      amountBase = (amountQuote * baseReserve) / quoteReserve;
+    } else {
+      const baseLimitFromQuote = (quoteWallet * baseReserve) / quoteReserve;
+      amountBase = baseWallet <= baseLimitFromQuote ? baseWallet : baseLimitFromQuote;
+      amountQuote = (amountBase * quoteReserve) / baseReserve;
+    }
+
+    if ((type === 'quote' ? amountQuote : amountBase) === 0n) {
+      setVaultInputStrings({ quote: '0', base: '0' });
+      setVaultDepositAmounts({ shares: 0n, quote: 0n, base: 0n });
+      setVaultFirstTokenExceedsBalance(false);
+      setVaultSecondTokenExceedsBalance(false);
+      return;
+    }
+
+    const a = totalShares > 0n ? amountQuote * totalShares / quoteReserve : 0n;
+    const b = totalShares > 0n ? amountBase * totalShares / baseReserve : 0n;
+    const shares = a > b ? b : a;
+    const quoteDecimals = Number(quoteTokenData?.decimals) || 18;
+    const baseDecimals = Number(baseTokenData?.decimals) || 18;
+
+    // Both strings stay exact because handleVaultDeposit re-parses them.
+    setVaultInputStrings({
+      quote: formatRawTokenAmount(amountQuote, quoteDecimals),
+      base: formatRawTokenAmount(amountBase, baseDecimals),
+    });
+    setVaultDepositAmounts({ shares, quote: amountQuote, base: amountBase });
+    setVaultFirstTokenExceedsBalance(false);
+    setVaultSecondTokenExceedsBalance(false);
   };
 
   const isVaultDepositEnabled = () => {
@@ -1577,10 +1636,7 @@ const LP: React.FC<LPProps> = ({
                           </div>
                           <button
                             className="vault-max-button"
-                            onClick={() => {
-                              const maxAmount = (Number(getTokenBalance(selectedVaultData.baseAsset)) / 10 ** Number((Object.values(tokendict).find(t => t.ticker === selectedVaultData.baseAsset)?.decimals) || 18)).toString()
-                              handleVaultDepositAmountChange('base', maxAmount);
-                            }}
+                            onClick={() => handleVaultDepositMax('base')}
                           >
                             Max
                           </button>
@@ -1617,10 +1673,7 @@ const LP: React.FC<LPProps> = ({
                           </div>
                           <button
                             className="vault-max-button"
-                            onClick={() => {
-                              const maxAmount = (Number(getTokenBalance(selectedVaultData.quoteAsset)) / 10 ** Number((Object.values(tokendict).find(t => t.ticker === selectedVaultData.quoteAsset)?.decimals) || 18)).toString()
-                              handleVaultDepositAmountChange('quote', maxAmount);
-                            }}
+                            onClick={() => handleVaultDepositMax('quote')}
                           >
                             Max
                           </button>
@@ -2239,10 +2292,7 @@ const LP: React.FC<LPProps> = ({
                                   </div>
                                   <button
                                     className="vault-max-button"
-                                    onClick={() => {
-                                      const maxAmount = (Number(getTokenBalance(selectedVaultData.baseAsset)) / 10 ** Number((Object.values(tokendict).find(t => t.ticker === selectedVaultData.baseAsset)?.decimals) || 18)).toString()
-                                      handleVaultDepositAmountChange('base', maxAmount);
-                                    }}
+                                    onClick={() => handleVaultDepositMax('base')}
                                   >
                                     Max
                                   </button>
@@ -2279,10 +2329,7 @@ const LP: React.FC<LPProps> = ({
                                   </div>
                                   <button
                                     className="vault-max-button"
-                                    onClick={() => {
-                                      const maxAmount = (Number(getTokenBalance(selectedVaultData.quoteAsset)) / 10 ** Number((Object.values(tokendict).find(t => t.ticker === selectedVaultData.quoteAsset)?.decimals) || 18)).toString()
-                                      handleVaultDepositAmountChange('quote', maxAmount);
-                                    }}
+                                    onClick={() => handleVaultDepositMax('quote')}
                                   >
                                     Max
                                   </button>
