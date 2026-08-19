@@ -535,6 +535,17 @@ const LP: React.FC<LPProps> = ({
           },
         ];
 
+        const marketAddress = String(poolStats?.market || poolSeed?.market || poolAddressRaw);
+        const hasRouter = /^0x[a-fA-F0-9]{40}$/.test(String(router || ''));
+        if (hasRouter) {
+          contracts.push({
+            abi: CrystalRouterAbi as any,
+            address: router as `0x${string}`,
+            functionName: 'getReserves',
+            args: [marketAddress as `0x${string}`],
+          });
+        }
+
         const hasAccount = Boolean(account.address);
         if (hasAccount) {
           contracts.push({
@@ -547,20 +558,33 @@ const LP: React.FC<LPProps> = ({
 
         let totalShares = 0n;
         let userShares = 0n;
+        let chainReserveQuote: bigint | null = null;
+        let chainReserveBase: bigint | null = null;
         try {
           const readResults = (await readContracts(config, { contracts })) as any[];
           if (readResults[0]?.status === 'success') {
             totalShares = readResults[0].result as bigint;
           }
-          if (hasAccount && readResults[1]?.status === 'success') {
-            userShares = readResults[1].result as bigint;
+          let nextIndex = 1;
+          if (hasRouter) {
+            const reservesResult = readResults[nextIndex];
+            nextIndex += 1;
+            if (reservesResult?.status === 'success' && Array.isArray(reservesResult.result)) {
+              chainReserveQuote = BigInt(reservesResult.result[0]);
+              chainReserveBase = BigInt(reservesResult.result[1]);
+            }
+          }
+          if (hasAccount && readResults[nextIndex]?.status === 'success') {
+            userShares = readResults[nextIndex].result as bigint;
           }
         } catch (e) {
           console.error('failed to read LP balances', e);
         }
 
-        const reserveQuote = poolStats?.reserveQuote != null ? BigInt(poolStats.reserveQuote) : 0n;
-        const reserveBase = poolStats?.reserveBase != null ? BigInt(poolStats.reserveBase) : 0n;
+        // Backend reserves can lag or be unsynced (reserveQuote "0" with live
+        // on-chain liquidity), so prefer the router's getReserves when available.
+        const reserveQuote = chainReserveQuote ?? (poolStats?.reserveQuote != null ? BigInt(poolStats.reserveQuote) : 0n);
+        const reserveBase = chainReserveBase ?? (poolStats?.reserveBase != null ? BigInt(poolStats.reserveBase) : 0n);
 
         const tvlUsd = numberFromStats(poolStats || poolSeed, ['tvlUsd', 'tvl24hUsd', 'tvl', 'liquidityUsd']);
         let userBalanceUsd = 0;
@@ -991,12 +1015,25 @@ const LP: React.FC<LPProps> = ({
     if (!selectedVaultData) return;
     const quoteTokenData = tokenForAddress(selectedVaultData.quoteAddress);
     const baseTokenData = tokenForAddress(selectedVaultData.baseAddress);
-    const quoteReserve = BigInt(selectedVaultData.quoteBalance || 0);
-    const baseReserve = BigInt(selectedVaultData.baseBalance || 0);
-    if (quoteReserve <= 0n || baseReserve <= 0n) return;
-    const totalShares = BigInt(selectedVaultData.totalShares || 0);
+    // quoteBalance/baseBalance only exist after the async detail refresh; fall
+    // back to the backend list-row reserve strings before it lands.
+    const quoteReserve = BigInt(selectedVaultData.quoteBalance ?? selectedVaultData.reserveQuote ?? 0);
+    const baseReserve = BigInt(selectedVaultData.baseBalance ?? selectedVaultData.reserveBase ?? 0);
+    const totalShares = BigInt(selectedVaultData.totalShares ?? 0);
     const quoteWallet = balanceForAddress(selectedVaultData.quoteAddress, selectedVaultData.quoteAsset);
     const baseWallet = balanceForAddress(selectedVaultData.baseAddress, selectedVaultData.baseAsset);
+
+    if (quoteReserve <= 0n || baseReserve <= 0n) {
+      // Empty pool: there is no ratio to match yet, so Max fills only the
+      // clicked side (same as typing does) and leaves the other field free.
+      const wallet = type === 'quote' ? quoteWallet : baseWallet;
+      const decimals = Number((type === 'quote' ? quoteTokenData : baseTokenData)?.decimals) || 18;
+      setVaultInputStrings((prev: any) => ({ ...prev, [type]: formatRawTokenAmount(wallet, decimals) }));
+      setVaultDepositAmounts((prev: any) => ({ ...prev, [type]: wallet }));
+      if (type === 'quote') setVaultSecondTokenExceedsBalance(false);
+      else setVaultFirstTokenExceedsBalance(false);
+      return;
+    }
 
     // Deposits must match the pool ratio, so the max is capped by BOTH wallet
     // balances; all math floors in raw units so we can never exceed a balance.

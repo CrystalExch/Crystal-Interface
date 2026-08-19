@@ -230,6 +230,8 @@ interface Token {
   change24h: number;
   changeSinceLaunch: number;
   volume24h: number;
+  reserveQuote?: string;
+  reserveBase?: string;
   mini: any;
   holders: number;
   proTraders: number;
@@ -961,6 +963,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     buyTransactions: Number(m.tx?.buy ?? 0),
     sellTransactions: Number(m.tx?.sell ?? 0),
     volume24h: volume,
+    reserveQuote: String(m.reserveQuote ?? '0'),
+    reserveBase: String(m.reserveBase ?? '0'),
     volumeDelta: 0,
     launchedTokens: Number(m.developer_tokens_created ?? 0),
     graduatedTokens: Number(m.developer_tokens_graduated ?? 0),
@@ -5877,6 +5881,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     // rather than a second loop
     let tokensWsAt = 0;
     let tokensWsSeq = 0;
+    let flushTimer: any = null;
+    let pendingIds: any = null;
+    const pendingTouched = new Map<string, Token>();
     const tokensRaw = new Map<string, any>();
     const bucketStatus: Record<string, Token['status']> = {
       recent_created: 'new', recent_approaching: 'graduating', recent_graduated: 'graduated',
@@ -5922,7 +5929,21 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           if (st) touched.push(normalizeTokenRow(merged, st));
         }
         for (const addr of msg.gone ?? []) tokensRaw.delete(String(addr).toLowerCase());
-        if (touched.length > 0 || msg.ids) dispatch({ type: 'MERGE_DELTA', tokens: touched, ids: msg.ids });
+        // coalesce: frames arrive up to every 400ms and busy tokens tick nearly
+        // every block, so dispatching per frame re-rendered the whole board at
+        // ~2.5fps. buffer and flush one MERGE_DELTA per second instead
+        for (const t of touched) pendingTouched.set(String(t.id).toLowerCase(), t);
+        if (msg.ids) pendingIds = msg.ids;
+        if (!flushTimer) {
+          flushTimer = setTimeout(() => {
+            flushTimer = null;
+            if (pendingTouched.size === 0 && !pendingIds) return;
+            const batch = Array.from(pendingTouched.values());
+            const ids = pendingIds;
+            pendingTouched.clear(); pendingIds = null;
+            dispatch({ type: 'MERGE_DELTA', tokens: batch, ids });
+          }, 1000);
+        }
       }
       const nextBlock = Number(msg.as_of_block ?? 0) || 0;
       if (nextBlock > tokensSinceBlockRef.current) tokensSinceBlockRef.current = nextBlock;
@@ -7714,6 +7735,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return () => {
       cancelled = true;
       unsubTokensChannel();
+      if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
       if (explorerPingIntervalRef.current) {
         clearInterval(explorerPingIntervalRef.current);
         explorerPingIntervalRef.current = null;
