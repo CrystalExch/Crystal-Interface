@@ -5928,12 +5928,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       if (nextBlock > tokensSinceBlockRef.current) tokensSinceBlockRef.current = nextBlock;
     });
 
-    const tokensPollId = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      if (Date.now() - tokensWsAt < 10000) return;
-      const wm = tokensSinceBlockRef.current;
-      if (wm > 0) loadTokens(wm);
-    }, 3000);
+    // no fallback poll: the socket pings every 25s, reconnects with jitter and
+    // resubscribes, and the snapshot on subscribe heals any missed state. drops
+    // happen on deploys and scale events, and reconnect covers exactly those
 
     const connectWebSocket = () => {
       if (cancelled) return;
@@ -7716,7 +7713,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     return () => {
       cancelled = true;
-      clearInterval(tokensPollId);
       unsubTokensChannel();
       if (explorerPingIntervalRef.current) {
         clearInterval(explorerPingIntervalRef.current);
