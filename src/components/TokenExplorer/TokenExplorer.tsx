@@ -4368,7 +4368,25 @@ const wasTokenHovered = prevProps.hoveredToken === prevProps.token.id;
   if (prevProps.displaySettings !== nextProps.displaySettings) return false;
 
   return true;
-});
+}, (prev: any, next: any) =>
+  // localized rendering: a row re-renders only when ITS data changed. hover state
+  // changes constantly but only concerns the row entering or leaving hover, and
+  // every callback here is a stable useCallback so they are safe to skip
+  prev.token === next.token &&
+  prev.quickbuyAmount === next.quickbuyAmount &&
+  prev.quickbuyAmountSecond === next.quickbuyAmountSecond &&
+  prev.isLoadingPrimary === next.isLoadingPrimary &&
+  prev.isLoadingSecondary === next.isLoadingSecondary &&
+  prev.isHidden === next.isHidden &&
+  prev.isBlacklisted === next.isBlacklisted &&
+  prev.monUsdPrice === next.monUsdPrice &&
+  prev.displaySettings === next.displaySettings &&
+  prev.blacklistSettings === next.blacklistSettings &&
+  (prev.hoveredToken === next.hoveredToken ||
+    (prev.hoveredToken !== prev.token.id && next.hoveredToken !== next.token.id)) &&
+  (prev.hoveredImage === next.hoveredImage ||
+    (prev.hoveredImage !== prev.token.id && next.hoveredImage !== next.token.id))
+);
 
 interface TokenExplorerProps {
   setpopup: (popup: number) => void;
@@ -4779,7 +4797,9 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
   const [hoveredImage, setHoveredImage] = useState<string | null>(null);
   const [buyPresets, setBuyPresets] = useState(() => loadBuyPresets());
 
-  const formatTimeAgo = (timestamp: number) => {
+  // stable identity: as a plain function this was recreated every render, and as a
+  // prop on every row it single-handedly defeated the memo on all 90 cards
+  const formatTimeAgo = useCallback((timestamp: number) => {
     const formatTimeAgoStatic = (createdTimestamp: number, now: number) => {
       const ageSec = now - createdTimestamp;
     
@@ -4796,7 +4816,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
       }
     };
     return formatTimeAgoStatic(timestamp, Math.floor(Date.now() / 1000));
-  }
+  }, []);
 
   useEffect(() => {
     localStorage.setItem(
