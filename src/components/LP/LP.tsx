@@ -1090,6 +1090,16 @@ const LP: React.FC<LPProps> = ({
       !vaultFirstTokenExceedsBalance && !vaultSecondTokenExceedsBalance;
   };
 
+  // Display-only: the preview is snapshotted while the position refreshes live,
+  // so the subtraction can miss zero by dust in either direction; clamp
+  // negatives and sub-billionth residuals to zero so the preview never renders
+  // a negative / scientific-notation residual.
+  const remainingAfterWithdraw = (currentRaw: bigint, withdrawRaw: bigint): bigint => {
+    const remaining = currentRaw - BigInt(withdrawRaw || 0n);
+    if (remaining <= 0n) return 0n;
+    return remaining * 1000000000n < currentRaw ? 0n : remaining;
+  };
+
   const handleWithdrawPercentageChange = (percentage: string) => {
     let cappedPercentage = percentage;
     if (cappedPercentage !== '' && parseFloat(cappedPercentage) > 100) {
@@ -2598,7 +2608,7 @@ const LP: React.FC<LPProps> = ({
                                           <path d="M5 12h14" />
                                           <path d="m12 5 7 7-7 7" />
                                         </svg>
-                                        {formatDisplayValue((BigInt(selectedVaultData?.quoteBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1) - BigInt(withdrawPreview?.amountQuote || 0), Number(tokendict[selectedVaultData?.quoteAddress]?.decimals || 18))}
+                                        {formatDisplayValue(remainingAfterWithdraw((BigInt(selectedVaultData?.quoteBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1), BigInt(withdrawPreview?.amountQuote || 0)), Number(tokendict[selectedVaultData?.quoteAddress]?.decimals || 18))}
                                       </>
                                     )}
                                   </span>
@@ -2623,7 +2633,7 @@ const LP: React.FC<LPProps> = ({
                                           <path d="M5 12h14" />
                                           <path d="m12 5 7 7-7 7" />
                                         </svg>
-                                        {formatDisplayValue((BigInt(selectedVaultData?.baseBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1) - BigInt(withdrawPreview?.amountBase || 0), Number(tokendict[selectedVaultData?.baseAddress]?.decimals || 18))}
+                                        {formatDisplayValue(remainingAfterWithdraw((BigInt(selectedVaultData?.baseBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1), BigInt(withdrawPreview?.amountBase || 0)), Number(tokendict[selectedVaultData?.baseAddress]?.decimals || 18))}
                                       </>
                                     )}
                                   </span>

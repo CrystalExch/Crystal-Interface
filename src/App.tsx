@@ -3202,6 +3202,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return sharesToWithdraw.toString();
   };
 
+  // Display-only: withdraw shares are float-derived, so on Max the withdrawn
+  // amount can miss the exact bigint position by dust in either direction;
+  // clamp negatives and sub-billionth residuals to zero so the preview never
+  // renders scientific notation.
+  const remainingAfterWithdraw = (currentRaw: bigint, withdrawRaw: bigint): bigint => {
+    const remaining = currentRaw - BigInt(withdrawRaw || 0n);
+    if (remaining <= 0n) return 0n;
+    return remaining * 1000000000n < currentRaw ? 0n : remaining;
+  };
+
   const handleWithdrawPercentageChange = (value: string) => {
     const cleanValue = value.replace(/[^\d.]/g, '');
 
@@ -18541,7 +18551,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                     <path d="M5 12h14" />
                                     <path d="m12 5 7 7-7 7" />
                                   </svg>
-                                  {formatDisplayValue(BigInt(selectedVault?.quoteBalance * selectedVault?.userShares / selectedVault?.totalShares) - withdrawPreview?.amountQuote, Number(tokendict[selectedVault?.quoteAsset]?.decimals || 18))}
+                                  {formatDisplayValue(remainingAfterWithdraw(BigInt(selectedVault?.quoteBalance * selectedVault?.userShares / selectedVault?.totalShares), withdrawPreview?.amountQuote), Number(tokendict[selectedVault?.quoteAsset]?.decimals || 18))}
                                 </>
                               )}
                             </span>
@@ -18566,7 +18576,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                     <path d="M5 12h14" />
                                     <path d="m12 5 7 7-7 7" />
                                   </svg>
-                                  {formatDisplayValue(BigInt(selectedVault?.baseBalance * selectedVault?.userShares / selectedVault?.totalShares) - withdrawPreview?.amountBase, Number(tokendict[selectedVault?.baseAsset]?.decimals || 18))}
+                                  {formatDisplayValue(remainingAfterWithdraw(BigInt(selectedVault?.baseBalance * selectedVault?.userShares / selectedVault?.totalShares), withdrawPreview?.amountBase), Number(tokendict[selectedVault?.baseAsset]?.decimals || 18))}
                                 </>
                               )}
                             </span>
