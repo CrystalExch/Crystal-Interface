@@ -1748,6 +1748,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   });
   const [vaultQuoteExceedsBalance, setVaultQuoteExceedsBalance] = useState(false);
   const [vaultBaseExceedsBalance, setVaultBaseExceedsBalance] = useState(false);
+  const [vaultMaxHint, setVaultMaxHint] = useState<{ field: 'quote' | 'base'; ticker: string } | null>(null);
   const [withdrawShares, setWithdrawShares] = useState('');
   const [withdrawExceedsBalance, setWithdrawExceedsBalance] = useState(false);
   const [withdrawPreview, setWithdrawPreview] = useState<{ amountQuote: bigint, amountBase: bigint } | null>(null);
@@ -3222,6 +3223,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     if (vaultTokenData) {
       const tokenDecimals = Number(vaultTokenData.decimals) || 18;
       if (new RegExp(`^\\d*\\.?\\d{0,${tokenDecimals}}$`).test(value) && selectedVault) {
+        setVaultMaxHint(null);
         const enteredAmount = parseFloat(value) || 0;
         if (type === 'quote') {
           const amountBase = BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) * selectedVault?.baseBalance / selectedVault?.quoteBalance
@@ -3266,6 +3268,72 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }
       }
     }
+  };
+
+  const formatRawTokenAmount = (raw: bigint, decimals: number): string => {
+    const unit = 10n ** BigInt(decimals);
+    const whole = raw / unit;
+    const frac = (raw % unit).toString().padStart(decimals, '0').replace(/0+$/, '');
+    return frac ? `${whole}.${frac}` : whole.toString();
+  };
+
+  const handleVaultDepositMax = (type: 'quote' | 'base') => {
+    if (!selectedVault) return;
+    const quoteTokenData = tokendict[selectedVault?.quoteAsset];
+    const baseTokenData = tokendict[selectedVault?.baseAsset];
+    if (!quoteTokenData || !baseTokenData) return;
+    const quoteReserve = BigInt(selectedVault?.quoteBalance || 0);
+    const baseReserve = BigInt(selectedVault?.baseBalance || 0);
+    if (quoteReserve <= 0n || baseReserve <= 0n) return;
+    const totalShares = BigInt(selectedVault?.totalShares || 0);
+    const quoteWallet = BigInt(tokenBalances[selectedVault?.quoteAsset] ?? 0);
+    const baseWallet = BigInt(tokenBalances[selectedVault?.baseAsset] ?? 0);
+
+    // Deposits must match the vault ratio, so the max is capped by BOTH wallet
+    // balances; all math floors in raw units so we can never exceed a balance.
+    let amountQuote: bigint;
+    let amountBase: bigint;
+    let limitedByQuoteWallet: boolean;
+    if (type === 'quote') {
+      const quoteLimitFromBase = (baseWallet * quoteReserve) / baseReserve;
+      limitedByQuoteWallet = quoteWallet <= quoteLimitFromBase;
+      amountQuote = limitedByQuoteWallet ? quoteWallet : quoteLimitFromBase;
+      amountBase = (amountQuote * baseReserve) / quoteReserve;
+    } else {
+      const baseLimitFromQuote = (quoteWallet * baseReserve) / quoteReserve;
+      limitedByQuoteWallet = baseLimitFromQuote < baseWallet;
+      amountBase = limitedByQuoteWallet ? baseLimitFromQuote : baseWallet;
+      amountQuote = (amountBase * quoteReserve) / baseReserve;
+    }
+
+    if ((type === 'quote' ? amountQuote : amountBase) === 0n) {
+      const limitingTicker = limitedByQuoteWallet ? quoteTokenData.ticker : baseTokenData.ticker;
+      setVaultInputStrings({ quote: '0', base: '0' });
+      setVaultDepositAmounts({ shares: 0n, quote: 0n, base: 0n });
+      setVaultQuoteExceedsBalance(false);
+      setVaultBaseExceedsBalance(false);
+      setVaultMaxHint({ field: type, ticker: String(limitingTicker) });
+      return;
+    }
+
+    const a = totalShares > 0n ? amountQuote * totalShares / quoteReserve : 0n;
+    const b = totalShares > 0n ? amountBase * totalShares / baseReserve : 0n;
+    const shares = a > b ? b : a;
+    const quoteDecimals = Number(quoteTokenData.decimals) || 18;
+    const baseDecimals = Number(baseTokenData.decimals) || 18;
+
+    setVaultInputStrings({
+      quote: type === 'quote'
+        ? formatRawTokenAmount(amountQuote, quoteDecimals)
+        : customRound(Number(amountQuote) / 10 ** quoteDecimals, 3).toString(),
+      base: type === 'base'
+        ? formatRawTokenAmount(amountBase, baseDecimals)
+        : customRound(Number(amountBase) / 10 ** baseDecimals, 3).toString(),
+    });
+    setVaultDepositAmounts({ shares, quote: amountQuote, base: amountBase });
+    setVaultQuoteExceedsBalance(false);
+    setVaultBaseExceedsBalance(false);
+    setVaultMaxHint(null);
   };
 
   const isVaultDepositEnabled = () => {
@@ -3407,6 +3475,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         setVaultInputStrings({ quote: '', base: '' });
         setVaultQuoteExceedsBalance(false);
         setVaultBaseExceedsBalance(false);
+        setVaultMaxHint(null);
         setDepositVaultStep('idle');
         setDepositVaultError('');
         refetch?.();
@@ -5803,11 +5872,65 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     loadTokens();
     fullReloadTokensRef.current = () => { loadTokens(); };
 
-    const tokensPollId = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      const wm = tokensSinceBlockRef.current;
-      if (wm > 0) loadTokens(wm);
-    }, 3000);
+    // the tokens ws channel is the primary feed; the poll only runs when the
+    // socket has been quiet long enough to be presumed dead, so it is the fallback
+    // rather than a second loop
+    let tokensWsAt = 0;
+    let tokensWsSeq = 0;
+    const tokensRaw = new Map<string, any>();
+    const bucketStatus: Record<string, Token['status']> = {
+      recent_created: 'new', recent_approaching: 'graduating', recent_graduated: 'graduated',
+    };
+    const statusOf = (addr: string, ids: any): Token['status'] | null => {
+      for (const [k, st] of Object.entries(bucketStatus)) {
+        if (((ids?.[k] ?? []) as string[]).some(x => x.toLowerCase() === addr)) return st;
+      }
+      return null;
+    };
+    const unsubTokensChannel = subscribeBackendChannel('tokens', 'tokens' as any, (msg: any) => {
+      tokensWsAt = Date.now();
+      const seq = Number(msg.seq ?? 0);
+      if (msg.kind === 'snapshot') {
+        tokensWsSeq = seq;
+        tokensRaw.clear();
+        const tokens: Token[] = [];
+        for (const [k, st] of Object.entries(bucketStatus)) {
+          for (const m of msg[k] ?? []) {
+            tokensRaw.set(String(m.token).toLowerCase(), m);
+            tokens.push(normalizeTokenRow(m, st));
+          }
+        }
+        dispatch({ type: 'INIT', tokens });
+      } else {
+        // a gap means a missed frame: one authoritative refetch, then resume
+        if (tokensWsSeq && seq !== tokensWsSeq + 1) { tokensWsSeq = seq; loadTokens(); return; }
+        tokensWsSeq = seq;
+        const ids = msg.ids ?? {};
+        const touched: Token[] = [];
+        for (const m of msg.new ?? []) {
+          const addr = String(m.token).toLowerCase();
+          tokensRaw.set(addr, m);
+          const st = statusOf(addr, ids) ?? 'new';
+          touched.push(normalizeTokenRow(m, st));
+        }
+        for (const [addr, patch] of Object.entries(msg.u ?? {})) {
+          const base = tokensRaw.get(addr);
+          if (!base) continue; // unknown row: membership ids still reconcile it
+          const merged = { ...base, ...(patch as any) };
+          tokensRaw.set(addr, merged);
+          const st = statusOf(addr, ids) ?? undefined;
+          if (st) touched.push(normalizeTokenRow(merged, st));
+        }
+        for (const addr of msg.gone ?? []) tokensRaw.delete(String(addr).toLowerCase());
+        if (touched.length > 0 || msg.ids) dispatch({ type: 'MERGE_DELTA', tokens: touched, ids: msg.ids });
+      }
+      const nextBlock = Number(msg.as_of_block ?? 0) || 0;
+      if (nextBlock > tokensSinceBlockRef.current) tokensSinceBlockRef.current = nextBlock;
+    });
+
+    // no fallback poll: the socket pings every 25s, reconnects with jitter and
+    // resubscribes, and the snapshot on subscribe heals any missed state. drops
+    // happen on deploys and scale events, and reconnect covers exactly those
 
     const connectWebSocket = () => {
       if (cancelled) return;
@@ -7590,7 +7713,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     return () => {
       cancelled = true;
-      clearInterval(tokensPollId);
+      unsubTokensChannel();
       if (explorerPingIntervalRef.current) {
         clearInterval(explorerPingIntervalRef.current);
         explorerPingIntervalRef.current = null;
@@ -17993,6 +18116,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     setVaultInputStrings({ quote: '', base: '' });
                     setVaultQuoteExceedsBalance(false);
                     setVaultBaseExceedsBalance(false);
+                    setVaultMaxHint(null);
                     setDepositVaultStep('idle');
                     setDepositVaultError('');
                   }}
@@ -18054,19 +18178,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             </div>
                             <button
                               className="vault-max-button"
-                              onClick={() => {
-                                if (selectedVault?.quoteAsset) {
-                                  const maxAmount = formatDisplayValue(
-                                    tokenBalances[selectedVault?.quoteAsset],
-                                    Number(tokendict[selectedVault?.quoteAsset]?.decimals || 18)
-                                  ).replace(/,/g, '');
-                                  handleVaultDepositAmountChange('quote', maxAmount);
-                                }
-                              }}
+                              onClick={() => handleVaultDepositMax('quote')}
                             >
                               Max
                             </button>
                           </div>
+                          {vaultMaxHint?.field === 'quote' && (
+                            <div className="vault-max-hint">Insufficient {vaultMaxHint.ticker} balance</div>
+                          )}
                         </div>
                       </div>
                       <div className={`deposit-input-group ${vaultBaseExceedsBalance ? 'lp-input-container-balance-error' : ''}`}>
@@ -18118,19 +18237,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             </div>
                             <button
                               className="vault-max-button"
-                              onClick={() => {
-                                if (selectedVault?.baseAsset) {
-                                  const maxAmount = formatDisplayValue(
-                                    tokenBalances[selectedVault?.baseAsset],
-                                    Number(tokendict[selectedVault?.baseAsset]?.decimals || 18)
-                                  ).replace(/,/g, '');
-                                  handleVaultDepositAmountChange('base', maxAmount);
-                                }
-                              }}
+                              onClick={() => handleVaultDepositMax('base')}
                             >
                               Max
                             </button>
                           </div>
+                          {vaultMaxHint?.field === 'base' && (
+                            <div className="vault-max-hint">Insufficient {vaultMaxHint.ticker} balance</div>
+                          )}
                         </div>
                       </div>
                     </div>

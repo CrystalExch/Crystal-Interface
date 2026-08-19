@@ -2773,6 +2773,13 @@
   transition: all.2s ease
 }
 
+.vault-max-hint {
+  color: #ff5757;
+  font-size: .7rem;
+  margin-top: .25rem;
+  text-align: right;
+}
+
 .preview-row {
   align-items: center;
   color: #e0e8fd90;
