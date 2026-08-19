@@ -1058,6 +1058,32 @@ const LP: React.FC<LPProps> = ({
     setVaultSecondTokenExceedsBalance(false);
   };
 
+  // Expected pool share after depositing: (userLP + minted) / (totalLP + minted),
+  // with minted = min(depositQuote, depositBase scaled by reserves) like UniV2 mint.
+  const expectedPoolSharePercent = (): string => {
+    if (!selectedVaultData) return '0.00';
+    const totalShares = BigInt(selectedVaultData.totalShares ?? 0);
+    const userShares = BigInt(selectedVaultData.userShares ?? 0);
+    const quoteReserve = BigInt(selectedVaultData.quoteBalance ?? selectedVaultData.reserveQuote ?? 0);
+    const baseReserve = BigInt(selectedVaultData.baseBalance ?? selectedVaultData.reserveBase ?? 0);
+    const depositQuote = BigInt(vaultDepositAmounts.quote || 0);
+    const depositBase = BigInt(vaultDepositAmounts.base || 0);
+
+    let minted = 0n;
+    if (totalShares > 0n && quoteReserve > 0n && baseReserve > 0n) {
+      const fromQuote = depositQuote * totalShares / quoteReserve;
+      const fromBase = depositBase * totalShares / baseReserve;
+      minted = fromQuote < fromBase ? fromQuote : fromBase;
+    } else if (depositQuote > 0n || depositBase > 0n) {
+      return '100.00';
+    }
+
+    const denominator = totalShares + minted;
+    if (denominator === 0n) return '0.00';
+    const pct = Number(((userShares + minted) * 1000000n) / denominator) / 10000;
+    return Math.min(pct, 100).toFixed(2);
+  };
+
   const isVaultDepositEnabled = () => {
     return vaultInputStrings.base !== '' && vaultInputStrings.quote !== '' &&
       parseFloat(vaultInputStrings.base) > 0 && parseFloat(vaultInputStrings.quote) > 0 &&
@@ -1714,7 +1740,7 @@ const LP: React.FC<LPProps> = ({
                   <div className="deposit-summary">
                     <div className="deposit-summary-row">
                       <span>Pool Share:</span>
-                      <span>~{Math.min(((Number(vaultInputStrings.quote) * 10 ** Number(selectedVaultData.quoteDecimals)) / (Number(selectedVaultData.quoteBalance) + (Number(vaultInputStrings.quote) * 10 ** Number(selectedVaultData.quoteDecimals))) * 100) || 0, 100).toFixed(2)}%</span>
+                      <span>~{expectedPoolSharePercent()}%</span>
                     </div>
                     <div className="deposit-summary-row">
                       <span>Total Value:</span>
@@ -2370,7 +2396,7 @@ const LP: React.FC<LPProps> = ({
                           <div className="deposit-summary">
                             <div className="deposit-summary-row">
                               <span className="deposit-summary-row-title">Pool Share:</span>
-                              <span>~{Math.min(((Number(vaultInputStrings.quote) * 10 ** Number(selectedVaultData.quoteDecimals)) / (Number(selectedVaultData.quoteBalance) + (Number(vaultInputStrings.quote) * 10 ** Number(selectedVaultData.quoteDecimals))) * 100) || 0, 100).toFixed(2)}%</span>
+                              <span>~{expectedPoolSharePercent()}%</span>
                             </div>
                             <div className="deposit-summary-row">
                               <span className="deposit-summary-row-title">Total Value:</span>
