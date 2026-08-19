@@ -8542,3 +8542,38 @@ input::-webkit-inner-spin-button {
   padding: 0px 20px 20px 20px;
   max-height: 85vh;
 }
+
+
+.access-code{
+  font-size: 15px;
+  letter-spacing: -0.3px;
+}
+
+.access-code-button{
+      background: linear-gradient(135deg, #aaaecf 0, #9a9ec7 25%, #8b8eb8 50%, #7f82ac 75%, #7f82a1 100%);
+    border: none;
+    border-radius: 20px;
+    box-shadow: inset 0 1px 1px rgb(255 255 255 / 35%), inset 0 -1px 1px rgb(0 0 0 / 55%), 0 2px 8px rgb(170 174 207 / 10%);
+    color: #0f0f12;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 500;
+    height: 32px;
+    letter-spacing: -0.5px;
+    min-height: 32px;
+    overflow: hidden;
+    position: relative;
+    transition: filter .2s ease, box-shadow .2s ease, color .2s ease, opacity .2s ease;
+}
+
+.enter-code-input{
+  background: 0 0;
+    border: 1px solid rgba(179, 184, 249, .15);
+    border-radius: 30px;
+    color: #ffffffcf;
+    font-size: 1rem;
+    outline: 0;
+    transition: all .2s ease;
+    height: 40px;
+    padding-left: 15px;
+}
