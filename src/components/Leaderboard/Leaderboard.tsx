@@ -6,7 +6,7 @@ import defaultPfp from '../../assets/leaderboard_default.png';
 import firstPlacePfp from '../../assets/leaderboard_first.png';
 import secondPlacePfp from '../../assets/leaderboard_second.png';
 import thirdPlacePfp from '../../assets/leaderboard_third.png';
-import LeaderboardImage from '../../assets/leaderboardbanner.png';
+import LeaderboardImage from '../../assets/leaderboardbanner.webp';
 import CopyButton from '../CopyButton/CopyButton';
 import { settings } from '../../settings';
 import './Leaderboard.css';

@@ -160,6 +160,41 @@ export const usePortfolioData = (
         return;
       }
       setState((prev) => ({ ...prev, portChartLoading: true }));
+
+      // server bucket series first: the backend computes each historical hour
+      // once from a single archive read and serves it forever, replacing the
+      // per-load archive loop below. a partial fill re-polls until complete
+      if (shouldFetchGraph) {
+        try {
+          const res = await fetch(`${settings.backend}/spot/${String(address).toLowerCase()}`);
+          if (res.ok) {
+            const body = await res.json();
+            const points: any[] = body?.graph?.points ?? [];
+            const cutoff = Math.floor(Date.now() / 1000) - chartDays * 86400;
+            const serverChart = points
+              .filter((p: any) => Number(p.t) >= cutoff)
+              .map((p: any) => {
+                const iso = new Date(Number(p.t) * 1000).toISOString();
+                return {
+                  time: `${iso.split('T')[0]} ${iso.split('T')[1].substring(0, 2)}`,
+                  value: Number(p.v),
+                };
+              });
+            if (serverChart.length > 0) {
+              setState({ chartData: serverChart, balanceResults: {}, portChartLoading: false });
+              if (body.graph?.complete) {
+                cache.set(cacheKey, serverChart, {}, chartDays);
+              } else if (typeof document === 'undefined' || !document.hidden) {
+                setTimeout(() => { fetchData(); }, 5000);
+              }
+              return;
+            }
+          }
+        } catch {
+          // fall through to the legacy archive-read loop
+        }
+      }
+
       try {
         if (marketsData.length > 0) {
           isFetching = true;

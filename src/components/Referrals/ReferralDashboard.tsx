@@ -8,7 +8,7 @@ import FeeTier from './FeeTier';
 import FeeScheduleModal from './FeeScheduleModal';
 import Leaderboard from './Leaderboard';
 import customRound from '../../utils/customRound';
-import ReferralBackground from '../../assets/referrals_bg.png';
+import ReferralBackground from '../../assets/referrals_bg.webp';
 import defaultPfp from '../../assets/leaderboard_default.png';
 import { settings } from '../../settings';
 
@@ -85,13 +85,16 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
       }
 
       const data = await response.json();
-      // console.log('[volumeApi] API response:', data);
+
+      // volume_usd is summed at each trade's own price server-side; the old
+      // native/1e18 value was MON mislabeled as USD
+      if (data.volume_usd != null) {
+        const usd = parseFloat(data.volume_usd);
+        if (!isNaN(usd)) return usd;
+      }
 
       const volumeWei = parseFloat(data.volume_native);
-      // console.log('[volumeApi] Parsed volume (wei):', volumeWei);
-
-      const volume = volumeWei / 1e18;
-      // console.log('[volumeApi] Converted volume (USD):', volume);
+      const volume = (volumeWei / 1e18) * (monUsdPrice || 0);
 
       return isNaN(volume) ? 0 : volume;
 

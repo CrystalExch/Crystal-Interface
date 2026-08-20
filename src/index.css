@@ -30,5 +30,7 @@
 @font-face {
   font-family: 'Funnel Display';
   font-style: normal;
-  src: url('/src/assets/FunnelDisplay.ttf') format('truetype');
+  font-display: swap;
+  /* the public/ copy: /src/assets/... only resolves on the dev server */
+  src: url('/FunnelDisplay.ttf') format('truetype');
 }

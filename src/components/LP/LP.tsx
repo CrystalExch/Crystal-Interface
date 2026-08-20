@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { ChevronDown, ChevronLeft, Plus, Search, Star } from 'lucide-react';
 import { XAxis, YAxis, Tooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
 import { encodeFunctionData } from "viem";
-import { MaxUint256 } from "ethers";
+import { maxUint256 as MaxUint256 } from "viem";
 import { readContracts } from '@wagmi/core';
 import { useSharedContext } from '../../contexts/SharedContext';
 import { fetchLatestPrice } from '../../utils/getPrice.ts';

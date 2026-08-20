@@ -33,7 +33,6 @@ interface TokenDetailProps {
   account: { connected: boolean; address: string; chainId: number };
   setChain: () => void;
   setpopup?: (popup: number) => void;
-  terminalQueryData: any;
   terminalRefetch: any;
   walletTokenBalances: any;
   monUsdPrice: any;
@@ -318,12 +317,13 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
       return;
     }
     let cancelled = false;
+    const ac = new AbortController();
 
     const load = async () => {
       try {
         const params = new URLSearchParams({ limit: '50', offset: '0', sort: 'balance' });
         if (term) params.set('q', term);
-        const res = await fetch(`${settings.backend}/holders/${tokenAddress.toLowerCase()}?${params}`, { cache: 'no-store' });
+        const res = await fetch(`${settings.backend}/holders/${tokenAddress.toLowerCase()}?${params}`, { cache: 'no-store', signal: ac.signal });
         if (!res.ok) throw new Error(String(res.status));
         const body = await res.json();
         const list = Array.isArray(body?.holders) ? body.holders : (Array.isArray(body) ? body : null);
@@ -346,7 +346,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
 
     const delay = term ? 250 : 0;
     const timer = setTimeout(load, delay);
-    return () => { cancelled = true; clearTimeout(timer); };
+    return () => { cancelled = true; ac.abort(); clearTimeout(timer); };
   }, [activeTab, tokenAddress, holderSearch]);
   const explorer = settings.chainConfig[activechain]?.explorer;
   const [tradeAmount, setTradeAmount] = useState('');
@@ -380,9 +380,15 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
     changeBaselineRef.current = { p5m: 0, p1h: 0, p6h: 0 };
   }, [tokenAddress]);
 
+  // the ws channel is the primary stats source; the rest poll below only fires
+  // while the socket has gone quiet, so the two never race each other
+  const statsWsAtRef = useRef(0);
+
   useEffect(() => {
     if (!tokenAddress) return;
+    statsWsAtRef.current = 0;
     return subscribeBackendChannel(tokenAddress, 'stats', (s: any) => {
+      statsWsAtRef.current = Date.now();
       const ref = (v: any) => {
         const n = Number(v ?? 0);
         return Number.isFinite(n) && n > 0 ? n : 0;
@@ -405,9 +411,13 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
   useEffect(() => {
     if (!tokenAddress) return;
     let cancelled = false;
+    let inFlight: AbortController | null = null;
     const load = async () => {
+      inFlight?.abort();
+      const ac = new AbortController();
+      inFlight = ac;
       try {
-        const res = await fetch(`${settings.backend}/stats/${tokenAddress.toLowerCase()}`, { cache: 'no-store' });
+        const res = await fetch(`${settings.backend}/stats/${tokenAddress.toLowerCase()}`, { cache: 'no-store', signal: ac.signal });
         if (!res.ok) return;
         const s = await res.json();
         if (cancelled) return;
@@ -430,8 +440,12 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
       } catch { }
     };
     load();
-    const id = setInterval(load, 15000);
-    return () => { cancelled = true; clearInterval(id); };
+    const id = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (Date.now() - statsWsAtRef.current < 45000) return;
+      load();
+    }, 15000);
+    return () => { cancelled = true; inFlight?.abort(); clearInterval(id); };
   }, [tokenAddress]);
 
   useEffect(() => {

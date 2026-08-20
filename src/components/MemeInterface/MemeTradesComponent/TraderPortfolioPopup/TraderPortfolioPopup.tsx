@@ -351,19 +351,25 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
     }
   }, [isEditingName]);
 
+  // true once the positions fetch delivered the wallet's mon balance, so the
+  // rpc fallback read does not overwrite it
+  const nativeFromServerRef = useRef(false);
+
   useEffect(() => {
     if (!traderAddress) return;
 
     let cancelled = false;
+    const ac = new AbortController();
     setIsLoadingPositions(true);
 
     (async () => {
       try {
         const response = await fetch(
-          `${settings.backend}/user/${traderAddress}`,
+          `${settings.backend}/user/${traderAddress}?include_native=1`,
           {
             method: 'GET',
             headers: { 'content-type': 'application/json' },
+            signal: ac.signal,
           }
         );
 
@@ -376,6 +382,11 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
 
         if (cancelled) return;
 
+        if (payload.native_balance != null) {
+          nativeFromServerRef.current = true;
+          setTraderMonBalance(Number(payload.native_balance) / 1e18);
+        }
+
         const positions = rows.map((p) => {
           const boughtTokens = Number(p.token_bought ?? 0) / 1e18;
           const soldTokens = Number(p.token_sold ?? 0) / 1e18;
@@ -384,10 +395,12 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
           const balance = Number(p.balance_token ?? 0) / 1e18;
           const balanceNative = Number(p.balance_native ?? 0) / 1e18;
 
-          const lastPrice = balance > 0 ? balanceNative / balance : 0;
-          const realized = receivedNative - spentNative;
-          const unrealized = balance * lastPrice;
-          const pnlNative = realized + unrealized;
+          // prefer the server's pnl and price, computed on the indexer's cost
+          // basis; the local received-minus-spent fallback marks holders as losses
+          const lastPrice = Number(p.last_price_native ?? 0) || (balance > 0 ? balanceNative / balance : 0);
+          const pnlNative = p.total_pnl_native != null
+            ? Number(p.total_pnl_native) / 1e18
+            : (receivedNative - spentNative) + balance * lastPrice;
           const remainingPct = boughtTokens > 0 ? (balance / boughtTokens) * 100 : 100;
 
           return {
@@ -409,7 +422,8 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
 
         const sorted = positions.sort((a, b) => (b.pnlNative ?? 0) - (a.pnlNative ?? 0));
         setTraderPositions(sorted);
-      } catch (error) {
+      } catch (error: any) {
+        if (error?.name === 'AbortError') return;
         console.error('Failed to fetch trader positions:', error);
         setTraderPositions([]);
       } finally {
@@ -421,6 +435,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
 
     return () => {
       cancelled = true;
+      ac.abort();
     };
   }, [traderAddress]);
   const navigate = useNavigate();
@@ -536,33 +551,35 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
     return `${fmt(v)}`;
   };
 
+  // one balance read per trader; the usd conversion below is pure arithmetic and
+  // must not re-trigger the rpc every time the mon price ticks. the rpc read is a
+  // fallback for when the positions fetch did not carry native_balance
+  const [traderMonBalance, setTraderMonBalance] = useState(0);
   useEffect(() => {
-    const fetchBalances = async () => {
-      if (!traderAddress) return;
-
+    if (!traderAddress) return;
+    nativeFromServerRef.current = false;
+    let stale = false;
+    (async () => {
       try {
         const { getBalance } = await import('@wagmi/core');
         const { config } = await import('../../../../wagmi');
         const balance = await getBalance(config, {
           address: traderAddress as `0x${string}`,
         });
-
-        const monAmount = Number(balance.value) / 1e18;
-        const positionsValue = traderPositions.reduce((sum, p) => {
-          return sum + (p.remainingTokens * (p.lastPrice || 0));
-        }, 0);
-
-        const totalMonValue = monAmount + positionsValue;
-        const totalValueUsd = totalMonValue * monUsdPrice;
-
-        setTotalAccountValue(totalValueUsd);
+        if (!stale && !nativeFromServerRef.current) setTraderMonBalance(Number(balance.value) / 1e18);
       } catch (error) {
-        setTotalAccountValue(0);
+        if (!stale && !nativeFromServerRef.current) setTraderMonBalance(0);
       }
-    };
+    })();
+    return () => { stale = true; };
+  }, [traderAddress]);
 
-    fetchBalances();
-  }, [traderAddress, monUsdPrice, traderPositions]);
+  useEffect(() => {
+    const positionsValue = traderPositions.reduce((sum, p) => {
+      return sum + (p.remainingTokens * (p.lastPrice || 0));
+    }, 0);
+    setTotalAccountValue((traderMonBalance + positionsValue) * monUsdPrice);
+  }, [traderMonBalance, monUsdPrice, traderPositions]);
   const handleBackdropClick = (e: React.MouseEvent) => {
     if (e.target === e.currentTarget) {
       onClose();

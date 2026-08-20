@@ -42,7 +42,6 @@ interface TokenBoardProps {
   account: { connected: boolean; address: string; chainId: number };
   setChain: () => void;
   setpopup?: (popup: number) => void;
-  terminalQueryData: any;
   terminalRefetch: any;
   setTokenData: any;
   monUsdPrice: any;
@@ -243,7 +242,6 @@ const TokenBoard: React.FC<TokenBoardProps> = ({
   account,
   setChain,
   setpopup,
-  terminalQueryData,
   terminalRefetch,
   setTokenData,
   monUsdPrice,

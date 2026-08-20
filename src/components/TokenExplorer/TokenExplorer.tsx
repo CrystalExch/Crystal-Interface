@@ -3180,6 +3180,26 @@ const useMetricColorClasses = (
   ]);
 };
 
+// one shared ticker per period instead of a setInterval per row: with three
+// columns of young tokens the per-row version ran ~90 concurrent 1s timers
+const ageTickers = new Map<number, { timer: any; subs: Set<() => void> }>();
+const subscribeAgeTick = (periodMs: number, fn: () => void): (() => void) => {
+  let entry = ageTickers.get(periodMs);
+  if (!entry) {
+    entry = { timer: null, subs: new Set() };
+    entry.timer = setInterval(() => entry!.subs.forEach((s) => s()), periodMs);
+    ageTickers.set(periodMs, entry);
+  }
+  entry.subs.add(fn);
+  return () => {
+    entry!.subs.delete(fn);
+    if (entry!.subs.size === 0) {
+      clearInterval(entry!.timer);
+      ageTickers.delete(periodMs);
+    }
+  };
+};
+
 export const TokenRow = React.memo<{
   token: Token;
   quickbuyAmount: string;
@@ -3236,13 +3256,12 @@ export const TokenRow = React.memo<{
 
   useEffect(() => {
     const age = Math.floor(Date.now() / 1000) - token.created;
-  
+
     if (age > 21600) return;
-  
+
     const tickMs = age < 3600 ? 1000 : 60000;
-  
-    const interval = setInterval(forceRerender, tickMs);
-    return () => clearInterval(interval);
+
+    return subscribeAgeTick(tickMs, forceRerender);
   }, [token.created]);
 
   const imageContainerRef = useRef<HTMLDivElement>(null);
@@ -4382,7 +4401,6 @@ interface TokenExplorerProps {
   onBlacklistChange?: (items: Array<{ text: string; type: string }>) => void;
   activeFilterTab?: Token['status'];
   sendUserOperationAsync: any;
-  terminalQueryData: any;
   terminalRefetch: any;
   setTokenData: any;
   monUsdPrice: number;
@@ -7199,4 +7217,6 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
   );
 };
 
-export default TokenExplorer;
+// memoized so the 800ms terminal query tick and other app-level state churn
+// only re-render the explorer when a prop it actually reads changes
+export default React.memo(TokenExplorer);

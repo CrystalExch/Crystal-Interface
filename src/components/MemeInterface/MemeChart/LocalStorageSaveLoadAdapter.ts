@@ -20,6 +20,7 @@ export class LocalStorageSaveLoadAdapter {
   private _charts: any[] = [];
   protected _drawings: SavedDrawings = {};
   private _isDirty = false; // unsaved changes
+  private _saveTimer: ReturnType<typeof setInterval> | null = null;
 
   /**
    * constructor
@@ -32,12 +33,29 @@ export class LocalStorageSaveLoadAdapter {
     this._drawings =
       this._getFromLocalStorage<SavedDrawings>(storageKeys.drawings) ?? {};
 
-    setInterval(() => {
+    this._saveTimer = setInterval(() => {
       if (this._isDirty) {
         this._saveAllToLocalStorage();
         this._isDirty = false;
       }
     }, 1000);
+  }
+
+  /**
+   * dispose
+   *
+   * stops the periodic save timer, flushing any unsaved changes first.
+   * every widget rebuild creates a fresh adapter, so the old timer must die with it
+   */
+  public dispose(): void {
+    if (this._isDirty) {
+      this._saveAllToLocalStorage();
+      this._isDirty = false;
+    }
+    if (this._saveTimer) {
+      clearInterval(this._saveTimer);
+      this._saveTimer = null;
+    }
   }
 
   /**

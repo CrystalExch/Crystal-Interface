@@ -1003,15 +1003,19 @@ const abortRef = useRef<AbortController | null>(null);
         const controller = new AbortController();
         abortRef.current = controller;
 
-        try {
-            if (debounceTimerRef.current) {
-                clearTimeout(debounceTimerRef.current);
-            }
-            setError(null);
-            setLoading(true);
-            setIsSearching(true);
-            debounceTimerRef.current = setTimeout(async () => {
+        if (debounceTimerRef.current) {
+            clearTimeout(debounceTimerRef.current);
+        }
+        setError(null);
+        setLoading(true);
+        setIsSearching(true);
+        // the async work lives inside the timer callback, so its errors must be
+        // caught there: an outer try/catch never sees them
+        debounceTimerRef.current = setTimeout(async () => {
+            debounceTimerRef.current = null;
+            try {
                 const searchQuery = searchTerm.trim();
+                if (searchQuery) addToSearchHistory(searchQuery);
                 const sortParam = sortType == 'time' ? 'recent'
                     : sortType == 'volume' ? 'volume_1h'
                     : sortType == 'marketCap' ? 'mc'
@@ -1026,29 +1030,36 @@ const abortRef = useRef<AbortController | null>(null);
                     },
                     signal: controller.signal,
                 });
-    
+
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    
+
                 const json = await res.json();
                 const rows = json?.tokens ?? json?.results ?? json ?? [];
-                setSearchTotal(Number(json?.total ?? 0) || 0);
-    
+
                 const processedTokens = Array.isArray(rows)
                     ? rows.map((row: any) => mapBackendTokenToUi(row))
                     : [];
                 if (!controller.signal.aborted) {
+                    setSearchTotal(Number(json?.total ?? 0) || 0);
                     setTokens(processedTokens);
                     setLoading(false);
                     setIsSearching(false);
                 }
-                debounceTimerRef.current = null;
-            }, 300);
-        } catch (e: any) {
-            if (e?.name !== 'AbortError') {
+            } catch (e: any) {
+                if (e?.name === 'AbortError') return;
                 setError('Failed to load search results.');
+                setLoading(false);
+                setIsSearching(false);
             }
-        }
+        }, 300);
     }, [searchTerm, sortType]);
+
+    // closing the modal mid-type must kill the pending debounce and the in-flight
+    // request, or they fire against an unmounted component
+    useEffect(() => () => {
+        if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+        abortRef.current?.abort();
+    }, []);
 
     const fetchRecentlyViewedFromBackend = useCallback(
         async (tokens: Token[]) => {
@@ -1077,7 +1088,6 @@ const abortRef = useRef<AbortController | null>(null);
             return;
         }
 
-        addToSearchHistory(term);
         fetchSearchResults();
     }, [searchTerm, sortType, fetchSearchResults, fetchRecentlyViewedFromBackend]);
 

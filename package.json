@@ -18,6 +18,7 @@
     "@account-kit/signer": "4.20.1",
     "@account-kit/smart-contracts": "4.20.1",
     "@floating-ui/react": "^0.27.16",
+    "@noble/hashes": "^1.8.0",
     "@polymarket/clob-client-v2": "^1.0.6",
     "@tanstack/react-query": "5.45.1",
     "bignumber.js": "^9.3.1",

@@ -121,6 +121,9 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
   const widgetRef = useRef<any>();
   const localAdapterRef = useRef<LocalStorageSaveLoadAdapter>();
   const subsRef = useRef<Record<string, string>>({});
+  // range-keyed ttl cache + abort so live trading doesn't refetch 1000 rows per second
+  const marksTradesCacheRef = useRef<Map<string, { at: number; rows: any[] }>>(new Map());
+  const marksAbortRef = useRef<AbortController | null>(null);
   const [showMarketCap, setShowMarketCap] = useState<boolean>(() => {
     try {
       const raw = localStorage.getItem('meme_chart_showMarketCap');
@@ -555,9 +558,12 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               'MON' +
               resolution;
 
-              await new Promise<void>((resolve) => {
+            // wait for the prop-fed cache, but with a deadline so a missing key
+            // can't spin this interval (and the loading overlay) forever
+            await new Promise<void>((resolve) => {
+              const deadline = Date.now() + 15000;
               const check = () => {
-                if (dataRef.current[key]) {
+                if (dataRef.current[key] || Date.now() > deadline) {
                   clearInterval(intervalCheck);
                   resolve();
                 }
@@ -579,7 +585,9 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               if (bars && bars.length) {
                 onHistoryCallback(bars, { noData: false });
               } else {
-                onHistoryCallback([], { nextTime, noData: false });
+                // no older bar left means the cache is exhausted; telling tv
+                // noData stops it paginating back through the same empty range
+                onHistoryCallback([], { nextTime, noData: nextTime == null });
               }
             }, 0);
           } catch (error) {
@@ -634,17 +642,25 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               const callers = [you, dev, ...tracked].filter(Boolean);
               const uniqueCallers = Array.from(new Set(callers));
               if (uniqueCallers.length === 0) return [];
+              const cacheKey = `${tokenId}|${uniqueCallers.join(',')}|${Math.floor(from)}|${Math.ceil(to)}`;
+              const cached = marksTradesCacheRef.current.get(cacheKey);
+              // live trades reach the chart through the incremental marks effect;
+              // this fetch only backfills a range, so short staleness is fine
+              if (cached && Date.now() - cached.at < 10000) return cached.rows;
+              marksAbortRef.current?.abort();
+              const ac = new AbortController();
+              marksAbortRef.current = ac;
               const params = new URLSearchParams({
                 from: String(Math.floor(from)),
                 to: String(Math.ceil(to)),
                 limit: '1000',
                 callers: uniqueCallers.join(','),
               });
-              const res = await fetch(`${settings.backend}/token/${tokenId}/trades?${params}`);
+              const res = await fetch(`${settings.backend}/token/${tokenId}/trades?${params}`, { signal: ac.signal });
               if (!res.ok) return null;
               const body = await res.json();
               const list = Array.isArray(body?.trades) ? body.trades : [];
-              return list.map((t: any) => ({
+              const rows = list.map((t: any) => ({
                 timestamp: Number(t.time ?? 0),
                 isBuy: !!t.isBuy,
                 price: Number(t.price ?? 0) / 1e9,
@@ -652,6 +668,12 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
                 tokenAmount: Number(t.tokenAmount ?? 0) / 1e18,
                 caller: String(t.caller ?? ''),
               }));
+              marksTradesCacheRef.current.set(cacheKey, { at: Date.now(), rows });
+              if (marksTradesCacheRef.current.size > 40) {
+                const oldest = marksTradesCacheRef.current.keys().next().value;
+                if (oldest !== undefined) marksTradesCacheRef.current.delete(oldest);
+              }
+              return rows;
             };
 
             let source: any[] | null = null;
@@ -731,7 +753,11 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
           subsRef.current[subscriberUID] = key;
         },
 
-        unsubscribeBars: () => {},
+        unsubscribeBars: (subscriberUID: string) => {
+          const key = subsRef.current[subscriberUID];
+          if (key && realtimeCallbackRef.current[key]) delete realtimeCallbackRef.current[key];
+          delete subsRef.current[subscriberUID];
+        },
       },
     });
 
@@ -852,6 +878,14 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
 
     return () => {
       setChartReady(false);
+      marksAbortRef.current?.abort();
+      localAdapterRef.current?.dispose();
+      // the dead widget's realtime callbacks would otherwise sit in the shared
+      // ref forever, each retaining the removed chart
+      Object.values(subsRef.current).forEach((key) => {
+        delete realtimeCallbackRef.current[key];
+      });
+      subsRef.current = {};
       widgetRef.current.remove();
     };
   }, [token.symbol != 'TKN', showUSD, showMarketCap]);

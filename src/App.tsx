@@ -7,6 +7,8 @@ import {
 } from '@wagmi/core';
 import React, {
   KeyboardEvent as ReactKeyboardEvent,
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -26,8 +28,10 @@ import {
   useParams,
   matchPath
 } from 'react-router-dom';
-import { TransactionExecutionError, encodeFunctionData, maxUint256, decodeFunctionResult, decodeEventLog, decodeAbiParameters } from 'viem';
-import { toUtf8Bytes, computeHmac } from 'ethers';
+import { TransactionExecutionError, encodeFunctionData, maxUint256, decodeFunctionResult, decodeEventLog, decodeAbiParameters, keccak256 } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { hmac } from '@noble/hashes/hmac';
+import { sha256 } from '@noble/hashes/sha256';
 import { useLanguage } from './contexts/LanguageContext';
 import getAddress from './utils/getAddress.ts';
 import {
@@ -48,7 +52,6 @@ import {
   useSignTypedData,
   useSignMessage
 } from "@account-kit/react";
-import { Wallet, keccak256 } from 'ethers'
 import { useQuery } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
 
@@ -149,7 +152,11 @@ import stepaudio from './assets/step_audio.mp3';
 import backaudio from './assets/back_audio.mp3';
 
 // import main app components
-import Portfolio from './components/Portfolio/Portfolio.tsx';
+// route pages load lazily so the entry bundle only carries the shared shell
+// and the clob trade layout; each page's code (and css) arrives on navigation.
+// loaders are named so the hover prefetcher below can warm them early
+const loadPortfolio = () => import('./components/Portfolio/Portfolio.tsx');
+const Portfolio = lazy(loadPortfolio);
 import ChartComponent from './components/Chart/Chart.tsx';
 import TokenInfoPopupContent from './components/Header/ChartHeader/TokenInfo/TokenInfoPopup/TokenInfoPopupContent.tsx';
 import ChartOrderbookPanel from './components/ChartOrderbookPanel/ChartOrderbookPanel.tsx';
@@ -165,28 +172,58 @@ import ToggleSwitch from './components/ToggleSwitch/ToggleSwitch.tsx';
 import TooltipLabel from './components/TooltipLabel/TooltipLabel.tsx';
 import TransactionPopupManager from './components/TransactionPopupManager/TransactionPopupManager';
 import MiniChart from './components/Header/ChartHeader/TokenInfo/MiniChart/MiniChart.tsx';
-import Leaderboard from './components/Leaderboard/Leaderboard.tsx';
-import Referrals from './components/Referrals/Referrals.tsx';
+const loadLeaderboard = () => import('./components/Leaderboard/Leaderboard.tsx');
+const Leaderboard = lazy(loadLeaderboard);
+const loadReferrals = () => import('./components/Referrals/Referrals.tsx');
+const Referrals = lazy(loadReferrals);
 import SimpleOrdersContainer from './components/SimpleOrdersContainer/SimpleOrdersContainer';
 import SidebarNav from './components/SidebarNav/SidebarNav';
-import Lending from './components/Lending/Lending.tsx';
-import Launchpad from './components/Launchpad/Launchpad.tsx';
-import TokenExplorer, { Tooltip } from './components/TokenExplorer/TokenExplorer.tsx';
-import MemeInterface from './components/MemeInterface/MemeInterface.tsx';
+const Lending = lazy(() => import('./components/Lending/Lending.tsx'));
+const loadLaunchpad = () => import('./components/Launchpad/Launchpad.tsx');
+const Launchpad = lazy(loadLaunchpad);
+const loadTokenExplorer = () => import('./components/TokenExplorer/TokenExplorer.tsx');
+const TokenExplorer = lazy(loadTokenExplorer);
+const loadMemeInterface = () => import('./components/MemeInterface/MemeInterface.tsx');
+const MemeInterface = lazy(loadMemeInterface);
 import MemeTransactionPopupManager from './components/MemeTransactionPopup/MemeTransactionPopupManager';
-import TokenBoard from './components/DegenToken/TokenBoard';
-import TokenDetail from './components/DegenToken/TokenDetail';
-import Tracker from './components/Tracker/Tracker.tsx';
-import Earn from './components/Earn/Earn.tsx';
-import Perps from './components/Perps/Perps.tsx';
-import PerpsExplorer from './components/Perps/PerpsExplorer.tsx';
-import PredictExplorer from './components/Predict/PredictExplorer.tsx';
-import Predict from './components/Predict/Predict.tsx';
-import PNLComponent from './components/PNLComponent/PNLComponent.tsx';
+const loadTokenBoard = () => import('./components/DegenToken/TokenBoard');
+const TokenBoard = lazy(loadTokenBoard);
+const loadTokenDetail = () => import('./components/DegenToken/TokenDetail');
+const TokenDetail = lazy(loadTokenDetail);
+const loadTracker = () => import('./components/Tracker/Tracker.tsx');
+const Tracker = lazy(loadTracker);
+const loadEarn = () => import('./components/Earn/Earn.tsx');
+const Earn = lazy(loadEarn);
+const loadPerpsExplorer = () => import('./components/Perps/PerpsExplorer.tsx');
+const PerpsExplorer = lazy(loadPerpsExplorer);
+const PNLComponent = lazy(() => import('./components/PNLComponent/PNLComponent.tsx'));
 import ImportWalletsPopup from './components/Tracker/ImportWalletsPopup.tsx';
 import TradingPresetsPopup from './components/Tracker/TradingPresetsPopup/TradingPresetsPopup';
 import LiveTradesSettingsPopup from './components/Tracker/LiveTradesSettingsPopup/LiveTradesSettingsPopup.tsx';
-import MemeSearch from './components/MemeSearch/MemeSearch.tsx';
+const MemeSearch = lazy(() => import('./components/MemeSearch/MemeSearch.tsx'));
+
+// hovering (or focusing, or touching) an internal link warms that route's chunk
+// so navigation swaps the page in instead of showing the suspense fallback
+const prefetchedRoutes = new Set<string>();
+const prefetchRouteChunk = (href: string) => {
+  const pathname = href.split(/[?#]/)[0];
+  let key = '';
+  let load: (() => Promise<unknown>) | null = null;
+  if (pathname === '/launchpad') { key = 'board'; load = loadTokenBoard; }
+  else if (pathname === '/launchpad/create') { key = 'create'; load = loadLaunchpad; }
+  else if (pathname.startsWith('/launchpad/')) { key = 'detail'; load = loadTokenDetail; }
+  else if (pathname.startsWith('/meme/')) { key = 'meme'; load = loadMemeInterface; }
+  else if (pathname.startsWith('/spectra')) { key = 'spectra'; load = loadTokenExplorer; }
+  else if (pathname.startsWith('/portfolio')) { key = 'portfolio'; load = loadPortfolio; }
+  else if (pathname.startsWith('/trackers')) { key = 'trackers'; load = loadTracker; }
+  else if (pathname.startsWith('/markets')) { key = 'markets'; load = loadPerpsExplorer; }
+  else if (pathname.startsWith('/leaderboard')) { key = 'leaderboard'; load = loadLeaderboard; }
+  else if (pathname.startsWith('/referrals')) { key = 'referrals'; load = loadReferrals; }
+  else if (pathname.startsWith('/earn')) { key = 'earn'; load = loadEarn; }
+  if (!load || prefetchedRoutes.has(key)) return;
+  prefetchedRoutes.add(key);
+  load().catch(() => { prefetchedRoutes.delete(key); });
+};
 import { showLoadingPopup, updatePopup } from './components/MemeTransactionPopup/MemeTransactionPopupManager';
 import TrackerWidget from './components/TrackerWidget/TrackerWidget.tsx';
 import SpectraWidget from './components/SpectraWidget/SpectraWidget.tsx';
@@ -493,6 +530,104 @@ const Loader = () => {
     </>
   );
 }
+
+// adaptive slippage for vault deposits and withdrawals: track how fast the
+// vault's balances actually drift between polls, allow a headroom multiple of
+// that observed drift, and clamp so the signed minimum is never looser than 5%
+// or tighter than 0.5%. replaces the old fixed 50% floor, which authorized a
+// sandwich to take half the order without reverting.
+const VAULT_SLIPPAGE_WINDOW_SECS = 90;
+const VAULT_SLIPPAGE_HEADROOM = 3;
+const VAULT_SLIPPAGE_MIN_BPS = 50;
+const VAULT_SLIPPAGE_MAX_BPS = 500;
+const VAULT_SLIPPAGE_DEFAULT_BPS = 100;
+const vaultDriftBuffers = new Map<string, Array<{ ts: number; quote: bigint; base: bigint }>>();
+
+const vaultDriftRelBps = (prev: bigint, next: bigint): number => {
+  if (prev <= 0n) return 0;
+  const diff = next > prev ? next - prev : prev - next;
+  return Number((diff * 10000n) / prev);
+};
+
+const recordVaultDrift = (vault: string, quote: bigint, base: bigint) => {
+  const key = String(vault || '').toLowerCase();
+  if (!key) return;
+  const ts = Math.floor(Date.now() / 1000);
+  const buf = vaultDriftBuffers.get(key) ?? [];
+  const last = buf[buf.length - 1];
+  if (last && last.ts === ts && last.quote === quote && last.base === base) return;
+  buf.push({ ts, quote, base });
+  const cutoff = ts - VAULT_SLIPPAGE_WINDOW_SECS;
+  while (buf.length > 0 && buf[0].ts < cutoff) buf.shift();
+  vaultDriftBuffers.set(key, buf);
+};
+
+const vaultSlippageBps = (vault: string): number => {
+  const buf = vaultDriftBuffers.get(String(vault || '').toLowerCase());
+  if (!buf || buf.length < 2) return VAULT_SLIPPAGE_DEFAULT_BPS;
+  let maxStep = 0;
+  for (let i = 1; i < buf.length; i++) {
+    maxStep = Math.max(
+      maxStep,
+      vaultDriftRelBps(buf[i - 1].quote, buf[i].quote),
+      vaultDriftRelBps(buf[i - 1].base, buf[i].base),
+    );
+  }
+  const tol = Math.round(maxStep * VAULT_SLIPPAGE_HEADROOM);
+  return Math.min(VAULT_SLIPPAGE_MAX_BPS, Math.max(VAULT_SLIPPAGE_MIN_BPS, tol));
+};
+
+const applyVaultSlippageFloor = (amount: bigint, toleranceBps: number): bigint => {
+  const bps = BigInt(Math.min(VAULT_SLIPPAGE_MANUAL_MAX_BPS, Math.max(0, Math.round(toleranceBps))));
+  return (amount * (10000n - bps)) / 10000n;
+};
+
+// user-set slippage overrides auto: 'auto' or a percent string like '0.75',
+// clamped to 0.01%-10% when applied. invalid or empty input falls back to auto
+const VAULT_SLIPPAGE_MANUAL_MAX_BPS = 1000;
+const VAULT_SLIPPAGE_STORAGE_KEY = 'crystal_vault_slippage';
+
+const VaultSlippageControl = ({ setting, onChange, autoBps }: { setting: string; onChange: (v: string) => void; autoBps: number }) => {
+  const chip = (active: boolean): React.CSSProperties => ({
+    padding: '2px 8px',
+    borderRadius: 6,
+    fontSize: 12,
+    cursor: 'pointer',
+    border: active ? '1px solid #aaaecf' : '1px solid rgba(170,174,207,0.25)',
+    background: active ? 'rgba(170,174,207,0.15)' : 'transparent',
+    color: 'inherit',
+  });
+  const isPreset = setting === 'auto' || setting === '0.5' || setting === '1';
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <button type="button" style={chip(setting === 'auto')} onClick={() => onChange('auto')}>
+        {setting === 'auto' ? `Auto (${(autoBps / 100).toFixed(2)}%)` : 'Auto'}
+      </button>
+      <button type="button" style={chip(setting === '0.5')} onClick={() => onChange('0.5')}>0.5%</button>
+      <button type="button" style={chip(setting === '1')} onClick={() => onChange('1')}>1%</button>
+      <input
+        type="text"
+        inputMode="decimal"
+        placeholder="Custom"
+        value={isPreset ? '' : setting}
+        onChange={(e) => {
+          const v = e.target.value.replace(/[^0-9.]/g, '');
+          onChange(v === '' ? 'auto' : v);
+        }}
+        style={{
+          width: 52,
+          padding: '2px 6px',
+          borderRadius: 6,
+          fontSize: 12,
+          border: '1px solid rgba(170,174,207,0.25)',
+          background: 'transparent',
+          color: 'inherit',
+        }}
+      />
+      <span style={{ fontSize: 12, opacity: 0.7 }}>%</span>
+    </span>
+  );
+};
 
 function App({ stateloading, setstateloading, addressinfoloading, setaddressinfoloading }: { stateloading: any, setstateloading: any, addressinfoloading: any, setaddressinfoloading: any }) {
   const [trackedWallets, setTrackedWallets] = useState<TrackedWallet[]>([]);
@@ -1144,10 +1279,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   });
 
   const validOneCT = !!oneCTSigner
-  const onectclient = validOneCT ? new Wallet(oneCTSigner) : {
+  const onectclient = validOneCT ? privateKeyToAccount(oneCTSigner as `0x${string}`) : {
     address: '0x0000000000000000000000000000000000000000' as `0x${string}`,
-    signTransaction: async () => '',
-    signTypedData: async () => ''
+    signTransaction: async (_tx: any) => '' as `0x${string}`,
+    signTypedData: async (_td: any) => '' as `0x${string}`
   };
   const address = validOneCT && scaAddress ? onectclient.address as `0x${string}` : (client ? undefined : scaAddress) as `0x${string}`
   const connected = address != undefined
@@ -1305,9 +1440,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       // throw and silently fail "Enable 1CT") is fixed.
       const seedHex = (BigInt(tempsig) + BigInt(subWallets.length + 1)).toString(16);
       const seedEven = seedHex.length % 2 ? '0' + seedHex : seedHex;
-      const privateKey = '0x' + (BigInt(keccak256('0x' + seedEven)) % BigInt("0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141")).toString(16).padStart(64, "0");
+      const privateKey = '0x' + (BigInt(keccak256(('0x' + seedEven) as `0x${string}`)) % BigInt("0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141")).toString(16).padStart(64, "0");
 
-      const tempWallet = new Wallet(privateKey);
+      const tempWallet = privateKeyToAccount(privateKey as `0x${string}`);
       const walletAddress = tempWallet.address as string;
 
       const newWallet = {
@@ -1337,12 +1472,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     pk: string = '',
     mainWallet: boolean = false
   ): Promise<`0x${string}`> => {
+    // every caller builds the full eip-712 payload including primaryType, which
+    // viem requires (ethers used to infer it)
     if (pk) {
-      const w = new Wallet(pk)
-      return await w.signTypedData(typedData.domain, typedData.types, typedData.message) as `0x${string}`
+      return await privateKeyToAccount(pk as `0x${string}`).signTypedData(typedData) as `0x${string}`
     }
     if (validOneCT && !mainWallet) {
-      return await onectclient.signTypedData(typedData.domain, typedData.types, typedData.message) as `0x${string}`
+      return await onectclient.signTypedData(typedData) as `0x${string}`
     }
     return await signTypedDataAsync({ typedData }) as `0x${string}`
   }
@@ -1356,16 +1492,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         gasLimit = gasLimit > 0n ? gasLimit : 1000000n;
         const tx = {
           to: params.uo.target,
-          value: params.uo.value,
+          value: params.uo.value ?? 0n,
           data: params.uo.data,
-          gasLimit: gasLimit,
+          gas: gasLimit,
           maxFeePerGas: 220000000000n + (prioFee > 0n ? prioFee : BigInt(parseInt(buyPriorityFee || '0') * 1e9)) + BigInt(retryCount),
           maxPriorityFeePerGas: (prioFee > 0n ? prioFee : BigInt(parseInt(buyPriorityFee || '0') * 1e9)) + BigInt(retryCount),
           nonce: nonce,
           chainId: activechain
         }
-        const signedTx = await (new Wallet(pk)).signTransaction(tx);
-        hash = keccak256(signedTx) as `0x${string}`;
+        const signedTx = await privateKeyToAccount(pk as `0x${string}`).signTransaction(tx);
+        hash = keccak256(signedTx as `0x${string}`);
 
         const RPC_URLS = settings.chainConfig[activechain].RPC_URLS;
         RPC_URLS.forEach((url: any) => {
@@ -1388,9 +1524,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         nonce = wallet.nonce
         const tx = {
           to: params.uo.target,
-          value: params.uo.value,
+          value: params.uo.value ?? 0n,
           data: params.uo.data,
-          gasLimit: gasLimit,
+          gas: gasLimit,
           maxFeePerGas: 220000000000n + (prioFee > 0n ? prioFee : BigInt(parseInt(buyPriorityFee || '0') * 1e9)) + BigInt(retryCount),
           maxPriorityFeePerGas: (prioFee > 0n ? prioFee : BigInt(parseInt(buyPriorityFee || '0') * 1e9)) + BigInt(retryCount),
           nonce: nonce,
@@ -1399,7 +1535,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         wallet?.pendingtxs.push([params, gasLimit, prioFee, mainWallet, pk, nonce]);
         if (wallet) wallet.nonce += 1;
         const signedTx = await onectclient.signTransaction(tx);
-        hash = keccak256(signedTx) as `0x${string}`;
+        hash = keccak256(signedTx as `0x${string}`);
 
         const RPC_URLS = settings.chainConfig[activechain].RPC_URLS;
         RPC_URLS.forEach((url: any) => {
@@ -1758,6 +1894,28 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [withdrawPreview, setWithdrawPreview] = useState<{ amountQuote: bigint, amountBase: bigint } | null>(null);
   const [vaultInputStrings, setVaultInputStrings] = useState<{ quote: string, base: string }>({ quote: '', base: '' });
   const [isVaultDepositSigning, setIsVaultDepositSigning] = useState(false);
+  const [vaultSlippageSetting, setVaultSlippageSetting] = useState<string>(() => {
+    try {
+      return localStorage.getItem(VAULT_SLIPPAGE_STORAGE_KEY) || 'auto';
+    } catch {
+      return 'auto';
+    }
+  });
+  const updateVaultSlippageSetting = (v: string) => {
+    setVaultSlippageSetting(v);
+    try {
+      localStorage.setItem(VAULT_SLIPPAGE_STORAGE_KEY, v);
+    } catch { }
+  };
+  const resolveVaultSlippageBps = (vaultAddr: string) => {
+    if (vaultSlippageSetting !== 'auto') {
+      const pct = parseFloat(vaultSlippageSetting);
+      if (Number.isFinite(pct) && pct > 0) {
+        return Math.min(VAULT_SLIPPAGE_MANUAL_MAX_BPS, Math.max(1, Math.round(pct * 100)));
+      }
+    }
+    return vaultSlippageBps(vaultAddr);
+  };
   const [isVaultWithdrawSigning, setIsVaultWithdrawSigning] = useState(false); const [trenchesSelectedWallets, setTrenchesSelectedWallets] = useState<string[]>([]);
   const [trenchesPositions, setTrenchesPositions] = useState<Position[]>([]);
   const [trenchesLoading, setTrenchesLoading] = useState(false);
@@ -1769,6 +1927,42 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }
 
     setTrenchesLoading(true);
+
+    // one merged call: the server sums per token and carries pnl on the same
+    // cost basis the indexer maintains, so the client stops re-deriving it
+    try {
+      const addrs = walletAddresses.map(a => String(a || '').toLowerCase()).filter(Boolean).join(',');
+      const res = await fetch(`${settings.backend}/user?addresses=${addrs}&merged=1`);
+      if (res.ok) {
+        const body = await res.json();
+        const rows: any[] = body?.merged?.positions ?? [];
+        const mapped: Position[] = rows.map((p: any) => {
+          const boughtTokens = Number(p.token_bought ?? 0) / 1e18;
+          const balance = Number(p.balance_token ?? 0) / 1e18;
+          return {
+            tokenId: p.token,
+            symbol: p.symbol,
+            name: p.name,
+            metadataCID: p.metadata_cid,
+            imageUrl: p.metadata_cid || '',
+            boughtTokens,
+            soldTokens: Number(p.token_sold ?? 0) / 1e18,
+            spentNative: Number(p.native_spent ?? 0) / 1e18,
+            receivedNative: Number(p.native_received ?? 0) / 1e18,
+            remainingTokens: balance,
+            lastPrice: Number(p.last_price_native ?? 0),
+            remainingPct: boughtTokens > 0 ? (balance / boughtTokens) * 100 : 100,
+            pnlNative: Number(p.total_pnl_native ?? 0) / 1e18,
+            source: p.source === 1 ? 'nadfun' : 'crystal'
+          };
+        });
+        setTrenchesPositions(mapped);
+        setTrenchesLoading(false);
+        return;
+      }
+    } catch (error) {
+      console.error('merged trenches fetch failed, falling back to per-wallet', error);
+    }
 
     try {
       const positionsPromises = walletAddresses.map(async (address) => {
@@ -2697,33 +2891,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   const loading = (stateloading || tradesloading || addressinfoloading);
 
-  const { data: storkData } = useQuery({
-    queryKey: ['stork'],
-    queryFn: async () => {
-      const storkBody = JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'eth_call',
-        params: [{
-          to: settings.chainConfig[activechain].stork,
-          data: encodeFunctionData({
-            abi: StorkAbi,
-            functionName: 'getTemporalNumericValueUnsafeV1',
-            args: ['0xa4f6b07ae0c89e3f3cc03c1badcc3e9adffdf7206bafcd56d142979800887385']
-          })
-        }]
-      })
-      const [storkRes] = await Promise.all([
-        fetch(HTTP_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: storkBody }).then(r => r.json())
-      ])
-      return { price: (Number('0x' + storkRes?.result.slice(66)) / 1e18) }
-    },
-    enabled: true,
-    refetchInterval: 5000,
-    gcTime: 0
-  })
-
-  const monUsdPrice = storkData?.price || 0.05;
+  // mon/usd now rides in the terminal multicall batch instead of its own 5s query
+  const [monUsdPrice, setMonUsdPrice] = useState(0.05);
   const [walletTokenBalances, setWalletTokenBalances] = useState<any>({});
   const [walletsLoading, _setWalletsLoading] = useState(false);
   const [isTokenExplorerLoading, setIsTokenExplorerLoading] = useState(true);
@@ -3159,6 +3328,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         const quoteBalance = BigInt(String(decoded?.[0] ?? 0));
         const baseBalance = BigInt(String(decoded?.[1] ?? 0));
         const vaddr = String(selectedVaultStrategy).toLowerCase();
+        recordVaultDrift(vaddr, quoteBalance, baseBalance);
 
         setVaultList((prev: any[]) =>
           (Array.isArray(prev) ? prev : []).map((v: any) => {
@@ -3385,8 +3555,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       const amountQuoteDesired = vaultDepositAmounts.quote;
       const amountBaseDesired = vaultDepositAmounts.base;
 
-      const amountQuoteMin = (amountQuoteDesired * 50n) / 100n;
-      const amountBaseMin = (amountBaseDesired * 50n) / 100n;
+      const depositSlippageBps = resolveVaultSlippageBps(String(selectedVault?.address ?? selectedVaultStrategy ?? ''));
+      const amountQuoteMin = applyVaultSlippageFloor(amountQuoteDesired, depositSlippageBps);
+      const amountBaseMin = applyVaultSlippageFloor(amountBaseDesired, depositSlippageBps);
 
       // Step 2: Approve Quote Token if needed
       if (quoteTokenAddress !== '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE' && vaultDepositAmounts.quote > 0n) {
@@ -3509,8 +3680,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
       const crystalVaultsAddress = settings.chainConfig[activechain]?.crystalVaults;
 
-      const amountQuoteMin = (withdrawPreview.amountQuote * 50n) / 100n;
-      const amountBaseMin = (withdrawPreview.amountBase * 50n) / 100n;
+      const withdrawSlippageBps = resolveVaultSlippageBps(String(selectedVault?.address ?? selectedVaultStrategy ?? ''));
+      const amountQuoteMin = applyVaultSlippageFloor(withdrawPreview.amountQuote, withdrawSlippageBps);
+      const amountBaseMin = applyVaultSlippageFloor(withdrawPreview.amountBase, withdrawSlippageBps);
 
       // Step 2: Withdrawing
       setWithdrawVaultStep('withdrawing');
@@ -5761,9 +5933,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const memeSelectedIntervalRef = useRef<string>(memeSelectedInterval);
   const uniSubRef = useRef<string>('');
   const rebaselineRef = useRef<((isPoll?: boolean) => void) | null>(null);
-  const tokensSinceBlockRef = useRef<number>(0);
   const positionsFromSocketRef = useRef<boolean>(false);
+  const userPositionsWsAtRef = useRef<number>(0);
+  const userPositionsRowsRef = useRef<Map<string, any>>(new Map());
   const socketFedRef = useRef<Record<string, boolean>>({});
+  // last time a per-token ws frame landed; the fallback polls skip their tick while these are fresh
+  const tokenWsAtRef = useRef<number>(0);
+  const positionsWsAtRef = useRef<number>(0);
+  const memePositionsSnapRef = useRef<string>('');
   const launchpadSubRef = useRef<string>('');
   const processedTradeIds = useRef<Set<string>>(new Set());
 
@@ -5778,7 +5955,31 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const memeRef = useRef<any>();
   const memeDevTokenIdsRef = useRef<Set<string>>(new Set());
   const [trackedAddresses, setTrackedAddresses] = useState<string[]>([]);
+  const trackedAddressesRef = useRef<string[]>([]);
+  const seriesRefetchRef = useRef<(() => void) | null>(null);
+  const seriesEffectBootedRef = useRef(false);
   const [isLoadingTrades, setIsLoadingTrades] = useState(false);
+
+  // one delegated listener covers every internal link in the app, so new nav
+  // surfaces get prefetch for free without wiring props anywhere
+  useEffect(() => {
+    const onIntent = (e: Event) => {
+      const target = e.target as Element | null;
+      if (!target || typeof target.closest !== 'function') return;
+      const anchor = target.closest('a[href^="/"]');
+      if (!anchor) return;
+      const href = anchor.getAttribute('href');
+      if (href) prefetchRouteChunk(href);
+    };
+    document.addEventListener('mouseover', onIntent, { passive: true });
+    document.addEventListener('focusin', onIntent);
+    document.addEventListener('touchstart', onIntent, { passive: true });
+    return () => {
+      document.removeEventListener('mouseover', onIntent);
+      document.removeEventListener('focusin', onIntent);
+      document.removeEventListener('touchstart', onIntent);
+    };
+  }, []);
 
   // reload if throttled
   useEffect(() => {
@@ -5811,11 +6012,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       return;
     };
     let cancelled = false;
+    let tokensAbort: AbortController | null = null;
 
-    const loadTokens = async (sinceBlock?: number) => {
+    const loadTokens = async () => {
+      tokensAbort?.abort();
+      const ac = new AbortController();
+      tokensAbort = ac;
       try {
         const tokensQuery = new URLSearchParams();
-        if (sinceBlock && sinceBlock > 0) tokensQuery.set('since_block', String(sinceBlock));
         // /tokens is GET-only; past ~300 entries the URL is rejected by ingress, so we
         // fall back to filtering those out client-side rather than losing the request
         const tokensExclusions = buildExclusions(blacklistItemsRef.current);
@@ -5829,6 +6033,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         const res = await fetch(tokensUrl, {
           method: 'GET',
           headers: { 'content-type': 'application/json' },
+          signal: ac.signal,
         });
 
         if (!res.ok) {
@@ -5836,6 +6041,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }
 
         const json = await res.json();
+        // a late response must not clobber fresher ws snapshot/delta state
+        if (cancelled || ac.signal.aborted) return;
 
         const buckets = [
           { list: json.recent_created ?? [], status: 'new' as Token['status'] },
@@ -5851,20 +6058,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           }
         }
 
-        if (sinceBlock && sinceBlock > 0) {
-          if (tokens.length > 0 || json?.ids) {
-            dispatch({ type: 'MERGE_DELTA', tokens, ids: json?.ids });
-          }
-        } else {
-          dispatch({ type: 'INIT', tokens });
-        }
-        let nextBlock = Number(json?.as_of_block ?? 0) || 0;
-        if (!nextBlock) {
-          const head = Number(blockNumber.current ?? 0n) || 0;
-          if (head > 0) nextBlock = Math.max(1, head - 50);
-        }
-        if (nextBlock > tokensSinceBlockRef.current) tokensSinceBlockRef.current = nextBlock;
-      } catch (err) {
+        dispatch({ type: 'INIT', tokens });
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
         console.error('initial launchpad api fetch failed', err);
       } finally {
         if (!cancelled) setIsTokenExplorerLoading(false);
@@ -5876,10 +6072,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     loadTokens();
     fullReloadTokensRef.current = () => { loadTokens(); };
 
-    // the tokens ws channel is the primary feed; the poll only runs when the
-    // socket has been quiet long enough to be presumed dead, so it is the fallback
-    // rather than a second loop
-    let tokensWsAt = 0;
+    // the tokens ws channel is the primary feed
     let tokensWsSeq = 0;
     const tokensRaw = new Map<string, any>();
     const bucketStatus: Record<string, Token['status']> = {
@@ -5892,7 +6085,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       return null;
     };
     const unsubTokensChannel = subscribeBackendChannel('tokens', 'tokens' as any, (msg: any) => {
-      tokensWsAt = Date.now();
       const seq = Number(msg.seq ?? 0);
       if (msg.kind === 'snapshot') {
         tokensWsSeq = seq;
@@ -5930,19 +6122,19 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         // only when its own token changed), so per-frame dispatch is cheap
         if (touched.length > 0 || msg.ids) dispatch({ type: 'MERGE_DELTA', tokens: touched, ids: msg.ids });
       }
-      const nextBlock = Number(msg.as_of_block ?? 0) || 0;
-      if (nextBlock > tokensSinceBlockRef.current) tokensSinceBlockRef.current = nextBlock;
     });
 
     // no fallback poll: the socket pings every 25s, reconnects with jitter and
     // resubscribes, and the snapshot on subscribe heals any missed state. drops
     // happen on deploys and scale events, and reconnect covers exactly those
 
+    let wsRetries = 0;
     const connectWebSocket = () => {
       if (cancelled) return;
       explorerWsRef.current = new WebSocket(WS_URL);
 
       explorerWsRef.current.onopen = () => {
+        wsRetries = 0;
         setWsReady(true);
         // const subscriptionMessages = [
         //   JSON.stringify({
@@ -6754,7 +6946,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               market: poolAddress,
             };
 
-            fetch(metadataURI)
+            // uri comes off calldata; a launch burst must not pile up hanging requests
+            fetch(metadataURI, { signal: AbortSignal.timeout(10000) })
               .then(r => r.json())
               .then(metadata => {
                 dispatch({
@@ -7705,9 +7898,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           clearInterval(explorerPingIntervalRef.current);
           explorerPingIntervalRef.current = null;
         }
+        // jittered backoff capped at 15s so a downed rpc node isn't hammered at 2/s
+        wsRetries += 1;
+        const base = Math.min(15000, 500 * Math.pow(2, Math.min(wsRetries, 5)));
+        const delay = Math.round(base * (0.75 + Math.random() * 0.5));
         explorerReconnectIntervalRef.current = setTimeout(() => {
           connectWebSocket();
-        }, 500);
+        }, delay);
       };
 
       explorerWsRef.current.onerror = (error) => {
@@ -7719,6 +7916,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     return () => {
       cancelled = true;
+      tokensAbort?.abort();
       unsubTokensChannel();
       if (explorerPingIntervalRef.current) {
         clearInterval(explorerPingIntervalRef.current);
@@ -7830,6 +8028,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     const unsubs: Array<() => void> = [];
 
     positionsFromSocketRef.current = false;
+    // fresh token, fresh socket-fed flags: without this reset the http payload's
+    // holders/top traders/dev tokens stay suppressed forever after the first ws frame
+    socketFedRef.current = {};
+    tokenWsAtRef.current = 0;
+    positionsWsAtRef.current = 0;
     let rebaselineTimer: any = null;
     // five channels detect the same gap independently, so coalesce them into one
     // refetch rather than five concurrent full token fetches
@@ -7843,6 +8046,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     const lastSeq = new Map<string, number>();
     const noteSeq = (channel: string, seq: any): boolean => {
+      tokenWsAtRef.current = Date.now();
       const n = Number(seq);
       if (!Number.isFinite(n)) return true;
       const prev = lastSeq.get(channel);
@@ -7925,6 +8129,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }));
 
     unsubs.push(subscribeBackendChannel(id, 'dev_tokens', (msg: any) => {
+      tokenWsAtRef.current = Date.now();
       socketFedRef.current.dev_tokens = true;
       const rows: any[] = Array.isArray(msg.devTokens) ? msg.devTokens : [];
       const mapped = rows.map((t: any) => {
@@ -7980,6 +8185,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           { balance: 0, amountBought: 0, amountSold: 0, valueBought: 0, valueSold: 0, valueNet: 0 },
         );
         positionsFromSocketRef.current = true;
+        positionsWsAtRef.current = Date.now();
         setMemeUserStats((prev: any) => ({ ...prev, ...agg }));
       }, wallets));
     }
@@ -7989,6 +8195,81 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       unsubs.forEach((fn) => fn());
     };
   }, [token?.id, validOneCT, scaAddress, subWallets.map((w: any) => String(w?.address ?? '').toLowerCase()).sort().join(',')]);
+
+  // wallet scoped positions push on the "portfolio" pseudo token: one
+  // subscription covers every token for the wallet set, so the merged rest
+  // poll becomes the fallback rather than the source
+  useEffect(() => {
+    const wallets = [scaAddress, ...subWallets.map((w: any) => String(w?.address ?? ''))]
+      .map((a) => String(a || '').toLowerCase())
+      .filter(Boolean);
+    if (wallets.length === 0) return;
+
+    const rows = userPositionsRowsRef.current;
+    rows.clear();
+
+    const unsub = subscribeBackendChannel('portfolio', 'user_positions', (msg: any) => {
+      const upserts: any[] = Array.isArray(msg.upserts) ? msg.upserts : [];
+      const gone: string[] = Array.isArray(msg.removed) ? msg.removed : [];
+      if (msg.kind === 'snapshot') rows.clear();
+      else if (upserts.length === 0 && gone.length === 0) return;
+
+      upserts.forEach((r: any) => {
+        const key = `${String(r.address ?? '').toLowerCase()}:${String(r.token ?? '').toLowerCase()}`;
+        rows.set(key, r);
+      });
+      gone.forEach((k: any) => rows.delete(String(k ?? '').toLowerCase()));
+
+      const byToken = new Map<string, any>();
+      rows.forEach((r: any) => {
+        const tokenId = String(r.token ?? '').toLowerCase();
+        if (!tokenId) return;
+        if (!byToken.has(tokenId)) {
+          byToken.set(tokenId, {
+            tokenId: r.token,
+            symbol: r.symbol,
+            name: r.name,
+            metadataCID: r.metadata_cid,
+            imageUrl: r.metadata_cid || '',
+            boughtTokens: 0,
+            soldTokens: 0,
+            spentNative: 0,
+            receivedNative: 0,
+            remainingTokens: 0n,
+            lastPrice: 0,
+            market: r.market ?? '',
+            pnlNative: 0,
+          });
+        }
+        const agg = byToken.get(tokenId);
+        agg.boughtTokens += Number(r.token_bought ?? 0) / 1e18;
+        agg.soldTokens += Number(r.token_sold ?? 0) / 1e18;
+        agg.spentNative += Number(r.native_spent ?? 0) / 1e18;
+        agg.receivedNative += Number(r.native_received ?? 0) / 1e18;
+        agg.remainingTokens += BigInt(r.balance_token ?? 0);
+        agg.pnlNative += Number(r.total_pnl_native ?? 0) / 1e18;
+        const lp = Number(r.last_price_native ?? 0);
+        if (lp) agg.lastPrice = lp;
+      });
+
+      const all = Array.from(byToken.values()).map((pos: any) => ({
+        ...pos,
+        remainingPct: pos.boughtTokens > 0
+          ? ((Number(pos.remainingTokens ?? 0) / 1e18) / pos.boughtTokens) * 100
+          : 100,
+      }));
+      const sorted = all.sort((a: any, b: any) => Number(b.remainingTokens - a.remainingTokens));
+
+      userPositionsWsAtRef.current = Date.now();
+      const snap = JSON.stringify(sorted.map((p) => [p.tokenId, String(p.remainingTokens), Math.round((p.pnlNative || 0) * 1e6)]));
+      if (memePositionsSnapRef.current !== snap) {
+        memePositionsSnapRef.current = snap;
+        setMemePositions(sorted);
+      }
+    }, wallets);
+
+    return unsub;
+  }, [scaAddress, subWallets.map((w: any) => String(w?.address ?? '').toLowerCase()).sort().join(',')]);
 
   useEffect(() => {
     if (!explorerWsRef.current) return;
@@ -8069,6 +8350,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   useEffect(() => {
     if (!token.id) return;
     let isCancelled = false;
+    let inFlight: AbortController | null = null;
 
     const id = (token.id || "").toLowerCase();
     let price = 0;
@@ -8091,30 +8373,39 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     memeDevTokenIdsRef.current = new Set();
     setChartData([[], '', true]);
 
-    const fetchMemeTokenData = async (isPoll = false) => {
+    // 'full' = everything (token change, rebaseline), 'poll' = no series, ws-guarded
+    // application, 'series' = klines + trades only, for interval/tracked switches
+    const fetchMemeTokenData = async (mode: 'full' | 'poll' | 'series' = 'full') => {
+      const isPoll = mode === 'poll';
+      const seriesOnly = mode === 'series';
+      inFlight?.abort();
+      const ac = new AbortController();
+      inFlight = ac;
       try {
+        const memeInterval = memeSelectedIntervalRef.current;
+        const tracked = trackedAddressesRef.current;
         const chartRes =
-          memeSelectedInterval === "1s"
+          memeInterval === "1s"
             ? 1
-            : memeSelectedInterval === "5s"
+            : memeInterval === "5s"
               ? 5
-              : memeSelectedInterval === "15s"
+              : memeInterval === "15s"
                 ? 15
-                : memeSelectedInterval === "1m"
+                : memeInterval === "1m"
                   ? 60
-                  : memeSelectedInterval === "5m"
+                  : memeInterval === "5m"
                     ? 300
-                    : memeSelectedInterval === "15m"
+                    : memeInterval === "15m"
                       ? 900
-                      : memeSelectedInterval === "1h"
+                      : memeInterval === "1h"
                         ? 3600
-                        : memeSelectedInterval === "4h"
+                        : memeInterval === "4h"
                           ? 14400
                           : 86400;
 
         const trackedParam =
-          trackedAddresses.length > 0
-            ? `?tracked=${[...new Set(trackedAddresses)]
+          tracked.length > 0
+            ? `?tracked=${[...new Set(tracked)]
               .map((a) => a.toLowerCase())
               .join(",")}`
             : "";
@@ -8127,6 +8418,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           {
             method: "GET",
             headers: { "content-type": "application/json" },
+            signal: ac.signal,
           },
         );
 
@@ -8141,7 +8433,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           : (Array.isArray(m.trackedtrades) ? m.trackedtrades : []);
         const allSource = Array.isArray(m.trades) ? m.trades : [];
         const tradesSource =
-          trackedAddresses.length > 0 && trackedSource.length > 0
+          tracked.length > 0 && trackedSource.length > 0
             ? trackedSource
             : allSource;
 
@@ -8190,15 +8482,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             }));
 
           const resForChart =
-            memeSelectedInterval === "1d"
+            memeInterval === "1d"
               ? "1D"
-              : memeSelectedInterval === "4h"
+              : memeInterval === "4h"
                 ? "240"
-                : memeSelectedInterval === "1h"
+                : memeInterval === "1h"
                   ? "60"
-                  : memeSelectedInterval.endsWith("s")
-                    ? memeSelectedInterval.slice(0, -1).toUpperCase() + "S"
-                    : memeSelectedInterval.slice(0, -1);
+                  : memeInterval.endsWith("s")
+                    ? memeInterval.slice(0, -1).toUpperCase() + "S"
+                    : memeInterval.slice(0, -1);
 
           if (!isPoll) {
             setChartData([bars, m.symbol + "MON" + resForChart, true]);
@@ -8210,6 +8502,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             });
           }
         }
+
+        // interval/tracked switches only need fresh klines + trades; leave the
+        // ws-accumulated holders/traders/dev tokens and token metadata alone
+        if (seriesOnly) return;
 
         price = Number(m.lastPriceNativePerTokenWad || 0) / 1e9;
         const socialsRaw = [m.social1, m.social2, m.social3, m.social4];
@@ -8431,19 +8727,21 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         } else {
           setMemeSimilarTokens([]);
         }
-      } catch (e) {
+      } catch (e: any) {
+        if (e?.name === 'AbortError') return;
         console.error("Error fetching token data:", e);
+        const staleInterval = memeSelectedIntervalRef.current;
         const resForChart =
-          memeSelectedInterval === "1d"
+          staleInterval === "1d"
             ? "1D"
-            : memeSelectedInterval === "4h"
+            : staleInterval === "4h"
               ? "240"
-              : memeSelectedInterval === "1h"
+              : staleInterval === "1h"
                 ? "60"
-                : memeSelectedInterval.endsWith("s")
-                  ? memeSelectedInterval.slice(0, -1).toUpperCase() + "S"
-                  : memeSelectedInterval.slice(0, -1);
-        if (!isPoll) {
+                : staleInterval.endsWith("s")
+                  ? staleInterval.slice(0, -1).toUpperCase() + "S"
+                  : staleInterval.slice(0, -1);
+        if (mode === 'full') {
           setChartData([[], token.symbol + "MON" + resForChart, true]);
           setTokenData({ ...token, created: Math.floor(Date.now() / 1000), mini: [{ open: 0.000083878 * 1e9 }] });
           setMemeTrades([]);
@@ -8459,17 +8757,37 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       }
     };
 
-    fetchMemeTokenData();
-    rebaselineRef.current = fetchMemeTokenData;
+    fetchMemeTokenData('full');
+    rebaselineRef.current = (isPoll?: boolean) => fetchMemeTokenData(isPoll ? 'poll' : 'full');
+    seriesRefetchRef.current = () => fetchMemeTokenData('series');
     const pollId = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      fetchMemeTokenData(true);
+      // the ws channels stream everything this poll delivers; only poll while the
+      // socket has gone quiet so it acts as a fallback, not a duplicate
+      if (Date.now() - tokenWsAtRef.current < 90000) return;
+      fetchMemeTokenData('poll');
     }, 60000);
     return () => {
       isCancelled = true;
+      inFlight?.abort();
+      seriesRefetchRef.current = null;
       clearInterval(pollId);
     };
-  }, [token.id, memeSelectedInterval, trackedAddresses]);
+  }, [token.id]);
+
+  // interval or tracked-wallet changes refresh klines + trades only, instead of
+  // wiping and refetching the entire token payload
+  useEffect(() => {
+    memeSelectedIntervalRef.current = memeSelectedInterval;
+    trackedAddressesRef.current = trackedAddresses;
+    if (!seriesEffectBootedRef.current) {
+      seriesEffectBootedRef.current = true;
+      return;
+    }
+    if (!token.id) return;
+    setIsLoadingTrades(true);
+    seriesRefetchRef.current?.();
+  }, [memeSelectedInterval, trackedAddresses]);
 
   // positions aggregated across all wallets
   useEffect(() => {
@@ -8479,8 +8797,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     if (allAddresses.length === 0) return;
 
     let cancelled = false;
+    let runAbort: AbortController | null = null;
 
     const run = async () => {
+      // the user_positions socket keeps the list live; while its frames are
+      // fresh the poll would only duplicate the same rows
+      if (Date.now() - userPositionsWsAtRef.current < 30000) return;
+      runAbort?.abort();
+      const ac = new AbortController();
+      runAbort = ac;
       const totals = {
         balance: 0,
         amountBought: 0,
@@ -8497,23 +8822,95 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           new Set(allAddresses.map((a: string) => String(a || '').toLowerCase()).filter(Boolean)),
         ).slice(0, 25);
 
+        // merged form: the server sums per token in one query and the rows carry
+        // pnl and last price, so the stitching + re-derivation below becomes a
+        // fallback for older backends only
+        try {
+          const mergedRes = await fetch(
+            `${settings.backend}/user?addresses=${uniqueAddresses.join(',')}&merged=1`,
+            { method: 'GET', headers: { 'content-type': 'application/json' }, signal: ac.signal },
+          );
+          if (mergedRes.ok) {
+            const body = await mergedRes.json();
+            const rows: any[] = body?.merged?.positions ?? [];
+            if (cancelled) return;
+
+            const currentId = (token.id || '').toLowerCase();
+            const all = rows.map((p: any) => {
+              const boughtTokens = Number(p.token_bought ?? 0) / 1e18;
+              const balanceTokens = Number(p.balance_token ?? 0) / 1e18;
+              return {
+                tokenId: p.token,
+                symbol: p.symbol,
+                name: p.name,
+                metadataCID: p.metadata_cid,
+                imageUrl: p.metadata_cid || '',
+                boughtTokens,
+                soldTokens: Number(p.token_sold ?? 0) / 1e18,
+                spentNative: Number(p.native_spent ?? 0) / 1e18,
+                receivedNative: Number(p.native_received ?? 0) / 1e18,
+                remainingTokens: BigInt(p.balance_token ?? 0),
+                lastPrice: Number(p.last_price_native ?? 0),
+                market: p.market ?? '',
+                remainingPct: boughtTokens > 0 ? (balanceTokens / boughtTokens) * 100 : 100,
+                pnlNative: Number(p.total_pnl_native ?? 0) / 1e18,
+              };
+            });
+
+            const cur = rows.find((p: any) => String(p.token || '').toLowerCase() === currentId);
+            if (cur) {
+              totals.amountBought = Number(cur.token_bought ?? 0) / 1e18;
+              totals.amountSold = Number(cur.token_sold ?? 0) / 1e18;
+              totals.valueBought = Number(cur.native_spent ?? 0) / 1e18;
+              totals.valueSold = Number(cur.native_received ?? 0) / 1e18;
+              totals.balance = Number(cur.balance_token ?? 0) / 1e18;
+              totals.lastPriceNative = Number(cur.last_price_native ?? 0);
+            }
+
+            const markToMarket = totals.balance * (totals.lastPriceNative || 0);
+            const totalPnL = totals.valueSold + markToMarket - totals.valueBought;
+
+            const sorted = all.sort((a, b) => Number(b.remainingTokens - a.remainingTokens));
+            const snap = JSON.stringify(sorted.map((p) => [p.tokenId, String(p.remainingTokens), Math.round((p.pnlNative || 0) * 1e6)]));
+            if (memePositionsSnapRef.current !== snap) {
+              memePositionsSnapRef.current = snap;
+              setMemePositions(sorted);
+            }
+            if (!positionsFromSocketRef.current) {
+              setMemeUserStats({
+                balance: totals.balance,
+                amountBought: totals.amountBought,
+                amountSold: totals.amountSold,
+                valueBought: totals.valueBought,
+                valueSold: totals.valueSold,
+                valueNet: totalPnL,
+              });
+            }
+            return;
+          }
+        } catch (err: any) {
+          if (err?.name === 'AbortError') return;
+        }
+
         let payloads: any[] = [];
         try {
           const batchRes = await fetch(
             `${settings.backend}/user?addresses=${uniqueAddresses.join(',')}`,
-            { method: 'GET', headers: { 'content-type': 'application/json' } },
+            { method: 'GET', headers: { 'content-type': 'application/json' }, signal: ac.signal },
           );
           if (!batchRes.ok) throw new Error(String(batchRes.status));
           const batch = await batchRes.json();
           const users = batch?.users ?? {};
           payloads = Object.values(users);
           if (payloads.length === 0) throw new Error('empty');
-        } catch {
+        } catch (err: any) {
+          if (err?.name === 'AbortError') return;
           const responses = await Promise.all(
-            allAddresses.map((addr) =>
+            uniqueAddresses.map((addr) =>
               fetch(`${settings.backend}/user/${addr}`, {
                 method: 'GET',
                 headers: { 'content-type': 'application/json' },
+                signal: ac.signal,
               }),
             ),
           );
@@ -8600,7 +8997,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         const totalPnL = totals.valueSold + markToMarket - totals.valueBought;
 
         const sorted = all.sort((a, b) => Number(b.remainingTokens - a.remainingTokens));
-        setMemePositions(sorted);
+        // skip the state write when nothing changed so the 3 consumers don't
+        // re-render on every poll tick
+        const snap = JSON.stringify(sorted.map((p) => [p.tokenId, String(p.remainingTokens), Math.round((p.pnlNative || 0) * 1e6)]));
+        if (memePositionsSnapRef.current !== snap) {
+          memePositionsSnapRef.current = snap;
+          setMemePositions(sorted);
+        }
         if (!positionsFromSocketRef.current) {
           setMemeUserStats({
             balance: totals.balance,
@@ -8611,21 +9014,25 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             valueNet: totalPnL,
           });
         }
-      } catch (e) {
+      } catch (e: any) {
+        if (e?.name === 'AbortError') return;
         console.error('aggregated user positions failed', e);
       }
     };
     run();
+    // positions panels live on meme/portfolio; elsewhere the list is background state
+    const fastRoute = ['meme', 'portfolio'].includes(location.pathname.split('/')[1]);
     const pollId = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       run();
-    }, 6000);
+    }, fastRoute ? 6000 : 20000);
 
     return () => {
       cancelled = true;
+      runAbort?.abort();
       clearInterval(pollId);
     };
-  }, [scaAddress, subWallets, validOneCT, token.id, !['launchpad', 'spectra', 'meme', 'portfolio', 'trackers'].includes(location.pathname.split('/')[1])]);
+  }, [scaAddress, subWallets.map((w: any) => String(w?.address ?? '').toLowerCase()).sort().join(','), validOneCT, token.id, location.pathname.split('/')[1]]);
 
   useEffect(() => {
     if (!trackedWalletTrades || trackedWalletTrades.length === 0 || trackedWallets.length === 0) {
@@ -8783,14 +9190,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         ...([
           token.source === "nadfun"
             ? {
-              disabled: false,
+              disabled: !token.id,
               to: balancegetter,
               abi: CrystalDataHelperAbi,
               functionName: "getReserves",
               args: [settings.chainConfig[activechain].nadFunBondingCurve, token?.market || token.id, weth, token.id, settings.chainConfig[activechain].zeroXAllowanceHolder, [scaAddress].concat(subWallets.map(w => w.address))]
             }
             : {
-              disabled: false,
+              disabled: !token.id,
               to: router,
               abi: CrystalRouterAbi,
               functionName: "getVirtualReserves",
@@ -8902,6 +9309,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         shouldFetchNonce = true;
       }
 
+      const storkCall = {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'eth_call',
+        params: [{
+          to: settings.chainConfig[activechain].stork,
+          data: encodeFunctionData({
+            abi: StorkAbi,
+            functionName: 'getTemporalNumericValueUnsafeV1',
+            args: ['0xa4f6b07ae0c89e3f3cc03c1badcc3e9adffdf7206bafcd56d142979800887385']
+          })
+        }]
+      };
+
       const response: any = await fetch(HTTP_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -8915,7 +9336,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           id: 1,
           method: 'eth_getTransactionCount',
           params: [w.address, 'pending']
-        })) : [])])
+        })) : []), storkCall])
       })
 
       const json: any = await response.json()
@@ -8986,6 +9407,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         })
       }
 
+      const storkResult = json[json.length - 1]?.result;
+      if (storkResult && storkResult.length > 66) {
+        const price = Number('0x' + storkResult.slice(66)) / 1e18;
+        if (Number.isFinite(price) && price > 0) setMonUsdPrice(prev => prev === price ? prev : price);
+      }
+
       [{ address: scaAddress }].concat(subWallets as any).forEach((wallet, walletIndex) => {
         const balanceMap: { [key: string]: bigint } = {};
         let totalValue = 0;
@@ -9052,7 +9479,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       return { readContractData: groupResults, gasEstimate: gasEstimate }
     },
     enabled: !!activeMarket && !!tokendict && !!markets,
-    refetchInterval: ['launchpad', 'spectra', 'meme'].includes(location.pathname.split('/')[1]) ? 800 : 5000,
+    // 800ms only where reserve-fresh quotes matter: a token page with a token selected.
+    // board/spectra/create fall back to 5s (balances + nonces for quick buy stay fresh enough).
+    refetchInterval: token.id && ['launchpad', 'meme'].includes(location.pathname.split('/')[1]) ? 800 : 5000,
     refetchIntervalInBackground: false,
     gcTime: 0,
   });
@@ -9281,6 +9710,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   useEffect(() => {
     let cancelled = false;
+    const ac = new AbortController();
     const tabs = ['new', 'graduating', 'graduated'] as const;
 
     const run = async () => {
@@ -9308,6 +9738,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               method: 'POST',
               headers: { 'content-type': 'application/json' },
               body: JSON.stringify(body),
+              signal: ac.signal,
             });
           } else {
             Object.entries(exclusions).forEach(([k, v]) => {
@@ -9316,6 +9747,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             params.forEach((_v, k) => sentKeys.add(k));
             res = await fetch(`${settings.backend}/search/query?${params.toString()}`, {
               headers: { 'content-type': 'application/json' },
+              signal: ac.signal,
             });
           }
           if (!res.ok) throw new Error(`search returned ${res.status}`);
@@ -9337,21 +9769,37 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           const rows: any[] = Array.isArray(json?.results) ? json.results : [];
           const tokens = rows.map((m: any) => normalizeTokenRow(m, tab as Token['status']));
           next[tab] = { tokens, total: Number(json?.total ?? tokens.length) };
-        } catch (err) {
+        } catch (err: any) {
+          if (err?.name === 'AbortError') return;
           console.error('filter search failed', err);
         }
       }));
-      if (!cancelled) setServerFilteredTokens(next);
+      if (cancelled) return;
+      // an all-null result replacing an all-null result would only churn identity
+      // and break row memoization across every visible token
+      setServerFilteredTokens((prev) => {
+        const allNull = tabs.every((t) => next[t] === null);
+        const prevAllNull = tabs.every((t) => prev?.[t] == null);
+        if (allNull && prevAllNull) return prev;
+        return next;
+      });
     };
 
     run();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; ac.abort(); };
   }, [appliedExplorerFilters, blacklistItems]);
 
   const handleExplorerTabSwitch = useCallback((newTab: 'new' | 'graduating' | 'graduated') => {
     setExplorerFiltersActiveTab(newTab);
     localStorage.setItem('crystal_explorer_active_tab', newTab);
   }, []);
+
+  // stable identity so memoized route components aren't re-rendered by a fresh literal
+  const accountObj = useMemo(() => ({
+    connected: connected,
+    address: address,
+    chainId: userchain,
+  }), [connected, address, userchain]);
 
   const handleTokenClick = (token: any) => {
     if (setTokenData) {
@@ -18331,6 +18779,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           )}
                         </span>
                       </div>
+                      <div className="deposit-summary-row">
+                        <span className="preview-title">Max slippage:</span>
+                        <VaultSlippageControl
+                          setting={vaultSlippageSetting}
+                          onChange={updateVaultSlippageSetting}
+                          autoBps={vaultSlippageBps(String(selectedVault?.address ?? selectedVaultStrategy ?? ''))}
+                        />
+                      </div>
                     </div>
                   </div>
                 )}
@@ -18582,6 +19038,19 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           </div>
                         </div>
                       </div>
+                    </div>
+                  </div>
+                )}
+
+                {withdrawVaultStep === 'idle' && (
+                  <div className="deposit-summary">
+                    <div className="deposit-summary-row">
+                      <span className="preview-title">Max slippage:</span>
+                      <VaultSlippageControl
+                        setting={vaultSlippageSetting}
+                        onChange={updateVaultSlippageSetting}
+                        autoBps={vaultSlippageBps(String(selectedVault?.address ?? selectedVaultStrategy ?? ''))}
+                      />
                     </div>
                   </div>
                 )}
@@ -19201,6 +19670,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         ) : null}
         {popup === 27 ? (
           <div ref={popupref}>
+            <Suspense fallback={null}>
             <PNLComponent
               windowWidth={window.innerWidth}
               tokenAddress={pnlShareData?.tokenAddress || currentTokenData.address}
@@ -19212,6 +19682,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               currentPrice={pnlShareData?.currentPrice || currentTokenData.price}
               refLink={refLink}
             />
+            </Suspense>
           </div>
         ) : null}
         {popup === 28 ? (
@@ -20182,7 +20653,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   const ts = Date.now().toString()
                   const path = '/api/v1/private/account/updateLeverageSetting'
                   const qs = Object.keys(payload).sort().map(k => `${k}=${(payload as any)[k]}`).join('&')
-                  const signature = computeHmac("sha256", Buffer.from(btoa(encodeURI(perpsKeystore.apiSecret))), toUtf8Bytes(ts + "POST" + path + qs)).slice(2)
+                  // proven byte-identical to the old ethers computeHmac(...).slice(2)
+                  const hmacEnc = new TextEncoder();
+                  const signature = Array.from(hmac(sha256, hmacEnc.encode(btoa(encodeURI(perpsKeystore.apiSecret))), hmacEnc.encode(ts + "POST" + path + qs))).map((b: number) => b.toString(16).padStart(2, '0')).join('')
                   const [metaRes] = await Promise.all([
                     fetch(`${settings.perpsEndpoint}/api/v1/private/account/updateLeverageSetting`, {
                       method: "POST",
@@ -20208,6 +20681,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         ) : null}
         {popup === 36 ? (
           <div ref={popupref}>
+            <Suspense fallback={null}>
             <MemeSearch
               setpopup={setpopup}
               monUsdPrice={monUsdPrice}
@@ -20233,6 +20707,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               activeWalletPrivateKey={oneCTSigner}
               activechain={activechain}
             />
+            </Suspense>
           </div>
         ) : null}
         {popup === 37 ? ( // presets settings popup
@@ -27135,6 +27610,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           return total > 0 ? `${total}px` : '0px';
         })(),
       }}>
+        <Suspense fallback={<div className="route-chunk-loading" />}>
         <Routes>
           <Route path="/" element={<Navigate to="/market" replace />} />
           <Route path="*" element={<Navigate to="/market" replace />} />
@@ -27154,7 +27630,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 serverFilteredTokens={serverFilteredTokens}
                 onBlacklistChange={handleBlacklistChange}
                 sendUserOperationAsync={sendUserOperationAsync}
-                terminalQueryData={terminalQueryData}
                 terminalRefetch={terminalRefetch}
                 setTokenData={setTokenData}
                 monUsdPrice={monUsdPrice}
@@ -27167,11 +27642,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 lastRefGroupFetch={lastRefGroupFetch}
                 lastNonceGroupFetch={lastNonceGroupFetch}
                 isBlurred={isBlurred}
-                account={{
-                  connected: connected,
-                  address: address,
-                  chainId: userchain,
-                }}
+                account={accountObj}
                 quickAmounts={quickAmounts}
                 setQuickAmounts={setQuickAmounts}
                 alertSettingsRef={alertSettingsRef}
@@ -27277,7 +27748,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 }}
                 setChain={handleSetChain}
                 setpopup={setpopup}
-                terminalQueryData={terminalQueryData}
                 terminalRefetch={terminalRefetch}
                 setTokenData={setTokenData}
                 monUsdPrice={monUsdPrice}
@@ -27297,7 +27767,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 }}
                 setChain={handleSetChain}
                 setpopup={setpopup}
-                terminalQueryData={terminalQueryData}
                 terminalRefetch={terminalRefetch}
                 walletTokenBalances={walletTokenBalances}
                 monUsdPrice={monUsdPrice}
@@ -27516,7 +27985,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 setIsVaultDepositSigning={setIsVaultDepositSigning}
                 handleSetChain={handleSetChain}
                 createSubWallet={createSubWallet}
-                Wallet={Wallet}
                 setShowRefModal={undefined}
                 scaAddress={scaAddress}
                 nonces={nonces}
@@ -27750,6 +28218,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           <Route path="/send" element={TradeLayout(send)} />
           <Route path="/scale" element={TradeLayout(scale)} />
         </Routes>
+        </Suspense>
         <TrackerWidget
           isOpen={isTrackerWidgetOpen}
           onClose={() => setIsTrackerWidgetOpen(false)}

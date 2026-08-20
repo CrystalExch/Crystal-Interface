@@ -658,7 +658,7 @@ const Tooltip: React.FC<{
   );
 };
 
-const TokenCard: React.FC<{
+const TokenCardBase: React.FC<{
   token: any;
   idx: number;
   hiddenTokens: Set<string>;
@@ -918,6 +918,8 @@ const TokenCard: React.FC<{
                       src={token.image}
                       className={`spectra-market-image ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
                       alt={token.symbol}
+                      loading="lazy"
+                      decoding="async"
                       onError={() => setImageError(true)}
                     />
                   ) : (
@@ -999,6 +1001,8 @@ const TokenCard: React.FC<{
                   <img
                     src={token.image}
                     alt={token.name}
+                    loading="lazy"
+                    decoding="async"
                     className="spectra-preview-image"
                   />
                 ) : (
@@ -1569,6 +1573,27 @@ const TokenCard: React.FC<{
       </>
     );
   };
+
+// mirror of TokenExplorer's row comparator: identity on the token, hover reduced
+// to booleans, so a ws frame only re-renders the cards whose token changed
+const TokenCard = React.memo(TokenCardBase, (prev, next) => {
+  if (prev.token !== next.token) return false;
+  if (prev.idx !== next.idx) return false;
+  if (prev.hiddenTokens !== next.hiddenTokens) return false;
+  if (prev.blacklistedDevs !== next.blacklistedDevs) return false;
+  if (prev.loadingTokens !== next.loadingTokens) return false;
+  if (prev.quickbuyAmount !== next.quickbuyAmount) return false;
+  if (prev.quickbuyAmountSecond !== next.quickbuyAmountSecond) return false;
+  if (prev.isLoadingPrimary !== next.isLoadingPrimary) return false;
+  if (prev.isLoadingSecondary !== next.isLoadingSecondary) return false;
+  if (prev.monUsdPrice !== next.monUsdPrice) return false;
+  if (prev.displaySettings !== next.displaySettings) return false;
+  if (prev.isBlacklisted !== next.isBlacklisted) return false;
+  const id = String(next.token?.id ?? '');
+  if ((prev.hoveredToken === id) !== (next.hoveredToken === id)) return false;
+  if ((prev.hoveredImage === id) !== (next.hoveredImage === id)) return false;
+  return true;
+});
 
 const DisplayDropdown: React.FC<{
   settings: DisplaySettings;

@@ -18,6 +18,7 @@ interface PortfolioBalanceProps {
   tokenBalances: any;
   marketsData: any;
   isBlurred?: boolean;
+  spotRows?: any[] | null;
 }
 
 const PortfolioBalance: React.FC<PortfolioBalanceProps> = ({
@@ -30,6 +31,7 @@ const PortfolioBalance: React.FC<PortfolioBalanceProps> = ({
   tokenBalances,
   marketsData,
   isBlurred = false,
+  spotRows = null,
 }) => {
   return (
     <div className="portfolio-balance-container">
@@ -45,6 +47,7 @@ const PortfolioBalance: React.FC<PortfolioBalanceProps> = ({
         tokenBalances={tokenBalances}
         isBlurred={isBlurred}
         marketsData={marketsData}
+        spotRows={spotRows}
       />
     </div>
   );

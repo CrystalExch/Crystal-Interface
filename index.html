@@ -25,12 +25,18 @@
       href="/CrystalLogo.png"
     />
 
+    <!-- warm up tls to the data hosts before the app asks for anything -->
+    <link rel="preconnect" href="https://crystal-api.yellowfield-3f176fc9.japaneast.azurecontainerapps.io" crossorigin />
+    <link rel="preconnect" href="https://rpc.monad.xyz" crossorigin />
+    <link rel="preconnect" href="https://rpc-mainnet.monadinfra.com" crossorigin />
+
+    <link rel="preload" href="/FunnelDisplay.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="preload" href="/CrystalLogo.png" as="image" />
   </head>
   <body>
     <div id="root"></div>
     <div id="handle-portal-root"></div>
-    <script src="/charting_library/charting_library.standalone.js" type="text/javascript"></script>
+    <script src="/charting_library/charting_library.standalone.js" type="text/javascript" defer></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

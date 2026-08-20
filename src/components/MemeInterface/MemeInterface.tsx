@@ -2238,9 +2238,15 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
     setTimeout(() => setNotif(null), 300);
   }, []);
 
+  // the ws channel is the primary stats source; the rest poll below only fires
+  // while the socket has gone quiet, so a stale response can't overwrite a fresh frame
+  const statsWsAtRef = useRef(0);
+
   useEffect(() => {
     if (!token.id) return;
+    statsWsAtRef.current = 0;
     return subscribeBackendChannel(token.id, 'stats', (msg) => {
+      statsWsAtRef.current = Date.now();
       const normalized: Record<string, any> = {};
       for (const [k, v] of Object.entries(msg)) {
         if (k === 'op' || k === 'channel') continue;
@@ -2250,7 +2256,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
     });
   }, [token.id]);
 
-  // backend stats
+  // backend stats, fallback only
   useEffect(() => {
     if (!token.id) return;
 
@@ -2273,11 +2279,10 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
         if (!res.ok) return;
 
         const msg = await res.json();
-
-        const src: any = msg?.type === 'stats' ? msg : msg;
+        if (disposed) return;
 
         const normalized: Record<string, any> = {};
-        for (const [k, v] of Object.entries(src)) {
+        for (const [k, v] of Object.entries(msg)) {
           normalized[k] = v;
         }
 
@@ -2286,7 +2291,11 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
     };
 
     tick();
-    const handle = setInterval(tick, 15000);
+    const handle = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (Date.now() - statsWsAtRef.current < 45000) return;
+      tick();
+    }, 15000);
 
     return () => {
       disposed = true;

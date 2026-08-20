@@ -4,7 +4,7 @@ import closebutton from '../../assets/close_button.png';
 import ToggleSwitch from '../ToggleSwitch/ToggleSwitch';
 import LogoText from '../../assets/whitecrystal.png';
 import PNLBG from '../../assets/lbstand.png';
-import PNLBG2 from '../../assets/PNLBG.png';
+import PNLBG2 from '../../assets/PNLBG.webp';
 import globe from '../../assets/globe.svg';
 import twitter from '../../assets/twitter.png';
 import monadsvg from '../../assets/monad.svg';

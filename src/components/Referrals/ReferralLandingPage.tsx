@@ -4,7 +4,7 @@ import HowItWorks from './HowItWorks';
 import CommissionExplainer from './CommissionExplainer';
 import BenefitsGrid from './BenefitsGrid';
 import ReferralFAQ from './ReferralFAQ';
-import ReferralsBG from '../../assets/ReferralsBG.png';
+import ReferralsBG from '../../assets/ReferralsBG.webp';
 
 interface ReferralLandingPageProps {
   address: string | undefined;
