@@ -102,35 +102,29 @@ const VaultSnapshot: React.FC<VaultSnapshotProps> = ({
   const pct = Number(snapshot?.stats?.pctChange ?? 0);
   const stroke = pct >= 0 ? "#aaaecf" : "rgb(235, 112, 112)";
 
-  if (pts.length === 0) {
-    return (
-      <div className={`vault-snapshot ${className}`}>
-        <div className="snapshot-chart" />
-      </div>
-    );
-  }
-
-  let yMin = Number.POSITIVE_INFINITY;
-  let yMax = Number.NEGATIVE_INFINITY;
-  for (const p of pts) {
-    if (p.value < yMin) yMin = p.value;
-    if (p.value > yMax) yMax = p.value;
-  }
-  if (!Number.isFinite(yMin) || !Number.isFinite(yMax)) {
-    yMin = 0;
-    yMax = 1;
-  }
-  if (yMin === yMax) {
-    const pad = Math.max(1, Math.abs(yMax) * 0.001);
-    yMin -= pad;
-    yMax += pad;
-  } else {
-    const pad = (yMax - yMin) * 0.06;
-    yMin -= pad;
-    yMax += pad;
-  }
-
   const spark = useMemo(() => {
+    if (pts.length === 0) return null;
+
+    let yMin = Number.POSITIVE_INFINITY;
+    let yMax = Number.NEGATIVE_INFINITY;
+    for (const p of pts) {
+      if (p.value < yMin) yMin = p.value;
+      if (p.value > yMax) yMax = p.value;
+    }
+    if (!Number.isFinite(yMin) || !Number.isFinite(yMax)) {
+      yMin = 0;
+      yMax = 1;
+    }
+    if (yMin === yMax) {
+      const domainPad = Math.max(1, Math.abs(yMax) * 0.001);
+      yMin -= domainPad;
+      yMax += domainPad;
+    } else {
+      const domainPad = (yMax - yMin) * 0.06;
+      yMin -= domainPad;
+      yMax += domainPad;
+    }
+
     const width = 80;
     const height = 32;
     const pad = 2;
@@ -151,7 +145,15 @@ const VaultSnapshot: React.FC<VaultSnapshotProps> = ({
     const area = single ? '' : `${line} L ${pad + innerW} ${pad + innerH} L ${pad} ${pad + innerH} Z`;
     const dot = single ? xy[0] : null;
     return { width, height, line, area, dot };
-  }, [pts, yMin, yMax]);
+  }, [pts]);
+
+  if (!spark) {
+    return (
+      <div className={`vault-snapshot ${className}`}>
+        <div className="snapshot-chart" />
+      </div>
+    );
+  }
 
   return (
     <div className={`vault-snapshot ${className}`}>
@@ -469,8 +471,19 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
   const stableSelectedVaultUserHasShares = stableSelectedVaultUserShares > 0n;
   const stableSelectedVaultWithdrawLockRemainingRaw = Math.max(0, Number(stableSelectedVault?.withdrawLockupRemaining ?? 0));
-  const stableSelectedVaultWithdrawLockRemaining = Number(stableSelectedVault?.withdrawUnlockAt ?? 0) > 0
-    ? Math.max(0, Number(stableSelectedVault?.withdrawUnlockAt ?? 0) - vaultNowTs)
+  const lockAnchorRef = useRef<{ remaining: number; at: number } | null>(null);
+  useEffect(() => {
+    lockAnchorRef.current = {
+      remaining: Math.max(0, Number(stableSelectedVault?.withdrawLockupRemaining ?? 0)),
+      at: Math.floor(Date.now() / 1000),
+    };
+  }, [
+    stableSelectedVault?.address,
+    stableSelectedVault?.withdrawLockupRemaining,
+    stableSelectedVault?.withdrawUnlockAt,
+  ]);
+  const stableSelectedVaultWithdrawLockRemaining = lockAnchorRef.current
+    ? Math.max(0, lockAnchorRef.current.remaining - Math.max(0, vaultNowTs - lockAnchorRef.current.at))
     : stableSelectedVaultWithdrawLockRemainingRaw;
   const stableSelectedVaultWithdrawLocked =
     !!stableSelectedVault?.withdrawLocked && stableSelectedVaultWithdrawLockRemaining > 0;
@@ -512,12 +525,12 @@ const LPVaults: React.FC<LPVaultsProps> = ({
     return tokendict[tokenIdentifier]?.image;
   };
 
-  const getTokenName = (tokenIdentifier: string) => {
-    return tokendict[tokenIdentifier]?.name;
+  const getTokenName = (tokenIdentifier: string, fallback = '') => {
+    return tokendict[tokenIdentifier]?.name ?? fallback;
   };
 
-  const getTokenTicker = (tokenIdentifier: string) => {
-    return tokendict[tokenIdentifier]?.ticker;
+  const getTokenTicker = (tokenIdentifier: string, fallback = '') => {
+    return tokendict[tokenIdentifier]?.ticker ?? fallback;
   };
 
   const formatDisplayValue = (rawAmount: bigint, decimals = 18): string => {
@@ -733,7 +746,9 @@ const LPVaults: React.FC<LPVaultsProps> = ({
       return;
     }
 
-    const v = (vaultList || []).find((x: any) => x.address === addr);
+    const v = (vaultList || []).find(
+      (x: any) => String(x.address || '').toLowerCase() === String(addr).toLowerCase(),
+    );
     if (v && selectedVaultStrategy !== v.address) {
       setSelectedVaultStrategy(v.address);
       setActiveVaultStrategyTab('Balances');
@@ -923,20 +938,24 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
                     <div className="col vault-tokens-col">
                       <div className="vault-tokens">
-                        <TooltipLabel content={getTokenName(vault.quoteAsset)}>
+                        <TooltipLabel content={getTokenName(vault.quoteAsset, vault.quoteTicker)}>
                           <div className="quote-token">
-                            <img
-                              src={getTokenIcon(vault.quoteAsset)}
-                              className="vault-token-icon"
-                            />
+                            {getTokenIcon(vault.quoteAsset) && (
+                              <img
+                                src={getTokenIcon(vault.quoteAsset)}
+                                className="vault-token-icon"
+                              />
+                            )}
                           </div>
                         </TooltipLabel>
-                        <TooltipLabel content={getTokenName(vault.baseAsset)}>
+                        <TooltipLabel content={getTokenName(vault.baseAsset, vault.baseTicker)}>
                           <div className="base-token">
-                            <img
-                              src={getTokenIcon(vault.baseAsset)}
-                              className="vault-token-icon"
-                            />
+                            {getTokenIcon(vault.baseAsset) && (
+                              <img
+                                src={getTokenIcon(vault.baseAsset)}
+                                className="vault-token-icon"
+                              />
+                            )}
                           </div>
                         </TooltipLabel>
                       </div>
@@ -978,6 +997,23 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
                     <div className="col vault-actions-col">
                       <VaultSnapshot vaultId={vault.id} snapshot={vault.snapshot} />
+                      {Number.isFinite(Number(vault.snapshot?.stats?.pctChange)) && (
+                        <span
+                          className="snapshot-pct"
+                          style={{
+                            fontSize: 11,
+                            marginLeft: 6,
+                            fontVariantNumeric: 'tabular-nums',
+                            color:
+                              Number(vault.snapshot.stats.pctChange) >= 0
+                                ? '#aaaecf'
+                                : 'rgb(235, 112, 112)',
+                          }}
+                        >
+                          {Number(vault.snapshot.stats.pctChange) >= 0 ? '+' : ''}
+                          {Number(vault.snapshot.stats.pctChange).toFixed(2)}%
+                        </span>
+                      )}
                     </div>
                   </div>
                 ))
@@ -1473,16 +1509,18 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                           </div>
                           <div className="vault-holdings-row">
                             <div className="vault-holding-asset">
-                              <img
-                                src={getTokenIcon(stableSelectedVault.quoteAsset)}
-                                className="vault-holding-icon"
-                              />
+                              {getTokenIcon(stableSelectedVault.quoteAsset) && (
+                                <img
+                                  src={getTokenIcon(stableSelectedVault.quoteAsset)}
+                                  className="vault-holding-icon"
+                                />
+                              )}
                               <span>
-                                {getTokenName(stableSelectedVault.quoteAsset)}
+                                {getTokenName(stableSelectedVault.quoteAsset, stableSelectedVault.quoteTicker)}
                               </span>
                             </div>
                             <div className="vault-holdings-col">
-                              {getTokenTicker(stableSelectedVault.quoteAsset)}
+                              {getTokenTicker(stableSelectedVault.quoteAsset, stableSelectedVault.quoteTicker)}
                             </div>
                             <div className="vault-holdings-col">
                               {formatDisplayValue(
@@ -1511,16 +1549,18 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                           </div>
                           <div className="vault-holdings-row">
                             <div className="vault-holding-asset">
-                              <img
-                                src={getTokenIcon(stableSelectedVault.baseAsset)}
-                                className="vault-holding-icon"
-                              />
+                              {getTokenIcon(stableSelectedVault.baseAsset) && (
+                                <img
+                                  src={getTokenIcon(stableSelectedVault.baseAsset)}
+                                  className="vault-holding-icon"
+                                />
+                              )}
                               <span>
-                                {getTokenName(stableSelectedVault.baseAsset)}
+                                {getTokenName(stableSelectedVault.baseAsset, stableSelectedVault.baseTicker)}
                               </span>
                             </div>
                             <div className="vault-holdings-col">
-                              {getTokenTicker(stableSelectedVault.baseAsset)}
+                              {getTokenTicker(stableSelectedVault.baseAsset, stableSelectedVault.baseTicker)}
                             </div>
                             <div className="vault-holdings-col">
                               {formatDisplayValue(

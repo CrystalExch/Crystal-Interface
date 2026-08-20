@@ -616,8 +616,8 @@ const LP: React.FC<LPProps> = ({
             : Number(poolSeed?.apy24hPercent ?? 0);
         const dailyYieldPercent = poolStats?.dailyYieldPercent != null
           ? Number(poolStats.dailyYieldPercent)
-          : tvlUsd > 0
-            ? (numberFromStats(poolStats, ['fees24hUsd', 'feesUsd24h', 'fees24h', 'feesUsd', 'fees']) / tvlUsd) * 100
+          : poolStats?.dailyYield24h != null
+            ? Number(poolStats.dailyYield24h) * 100
             : Number(poolSeed?.dailyYieldPercent ?? 0);
 
         const vaultDict = {
