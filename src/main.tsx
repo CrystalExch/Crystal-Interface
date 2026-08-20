@@ -95,13 +95,12 @@ const PasswordGate = () => {
           display: 'flex',
           flexDirection: 'column',
           gap: 12,
-          padding: 20,
+          padding: 18,
           border: '1px solid rgba(179,184,249,.14)',
-          borderRadius: 16,
-          background: 'rgba(12,12,17,.94)',
+          borderRadius: 8,
         }}
       >
-        <span style={{ fontSize: 18, fontWeight: 600 }}>Enter Access Code</span>
+        <span className="access-code">Enter Access Code</span>
         <input
           type="password"
           autoFocus
@@ -110,28 +109,12 @@ const PasswordGate = () => {
             setInput(e.target.value);
             setError('');
           }}
-          style={{
-            height: 42,
-            borderRadius: 10,
-            border: '1px solid rgba(179,184,249,.18)',
-            background: '#050507',
-            color: '#fff',
-            padding: '0 12px',
-            outline: 'none',
-          }}
+          className="enter-code-input"
         />
         {error && <span style={{ color: 'rgb(235,112,112)', fontSize: 13 }}>{error}</span>}
         <button
           type="submit"
-          style={{
-            height: 42,
-            border: 0,
-            borderRadius: 10,
-            background: '#aaaecf',
-            color: '#050507',
-            cursor: 'pointer',
-            fontWeight: 600,
-          }}
+          className="access-code-button"
         >
           Start Trading
         </button>

@@ -3372,6 +3372,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return sharesToWithdraw.toString();
   };
 
+  // Display-only: withdraw shares are float-derived, so on Max the withdrawn
+  // amount can miss the exact bigint position by dust in either direction;
+  // clamp negatives and sub-billionth residuals to zero so the preview never
+  // renders scientific notation.
+  const remainingAfterWithdraw = (currentRaw: bigint, withdrawRaw: bigint): bigint => {
+    const remaining = currentRaw - BigInt(withdrawRaw || 0n);
+    if (remaining <= 0n) return 0n;
+    return remaining * 1000000000n < currentRaw ? 0n : remaining;
+  };
+
   const handleWithdrawPercentageChange = (value: string) => {
     const cleanValue = value.replace(/[^\d.]/g, '');
 
@@ -3444,13 +3454,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }
   };
 
-  const formatRawTokenAmount = (raw: bigint, decimals: number): string => {
-    const unit = 10n ** BigInt(decimals);
-    const whole = raw / unit;
-    const frac = (raw % unit).toString().padStart(decimals, '0').replace(/0+$/, '');
-    return frac ? `${whole}.${frac}` : whole.toString();
-  };
-
   const handleVaultDepositMax = (type: 'quote' | 'base') => {
     if (!selectedVault) return;
     const quoteTokenData = tokendict[selectedVault?.quoteAsset];
@@ -3496,13 +3499,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     const quoteDecimals = Number(quoteTokenData.decimals) || 18;
     const baseDecimals = Number(baseTokenData.decimals) || 18;
 
+    // Display-only rounding (same as the swap max button); vaultDepositAmounts
+    // below keeps full precision for the tx.
     setVaultInputStrings({
-      quote: type === 'quote'
-        ? formatRawTokenAmount(amountQuote, quoteDecimals)
-        : customRound(Number(amountQuote) / 10 ** quoteDecimals, 3).toString(),
-      base: type === 'base'
-        ? formatRawTokenAmount(amountBase, baseDecimals)
-        : customRound(Number(amountBase) / 10 ** baseDecimals, 3).toString(),
+      quote: customRound(Number(amountQuote) / 10 ** quoteDecimals, 3).toString(),
+      base: customRound(Number(amountBase) / 10 ** baseDecimals, 3).toString(),
     });
     setVaultDepositAmounts({ shares, quote: amountQuote, base: amountBase });
     setVaultQuoteExceedsBalance(false);
@@ -19006,7 +19007,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                     <path d="M5 12h14" />
                                     <path d="m12 5 7 7-7 7" />
                                   </svg>
-                                  {formatDisplayValue(BigInt(selectedVault?.quoteBalance * selectedVault?.userShares / selectedVault?.totalShares) - withdrawPreview?.amountQuote, Number(tokendict[selectedVault?.quoteAsset]?.decimals || 18))}
+                                  {formatDisplayValue(remainingAfterWithdraw(BigInt(selectedVault?.quoteBalance * selectedVault?.userShares / selectedVault?.totalShares), withdrawPreview?.amountQuote), Number(tokendict[selectedVault?.quoteAsset]?.decimals || 18))}
                                 </>
                               )}
                             </span>
@@ -19031,7 +19032,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                     <path d="M5 12h14" />
                                     <path d="m12 5 7 7-7 7" />
                                   </svg>
-                                  {formatDisplayValue(BigInt(selectedVault?.baseBalance * selectedVault?.userShares / selectedVault?.totalShares) - withdrawPreview?.amountBase, Number(tokendict[selectedVault?.baseAsset]?.decimals || 18))}
+                                  {formatDisplayValue(remainingAfterWithdraw(BigInt(selectedVault?.baseBalance * selectedVault?.userShares / selectedVault?.totalShares), withdrawPreview?.amountBase), Number(tokendict[selectedVault?.baseAsset]?.decimals || 18))}
                                 </>
                               )}
                             </span>

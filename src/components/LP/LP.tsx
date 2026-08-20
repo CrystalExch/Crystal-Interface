@@ -734,22 +734,6 @@ const LP: React.FC<LPProps> = ({
     const formattedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return `${formattedInteger}.${decimalPart}`;
   };
-  // Exact string -> raw units (floors extra decimals) so amounts derived from
-  // wallet balances can never round up past the real balance.
-  const parseTokenAmount = (value: string, decimals: any): bigint => {
-    const dec = Number(decimals || 18);
-    const [whole = '', frac = ''] = String(value || '').split('.');
-    if (!/^\d*$/.test(whole) || !/^\d*$/.test(frac) || (!whole && !frac)) return 0n;
-    return BigInt(whole || '0') * 10n ** BigInt(dec) + BigInt(frac.slice(0, dec).padEnd(dec, '0') || '0');
-  };
-
-  const formatRawTokenAmount = (raw: bigint, decimals: number): string => {
-    const unit = 10n ** BigInt(decimals);
-    const whole = raw / unit;
-    const frac = (raw % unit).toString().padStart(decimals, '0').replace(/0+$/, '');
-    return frac ? `${whole}.${frac}` : whole.toString();
-  };
-
   const formatUsd = (value: number): string => {
     if (!Number.isFinite(value) || value <= 0) return '$0.00';
     if (value < 0.01) return '<$0.01';
@@ -1028,7 +1012,7 @@ const LP: React.FC<LPProps> = ({
       // clicked side (same as typing does) and leaves the other field free.
       const wallet = type === 'quote' ? quoteWallet : baseWallet;
       const decimals = Number((type === 'quote' ? quoteTokenData : baseTokenData)?.decimals) || 18;
-      setVaultInputStrings((prev: any) => ({ ...prev, [type]: formatRawTokenAmount(wallet, decimals) }));
+      setVaultInputStrings((prev: any) => ({ ...prev, [type]: customRound(Number(wallet) / 10 ** decimals, 3).toString() }));
       setVaultDepositAmounts((prev: any) => ({ ...prev, [type]: wallet }));
       if (type === 'quote') setVaultSecondTokenExceedsBalance(false);
       else setVaultFirstTokenExceedsBalance(false);
@@ -1063,20 +1047,57 @@ const LP: React.FC<LPProps> = ({
     const quoteDecimals = Number(quoteTokenData?.decimals) || 18;
     const baseDecimals = Number(baseTokenData?.decimals) || 18;
 
-    // Both strings stay exact because handleVaultDeposit re-parses them.
+    // Display-only rounding (same as the swap max button); the raw amounts
+    // below keep full precision for the tx.
     setVaultInputStrings({
-      quote: formatRawTokenAmount(amountQuote, quoteDecimals),
-      base: formatRawTokenAmount(amountBase, baseDecimals),
+      quote: customRound(Number(amountQuote) / 10 ** quoteDecimals, 3).toString(),
+      base: customRound(Number(amountBase) / 10 ** baseDecimals, 3).toString(),
     });
     setVaultDepositAmounts({ shares, quote: amountQuote, base: amountBase });
     setVaultFirstTokenExceedsBalance(false);
     setVaultSecondTokenExceedsBalance(false);
   };
 
+  // Expected pool share after depositing: (userLP + minted) / (totalLP + minted),
+  // with minted = min(depositQuote, depositBase scaled by reserves) like UniV2 mint.
+  const expectedPoolSharePercent = (): string => {
+    if (!selectedVaultData) return '0.00';
+    const totalShares = BigInt(selectedVaultData.totalShares ?? 0);
+    const userShares = BigInt(selectedVaultData.userShares ?? 0);
+    const quoteReserve = BigInt(selectedVaultData.quoteBalance ?? selectedVaultData.reserveQuote ?? 0);
+    const baseReserve = BigInt(selectedVaultData.baseBalance ?? selectedVaultData.reserveBase ?? 0);
+    const depositQuote = BigInt(vaultDepositAmounts.quote || 0);
+    const depositBase = BigInt(vaultDepositAmounts.base || 0);
+
+    let minted = 0n;
+    if (totalShares > 0n && quoteReserve > 0n && baseReserve > 0n) {
+      const fromQuote = depositQuote * totalShares / quoteReserve;
+      const fromBase = depositBase * totalShares / baseReserve;
+      minted = fromQuote < fromBase ? fromQuote : fromBase;
+    } else if (depositQuote > 0n || depositBase > 0n) {
+      return '100.00';
+    }
+
+    const denominator = totalShares + minted;
+    if (denominator === 0n) return '0.00';
+    const pct = Number(((userShares + minted) * 1000000n) / denominator) / 10000;
+    return Math.min(pct, 100).toFixed(2);
+  };
+
   const isVaultDepositEnabled = () => {
     return vaultInputStrings.base !== '' && vaultInputStrings.quote !== '' &&
       parseFloat(vaultInputStrings.base) > 0 && parseFloat(vaultInputStrings.quote) > 0 &&
       !vaultFirstTokenExceedsBalance && !vaultSecondTokenExceedsBalance;
+  };
+
+  // Display-only: the preview is snapshotted while the position refreshes live,
+  // so the subtraction can miss zero by dust in either direction; clamp
+  // negatives and sub-billionth residuals to zero so the preview never renders
+  // a negative / scientific-notation residual.
+  const remainingAfterWithdraw = (currentRaw: bigint, withdrawRaw: bigint): bigint => {
+    const remaining = currentRaw - BigInt(withdrawRaw || 0n);
+    if (remaining <= 0n) return 0n;
+    return remaining * 1000000000n < currentRaw ? 0n : remaining;
   };
 
   const handleWithdrawPercentageChange = (percentage: string) => {
@@ -1147,10 +1168,9 @@ const LP: React.FC<LPProps> = ({
         await new Promise(resolve => setTimeout(resolve, 500));
       }
 
-      const quoteTokenData = tokenForAddress(selectedVaultData?.quoteAddress);
-      const baseTokenData = tokenForAddress(selectedVaultData?.baseAddress);
-      const amountQuoteDesired = parseTokenAmount(vaultInputStrings.quote, quoteTokenData?.decimals);
-      const amountBaseDesired = parseTokenAmount(vaultInputStrings.base, baseTokenData?.decimals);
+      // Input strings are display-rounded; the stored raw amounts keep full precision.
+      const amountQuoteDesired = BigInt(vaultDepositAmounts.quote || 0);
+      const amountBaseDesired = BigInt(vaultDepositAmounts.base || 0);
 
       if (selectedVaultData?.baseAddress?.toLowerCase() !== settings.chainConfig[activechain]?.eth?.toLowerCase() && vaultInputStrings.base && parseFloat(vaultInputStrings.base) > 0) {
         setDepositVaultStep('approve-base');
@@ -1730,7 +1750,7 @@ const LP: React.FC<LPProps> = ({
                   <div className="deposit-summary">
                     <div className="deposit-summary-row">
                       <span>Pool Share:</span>
-                      <span>~{Math.min(((Number(vaultInputStrings.quote) * 10 ** Number(selectedVaultData.quoteDecimals)) / (Number(selectedVaultData.quoteBalance) + (Number(vaultInputStrings.quote) * 10 ** Number(selectedVaultData.quoteDecimals))) * 100) || 0, 100).toFixed(2)}%</span>
+                      <span>~{expectedPoolSharePercent()}%</span>
                     </div>
                     <div className="deposit-summary-row">
                       <span>Total Value:</span>
@@ -2386,7 +2406,7 @@ const LP: React.FC<LPProps> = ({
                           <div className="deposit-summary">
                             <div className="deposit-summary-row">
                               <span className="deposit-summary-row-title">Pool Share:</span>
-                              <span>~{Math.min(((Number(vaultInputStrings.quote) * 10 ** Number(selectedVaultData.quoteDecimals)) / (Number(selectedVaultData.quoteBalance) + (Number(vaultInputStrings.quote) * 10 ** Number(selectedVaultData.quoteDecimals))) * 100) || 0, 100).toFixed(2)}%</span>
+                              <span>~{expectedPoolSharePercent()}%</span>
                             </div>
                             <div className="deposit-summary-row">
                               <span className="deposit-summary-row-title">Total Value:</span>
@@ -2588,7 +2608,7 @@ const LP: React.FC<LPProps> = ({
                                           <path d="M5 12h14" />
                                           <path d="m12 5 7 7-7 7" />
                                         </svg>
-                                        {formatDisplayValue((BigInt(selectedVaultData?.quoteBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1) - BigInt(withdrawPreview?.amountQuote || 0), Number(tokendict[selectedVaultData?.quoteAddress]?.decimals || 18))}
+                                        {formatDisplayValue(remainingAfterWithdraw((BigInt(selectedVaultData?.quoteBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1), BigInt(withdrawPreview?.amountQuote || 0)), Number(tokendict[selectedVaultData?.quoteAddress]?.decimals || 18))}
                                       </>
                                     )}
                                   </span>
@@ -2613,7 +2633,7 @@ const LP: React.FC<LPProps> = ({
                                           <path d="M5 12h14" />
                                           <path d="m12 5 7 7-7 7" />
                                         </svg>
-                                        {formatDisplayValue((BigInt(selectedVaultData?.baseBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1) - BigInt(withdrawPreview?.amountBase || 0), Number(tokendict[selectedVaultData?.baseAddress]?.decimals || 18))}
+                                        {formatDisplayValue(remainingAfterWithdraw((BigInt(selectedVaultData?.baseBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1), BigInt(withdrawPreview?.amountBase || 0)), Number(tokendict[selectedVaultData?.baseAddress]?.decimals || 18))}
                                       </>
                                     )}
                                   </span>
