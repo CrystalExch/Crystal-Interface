@@ -3887,6 +3887,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             tvlUsd: Number(v?.tvlUsd ?? v?.latestBalance?.usdValue ?? 0),
             snapshot: v?.snapshot ?? null,
             apyPct: v?.apyPct ?? null,
+            apyWindowSecs: v?.apyWindowSecs ?? null,
           };
         };
 
@@ -3957,6 +3958,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   userBaseBalance: old.userBaseBalance,
                   userPnl: old.userPnl,
                   apyPct: mapped.apyPct ?? old.apyPct,
+                  apyWindowSecs: mapped.apyWindowSecs ?? old.apyWindowSecs,
                 };
               });
             });
@@ -4220,6 +4222,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             quoteDecimals: Number(data?.vault?.decimals?.quoteDecimals ?? baseVault?.quoteDecimals ?? 18),
             baseDecimals: Number(data?.vault?.decimals?.baseDecimals ?? baseVault?.baseDecimals ?? 18),
             apyPct: data?.apyPct ?? baseVault?.apyPct ?? null,
+            apyWindowSecs: data?.apyWindowSecs ?? baseVault?.apyWindowSecs ?? null,
             userPnl: data?.userBalance?.pnl ?? null,
           } as any;
 
@@ -4244,6 +4247,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   quoteDecimals: nextSelected.quoteDecimals,
                   baseDecimals: nextSelected.baseDecimals,
                   apyPct: nextSelected.apyPct,
+                  apyWindowSecs: nextSelected.apyWindowSecs,
                   userPnl: nextSelected.userPnl,
                 }
                 : v

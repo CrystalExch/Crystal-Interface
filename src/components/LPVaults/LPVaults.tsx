@@ -1204,7 +1204,16 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     </span>
                   </div>
                   <div className="vault-metric">
-                    <span className="vault-metric-label">APY</span>
+                    <span className="vault-metric-label">
+                      {(() => {
+                        const secs = Number(stableSelectedVault.apyWindowSecs ?? 0);
+                        if (!(secs > 0)) return 'APY';
+                        const label = secs >= 2 * 86400
+                          ? `${Math.round(secs / 86400)}d`
+                          : `${Math.max(1, Math.round(secs / 3600))}h`;
+                        return `APY (ann. from ${label})`;
+                      })()}
+                    </span>
                     <span
                       className={`vault-metric-value ${stableSelectedVault.apyPct != null ? (Number(stableSelectedVault.apyPct) >= 0 ? 'metric-positive' : 'metric-negative') : ''}`}
                     >
@@ -1224,7 +1233,17 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     </span>
                   </div>
                   <div className="vault-metric">
-                    <span className="vault-metric-label">Your PnL</span>
+                    <span className="vault-metric-label">
+                      {(() => {
+                        const p = stableSelectedVault.userPnl;
+                        if (p?.entryEstimated && p?.trackedSince) {
+                          const d = new Date(Number(p.trackedSince) * 1000);
+                          const pad = (n: number) => n.toString().padStart(2, '0');
+                          return `Your PnL (since ${pad(d.getMonth() + 1)}/${pad(d.getDate())})`;
+                        }
+                        return 'Your PnL';
+                      })()}
+                    </span>
                     <span
                       className={`vault-metric-value ${stableSelectedVault.userPnl?.unrealizedPnlPct != null ? (Number(stableSelectedVault.userPnl.unrealizedPnlPct) >= 0 ? 'metric-positive' : 'metric-negative') : ''}`}
                     >
