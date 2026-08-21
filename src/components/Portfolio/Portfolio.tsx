@@ -3766,7 +3766,10 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       return <div className="trenches-pnl-placeholder">No trading data</div>;
                     }
                     // cumulative realized pnl as a smooth area line rather than
-                    // per-day bars, which read as visual noise at this size
+                    // per-day bars, which read as visual noise at this size.
+                    // the svg is an absolute fill: with height:100% in the
+                    // sub-1020px column layout (height:auto chain) it fell back
+                    // to its intrinsic 100:40 aspect and inflated the section
                     let cum = 0;
                     const vals = entries.map(([, v]) => (cum += v.realized) * monUsdPrice);
                     if (vals.length === 1) vals.unshift(0);
@@ -3782,7 +3785,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       <svg
                         viewBox="0 0 100 40"
                         preserveAspectRatio="none"
-                        style={{ width: '100%', height: '100%', display: 'block' }}
+                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}
                       >
                         <path d={`${line} L100,40 L0,40 Z`} fill={fill} stroke="none" />
                         <path d={line} fill="none" stroke={color} strokeWidth="1.3" vectorEffect="non-scaling-stroke" />

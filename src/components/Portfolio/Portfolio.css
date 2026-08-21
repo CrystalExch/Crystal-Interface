@@ -2715,6 +2715,10 @@
   align-items: center;
   justify-content: center;
   position: relative;
+  /* the chart svg fills this box absolutely; keep the box bounded so no child
+     can inflate the section in the height:auto column layout */
+  min-height: 120px;
+  overflow: hidden;
 }
 
 .trenches-pnl-placeholder {
