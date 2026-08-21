@@ -138,6 +138,20 @@ const LP: React.FC<LPProps> = ({
   const [hoveredVolume, setHoveredVolume] = useState<number | null>(null);
   const [hoveredTvl, setHoveredTvl] = useState<number | null>(null);
   const [selectedVault, setSelectedVault] = useState<string>('');
+
+  // deep link: /earn/liquidity?pool=0x... preselects that pool, so the
+  // portfolio's per-position links land on the right market
+  useEffect(() => {
+    try {
+      const pool = new URLSearchParams(window.location.search).get('pool');
+      if (pool && /^0x[a-fA-F0-9]{40}$/.test(pool)) {
+        setSelectedVault(pool.toLowerCase());
+      }
+    } catch {
+      // a malformed query string just lands on the plain list
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [poolSortBy, setPoolSortBy] = useState<'volume' | 'tvl' | 'apy'>('volume');
   const [poolSortDir, setPoolSortDir] = useState<'asc' | 'desc'>('desc');
@@ -299,6 +313,46 @@ const LP: React.FC<LPProps> = ({
 
   const [selectedVaultData, setSelectedVaultData] = useState<any>(undefined);
   const [poolsList, setPoolsList] = useState<any[]>([]);
+  // ref mirror so the detail refresher can read the list without the 10s poll's
+  // fresh array identity tearing down and rebuilding its interval
+  const poolsListRef = useRef<any[]>([]);
+  useEffect(() => { poolsListRef.current = Array.isArray(poolsList) ? poolsList : []; }, [poolsList]);
+
+  // lp token balances per pool address back the My Positions tab; the wallet
+  // token map only tracks tradeable tokens, never lp tokens
+  const [lpBalances, setLpBalances] = useState<Record<string, bigint>>({});
+  const poolAddressKey = (Array.isArray(poolsList) ? poolsList : [])
+    .map((p: any) => String(p?.address || p?.poolAddress || '').toLowerCase())
+    .filter((a: string) => /^0x[0-9a-f]{40}$/.test(a))
+    .sort()
+    .join(',');
+  useEffect(() => {
+    if (!account.address || !poolAddressKey) {
+      setLpBalances({});
+      return;
+    }
+    const addrs = poolAddressKey.split(',');
+    let stale = false;
+    (async () => {
+      try {
+        const reads = (await readContracts(config, {
+          contracts: addrs.map((a: string) => ({
+            abi: TokenAbi as any,
+            address: a as `0x${string}`,
+            functionName: 'balanceOf',
+            args: [account.address as `0x${string}`],
+          })),
+        })) as any[];
+        if (stale) return;
+        const next: Record<string, bigint> = {};
+        addrs.forEach((a: string, i: number) => {
+          next[a] = reads[i]?.status === 'success' ? (reads[i].result as bigint) : 0n;
+        });
+        setLpBalances(next);
+      } catch { }
+    })();
+    return () => { stale = true; };
+  }, [account.address, poolAddressKey, activeTab]);
   const [poolsInitialized, setPoolsInitialized] = useState(false);
   const [poolStatsMap, setPoolStatsMap] = useState<Record<string, any>>({});
   const performanceSeries = useMemo(() => {
@@ -478,7 +532,7 @@ const LP: React.FC<LPProps> = ({
         const selectedKey = String(selectedVault).toLowerCase();
         const localMarketInfo = markets?.[selectedVault];
         const poolSeedRaw =
-          (Array.isArray(poolsList) ? poolsList : []).find((p: any) => {
+          poolsListRef.current.find((p: any) => {
             const addr = String(p?.address || p?.poolAddress || '').toLowerCase();
             const marketAddr = String(p?.market || '').toLowerCase();
             const mk =
@@ -649,7 +703,7 @@ const LP: React.FC<LPProps> = ({
         if (!silent) setLoadingVaultDetails(false);
       }
     };
-  }, [selectedVault, markets, poolsList, account.address]);
+  }, [selectedVault, markets, account.address]);
 
   useEffect(() => {
     if (!selectedVault) return;
@@ -670,6 +724,7 @@ const LP: React.FC<LPProps> = ({
 
     void run(hasCurrentData);
     const intervalId = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       void run(true);
     }, 5000);
 
@@ -856,6 +911,12 @@ const LP: React.FC<LPProps> = ({
   } else if (activeFilter === 'Stables') {
     filteredVaults = filteredVaults.filter((m: any) =>
       STABLE_TICKERS.includes(m.baseAsset) && STABLE_TICKERS.includes(m.quoteAsset)
+    );
+  }
+
+  if (activeTab === 'deposited') {
+    filteredVaults = filteredVaults.filter(
+      (m: any) => (lpBalances[String(m.address || '').toLowerCase()] ?? 0n) > 0n,
     );
   }
 
@@ -1417,8 +1478,12 @@ const LP: React.FC<LPProps> = ({
 
   useEffect(() => {
     let cancelled = false;
+    let listAbort: AbortController | null = null;
 
     const run = async () => {
+      listAbort?.abort();
+      const ac = new AbortController();
+      listAbort = ac;
       try {
         const params = new URLSearchParams({
           page: '1',
@@ -1429,7 +1494,7 @@ const LP: React.FC<LPProps> = ({
         if (poolTokenFilterParam.length > 0) {
           params.set('tokens', poolTokenFilterParam);
         }
-        const res = await fetch(`${BACKEND_BASE_URL}/pools/list?${params.toString()}`);
+        const res = await fetch(`${BACKEND_BASE_URL}/pools/list?${params.toString()}`, { signal: ac.signal });
         if (!res.ok) {
           if (!cancelled) setPoolsInitialized(true);
           return;
@@ -1463,7 +1528,8 @@ const LP: React.FC<LPProps> = ({
 
         setPoolStatsMap(map);
         setPoolsInitialized(true);
-      } catch (e) {
+      } catch (e: any) {
+        if (e?.name === 'AbortError') return;
         console.error('failed to fetch pools list', e);
         setPoolsList(Object.values(markets).map((m: any) => ({
           address: m.address,
@@ -1480,9 +1546,13 @@ const LP: React.FC<LPProps> = ({
     };
 
     void run();
-    const intervalId = window.setInterval(run, 10000);
+    const intervalId = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void run();
+    }, 10000);
     return () => {
       cancelled = true;
+      listAbort?.abort();
       window.clearInterval(intervalId);
     };
   }, [activechain, poolTokenFilterParam, poolSortBy, poolSortDir]);
@@ -1802,10 +1872,7 @@ const LP: React.FC<LPProps> = ({
               >
                 My Positions (
                 {
-                  (Object.values(filteredVaults) || []).filter(
-                    (market: any) =>
-                      address && parseFloat(tokenBalances?.[market.address]) > 0,
-                  ).length
+                  Object.values(lpBalances).filter((bal) => bal > 0n).length
                 }
                 )
               </button>
@@ -2029,10 +2096,14 @@ const LP: React.FC<LPProps> = ({
                 const tvlUsd = numberFromStats(stats, ['tvlUsd', 'tvl24hUsd', 'tvl', 'liquidityUsd']);
                 const vol24 = numberFromStats(stats, ['volume24hUsd', 'volumeUsd24h', 'volume24h', 'volumeUsd', 'volume']);
                 const fees24 = numberFromStats(stats, ['fees24hUsd', 'feesUsd24h', 'fees24h', 'feesUsd', 'fees']);
+                // same field preference as the detail page, so grid and detail
+                // can't disagree about a pool's apy
                 const apy24 =
-                  stats && stats.apy24h != null
-                    ? Number(stats.apy24h) * 100
-                    : 0;
+                  stats && stats.apy24hPercent != null
+                    ? Number(stats.apy24hPercent)
+                    : stats && stats.apy24h != null
+                      ? Number(stats.apy24h) * 100
+                      : 0;
 
                   return (
                     <div
@@ -2600,7 +2671,7 @@ const LP: React.FC<LPProps> = ({
                                   </div>
                                   <span className="token-amount">
                                     <span className="deposit-token-amount-before">
-                                      {formatDisplayValue((BigInt(selectedVaultData?.quoteBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1), Number(tokendict[selectedVaultData?.quoteAddress]?.decimals || 18))}
+                                      {formatDisplayValue((BigInt(selectedVaultData?.quoteBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1), Number(tokenForAddress(selectedVaultData?.quoteAddress)?.decimals || 18))}
                                     </span>
                                     {withdrawPreview?.amountQuote != undefined && (
                                       <>
@@ -2608,7 +2679,7 @@ const LP: React.FC<LPProps> = ({
                                           <path d="M5 12h14" />
                                           <path d="m12 5 7 7-7 7" />
                                         </svg>
-                                        {formatDisplayValue(remainingAfterWithdraw((BigInt(selectedVaultData?.quoteBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1), BigInt(withdrawPreview?.amountQuote || 0)), Number(tokendict[selectedVaultData?.quoteAddress]?.decimals || 18))}
+                                        {formatDisplayValue(remainingAfterWithdraw((BigInt(selectedVaultData?.quoteBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1), BigInt(withdrawPreview?.amountQuote || 0)), Number(tokenForAddress(selectedVaultData?.quoteAddress)?.decimals || 18))}
                                       </>
                                     )}
                                   </span>
@@ -2625,7 +2696,7 @@ const LP: React.FC<LPProps> = ({
                                   </div>
                                   <span className="token-amount">
                                     <span className="deposit-token-amount-before">
-                                      {formatDisplayValue((BigInt(selectedVaultData?.baseBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1), Number(tokendict[selectedVaultData?.baseAddress]?.decimals || 18))}
+                                      {formatDisplayValue((BigInt(selectedVaultData?.baseBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1), Number(tokenForAddress(selectedVaultData?.baseAddress)?.decimals || 18))}
                                     </span>
                                     {withdrawPreview?.amountBase != undefined && (
                                       <>
@@ -2633,7 +2704,7 @@ const LP: React.FC<LPProps> = ({
                                           <path d="M5 12h14" />
                                           <path d="m12 5 7 7-7 7" />
                                         </svg>
-                                        {formatDisplayValue(remainingAfterWithdraw((BigInt(selectedVaultData?.baseBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1), BigInt(withdrawPreview?.amountBase || 0)), Number(tokendict[selectedVaultData?.baseAddress]?.decimals || 18))}
+                                        {formatDisplayValue(remainingAfterWithdraw((BigInt(selectedVaultData?.baseBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1), BigInt(withdrawPreview?.amountBase || 0)), Number(tokenForAddress(selectedVaultData?.baseAddress)?.decimals || 18))}
                                       </>
                                     )}
                                   </span>

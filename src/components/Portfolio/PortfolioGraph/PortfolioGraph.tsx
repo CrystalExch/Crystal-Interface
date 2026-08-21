@@ -155,8 +155,18 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
           firstValue !== 0 ? ((lastValue - firstValue) / firstValue) * 100 : ((lastValue - 1) / 1) * 100;
         onPercentageChange?.(change);
         setColorValue?.(change >= 0 ? 'rgb(67, 254, 154)' : 'rgb(235, 112, 112)');
-        setHigh(Math.max(...chartData.map((d) => d.value)) || 0);
-        setLow(Math.min(...chartData.map((d) => d.value)) || 0);
+        // high/low are a trailing 24h window regardless of the visible range,
+        // matching their "24h High / 24h Low" labels on the stats panel
+        const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+        const dayPoints = chartData.filter((d: any) => {
+          const [datePart, hourPart] = String(d.time || '').split(' ');
+          // labels are local time, so parse without a zone suffix
+          const ts = Date.parse(`${datePart}T${(hourPart || '00').padStart(2, '0')}:00:00`);
+          return isNaN(ts) ? true : ts >= cutoff;
+        });
+        const windowPoints = dayPoints.length > 0 ? dayPoints : chartData;
+        setHigh(Math.max(...windowPoints.map((d) => d.value)) || 0);
+        setLow(Math.min(...windowPoints.map((d) => d.value)) || 0);
       }
     }, [chartData]);
 
@@ -223,8 +233,11 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
             <button
               key={option.value}
               ref={(el) => (timeButtonsRef.current[index] = el)}
-              className={`time-period-button ${chartDays === option.value ? 'active' : 'disabled'}`}
+              className={`time-period-button ${chartDays === option.value ? 'active' : ''}`}
               onClick={() => {
+                setChartDays(option.value);
+                setDays(option.value);
+                setTimeRange(option.label);
               }}
             >
               {option.label}

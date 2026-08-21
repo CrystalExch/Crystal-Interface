@@ -49,8 +49,6 @@ interface EarnProps {
   depositors: any;
   depositHistory: any;
   withdrawHistory: any;
-  openOrders: any;
-  allOrders: any;
   selectedVaultStrategy: any;
   setSelectedVaultStrategy: any;
   valueSeries: Array<{ name: string; value: number; ts: number }>;
@@ -194,8 +192,6 @@ const Earn: React.FC<EarnProps> = (props) => {
             depositors={props.depositors}
             depositHistory={props.depositHistory}
             withdrawHistory={props.withdrawHistory}
-            openOrders={props.openOrders}
-            allOrders={props.allOrders}
             selectedVaultStrategy={props.selectedVaultStrategy}
             setSelectedVaultStrategy={props.setSelectedVaultStrategy}
             valueSeries={props.valueSeries}

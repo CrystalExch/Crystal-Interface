@@ -3624,6 +3624,103 @@
   color: #d8dcff;
 }
 
+/* base table primitives duplicated verbatim from MemeOrderCenter.css: that
+   sheet only loads with the lazy meme pages now, so the portfolio tables must
+   not depend on it having been visited first. identical values, so both sheets
+   being loaded is a no-op */
+.meme-oc-section-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-width: 100vw !important;
+  overflow: hidden;
+  overflow-x: auto;
+  width: 100%;
+}
+
+.meme-oc-header {
+  align-items: flex-start;
+  background-color: rgba(6, 6, 6, 0.95);
+  display: grid;
+  padding: 6px 15px 4px 15px;
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 32px;
+  margin-bottom: -4px;
+}
+
+.meme-oc-header-cell {
+  color: #e0e3f473;
+  font-size: 0.8rem;
+  font-weight: 300;
+  letter-spacing: -0.2px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meme-oc-cell {
+  align-items: center;
+  color: #ffffff89;
+  display: flex;
+  font-size: 0.8rem;
+  font-weight: 300;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meme-oc-cell:not(:first-child) {
+  justify-content: flex-start;
+  text-align: center;
+}
+
+.oc-meme-wallet-info {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+
+.meme-trade-info {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+}
+
+.meme-usd-amount {
+  font-size: 0.8rem;
+}
+
+.meme-usd-amount.buy {
+  color: rgb(67 254 154);
+}
+
+.meme-usd-amount.sell {
+  color: #ef7878;
+}
+
+.meme-ordercenter-info {
+  align-items: center;
+  display: flex;
+  color: rgb(214, 214, 219);
+}
+
+.meme-oc-empty {
+  align-items: center;
+  color: #e1def473;
+  display: flex;
+  font-size: 0.9rem;
+  font-weight: 300;
+  height: 100%;
+  justify-content: center;
+  text-align: center;
+}
+
 .meme-portfolio-oc-item {
   align-items: center;
   display: grid;
@@ -3644,6 +3741,27 @@
 .meme-oc-section-content[data-section="history"] .meme-portfolio-oc-item {
   gap: 15px;
   grid-template-columns: 1.3fr 1fr 1fr 1fr 1.4fr 80px;
+}
+
+.meme-oc-section-content[data-section="trades"] .meme-oc-header,
+.meme-oc-section-content[data-section="trades"] .meme-portfolio-oc-item {
+  gap: 15px;
+  grid-template-columns: 1.2fr 0.55fr 0.95fr 1fr 1.7fr;
+}
+
+/* trade rows are one-liners, so the 52px position row height reads as padding */
+.meme-oc-section-content[data-section="trades"] .meme-portfolio-oc-item {
+  min-height: 34px;
+  max-height: 34px;
+}
+
+.meme-oc-section-content[data-section="trades"] .meme-oc-cell:last-child {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.meme-oc-section-content[data-section="trades"] .meme-oc-header-cell:last-child {
+  text-align: right;
 }
 
 .meme-portfolio-token-icon-container {

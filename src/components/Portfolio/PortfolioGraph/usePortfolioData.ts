@@ -1,12 +1,9 @@
-import { getBlockNumber, readContract } from '@wagmi/core';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { config } from '../../../wagmi.ts';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import PortfolioCache from './portfolioCache';
 
 import { PortfolioData } from './types';
 
-import { CrystalDataHelperAbi } from '../../../abis/CrystalDataHelperAbi';
 import { settings } from '../../../settings.ts';
 import normalizeTicker from '../../../utils/normalizeTicker';
 
@@ -27,7 +24,9 @@ export const usePortfolioData = (
     portChartLoading: false,
   });
   const cache = PortfolioCache.getInstance();
-  let isFetching = false;
+  // the raw hourly server series, kept so a range switch resamples locally with
+  // zero latency and zero loading state instead of refetching
+  const rawPointsRef = useRef<{ addr: string; points: any[]; at: number; complete: boolean } | null>(null);
 
   const marketDataMap = useMemo(() => {
     const map: Record<string, any> = {};
@@ -39,65 +38,6 @@ export const usePortfolioData = (
     });
     return map;
   }, [marketsData]);
-
-  const generateDateRange = useCallback(() => {
-    const startDate = new Date();
-    const stepHours =
-      chartDays === 1 ? 1 : chartDays === 7 ? 3 : chartDays === 14 ? 6 : 24;
-    const dateRange: string[] = [];
-    const totalSteps = Math.ceil((chartDays * 24) / stepHours);
-
-    for (let i = totalSteps; i >= 0; i--) {
-      const date = new Date(
-        startDate.getTime() - i * stepHours * 60 * 60 * 1000,
-      );
-      dateRange.push(
-        `${date.toISOString().split('T')[0]} ${date.toISOString().split('T')[1].substring(0, 2)}`,
-      );
-    }
-
-    return dateRange;
-  }, [chartDays]);
-
-  const calculateChartData = useCallback(
-    (balanceResults: Record<string, any>) => {
-      const dateRange = generateDateRange();
-      const chartData = dateRange.map((date) => ({ time: date, value: 0 }));
-      const lastKnownPrice: Record<string, number> = {};
-      const ethTicker = settings.chainConfig[activechain].ethticker;
-      const ethMarket = marketDataMap[`${ethTicker}USDC`];
-      let lastBalances = Object.values(balanceResults)[0]?.balances;
-      dateRange.forEach((date, idx) => {
-        const dailyBalances = balanceResults[date]?.balances || lastBalances || {};
-        Object.entries(dailyBalances).forEach(([ticker, bal]) => {
-          const tokenBalance = bal as number;
-          const normalized = normalizeTicker(ticker, activechain);
-
-          let price = lastKnownPrice[normalized] || 0;
-          const usdcMkt = marketDataMap[`${normalized}USDC`];
-          if (usdcMkt?.mini?.length > idx) {
-            price = usdcMkt.mini[idx].value;
-          } else if (normalized === 'USDC') {
-            price = 1;
-          } else {
-            const tokenEth = marketDataMap[`${normalized}${ethTicker}`];
-            if (
-              tokenEth?.mini?.length > idx &&
-              ethMarket?.mini?.length > idx
-            ) {
-              price = tokenEth.mini[idx].value * ethMarket.mini[idx].value;
-            }
-          }
-          lastKnownPrice[normalized] = price;
-          chartData[idx].value += tokenBalance * price;
-        })
-        lastBalances = dailyBalances
-      });
-
-      return chartData;
-    },
-    [chartDays, markets, marketDataMap],
-  );
 
   useEffect(() => {
     if (address && !stateIsLoading) {
@@ -149,6 +89,33 @@ export const usePortfolioData = (
         return;
       }
 
+      // resample the hourly series to the range's cadence so each range renders
+      // a visibly different shape, labelled in local time
+      const resampleServerPoints = (points: any[]) => {
+        const cutoff = Math.floor(Date.now() / 1000) - chartDays * 86400;
+        const stepSecs = (chartDays === 1 ? 1 : chartDays === 7 ? 3 : chartDays === 14 ? 6 : 24) * 3600;
+        const inRange = points.filter((p: any) => Number(p.t) >= cutoff);
+        const newest = inRange.length > 0 ? Number(inRange[inRange.length - 1].t) : 0;
+        return inRange
+          .filter((p: any) => Number(p.t) % stepSecs === 0 || Number(p.t) === newest)
+          .map((p: any) => {
+            const dt = new Date(Number(p.t) * 1000);
+            const pad = (n: number) => String(n).padStart(2, '0');
+            return {
+              time: `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())} ${pad(dt.getHours())}`,
+              value: Number(p.v),
+            };
+          });
+      };
+
+      // a fresh raw series serves every range instantly with no loading state
+      const addrKey = String(address).toLowerCase();
+      const raw = rawPointsRef.current;
+      if (raw && raw.addr === addrKey && raw.complete && raw.points.length > 0 && Date.now() - raw.at < 60_000) {
+        setState({ chartData: resampleServerPoints(raw.points), balanceResults: {}, portChartLoading: false });
+        return;
+      }
+
       const cacheKey = cache.getCacheKey(activechain, address, chartDays);
       const cachedData = cache.get(cacheKey);
       if (cachedData) {
@@ -159,28 +126,34 @@ export const usePortfolioData = (
         });
         return;
       }
-      setState((prev) => ({ ...prev, portChartLoading: true }));
+      // only show the loading overlay when there is no chart at all yet; a
+      // range switch or refresh keeps the current chart until data lands
+      setState((prev) => ({ ...prev, portChartLoading: prev.chartData.length === 0 }));
 
       // server bucket series first: the backend computes each historical hour
       // once from a single archive read and serves it forever, replacing the
       // per-load archive loop below. a partial fill re-polls until complete
       if (shouldFetchGraph) {
         try {
-          const res = await fetch(`${settings.backend}/spot/${String(address).toLowerCase()}`);
+          const res = await fetch(`${settings.backend}/spot/${addrKey}`);
           if (res.ok) {
             const body = await res.json();
+            // the backend only carries wallets that have interacted with
+            // crystal; anything else renders empty instead of burning a few
+            // hundred archive reads on a wallet we do not serve
+            if (body?.supported === false) {
+              setState({ chartData: [], balanceResults: {}, portChartLoading: false });
+              return;
+            }
             const points: any[] = body?.graph?.points ?? [];
-            const cutoff = Math.floor(Date.now() / 1000) - chartDays * 86400;
-            const serverChart = points
-              .filter((p: any) => Number(p.t) >= cutoff)
-              .map((p: any) => {
-                const iso = new Date(Number(p.t) * 1000).toISOString();
-                return {
-                  time: `${iso.split('T')[0]} ${iso.split('T')[1].substring(0, 2)}`,
-                  value: Number(p.v),
-                };
-              });
+            const serverChart = resampleServerPoints(points);
             if (serverChart.length > 0) {
+              rawPointsRef.current = {
+                addr: addrKey,
+                points,
+                at: Date.now(),
+                complete: !!body.graph?.complete,
+              };
               setState({ chartData: serverChart, balanceResults: {}, portChartLoading: false });
               if (body.graph?.complete) {
                 cache.set(cacheKey, serverChart, {}, chartDays);
@@ -195,114 +168,16 @@ export const usePortfolioData = (
         }
       }
 
-      try {
-        if (marketsData.length > 0) {
-          isFetching = true;
-          const balanceResults = await (async () => {
-            if (!address || !shouldFetchGraph) return {};
-        
-            try {
-              const startblock = await getBlockNumber(config);
-              await new Promise(resolve => setTimeout(resolve, 1000));
-              const dateRange = generateDateRange();
-              const results: Record<string, any> = {};
-              const simplifiedTokenList = tokenList.map((token) => ({
-                ticker: token.ticker,
-                address: token.address,
-                decimals: token.decimals,
-              }));
-        
-              const batchSize = 5;
-              for (let i = 0; i < dateRange.length; i += batchSize) {
-                if (!isFetching) return;
-                const batch = dateRange.slice(i, i + batchSize);
-                const batchResults = await Promise.all(
-                  batch.map(async (dateStr) => {
-                    const [datePart, hourPart] = dateStr.split(' ');
-                    const currentDate = new Date(`${datePart}T${hourPart}:00:00Z`);
-                    const targetTimestamp = Math.floor(currentDate.getTime() / 1000);
-                    const startTimestamp = Math.floor(new Date().getTime() / 1000);
-                    const blockNumber = BigInt(
-                      Math.round(
-                        Number(startblock) -
-                          (startTimestamp - targetTimestamp) *
-                            (1 / settings.chainConfig[activechain].blocktime) -
-                          10,
-                      ),
-                    );
-        
-                    try {
-                      // temp slice 13
-                      const balancesdata = await readContract(config, {
-                        blockNumber,
-                        abi: CrystalDataHelperAbi,
-                        address: settings.chainConfig[activechain].balancegetter,
-                        functionName: 'batchBalanceOf',
-                        args: [
-                          address as `0x${string}`,
-                          simplifiedTokenList.slice(0, 13).map(
-                            (token) => token.address as `0x${string}`,
-                          ),
-                        ],
-                      });
-        
-                      const balances: Record<string, number> = {};
-                      for (const [index, balance] of balancesdata.entries()) {
-                        const token = simplifiedTokenList[index];
-                        if (token) {
-                          balances[token.ticker] = formatBalance(
-                            BigInt(balance),
-                            BigInt(token.decimals),
-                          );
-                        }
-                      }
-        
-                      return { date: dateStr, balances };
-                    } catch (error) {
-                      return null;
-                    }
-                  }),
-                );
-                batchResults.forEach((response) => {
-                  if (response) {
-                    results[response.date] = response;
-                  }
-                });
-              }
-        
-              return results;
-            } catch (error) {
-              return;
-            }
-          })()
-          isFetching = false
-          if (balanceResults && Object.keys(balanceResults).length > 0) {
-            const chartData = calculateChartData(balanceResults);
-            cache.set(cacheKey, chartData, balanceResults, chartDays);
-  
-            setState({
-              chartData,
-              balanceResults,
-              portChartLoading: false,
-            });
-          }
-        }
-      } catch (error) {
-        console.error('Error fetching portfolio data:', error);
-        setState((prev) => ({ ...prev, portChartLoading: false }));
-      }
+      // the server series is the only data path. when it is unreachable the
+      // chart stays on what it has, or shows empty, rather than falling back to
+      // hundreds of guessed-block archive reads that drew a wrong series anyway
+      setState((prev) => ({ ...prev, portChartLoading: false }));
     };
-    
+
     fetchData();
 
-    return () => { isFetching = false; };
   }, [shouldFetchGraph, activeAddress, chartDays, marketsData.length]);
 
   return state;
 };
 
-function formatBalance(balance: bigint, decimals: bigint): number {
-  const divisor = 10n ** decimals;
-  const formatted = Number(balance) / Number(divisor);
-  return formatted;
-}

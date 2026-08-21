@@ -2961,6 +2961,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [vaultListSortBy, setVaultListSortBy] = useState<'latest_deposit' | 'tvl' | 'user_position'>('tvl');
   const [vaultListSortOrder, setVaultListSortOrder] = useState<'asc' | 'desc'>('desc');
   const [vaultRefreshNonce, setVaultRefreshNonce] = useState(0);
+
+  // vault data is push-invalidated: the vaults channel signals a change and the
+  // parameterized fetches re-run with their current filters, replacing polls
+  useEffect(() => {
+    if (!['earn'].includes(location.pathname.split('/')[1])) return;
+    const unsub = subscribeBackendChannel('vaults', 'vaults', () => {
+      setVaultRefreshNonce((n) => n + 1);
+    });
+    return unsub;
+  }, [location.pathname.split('/')[1] === 'earn']);
   const vaultRefreshTimersRef = useRef<number[]>([]);
   const [depositors, setDepositors] = useState<any[]>([]);
   const [depositHistory, setDepositHistory] = useState<any[]>([]);
@@ -4255,10 +4265,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     };
 
     run();
+    // the vaults channel invalidates via vaultRefreshNonce the moment something
+    // changes, so this interval is only resilience for a quiet socket
     const intervalId = window.setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       run();
-    }, 5000);
+    }, 30000);
 
     return () => {
       cancelled = true;

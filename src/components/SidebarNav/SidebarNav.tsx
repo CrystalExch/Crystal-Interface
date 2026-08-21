@@ -216,6 +216,7 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
               <img src={tracker} className="sidebar-icon" />
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('Trackers')}</span>
             </Link>}
+            {/* leaderboard is hidden until its backend lands
             {!isMobile && (
               <Link
                 to="/leaderboard"
@@ -225,7 +226,7 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
                 <img src={leaderboard} className="sidebar-icon" />
                 <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('leaderboard')}</span>
               </Link>
-            )}
+            )} */}
             {/* <Link
               to="/lending"
               className={`page-mode-button ${path === '/lending' ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
@@ -342,6 +343,7 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
                 <span>{t('Trackers')}</span>
               </Link>
 
+              {/* leaderboard is hidden until its backend lands
               <Link
                 to="/leaderboard"
                 className="mobile-menu-item"
@@ -349,7 +351,7 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
               >
                 <img src={leaderboard} className="mobile-menu-icon" />
                 <span>{t('leaderboard')}</span>
-              </Link>
+              </Link> */}
 
               <a
                 href="https://docs.crystal.exchange"

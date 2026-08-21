@@ -12,10 +12,11 @@
   color: #6a6c71;
 }
 
+/* the base chevron points down: descending keeps it down, ascending flips it up */
 .sort-arrow-icon.asc {
-  transform: rotate(0deg);
+  transform: rotate(180deg);
 }
 
 .sort-arrow-icon.desc {
-  transform: rotate(180deg);
+  transform: rotate(0deg);
 }
