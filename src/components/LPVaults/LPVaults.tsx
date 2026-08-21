@@ -473,6 +473,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
   const stableSelectedVaultWithdrawLockRemainingRaw = Math.max(0, Number(stableSelectedVault?.withdrawLockupRemaining ?? 0));
   const lockAnchorRef = useRef<{ remaining: number; at: number } | null>(null);
   useEffect(() => {
+    if (stableSelectedVault?.withdrawLockupRemaining == null) return;
     lockAnchorRef.current = {
       remaining: Math.max(0, Number(stableSelectedVault?.withdrawLockupRemaining ?? 0)),
       at: Math.floor(Date.now() / 1000),
@@ -997,7 +998,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
                     <div className="col vault-actions-col">
                       <VaultSnapshot vaultId={vault.id} snapshot={vault.snapshot} />
-                      {Number.isFinite(Number(vault.snapshot?.stats?.pctChange)) && (
+                      {vault.snapshot?.stats?.pctChange != null && Number.isFinite(Number(vault.snapshot?.stats?.pctChange)) && (
                         <span
                           className="snapshot-pct"
                           style={{

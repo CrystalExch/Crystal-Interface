@@ -565,14 +565,22 @@ const recordVaultDrift = (vault: string, quote: bigint, base: bigint) => {
 const vaultSlippageBps = (vault: string): number => {
   const buf = vaultDriftBuffers.get(String(vault || '').toLowerCase());
   if (!buf || buf.length < 2) return VAULT_SLIPPAGE_DEFAULT_BPS;
+  // only steps near the normal poll cadence count: a backgrounded tab or a route
+  // change leaves wide gaps whose accumulated drift says nothing about the few
+  // seconds between signing and inclusion
   let maxStep = 0;
+  let steps = 0;
   for (let i = 1; i < buf.length; i++) {
+    const dt = buf[i].ts - buf[i - 1].ts;
+    if (dt > 15) continue;
+    steps += 1;
     maxStep = Math.max(
       maxStep,
       vaultDriftRelBps(buf[i - 1].quote, buf[i].quote),
       vaultDriftRelBps(buf[i - 1].base, buf[i].base),
     );
   }
+  if (steps === 0) return VAULT_SLIPPAGE_DEFAULT_BPS;
   const tol = Math.round(maxStep * VAULT_SLIPPAGE_HEADROOM);
   return Math.min(VAULT_SLIPPAGE_MAX_BPS, Math.max(VAULT_SLIPPAGE_MIN_BPS, tol));
 };
@@ -587,7 +595,17 @@ const applyVaultSlippageFloor = (amount: bigint, toleranceBps: number): bigint =
 const VAULT_SLIPPAGE_MANUAL_MAX_BPS = 1000;
 const VAULT_SLIPPAGE_STORAGE_KEY = 'crystal_vault_slippage';
 
+const vaultManualSlippageValid = (setting: string): boolean => {
+  const pct = parseFloat(setting);
+  return Number.isFinite(pct) && pct > 0;
+};
+
 const VaultSlippageControl = ({ setting, onChange, autoBps }: { setting: string; onChange: (v: string) => void; autoBps: number }) => {
+  // the input owns its text so typing 0.55 never collides with the 0.5 preset
+  // and rewrites itself mid-keystroke; presets clear it explicitly
+  const [customText, setCustomText] = React.useState(() =>
+    setting === 'auto' || setting === '0.5' || setting === '1' ? '' : setting,
+  );
   const chip = (active: boolean): React.CSSProperties => ({
     padding: '2px 8px',
     borderRadius: 6,
@@ -597,21 +615,26 @@ const VaultSlippageControl = ({ setting, onChange, autoBps }: { setting: string;
     background: active ? 'rgba(170,174,207,0.15)' : 'transparent',
     color: 'inherit',
   });
-  const isPreset = setting === 'auto' || setting === '0.5' || setting === '1';
+  const pickPreset = (v: string) => {
+    setCustomText('');
+    onChange(v);
+  };
+  const resolvedIsAuto = setting === 'auto' || !vaultManualSlippageValid(setting);
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-      <button type="button" style={chip(setting === 'auto')} onClick={() => onChange('auto')}>
-        {setting === 'auto' ? `Auto (${(autoBps / 100).toFixed(2)}%)` : 'Auto'}
+      <button type="button" style={chip(resolvedIsAuto)} onClick={() => pickPreset('auto')}>
+        {resolvedIsAuto ? `Auto (${(autoBps / 100).toFixed(2)}%)` : 'Auto'}
       </button>
-      <button type="button" style={chip(setting === '0.5')} onClick={() => onChange('0.5')}>0.5%</button>
-      <button type="button" style={chip(setting === '1')} onClick={() => onChange('1')}>1%</button>
+      <button type="button" style={chip(setting === '0.5' && customText === '')} onClick={() => pickPreset('0.5')}>0.5%</button>
+      <button type="button" style={chip(setting === '1' && customText === '')} onClick={() => pickPreset('1')}>1%</button>
       <input
         type="text"
         inputMode="decimal"
         placeholder="Custom"
-        value={isPreset ? '' : setting}
+        value={customText}
         onChange={(e) => {
           const v = e.target.value.replace(/[^0-9.]/g, '');
+          setCustomText(v);
           onChange(v === '' ? 'auto' : v);
         }}
         style={{
@@ -1933,9 +1956,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     try {
       const addrs = walletAddresses.map(a => String(a || '').toLowerCase()).filter(Boolean).join(',');
       const res = await fetch(`${settings.backend}/user?addresses=${addrs}&merged=1`);
-      if (res.ok) {
-        const body = await res.json();
-        const rows: any[] = body?.merged?.positions ?? [];
+      // a backend that predates merged mode ignores the param and answers the
+      // per-wallet shape; only a body that actually carries `merged` counts,
+      // anything else falls through to the legacy fan-out below
+      const body = res.ok ? await res.json() : null;
+      if (body?.merged) {
+        const rows: any[] = body.merged.positions ?? [];
         const mapped: Position[] = rows.map((p: any) => {
           const boughtTokens = Number(p.token_bought ?? 0) / 1e18;
           const balance = Number(p.balance_token ?? 0) / 1e18;
@@ -8831,9 +8857,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             `${settings.backend}/user?addresses=${uniqueAddresses.join(',')}&merged=1`,
             { method: 'GET', headers: { 'content-type': 'application/json' }, signal: ac.signal },
           );
-          if (mergedRes.ok) {
-            const body = await mergedRes.json();
-            const rows: any[] = body?.merged?.positions ?? [];
+          const mergedBody = mergedRes.ok ? await mergedRes.json() : null;
+          // only a response that actually carries `merged` counts; an older
+          // backend ignores the param and must fall through to the legacy path
+          if (mergedBody?.merged) {
+            const body = mergedBody;
+            const rows: any[] = body.merged.positions ?? [];
             if (cancelled) return;
 
             const currentId = (token.id || '').toLowerCase();
