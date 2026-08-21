@@ -11944,6 +11944,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     startPrice
                     endPrice
                     isBuy
+                    isLimit
                     timestamp
                     tx
                   }}}
@@ -11992,7 +11993,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   marketKey,
                   t.tx,
                   Number(t.timestamp ?? 0),
-                  1,
+                  t.isLimit == 1 ? 0 : 1,
                 ]);
               }
             }

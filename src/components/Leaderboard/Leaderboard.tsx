@@ -353,7 +353,7 @@ const Leaderboard: React.FC<LeaderboardProps> = ({
             <a
               type="button"
               className="leaderboard-connect-wallet-button"
-              href={'https://crystal.exchange/spectra'}
+              href={'https://app.crystal.exchange/spectra'}
             >
               <div className="connect-content">{'Back to Trading'}</div>
             </a>
