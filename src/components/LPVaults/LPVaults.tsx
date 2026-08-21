@@ -1204,16 +1204,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     </span>
                   </div>
                   <div className="vault-metric">
-                    <span className="vault-metric-label">
-                      {(() => {
-                        const secs = Number(stableSelectedVault.apyWindowSecs ?? 0);
-                        if (!(secs > 0)) return 'APY';
-                        const label = secs >= 2 * 86400
-                          ? `${Math.round(secs / 86400)}d`
-                          : `${Math.max(1, Math.round(secs / 3600))}h`;
-                        return `APY (ann. from ${label})`;
-                      })()}
-                    </span>
+                    <span className="vault-metric-label">APY</span>
                     <span
                       className={`vault-metric-value ${stableSelectedVault.apyPct != null ? (Number(stableSelectedVault.apyPct) >= 0 ? 'metric-positive' : 'metric-negative') : ''}`}
                     >
