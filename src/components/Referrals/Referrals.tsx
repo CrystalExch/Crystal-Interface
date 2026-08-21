@@ -76,8 +76,7 @@ const Referrals: React.FC<ReferralProps> = ({
     number | null
   >(null);
   const [error, setError] = useState('');
-  const [username, setUsername] = useState('');
-  const [commissionBonus, setCommissionBonus] = useState(0);
+  const [totalEarnedUsd, setTotalEarnedUsd] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
 
   const featureData = [
@@ -118,8 +117,7 @@ const Referrals: React.FC<ReferralProps> = ({
 
   useEffect(() => {
     if (!address) {
-      setCommissionBonus(0);
-      setUsername('');
+      setTotalEarnedUsd(0);
       setReferredCount(0);
       setIsLoading(false);
       return;
@@ -180,57 +178,41 @@ const Referrals: React.FC<ReferralProps> = ({
     })();
 
     if (!address) {
-      setUsername('')
       setReferredCount(0)
-      setCommissionBonus(0)
+      setTotalEarnedUsd(0)
       setIsLoading(false)
       return
     }
 
     setIsLoading(true);
-    
+
     const fetchInfo = async () => {
       try {
         const res = await fetch(
-          `${settings.backend}/user_info/${address.toLowerCase()}`
+          `${settings.backend}/referral/${address.toLowerCase()}`
         )
-
-        // Silently handle 404 for new users
         if (!res.ok) {
-          if (res.status === 404) {
-            setUsername('')
-            // Don't reset referred count on 404 - keep on-chain value
-            setCommissionBonus(0)
-            setIsLoading(false)
-            return
-          }
-          throw new Error(`HTTP ${res.status}`)
+          setIsLoading(false)
+          return
         }
-
         const data = await res.json()
-        setUsername(data.username || '')
-        // Only update referred count from API if it exists and is greater than 0
-        // Otherwise keep the on-chain count
-        if (data.referred_users && data.referred_users > 0) {
-          setReferredCount(data.referred_users)
+        if (!data?.ok) {
+          setIsLoading(false)
+          return
         }
-        const pts = parseFloat(data.referral_points?.toString() || '0')
-        setCommissionBonus(parseFloat(customRound(pts, 4)))
+        if (Number(data.referredCount) > 0) {
+          setReferredCount(Number(data.referredCount))
+        }
+        setTotalEarnedUsd(Number(data.totalEarnedUsd) || 0)
         setIsLoading(false)
       } catch (err) {
-        // Only log non-404 errors
-        if (!(err instanceof Error && err.message.includes('404'))) {
-          console.error('user_info fetch failed', err)
-        }
-        setUsername('')
-        // Don't reset referred count on error - keep on-chain value
-        setCommissionBonus(0)
+        console.error('referral summary fetch failed', err)
         setIsLoading(false)
       }
     }
 
     fetchInfo()
-    const iv = setInterval(fetchInfo, 3000)
+    const iv = setInterval(fetchInfo, 60000)
     return () => clearInterval(iv)
   }, [address]);
 
@@ -351,22 +333,20 @@ const Referrals: React.FC<ReferralProps> = ({
     if (account.connected && account.chainId === activechain) {
       try {
         setIsSigning(true);
+        const claimTokens = Array.from(
+          new Set(Object.keys(claimableFees || {}) as `0x${string}`[]),
+        );
+        if (claimTokens.length === 0) {
+          setIsSigning(false);
+          return;
+        }
         const hash = await sendUserOperationAsync({
           uo: {
             target: router,
             data: encodeFunctionData({
               abi: CrystalRouterAbi,
               functionName: 'claimFees',
-              args: [
-                address as `0x${string}`,
-                Array.from(
-                  new Set(
-                    Object.values(tokenList).map(
-                      (token: any) => token.address as `0x${string}`,
-                    ),
-                  ),
-                ),
-              ],
+              args: [address as `0x${string}`, claimTokens],
             }),
             value: 0n,
           },
@@ -388,9 +368,7 @@ const Referrals: React.FC<ReferralProps> = ({
       !account.connected ? setpopup(4) : setChain();
     }
   };
-const displayName = username && username.trim() !== ''
-  ? (username.startsWith('0x') ? getDisplayAddress(username) : username)
-  : getDisplayAddress(address || '');
+const displayName = getDisplayAddress(address || '');
 
   // Show landing page if user doesn't have a referral code yet
   // Add ?dashboard=true to URL to force show dashboard for testing
@@ -410,7 +388,7 @@ const displayName = username && username.trim() !== ''
         setShowModal={setShowModal}
         account={account}
         referredCount={referredCount}
-        commissionBonus={commissionBonus}
+        totalEarnedUsd={totalEarnedUsd}
         displayName={displayName}
         client={client}
         isLoading={isLoading}

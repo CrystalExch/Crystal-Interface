@@ -1,16 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { Share2, TrendingUp, Users, Zap, Gem } from 'lucide-react';
+import React, { useState } from 'react';
+import { Share2 } from 'lucide-react';
 import EnterCode from './EnterACode';
-import ReferralCharts from './ReferralCharts';
-import ReferralTier from './ReferralTier';
 import ReferralResources from './ReferralResources';
-import FeeTier from './FeeTier';
-import FeeScheduleModal from './FeeScheduleModal';
 import Leaderboard from './Leaderboard';
-import customRound from '../../utils/customRound';
 import ReferralBackground from '../../assets/referrals_bg.webp';
 import defaultPfp from '../../assets/leaderboard_default.png';
-import { settings } from '../../settings';
 
 interface ReferralDashboardProps {
   tokenList: any;
@@ -22,7 +16,7 @@ interface ReferralDashboardProps {
   setShowModal: (v: boolean) => void;
   account: any;
   referredCount: number;
-  commissionBonus: number;
+  totalEarnedUsd: number;
   displayName: string;
   client: any;
   isLoading: boolean;
@@ -48,7 +42,7 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
   setShowModal,
   account,
   referredCount,
-  commissionBonus,
+  totalEarnedUsd,
   displayName,
   client,
   isLoading,
@@ -63,62 +57,7 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
   isSigning,
   monUsdPrice
 }) => {
-  const [showFeeSchedule, setShowFeeSchedule] = useState(false);
   const [activeTab, setActiveTab] = useState<'rewards' | 'leaderboard'>('rewards');
-  const [tradingVolume, setTradingVolume] = useState<number>(0);
-
-  const fetchTradingVolume = async (address: string): Promise<number> => {
-    try {
-      const url = `${settings.backend}/volume/${address}`;
-      // console.log('[volumeApi] Fetching volume for address:', address);
-
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        console.error('[volumeApi] HTTP error:', response.status, response.statusText);
-        throw new Error(`HTTP ${response.status}: Failed to fetch volume`);
-      }
-
-      const data = await response.json();
-
-      // volume_usd is summed at each trade's own price server-side; the old
-      // native/1e18 value was MON mislabeled as USD
-      if (data.volume_usd != null) {
-        const usd = parseFloat(data.volume_usd);
-        if (!isNaN(usd)) return usd;
-      }
-
-      const volumeWei = parseFloat(data.volume_native);
-      const volume = (volumeWei / 1e18) * (monUsdPrice || 0);
-
-      return isNaN(volume) ? 0 : volume;
-
-    } catch (error) {
-      console.error('[volumeApi] Error fetching trading volume:', error);
-      return 0;
-    }
-  };
-
-  useEffect(() => {
-    if (!address) {
-      setTradingVolume(0);
-      return;
-    }
-
-    fetchTradingVolume(address)
-      .then(volume => {
-        setTradingVolume(volume);
-      })
-      .catch(err => {
-        console.error('Failed to fetch trading volume:', err);
-        setTradingVolume(0);
-      });
-  }, [address]);
 
   return (
     <div className="referral-scroll-wrapper">
@@ -209,8 +148,8 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
                   <span className="referrals-stat-label">Users Referred</span>
                 </div>
                 <div className="referrals-stat-item">
-                  <span className="referrals-stat-value">{commissionBonus}</span>
-                  <span className="referrals-stat-label">Crystals Earned</span>
+                  <span className="referrals-stat-value">${totalEarnedUsd.toFixed(2)}</span>
+                  <span className="referrals-stat-label">Total Earned</span>
                 </div>
               </div>
               </div>
@@ -317,33 +256,8 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
             </div>
           </div>
 
-          {/* Performance Charts */}
-          {/* <ReferralCharts
-            referredCount={referredCount}
-            commissionBonus={commissionBonus}
-            totalClaimableFees={totalClaimableFees}
-          /> */}
-
-          {/* Tier System */}
-          {/* <ReferralTier commissionBonus={commissionBonus} /> */}
-
-          {/* Fee Tier System */}
-          <FeeTier
-            tradingVolume={tradingVolume}
-            commissionBonus={commissionBonus}
-            onViewFeeSchedule={() => setShowFeeSchedule(true)}
-            tokenList={tokenList}
-            monUsdPrice={monUsdPrice}
-          />
-
           {/* Marketing Resources */}
           <ReferralResources />
-
-          {/* Fee Schedule Modal */}
-          <FeeScheduleModal
-            isOpen={showFeeSchedule}
-            onClose={() => setShowFeeSchedule(false)}
-          />
         </div>
         )}
       </div>

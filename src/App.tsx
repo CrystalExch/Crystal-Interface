@@ -2927,7 +2927,17 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [walletsLoading, _setWalletsLoading] = useState(false);
   const [isTokenExplorerLoading, setIsTokenExplorerLoading] = useState(true);
   const [isUsernameSigning, setIsUsernameSigning] = useState(false);
-  const [typedRefCode, setTypedRefCode] = useState(() => searchParams.get('ref') || '');
+  // a referral code from the url survives reloads and later visits until it is
+  // actually set on chain, so returning users can still be attributed
+  const [typedRefCode, setTypedRefCode] = useState(() => {
+    const fromUrl = searchParams.get('ref') || '';
+    if (fromUrl) {
+      try { localStorage.setItem('crystal_pending_ref', fromUrl); } catch { }
+      return fromUrl;
+    }
+    try { return localStorage.getItem('crystal_pending_ref') || ''; } catch { }
+    return '';
+  });
   const [usernameInput, setUsernameInput] = useState("");
   const [usernameError, setUsernameError] = useState("");
   const [isRefSigning, setIsRefSigning] = useState(false);
@@ -13737,12 +13747,23 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }
     else {
       if (connected) {
-        if (!localStorage.getItem("firstConnect")) {
+        const refPromptKey = typedRefCode
+          ? `crystal_ref_prompted_${typedRefCode.toLowerCase()}`
+          : '';
+        const alreadyPrompted = refPromptKey
+          ? !!localStorage.getItem(refPromptKey)
+          : true;
+        const hasReferrer =
+          !!usedRefLink ||
+          (usedRefAddress &&
+            usedRefAddress !== '0x0000000000000000000000000000000000000000');
+        if (typedRefCode && !alreadyPrompted && !hasReferrer && popup === 0) {
+          localStorage.setItem(refPromptKey, '1');
+          setpopup(17);
+        }
+        else if (!localStorage.getItem("firstConnect")) {
           localStorage.setItem("firstConnect", "true");
-          if (typedRefCode) {
-            setpopup(17)
-          }
-          else if (!oneCTSigner) {
+          if (!oneCTSigner) {
             setpopup(28)
           }
         }
@@ -13753,7 +13774,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }
       }
     }
-  }, [popup, connected, scaAddress, typedRefCode, user != null, loading]);
+  }, [popup, connected, scaAddress, typedRefCode, usedRefLink, usedRefAddress, user != null, loading]);
 
   // changed to quoteRefetch
   const handleRefreshQuote = useCallback(async (e: any) => {
@@ -13767,6 +13788,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   const handleSetRef = async (used: string) => {
     let lookup
+    used = (used || '').trim().toLowerCase();
     setIsRefSigning(true);
     if (used !== '') {
       lookup = (await readContracts(config, {
@@ -13775,7 +13797,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             abi: CrystalReferralAbi,
             address: settings.chainConfig[activechain].referralManager,
             functionName: 'refCodeToAddress',
-            args: [used.toLowerCase()],
+            args: [used],
           },
         ],
       })) as any[];
@@ -13785,11 +13807,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         setIsRefSigning(false);
         return false;
       }
+      if (String(lookup[0].result || '').toLowerCase() === String(address || '').toLowerCase()) {
+        setError(t('setRefFailed'));
+        setIsRefSigning(false);
+        return false;
+      }
     }
 
     if (used === '') {
       try {
-        await sendUserOperationAsync({
+        const op = await sendUserOperationAsync({
           uo: {
             target: settings.chainConfig[activechain].referralManager,
             data: encodeFunctionData({
@@ -13800,6 +13827,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             value: 0n,
           },
         });
+        if (op?.hash) {
+          try { await waitForTransactionReceipt(config, { hash: op.hash }); } catch { }
+        }
         setUsedRefLink(used);
         setUsedRefAddress('0x0000000000000000000000000000000000000000')
         setIsRefSigning(false);
@@ -13810,7 +13840,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       }
     } else {
       try {
-        await sendUserOperationAsync({
+        const op = await sendUserOperationAsync({
           uo: {
             target: settings.chainConfig[activechain].referralManager,
             data: encodeFunctionData({
@@ -13821,6 +13851,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             value: 0n,
           },
         });
+        if (op?.hash) {
+          try { await waitForTransactionReceipt(config, { hash: op.hash }); } catch { }
+        }
+        try { localStorage.removeItem('crystal_pending_ref'); } catch { }
+        setTypedRefCode('');
         setUsedRefLink(used);
         setUsedRefAddress(lookup?.[0].result)
         setIsRefSigning(false);
