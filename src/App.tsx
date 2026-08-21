@@ -607,9 +607,10 @@ const VaultSlippageControl = ({ setting, onChange, autoBps }: { setting: string;
     setting === 'auto' || setting === '0.5' || setting === '1' ? '' : setting,
   );
   const chip = (active: boolean): React.CSSProperties => ({
-    padding: '2px 8px',
-    borderRadius: 6,
-    fontSize: 12,
+    padding: '1px 6px',
+    borderRadius: 5,
+    fontSize: 11,
+    lineHeight: '16px',
     cursor: 'pointer',
     border: active ? '1px solid #aaaecf' : '1px solid rgba(170,174,207,0.25)',
     background: active ? 'rgba(170,174,207,0.15)' : 'transparent',
@@ -638,16 +639,17 @@ const VaultSlippageControl = ({ setting, onChange, autoBps }: { setting: string;
           onChange(v === '' ? 'auto' : v);
         }}
         style={{
-          width: 52,
-          padding: '2px 6px',
-          borderRadius: 6,
-          fontSize: 12,
+          width: 44,
+          padding: '1px 5px',
+          borderRadius: 5,
+          fontSize: 11,
+          lineHeight: '16px',
           border: '1px solid rgba(170,174,207,0.25)',
           background: 'transparent',
           color: 'inherit',
         }}
       />
-      <span style={{ fontSize: 12, opacity: 0.7 }}>%</span>
+      <span style={{ fontSize: 11, opacity: 0.7 }}>%</span>
     </span>
   );
 };
@@ -2946,6 +2948,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [selectedVaultStrategy, setSelectedVaultStrategy] = useState<string | null>(null);
   const [vaultList, setVaultList] = useState<any>([]);
   const [isVaultsLoading, setIsVaultsLoading] = useState(true);
+  // whether the grid has ever had rows; refresh bursts read this to skip the skeleton
+  const hadVaultsRef = useRef(false);
+  useEffect(() => {
+    if (Array.isArray(vaultList) && vaultList.length > 0) hadVaultsRef.current = true;
+  }, [vaultList]);
   const [vaultListSearchQuery, setVaultListSearchQuery] = useState('');
   const [vaultListSearchQueryDebounced, setVaultListSearchQueryDebounced] = useState('');
   const [vaultListStatusFilter, setVaultListStatusFilter] = useState<'Active' | 'Closed' | 'All'>('Active');
@@ -2956,8 +2963,19 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [depositors, setDepositors] = useState<any[]>([]);
   const [depositHistory, setDepositHistory] = useState<any[]>([]);
   const [withdrawHistory, setWithdrawHistory] = useState<any[]>([]);
-  const [openOrders, setOpenOrders] = useState<any[]>([]);
-  const [_allOrders, setAllOrders] = useState<any[]>([]);
+  // deposit and withdraw modal state must not survive dismissal or a vault
+  // switch: stale amounts from another vault pass every guard and would sign
+  // a transaction the user never chose
+  useEffect(() => {
+    if (popup === 22 || popup === 23) return;
+    setVaultDepositAmounts({ shares: 0n, quote: 0n, base: 0n });
+    setVaultInputStrings({ quote: '', base: '' });
+    setWithdrawShares('');
+    setWithdrawPercentage('');
+    setWithdrawPreview(null);
+    setWithdrawExceedsBalance(false);
+  }, [popup, selectedVaultStrategy]);
+
   const selectedVaultRef = useRef<any>(null);
   const selectedVault = React.useMemo(() => {
     if (!selectedVaultStrategy) return null;
@@ -3149,6 +3167,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [valueSeries, setValueSeries] = useState<Array<{ name: string; value: number; ts: number }>>([]);
   const [pnlSeries, setPnlSeries] = useState<Array<{ name: string; value: number; ts: number }>>([]);
   const [seriesLoading, setSeriesLoading] = useState(false);
+  const seriesLoadedForRef = useRef<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
   const [activeVaultPerformance, _setActiveVaultPerformance] = useState<any>([
     { name: 'Jan', value: 12.4 },
@@ -3317,7 +3336,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   }, []);
 
   useEffect(() => {
-    if (!['earn'].includes(location.pathname.split('/')[1])) return;
+    if (!location.pathname.startsWith('/earn/vaults')) return;
     if (!selectedVaultStrategy) return;
 
     let cancelled = false;
@@ -3382,7 +3401,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     };
 
     run();
-    const id = window.setInterval(run, 5000);
+    const id = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      run();
+    }, 5000);
     return () => {
       cancelled = true;
       window.clearInterval(id);
@@ -3408,6 +3430,18 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return remaining * 1000000000n < currentRaw ? 0n : remaining;
   };
 
+  // render-safe share of a vault balance: zero total shares or a missing vault
+  // renders 0 instead of throwing a RangeError out of the modal
+  const vaultUserPortion = (balance: any, shares: any, totalShares: any): bigint => {
+    try {
+      const total = BigInt(totalShares || 0);
+      if (total <= 0n) return 0n;
+      return (BigInt(balance || 0) * BigInt(shares || 0)) / total;
+    } catch {
+      return 0n;
+    }
+  };
+
   const handleWithdrawPercentageChange = (value: string) => {
     const cleanValue = value.replace(/[^\d.]/g, '');
 
@@ -3421,8 +3455,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     setWithdrawExceedsBalance(false);
     const sharesToWithdraw = calculateSharesFromPercentage(cleanValue, selectedVault?.userShares);
     const userSharesBalance = BigInt(selectedVault?.userShares || 0);
+    const withdrawTotalShares = BigInt(selectedVault?.totalShares || 0);
     setWithdrawShares(sharesToWithdraw)
-    setWithdrawPreview({ amountQuote: selectedVault?.quoteBalance * BigInt(sharesToWithdraw) / selectedVault?.totalShares, amountBase: selectedVault?.baseBalance * BigInt(sharesToWithdraw) / selectedVault?.totalShares });
+    // a zero-share vault must not divide; preview degrades to zero instead
+    setWithdrawPreview(withdrawTotalShares > 0n
+      ? { amountQuote: BigInt(selectedVault?.quoteBalance || 0) * BigInt(sharesToWithdraw) / withdrawTotalShares, amountBase: BigInt(selectedVault?.baseBalance || 0) * BigInt(sharesToWithdraw) / withdrawTotalShares }
+      : { amountQuote: 0n, amountBase: 0n });
     if (BigInt(sharesToWithdraw) > userSharesBalance) {
       setWithdrawExceedsBalance(true);
     }
@@ -3435,6 +3473,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       if (new RegExp(`^\\d*\\.?\\d{0,${tokenDecimals}}$`).test(value) && selectedVault) {
         setVaultMaxHint(null);
         const enteredAmount = parseFloat(value) || 0;
+        // ratio math needs live reserves and shares; a zero anywhere would throw
+        // out of this onChange, so record the typed value and stop
+        if (BigInt(selectedVault?.quoteBalance || 0) <= 0n || BigInt(selectedVault?.baseBalance || 0) <= 0n || BigInt(selectedVault?.totalShares || 0) <= 0n) {
+          setVaultInputStrings((prev: any) => ({ ...prev, [type]: value }));
+          setVaultDepositAmounts({ shares: 0n, quote: 0n, base: 0n });
+          setVaultQuoteExceedsBalance(false);
+          setVaultBaseExceedsBalance(false);
+          return;
+        }
         if (type === 'quote') {
           const amountBase = BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) * selectedVault?.baseBalance / selectedVault?.quoteBalance
           const a = BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) * selectedVault?.totalShares / selectedVault?.quoteBalance;
@@ -3778,9 +3825,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   useEffect(() => {
     if (!['earn'].includes(location.pathname.split('/')[1])) return;
     let cancelled = false;
+    const listAbort = new AbortController();
 
     (async () => {
-      setIsVaultsLoading(true);
+      // the refresh burst re-runs this effect several times after a tx; only the
+      // first load should blank the grid into skeletons
+      if (!hadVaultsRef.current) setIsVaultsLoading(true);
       try {
         const viewerAddressLower = (address ?? '0x0000000000000000000000000000000000000000').toLowerCase();
 
@@ -3824,6 +3874,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             decreaseOnWithdraw: Boolean(v?.decreaseOnWithdraw),
             tvlUsd: Number(v?.tvlUsd ?? v?.latestBalance?.usdValue ?? 0),
             snapshot: v?.snapshot ?? null,
+            apyPct: v?.apyPct ?? null,
           };
         };
 
@@ -3840,6 +3891,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 ? 'closed'
                 : 'all';
           const backendSearch = String(vaultListSearchQueryDebounced || '').trim();
+          // top-50 is fine for anonymous browsing, but a connected wallet's
+          // Deposited/My Vaults tabs and an active search filter client-side over
+          // this list, so they must see past the first page
+          const singlePage = serverTopOnly && !address && backendSearch.length === 0;
+          const maxPages = serverTopOnly ? 8 : 1000;
           while (!cancelled) {
             const qs = new URLSearchParams({
               user: viewerAddressLower,
@@ -3855,19 +3911,43 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             if (backendSearch.length > 0) {
               qs.set('search', backendSearch);
             }
-            const res = await fetch(`${settings.backend}/vaults/list?${qs.toString()}`);
+            const res = await fetch(`${settings.backend}/vaults/list?${qs.toString()}`, { signal: listAbort.signal });
             if (!res.ok) throw new Error(`backend vaults list ${res.status}`);
             const j = await res.json();
             if (!j?.ok) throw new Error('backend vaults list invalid response');
             const rows = Array.isArray(j?.vaults) ? j.vaults : [];
             backendRows.push(...rows);
-            if (serverTopOnly) break;
+            if (singlePage) break;
             if (!j?.hasMore || rows.length === 0) break;
             page += 1;
-            if (page > 1000) break;
+            if (page > maxPages) break;
           }
           if (!cancelled) {
-            setVaultList(backendRows.map(mapBackendVaultRow));
+            // merge over the previous rows: the per-user lockup and balance fields
+            // are written by the detail poll, not this list, and a full replace
+            // wiped them for up to 5s, letting withdraw and close enable mid lockup
+            setVaultList((prev: any[]) => {
+              const prevByAddr = new Map(
+                (Array.isArray(prev) ? prev : []).map((v: any) => [String(v?.address || '').toLowerCase(), v]),
+              );
+              return backendRows.map((r: any) => {
+                const mapped: any = mapBackendVaultRow(r);
+                const old: any = prevByAddr.get(String(mapped.address || '').toLowerCase());
+                if (!old) return mapped;
+                return {
+                  ...mapped,
+                  userLastDeposit: old.userLastDeposit,
+                  userLastWithdraw: old.userLastWithdraw,
+                  withdrawLocked: old.withdrawLocked,
+                  withdrawUnlockAt: old.withdrawUnlockAt,
+                  withdrawLockupRemaining: old.withdrawLockupRemaining,
+                  userQuoteBalance: old.userQuoteBalance,
+                  userBaseBalance: old.userBaseBalance,
+                  userPnl: old.userPnl,
+                  apyPct: mapped.apyPct ?? old.apyPct,
+                };
+              });
+            });
             return;
           }
         } catch (backendErr) {
@@ -3981,7 +4061,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         if (!cancelled) {
           setVaultList(vaultListWithShares);
         }
-      } catch (err) {
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
         console.error('backend vaults fetch failed', err);
         if (!cancelled) setVaultList([]);
       } finally {
@@ -3993,14 +4074,18 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     return () => {
       cancelled = true;
+      listAbort.abort();
     };
-  }, [address, activechain, tokendict, vaultListStatusFilter, vaultListSortBy, vaultListSortOrder, vaultRefreshNonce, !['earn'].includes(location.pathname.split('/')[1])]);
+  }, [address, activechain, tokendict, vaultListStatusFilter, vaultListSortBy, vaultListSortOrder, vaultListSearchQueryDebounced, vaultRefreshNonce, !['earn'].includes(location.pathname.split('/')[1])]);
 
   // details when a vault is selected
   useEffect(() => {
-    if (!['earn'].includes(location.pathname.split('/')[1])) return;
+    // gate on the vaults tab, not /earn: switching to liquidity pools must stop
+    // this poll instead of leaving it running for an unrendered panel
+    if (!location.pathname.startsWith('/earn/vaults')) return;
     let cancelled = false;
     let inFlight = false;
+    const detailAbort = new AbortController();
 
     const run = async () => {
       if (inFlight) return;
@@ -4010,43 +4095,19 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         setDepositors([]);
         setDepositHistory([]);
         setWithdrawHistory([]);
-        setOpenOrders([]);
-        setAllOrders([]);
         inFlight = false;
         return;
       }
 
       try {
-        const mapRangeToTf = (r: '1D' | '1W' | '1M' | 'All') => {
-          if (r === '1D') return 1;
-          if (r === '1W') return 2;
-          if (r === '1M') return 3;
-          return 4;
-        };
-
-        const fmtLabel = (ts: number, r: '1D' | '1W' | '1M' | 'All') => {
-          const d = new Date(ts * 1000);
-          const pad = (n: number) => n.toString().padStart(2, '0');
-          const md = `${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
-          const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-          if (r === '1D' || r === '1W') return `${md} ${hm}`;
-          if (r === '1M') return md;
-          return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-        };
-
-        const tf = mapRangeToTf(vaultStrategyTimeRange);
         const userAddr = address ?? '0x0000000000000000000000000000000000000000';
         const summaryUrl = `${settings.backend}/vaults/${selectedVaultStrategy}/${userAddr}`;
-        const historyUrl = `${settings.backend}/vaults/${selectedVaultStrategy}/history/${tf}`;
 
-        const [summaryRes, historyRes] = await Promise.all([
-          fetch(summaryUrl, { method: 'GET' }),
-          fetch(historyUrl, { method: 'GET' }),
-        ]);
+        const summaryRes = await fetch(summaryUrl, { method: 'GET', signal: detailAbort.signal });
         if (!summaryRes.ok) throw new Error(`backend ${summaryRes.status}`);
-        if (!historyRes.ok) throw new Error(`backend ${historyRes.status}`);
         const data = await summaryRes.json();
-        data.history = await historyRes.json();
+        // a late response for the previous vault must not fill this vault's tables
+        if (cancelled) { inFlight = false; return; }
 
         const toBigIntAmount = (value: any): bigint => {
           if (typeof value === 'bigint') return value;
@@ -4079,7 +4140,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         const paramsTotal = data?.vault?.params?.circulatingShares ?? 0;
         const paramsBI = toBigIntAmount(paramsTotal);
         const sumBI = respDepositors.reduce((acc: bigint, d: any) => acc + toBigIntAmount(d.shares), 0n);
+        // a payload with neither circulatingShares nor depositors must not clobber
+        // a known-good totalShares with 0n (which arms division-by-zero downstream)
         const totalShares = paramsBI > 0n ? paramsBI : sumBI;
+        const totalSharesOrNull = totalShares > 0n ? totalShares : null;
 
         const normDepositors = respDepositors.map((d: any) => {
           const shares = toBigIntAmount(d.shares);
@@ -4109,40 +4173,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         setDepositHistory((Array.isArray(data?.depositHistory) ? data.depositHistory : []).map(toRow));
         setWithdrawHistory((Array.isArray(data?.withdrawHistory) ? data.withdrawHistory : []).map(toRow));
 
-        setSeriesLoading(true);
-        setSeriesError(null);
-        try {
-          const tvlArr = Array.isArray(data?.history?.series?.tvl) ? data.history.series.tvl : [];
-          const pnlArr = Array.isArray(data?.history?.series?.pnl) ? data.history.series.pnl : [];
-
-          const vSeries = tvlArr.map((p: any) => {
-            const ts = Number(p.timestamp || 0);
-            return { ts, name: fmtLabel(ts, vaultStrategyTimeRange), value: Number(p.tvlUsd || 0) };
-          });
-
-          const pSeries = pnlArr.map((p: any) => {
-            const ts = Number(p.timestamp || 0);
-            return { ts, name: fmtLabel(ts, vaultStrategyTimeRange), value: Number(p.pnlUsd || 0) };
-          });
-
-          const sampledValueSeries = sampleChartSeriesEvenly(vSeries, {
-            maxPoints: 48,
-            windowSeconds: vaultChartWindowSeconds(vaultStrategyTimeRange),
-          });
-          const sampledPnlSeries = sampleChartSeriesEvenly(pSeries, {
-            maxPoints: 48,
-            windowSeconds: vaultChartWindowSeconds(vaultStrategyTimeRange),
-          });
-
-          if (!cancelled) {
-            setValueSeries(sampledValueSeries);
-            setPnlSeries(sampledPnlSeries);
-          }
-        } catch (e: any) {
-          if (!cancelled) setSeriesError(e?.message || 'failed to load history');
-        } finally {
-          if (!cancelled) setSeriesLoading(false);
-        }
+        // chart history is owned by its own effect below; fetching it here too
+        // re-downloaded the full series on every 5s tick
 
         const baseVault = (vaultList || []).find(
           (v: any) => (v?.address || '').toLowerCase() === String(selectedVaultStrategy).toLowerCase()
@@ -4155,7 +4187,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         if (baseVault) {
           const nextSelected = {
             ...baseVault,
-            totalShares: totalShares,
+            totalShares: totalSharesOrNull ?? BigInt(String(baseVault?.totalShares ?? 0)),
             quoteBalance: latestQuote,
             baseBalance: latestBase,
             userShares: userSharesBI,
@@ -4175,6 +4207,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             social2: data?.vault?.socials?.social2 ?? baseVault?.social2,
             quoteDecimals: Number(data?.vault?.decimals?.quoteDecimals ?? baseVault?.quoteDecimals ?? 18),
             baseDecimals: Number(data?.vault?.decimals?.baseDecimals ?? baseVault?.baseDecimals ?? 18),
+            apyPct: data?.apyPct ?? baseVault?.apyPct ?? null,
+            userPnl: data?.userBalance?.pnl ?? null,
           } as any;
 
           setVaultList((prev: any[]) =>
@@ -4182,7 +4216,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               String(v?.address || '').toLowerCase() === String(baseVault.address).toLowerCase()
                 ? {
                   ...v,
-                  totalShares: totalShares,
+                  totalShares: totalSharesOrNull ?? BigInt(String(v?.totalShares ?? 0)),
                   quoteBalance: latestQuote,
                   baseBalance: latestBase,
                   userShares: userSharesBI,
@@ -4197,109 +4231,48 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   tvlUsd: nextSelected.tvlUsd,
                   quoteDecimals: nextSelected.quoteDecimals,
                   baseDecimals: nextSelected.baseDecimals,
+                  apyPct: nextSelected.apyPct,
+                  userPnl: nextSelected.userPnl,
                 }
                 : v
             )
           );
-        } else {
         }
-
-        const VAULT_DETAIL_QUERY = `
-          query VaultDetail($acct: ID!) {
-            account(id: $acct) {
-              id
-              openOrderMap {
-                shards(first: 1000) {
-                  batches(first: 1000) {
-                    orders(first: 1000) {
-                      id
-                      market { id baseAsset quoteAsset }
-                      isBuy
-                      price
-                      originalSize
-                      remainingSize
-                      status
-                      placedAt
-                      updatedAt
-                      txHash
-                    }
-                  }
-                }
-              }
-              orderMap {
-                shards(first: 1000) {
-                  batches(first: 1000) {
-                    orders(first: 1000) {
-                      id
-                      market { id baseAsset quoteAsset }
-                      isBuy
-                      price
-                      originalSize
-                      remainingSize
-                      status
-                      placedAt
-                      updatedAt
-                      txHash
-                    }
-                  }
-                }
-              }
-              tradeMap {
-                shards(first: 1000) {
-                  batches(first: 1000) {
-                    trades(first: 1000) {
-                      id
-                      market { id baseAsset quoteAsset }
-                      amountIn
-                      amountOut
-                      startPrice
-                      endPrice
-                      isBuy
-                      timestamp
-                      tx
-                    }
-                  }
-                }
-              }
-            }
-          }
-        `;
-
-        const sgData = await fetchSubgraph(settings.chainConfig[activechain].graphurl, VAULT_DETAIL_QUERY, { acct: selectedVaultStrategy });
-        if (cancelled) return;
-
-        const acct = sgData?.account ?? null;
-        const flattenMap = (mapObj: any, key: 'orders' | 'trades') =>
-          (mapObj?.shards ?? []).flatMap((s: any) => s?.batches ?? []).flatMap((b: any) => b?.[key] ?? []);
-        setOpenOrders(flattenMap(acct?.openOrderMap, 'orders') || []);
-        setAllOrders(flattenMap(acct?.orderMap, 'orders') || []);
-      } catch (e) {
+        // the old 1000x1000x1000 order/trade subgraph query that lived here fed
+        // the removed Open Orders tab; nothing rendered it
+      } catch (e: any) {
+        if (e?.name === 'AbortError') return;
         console.error('vault detail fetch failed:', e);
         if (cancelled) return;
         setDepositors([]);
         setDepositHistory([]);
         setWithdrawHistory([]);
-        setOpenOrders([]);
-        setAllOrders([]);
       } finally {
         inFlight = false;
       }
     };
 
     run();
-    const intervalId = window.setInterval(run, 5000);
+    const intervalId = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      run();
+    }, 5000);
 
     return () => {
       cancelled = true;
+      detailAbort.abort();
       window.clearInterval(intervalId);
     };
-  }, [selectedVaultStrategy, address, vaultStrategyTimeRange, vaultRefreshNonce, !['earn'].includes(location.pathname.split('/')[1])]);
+  }, [selectedVaultStrategy, address, vaultRefreshNonce, !location.pathname.startsWith('/earn/vaults')]);
 
+  // sole owner of the vault chart history: refetches on vault/range change and
+  // after a tx (nonce), with a slow refresh instead of the old 5s re-download
   useEffect(() => {
-    if (!['earn'].includes(location.pathname.split('/')[1])) return;
+    if (!location.pathname.startsWith('/earn/vaults')) return;
     if (!selectedVaultStrategy) return;
 
     let cancelled = false;
+    let historyAbort: AbortController | null = null;
 
     const mapRangeToTf = (r: '1D' | '1W' | '1M' | 'All') => {
       if (r === '1D') return 1;
@@ -4318,13 +4291,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     };
 
-    const run = async () => {
-      setSeriesLoading(true);
-      setSeriesError(null);
+    const run = async (isRefresh = false) => {
+      historyAbort?.abort();
+      const ac = new AbortController();
+      historyAbort = ac;
+      // only the first load for a vault shows the loading state: refresh-burst
+      // reruns after a tx were flashing "loading chart" over perfectly good data
+      if (!isRefresh && seriesLoadedForRef.current !== selectedVaultStrategy) {
+        setSeriesLoading(true);
+        setSeriesError(null);
+      }
       try {
         const tf = mapRangeToTf(vaultStrategyTimeRange);
         const url = `${settings.backend}/vaults/${selectedVaultStrategy}/history/${tf}`;
-        const res = await fetch(url, { method: 'GET' });
+        const res = await fetch(url, { method: 'GET', signal: ac.signal });
         if (!res.ok) throw new Error(`backend ${res.status}`);
         const j = await res.json();
 
@@ -4361,8 +4341,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         if (!cancelled) {
           setValueSeries(sampledValueSeries);
           setPnlSeries(sampledPnlSeries);
+          seriesLoadedForRef.current = selectedVaultStrategy;
         }
       } catch (e: any) {
+        if (e?.name === 'AbortError') return;
         if (!cancelled) setSeriesError(e?.message || 'failed to load history');
       } finally {
         if (!cancelled) setSeriesLoading(false);
@@ -4370,8 +4352,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     };
 
     run();
-    return () => { cancelled = true; };
-  }, [vaultStrategyTimeRange, selectedVaultStrategy, !['earn'].includes(location.pathname.split('/')[1])]);
+    const refreshId = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      run(true);
+    }, 60000);
+    return () => {
+      cancelled = true;
+      historyAbort?.abort();
+      window.clearInterval(refreshId);
+    };
+  }, [vaultStrategyTimeRange, selectedVaultStrategy, vaultRefreshNonce, !location.pathname.startsWith('/earn/vaults')]);
 
   const findMarketForToken = useCallback((tokenAddress: string) => {
     for (const [marketKey, marketData] of Object.entries(markets)) {
@@ -18749,7 +18739,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             </div>
                             <span className="token-amount">
                               <span className="deposit-token-amount-before">
-                                {formatDisplayValue(BigInt(selectedVault?.quoteBalance * selectedVault?.userShares / selectedVault?.totalShares), Number(tokendict[selectedVault?.quoteAsset]?.decimals || 18))}
+                                {formatDisplayValue(vaultUserPortion(selectedVault?.quoteBalance, selectedVault?.userShares, selectedVault?.totalShares), Number(tokendict[selectedVault?.quoteAsset]?.decimals || 18))}
                               </span>
                               {vaultDepositAmounts.quote > 0n && (
                                 <>
@@ -18757,7 +18747,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                     <path d="M5 12h14" />
                                     <path d="m12 5 7 7-7 7" />
                                   </svg>
-                                  {formatDisplayValue(BigInt(selectedVault?.quoteBalance * selectedVault?.userShares / selectedVault?.totalShares) + vaultDepositAmounts.quote, Number(tokendict[selectedVault?.quoteAsset]?.decimals || 18))}
+                                  {formatDisplayValue(vaultUserPortion(selectedVault?.quoteBalance, selectedVault?.userShares, selectedVault?.totalShares) + vaultDepositAmounts.quote, Number(tokendict[selectedVault?.quoteAsset]?.decimals || 18))}
                                 </>
                               )}
                             </span>
@@ -18774,7 +18764,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             </div>
                             <span className="token-amount">
                               <span className="deposit-token-amount-before">
-                                {formatDisplayValue(BigInt(selectedVault?.baseBalance * selectedVault?.userShares / selectedVault?.totalShares), Number(tokendict[selectedVault?.baseAsset]?.decimals || 18))}
+                                {formatDisplayValue(vaultUserPortion(selectedVault?.baseBalance, selectedVault?.userShares, selectedVault?.totalShares), Number(tokendict[selectedVault?.baseAsset]?.decimals || 18))}
                               </span>
                               {vaultDepositAmounts.base > 0n && (
                                 <>
@@ -18782,7 +18772,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                     <path d="M5 12h14" />
                                     <path d="m12 5 7 7-7 7" />
                                   </svg>
-                                  {formatDisplayValue(BigInt(selectedVault?.baseBalance * selectedVault?.userShares / selectedVault?.totalShares) + vaultDepositAmounts.base, Number(tokendict[selectedVault?.baseAsset]?.decimals || 18))}
+                                  {formatDisplayValue(vaultUserPortion(selectedVault?.baseBalance, selectedVault?.userShares, selectedVault?.totalShares) + vaultDepositAmounts.base, Number(tokendict[selectedVault?.baseAsset]?.decimals || 18))}
                                 </>
                               )}
                             </span>
@@ -18796,7 +18786,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         <span className="preview-title">Share of vault:</span>
                         <span className="token-amount">
                           <span className="deposit-token-amount-before">
-                            {formatDisplayValue(Number(selectedVault?.userShares) / Number(selectedVault?.totalShares), -2)}%
+                            {formatDisplayValue(Number(selectedVault?.totalShares) > 0 ? Number(selectedVault?.userShares) / Number(selectedVault?.totalShares) : 0, -2)}%
                           </span>
                           {vaultDepositAmounts.shares > 0n && (
                             <>
@@ -19028,7 +19018,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             </div>
                             <span className="token-amount">
                               <span className="deposit-token-amount-before">
-                                {formatDisplayValue(BigInt(selectedVault?.quoteBalance * selectedVault?.userShares / selectedVault?.totalShares), Number(tokendict[selectedVault?.quoteAsset]?.decimals || 18))}
+                                {formatDisplayValue(vaultUserPortion(selectedVault?.quoteBalance, selectedVault?.userShares, selectedVault?.totalShares), Number(tokendict[selectedVault?.quoteAsset]?.decimals || 18))}
                               </span>
                               {withdrawPreview?.amountQuote != undefined && (
                                 <>
@@ -19036,7 +19026,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                     <path d="M5 12h14" />
                                     <path d="m12 5 7 7-7 7" />
                                   </svg>
-                                  {formatDisplayValue(remainingAfterWithdraw(BigInt(selectedVault?.quoteBalance * selectedVault?.userShares / selectedVault?.totalShares), withdrawPreview?.amountQuote), Number(tokendict[selectedVault?.quoteAsset]?.decimals || 18))}
+                                  {formatDisplayValue(remainingAfterWithdraw(vaultUserPortion(selectedVault?.quoteBalance, selectedVault?.userShares, selectedVault?.totalShares), withdrawPreview?.amountQuote), Number(tokendict[selectedVault?.quoteAsset]?.decimals || 18))}
                                 </>
                               )}
                             </span>
@@ -19053,7 +19043,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             </div>
                             <span className="token-amount">
                               <span className="deposit-token-amount-before">
-                                {formatDisplayValue(BigInt(selectedVault?.baseBalance * selectedVault?.userShares / selectedVault?.totalShares), Number(tokendict[selectedVault?.baseAsset]?.decimals || 18))}
+                                {formatDisplayValue(vaultUserPortion(selectedVault?.baseBalance, selectedVault?.userShares, selectedVault?.totalShares), Number(tokendict[selectedVault?.baseAsset]?.decimals || 18))}
                               </span>
                               {withdrawPreview?.amountBase != undefined && (
                                 <>
@@ -19061,7 +19051,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                     <path d="M5 12h14" />
                                     <path d="m12 5 7 7-7 7" />
                                   </svg>
-                                  {formatDisplayValue(remainingAfterWithdraw(BigInt(selectedVault?.baseBalance * selectedVault?.userShares / selectedVault?.totalShares), withdrawPreview?.amountBase), Number(tokendict[selectedVault?.baseAsset]?.decimals || 18))}
+                                  {formatDisplayValue(remainingAfterWithdraw(vaultUserPortion(selectedVault?.baseBalance, selectedVault?.userShares, selectedVault?.totalShares), withdrawPreview?.amountBase), Number(tokendict[selectedVault?.baseAsset]?.decimals || 18))}
                                 </>
                               )}
                             </span>
@@ -27865,8 +27855,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 depositors={depositors}
                 depositHistory={depositHistory}
                 withdrawHistory={withdrawHistory}
-                openOrders={openOrders}
-                allOrders={_allOrders}
                 selectedVaultStrategy={selectedVaultStrategy}
                 setSelectedVaultStrategy={setSelectedVaultStrategy}
                 valueSeries={valueSeries}
@@ -27934,8 +27922,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 depositors={depositors}
                 depositHistory={depositHistory}
                 withdrawHistory={withdrawHistory}
-                openOrders={openOrders}
-                allOrders={_allOrders}
                 selectedVaultStrategy={selectedVaultStrategy}
                 setSelectedVaultStrategy={setSelectedVaultStrategy}
                 valueSeries={valueSeries}
