@@ -13,7 +13,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { encodeFunctionData, getAddress } from 'viem';
+import { encodeFunctionData } from 'viem';
+// the local checksum helper returns '' for malformed input instead of throwing
+// out of render like viem's getAddress does
+import getAddress from '../../utils/getAddress';
 
 import { CrystalVaultsAbi } from '../../abis/CrystalVaultsAbi';
 import { settings } from '../../settings';
@@ -58,8 +61,6 @@ interface LPVaultsProps {
   depositors: any;
   depositHistory: any;
   withdrawHistory: any;
-  openOrders: any;
-  allOrders: any;
   selectedVaultStrategy: any;
   setSelectedVaultStrategy: any;
   valueSeries: Array<{ name: string; value: number; ts: number }>;
@@ -393,8 +394,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
   depositors,
   depositHistory,
   withdrawHistory,
-  openOrders,
-  // allOrders,
   selectedVaultStrategy,
   setSelectedVaultStrategy,
   valueSeries,
@@ -433,11 +432,11 @@ const LPVaults: React.FC<LPVaultsProps> = ({
         vault.userShares > 0) ||
       (activeVaultTab === 'my-vaults' &&
         address &&
-        vault.owner.toLowerCase() === address.toLowerCase());
+        String(vault.owner || '').toLowerCase() === address.toLowerCase());
     const searchMatch =
       vaultListSearchQuery === '' ||
-      vault.name.toLowerCase().includes(vaultListSearchQuery.toLowerCase()) ||
-      vault.owner.toLowerCase().includes(vaultListSearchQuery.toLowerCase());
+      String(vault.name || '').toLowerCase().includes(vaultListSearchQuery.toLowerCase()) ||
+      String(vault.owner || '').toLowerCase().includes(vaultListSearchQuery.toLowerCase());
 
     return typeMatch && myVaultsMatch && searchMatch;
   });
@@ -473,6 +472,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
   const stableSelectedVaultWithdrawLockRemainingRaw = Math.max(0, Number(stableSelectedVault?.withdrawLockupRemaining ?? 0));
   const lockAnchorRef = useRef<{ remaining: number; at: number } | null>(null);
   useEffect(() => {
+    if (stableSelectedVault?.withdrawLockupRemaining == null) return;
     lockAnchorRef.current = {
       remaining: Math.max(0, Number(stableSelectedVault?.withdrawLockupRemaining ?? 0)),
       at: Math.floor(Date.now() / 1000),
@@ -550,13 +550,16 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
     try {
       const m = getMarket(vault?.quoteAsset, vault?.baseAsset);
+      // tradesByMarket keys use the native ticker, so WMON must map to MON here
+      // like every other call site; the old identity mapping made this always
+      // miss for wrapped-native pairs and silently return $0
       const k =
         (({ baseAsset, quoteAsset }) =>
           (baseAsset === settings.chainConfig[activechain].wethticker
-            ? settings.chainConfig[activechain].wethticker
+            ? settings.chainConfig[activechain].ethticker
             : baseAsset) +
           (quoteAsset === settings.chainConfig[activechain].wethticker
-            ? settings.chainConfig[activechain].wethticker
+            ? settings.chainConfig[activechain].ethticker
             : quoteAsset))(m);
 
       const q = calculateUSDValue(vault.quoteBalance, tradesByMarket[k], vault?.quoteAsset, m);
@@ -735,6 +738,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
     showManagementMenu,
   ]);
 
+  const [deepLinkMissAddr, setDeepLinkMissAddr] = useState<string | null>(null);
   useEffect(() => {
     if (!currentRoute.startsWith('/earn/vaults')) return;
 
@@ -743,23 +747,38 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
     if (!addr) {
       setSelectedVaultStrategy(null);
+      setDeepLinkMissAddr(null);
       return;
     }
 
     const v = (vaultList || []).find(
       (x: any) => String(x.address || '').toLowerCase() === String(addr).toLowerCase(),
     );
-    if (v && selectedVaultStrategy !== v.address) {
-      setSelectedVaultStrategy(v.address);
-      setActiveVaultStrategyTab('Balances');
+    if (v) {
+      setDeepLinkMissAddr(null);
+      if (selectedVaultStrategy !== v.address) {
+        setSelectedVaultStrategy(v.address);
+        setActiveVaultStrategyTab('Balances');
+      }
+    } else if (!isLoading) {
+      // a direct link to a vault outside the loaded list used to silently render
+      // the grid; say so instead
+      setDeepLinkMissAddr(addr);
     }
-  }, [currentRoute, vaultList, selectedVaultStrategy]);
+  }, [currentRoute, vaultList, selectedVaultStrategy, isLoading]);
 
   return (
     <div className="vaults-page-container">
       <div className="lp-content-wrapper">
         {!selectedVaultStrategy && (
           <>
+            {deepLinkMissAddr && (
+              <div className="no-vaults-message">
+                <p>
+                  Vault {String(deepLinkMissAddr).slice(0, 6)}...{String(deepLinkMissAddr).slice(-4)} was not found.
+                </p>
+              </div>
+            )}
             <div className="vaults-filters">
               <div className="vault-tabs" data-active={activeVaultTab}>
                 <button
@@ -931,7 +950,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     <div className="col vault-leader-col">
                       <div className="vault-leader">
                         <span className="leader-token-name">
-                          {vault.owner.slice(0, 6)}...{vault.owner.slice(-4)}
+                          {String(vault.owner || '').slice(0, 6)}...{String(vault.owner || '').slice(-4)}
                         </span>
                       </div>
                     </div>
@@ -996,13 +1015,12 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     </div>
 
                     <div className="col vault-actions-col">
-                      <VaultSnapshot vaultId={vault.id} snapshot={vault.snapshot} />
-                      {Number.isFinite(Number(vault.snapshot?.stats?.pctChange)) && (
+                      {vault.snapshot?.stats?.pctChange != null && Number.isFinite(Number(vault.snapshot?.stats?.pctChange)) && (
                         <span
                           className="snapshot-pct"
                           style={{
                             fontSize: 11,
-                            marginLeft: 6,
+                            marginRight: 6,
                             fontVariantNumeric: 'tabular-nums',
                             color:
                               Number(vault.snapshot.stats.pctChange) >= 0
@@ -1014,6 +1032,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                           {Number(vault.snapshot.stats.pctChange).toFixed(2)}%
                         </span>
                       )}
+                      <VaultSnapshot vaultId={vault.id} snapshot={vault.snapshot} />
                     </div>
                   </div>
                 ))
@@ -1185,6 +1204,16 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     </span>
                   </div>
                   <div className="vault-metric">
+                    <span className="vault-metric-label">APY</span>
+                    <span
+                      className={`vault-metric-value ${stableSelectedVault.apyPct != null ? (Number(stableSelectedVault.apyPct) >= 0 ? 'metric-positive' : 'metric-negative') : ''}`}
+                    >
+                      {stableSelectedVault.apyPct != null && Number.isFinite(Number(stableSelectedVault.apyPct))
+                        ? `${Number(stableSelectedVault.apyPct) >= 0 ? '+' : ''}${Number(stableSelectedVault.apyPct).toFixed(2)}%`
+                        : '—'}
+                    </span>
+                  </div>
+                  <div className="vault-metric">
                     <span className="vault-metric-label">
                       Your Position Value
                     </span>
@@ -1192,6 +1221,16 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       {formatUSDDisplay(
                         calculateUserPositionValue(stableSelectedVault),
                       )}
+                    </span>
+                  </div>
+                  <div className="vault-metric">
+                    <span className="vault-metric-label">Your PnL</span>
+                    <span
+                      className={`vault-metric-value ${stableSelectedVault.userPnl?.unrealizedPnlPct != null ? (Number(stableSelectedVault.userPnl.unrealizedPnlPct) >= 0 ? 'metric-positive' : 'metric-negative') : ''}`}
+                    >
+                      {stableSelectedVault.userPnl?.unrealizedPnlPct != null
+                        ? `${Number(stableSelectedVault.userPnl.unrealizedPnlPct) >= 0 ? '+' : ''}${Number(stableSelectedVault.userPnl.unrealizedPnlPct).toFixed(2)}% (${Number(stableSelectedVault.userPnl.unrealizedPnlUsd) >= 0 ? '+' : '-'}$${Math.abs(Number(stableSelectedVault.userPnl.unrealizedPnlUsd)).toFixed(2)})`
+                        : '—'}
                     </span>
                   </div>
                   <div className="vault-metric">
