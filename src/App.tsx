@@ -628,28 +628,30 @@ const VaultSlippageControl = ({ setting, onChange, autoBps }: { setting: string;
       </button>
       <button type="button" style={chip(setting === '0.5' && customText === '')} onClick={() => pickPreset('0.5')}>0.5%</button>
       <button type="button" style={chip(setting === '1' && customText === '')} onClick={() => pickPreset('1')}>1%</button>
-      <input
-        type="text"
-        inputMode="decimal"
-        placeholder="Custom"
-        value={customText}
-        onChange={(e) => {
-          const v = e.target.value.replace(/[^0-9.]/g, '');
-          setCustomText(v);
-          onChange(v === '' ? 'auto' : v);
-        }}
-        style={{
-          width: 44,
-          padding: '1px 5px',
-          borderRadius: 5,
-          fontSize: 11,
-          lineHeight: '16px',
-          border: '1px solid rgba(170,174,207,0.25)',
-          background: 'transparent',
-          color: 'inherit',
-        }}
-      />
-      <span style={{ fontSize: 11, opacity: 0.7 }}>%</span>
+      <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+        <input
+          type="text"
+          inputMode="decimal"
+          placeholder="Custom"
+          value={customText}
+          onChange={(e) => {
+            const v = e.target.value.replace(/[^0-9.]/g, '');
+            setCustomText(v);
+            onChange(v === '' ? 'auto' : v);
+          }}
+          style={{
+            width: 52,
+            padding: '1px 16px 1px 5px',
+            borderRadius: 5,
+            fontSize: 11,
+            lineHeight: '16px',
+            border: '1px solid rgba(170,174,207,0.25)',
+            background: 'transparent',
+            color: 'inherit',
+          }}
+        />
+        <span style={{ position: 'absolute', right: 5, fontSize: 11, opacity: 0.7, pointerEvents: 'none' }}>%</span>
+      </span>
     </span>
   );
 };
