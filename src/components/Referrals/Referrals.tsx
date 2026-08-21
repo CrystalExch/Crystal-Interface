@@ -280,6 +280,11 @@ const Referrals: React.FC<ReferralProps> = ({
         setError('Referral code not found'); // t('codeNotFound')
         return false;
       }
+      // the code compare above misses a stale refLink, so also block by address
+      if (String(lookup[0].result || '').toLowerCase() === String(address || '').toLowerCase()) {
+        setError('Cannot use your own referral code'); // t('noSelfRefer')
+        return false;
+      }
     }
     if (account.connected && account.chainId === activechain) {
       if (used === '') {

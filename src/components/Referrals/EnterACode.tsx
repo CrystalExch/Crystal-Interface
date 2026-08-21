@@ -61,7 +61,7 @@ const EnterACode: React.FC<EnterACodeProps> = ({
       codeToUse = codeToUse.split('ref=')[1].split('&')[0];
     }
 
-    if (codeToUse === refLink.trim()) {
+    if (codeToUse.trim().toLowerCase() === refLink.trim().toLowerCase() && refLink.trim() !== '') {
       setError(t('noSelfRefer'));
       return;
     }
