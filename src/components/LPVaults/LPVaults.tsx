@@ -901,33 +901,33 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     key={`skeleton-vault-${index}`}
                     className="vault-row vault-loading"
                   >
-                    <div className="col vault-name-col">
+                    <div className="col vault-name-col" data-label="Vault">
                       <div className="vault-name-container">
                         <div className="vault-skeleton vault-skeleton-name"></div>
                       </div>
                     </div>
-                    <div className="col vault-leader-col">
+                    <div className="col vault-leader-col" data-label="Leader">
                       <div className="vault-skeleton vault-skeleton-leader"></div>
                     </div>
-                    <div className="col vault-tokens-col">
+                    <div className="col vault-tokens-col" data-label="Assets">
                       <div className="vault-tokens">
                         <div className="vault-skeleton vault-skeleton-token-icon"></div>
                         <div className="vault-skeleton vault-skeleton-token-icon"></div>
                       </div>
                     </div>
-                    <div className="col vault-apy-col">
+                    <div className="col vault-apy-col" data-label="TVL">
                       <div className="vault-skeleton vault-skeleton-value"></div>
                     </div>
-                    <div className="col vault-deposits-col">
+                    <div className="col vault-deposits-col" data-label="Deposit Cap">
                       <div className="vault-skeleton vault-skeleton-value"></div>
                     </div>
-                    <div className="col vault-your-deposits-col">
+                    <div className="col vault-your-deposits-col" data-label="Your Position">
                       <div className="vault-skeleton vault-skeleton-value"></div>
                     </div>
-                    <div className="col vault-age-col">
+                    <div className="col vault-age-col" data-label="Status">
                       <div className="vault-skeleton vault-skeleton-status"></div>
                     </div>
-                    <div className="col vault-actions-col">
+                    <div className="col vault-actions-col" data-label="Snapshot">
                       <div className="vault-skeleton vault-skeleton-chart"></div>
                     </div>
                   </div>
@@ -939,7 +939,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     className="vault-row"
                     onClick={() => showVaultStrategyDetail(vault.address)}
                   >
-                    <div className="col vault-name-col">
+                    <div className="col vault-name-col" data-label="Vault">
                       <div className="vault-name-container">
                         <h3 className="vault-name">{vault.name}</h3>
                         {vault.isCreator && (
@@ -947,7 +947,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                         )}
                       </div>
                     </div>
-                    <div className="col vault-leader-col">
+                    <div className="col vault-leader-col" data-label="Leader">
                       <div className="vault-leader">
                         <span className="leader-token-name">
                           {String(vault.owner || '').slice(0, 6)}...{String(vault.owner || '').slice(-4)}
@@ -955,7 +955,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       </div>
                     </div>
 
-                    <div className="col vault-tokens-col">
+                    <div className="col vault-tokens-col" data-label="Assets">
                       <div className="vault-tokens">
                         <TooltipLabel content={getTokenName(vault.quoteAsset, vault.quoteTicker)}>
                           <div className="quote-token">
@@ -980,13 +980,13 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       </div>
                     </div>
 
-                    <div className="col vault-apy-col">
+                    <div className="col vault-apy-col" data-label="TVL">
                       <span className="apy-value">
                         {formatUSDDisplay(calculateTVL(vault))}
                       </span>
                     </div>
 
-                    <div className="col vault-deposits-col">
+                    <div className="col vault-deposits-col" data-label="Deposit Cap">
                       <span className="deposits-value">
                         {BigInt(vault.maxShares) === 0n ? (
                           <span>None</span>
@@ -996,13 +996,13 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       </span>
                     </div>
 
-                    <div className="col vault-your-deposits-col">
+                    <div className="col vault-your-deposits-col" data-label="Your Position">
                       <span className="deposits-value">
                         {formatUSDDisplay(calculateUserPositionValue(vault))}
                       </span>
                     </div>
 
-                    <div className="col vault-age-col">
+                    <div className="col vault-age-col" data-label="Status">
                       <span
                         className={`age-value ${vault.closed ? 'closed' : vault.locked ? 'locked' : 'active'}`}
                       >
@@ -1014,7 +1014,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       </span>
                     </div>
 
-                    <div className="col vault-actions-col">
+                    <div className="col vault-actions-col" data-label="Snapshot">
                       {vault.snapshot?.stats?.pctChange != null && Number.isFinite(Number(vault.snapshot?.stats?.pctChange)) && (
                         <span
                           className="snapshot-pct"

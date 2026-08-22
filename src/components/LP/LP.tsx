@@ -2112,7 +2112,7 @@ const LP: React.FC<LPProps> = ({
                       onClick={() => showVaultDetail(vault)}
                     >
                     <div className="lp-summary">
-                      <div className="lp-col lp-asset-col">
+                      <div className="lp-col lp-asset-col" data-label="Pool">
                         <div className="lp-token-pair-icons">
                           <img
                             src={imgFor(vault.baseAddress)}
@@ -2142,7 +2142,7 @@ const LP: React.FC<LPProps> = ({
                         </div>
                       </div>
 
-                      <div className="lp-col lp-supply-col">
+                      <div className="lp-col lp-supply-col" data-label="TVL">
                         <div className="lp-supply-value lp-supply-tooltip-wrapper">
                           <span className="lp-apy-value-text">
                             {formatUsd(tvlUsd)}
@@ -2150,19 +2150,19 @@ const LP: React.FC<LPProps> = ({
                         </div>
                       </div>
 
-                      <div className="lp-col lp-supply-apy-col">
+                      <div className="lp-col lp-supply-apy-col" data-label="24h Volume">
                         <div className="lp-supply-apy-value">
                           {formatUsd(vol24)}
                         </div>
                       </div>
 
-                      <div className="lp-col lp-borrowed-col">
+                      <div className="lp-col lp-borrowed-col" data-label="24h Fees">
                         <div className="lp-borrowed-value">
                           {formatUsd(fees24)}
                         </div>
                       </div>
 
-                      <div className="lp-col lp-borrow-apy-col">
+                      <div className="lp-col lp-borrow-apy-col" data-label="24h APY (est.)">
                         <div className="lp-borrow-apy-value">
                           {`${customRound(apy24, 2).toLocaleString()}%`}
                         </div>
