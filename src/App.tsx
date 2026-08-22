@@ -8469,8 +8469,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       const price = Number(o.price);
       if (!price) return null;
       const original = Number(o.original_size ?? 0);
-      const remaining = Number(o.size ?? 0);
-      const filled = Math.max(0, original - remaining);
+      // executed amount comes from the backend, never from original minus
+      // remaining: a cancel zeroes the resting size just like a full fill does
+      const filled = Number(o.filled_size ?? 0);
       const scale = Number(mkts[marketKey].scaleFactor);
       return [
         price,
@@ -12186,8 +12187,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             const price = Number(o.price);
             if (!price) return null;
             const original = Number(o.original_size ?? 0);
-            const remaining = Number(o.size ?? 0);
-            const filled = Math.max(0, original - remaining);
+            // executed amount comes from the backend, never from original minus
+            // remaining: a cancel zeroes the resting size just like a full fill does
+            const filled = Number(o.filled_size ?? 0);
             const scale = Number(markets[marketKey].scaleFactor);
             return [
               price,
