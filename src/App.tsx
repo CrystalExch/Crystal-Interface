@@ -8316,6 +8316,88 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return unsub;
   }, [scaAddress, subWallets.map((w: any) => String(w?.address ?? '').toLowerCase()).sort().join(',')]);
 
+  // ordercenter push: the backend recomputes open orders, order history and
+  // trade history per block commit and pushes only when they changed, so the
+  // rest fetch is the initial paint and these frames keep it at chain head.
+  // refs carry the market context so a markets refresh never resubscribes
+  const obMarketCtxRef = useRef<{ addresstoMarket: any, markets: any }>({ addresstoMarket: {}, markets: {} });
+  useEffect(() => {
+    obMarketCtxRef.current = { addresstoMarket, markets };
+  }, [addresstoMarket, markets]);
+
+  useEffect(() => {
+    const wallet = String(address || '').toLowerCase();
+    if (!wallet) return;
+
+    const statusEnum = (s: string) => (s === 'open' ? 2 : s === 'filled' ? 1 : 0);
+    const mapOrderRow = (o: any, when: number) => {
+      const { addresstoMarket: a2m, markets: mkts } = obMarketCtxRef.current;
+      const marketKey = a2m?.[o.market] ?? '';
+      if (!marketKey || !mkts[marketKey]) return null;
+      const price = Number(o.price);
+      if (!price) return null;
+      const original = Number(o.original_size ?? 0);
+      const remaining = Number(o.size ?? 0);
+      const filled = Math.max(0, original - remaining);
+      const scale = Number(mkts[marketKey].scaleFactor);
+      return [
+        price,
+        Number(o.order_id ?? 0),
+        o.is_buy ? original * scale / price : original,
+        o.is_buy ? 1 : 0,
+        marketKey,
+        o.txhash ?? '',
+        when,
+        o.is_buy ? filled * scale / price : filled,
+        o.is_buy ? original * scale : price * original,
+        statusEnum(o.status),
+      ];
+    };
+    const walletBody = (msg: any) => msg?.wallets?.[wallet];
+
+    const unsubs = [
+      subscribeBackendChannel('portfolio', 'user_orders', (msg: any) => {
+        const body = walletBody(msg);
+        if (!body) return;
+        const rows = (body.orders ?? [])
+          .map((o: any) => mapOrderRow(o, Number(o.created_ts ?? 0)))
+          .filter(Boolean);
+        setorders((orders) => [rows, orders[1], orders[2], orders[3]]);
+      }, [wallet]),
+      subscribeBackendChannel('portfolio', 'user_history', (msg: any) => {
+        const body = walletBody(msg);
+        if (!body) return;
+        const rows = (body.orders ?? [])
+          .map((o: any) => mapOrderRow(o, Number(o.updated_ts ?? o.created_ts ?? 0)))
+          .filter(Boolean);
+        setorders((orders) => [orders[0], rows, orders[2], orders[3]]);
+      }, [wallet]),
+      subscribeBackendChannel('portfolio', 'user_trades', (msg: any) => {
+        const body = walletBody(msg);
+        if (!body) return;
+        const { addresstoMarket: a2m } = obMarketCtxRef.current;
+        const rows = (body.trades ?? [])
+          .map((t: any) => {
+            const marketKey = a2m?.[t.market] ?? '';
+            if (!marketKey) return null;
+            return [
+              Number(t.amount_in ?? 0),
+              Number(t.amount_out ?? 0),
+              t.is_buy ? 1 : 0,
+              Number((t.end_price ?? t.start_price) ?? 0),
+              marketKey,
+              t.txhash,
+              Number(t.timestamp ?? 0),
+              1,
+            ];
+          })
+          .filter(Boolean);
+        setorders((orders) => [orders[0], orders[1], orders[2], rows]);
+      }, [wallet]),
+    ];
+    return () => { unsubs.forEach((fn) => fn()); };
+  }, [address]);
+
   useEffect(() => {
     if (!explorerWsRef.current) return;
     if (explorerWsRef.current.readyState !== WebSocket.OPEN) return;
