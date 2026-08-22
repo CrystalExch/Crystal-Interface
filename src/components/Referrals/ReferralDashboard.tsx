@@ -94,28 +94,20 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
               </div>
               <div className="referred-count">
                 <div className="referral-user-right-side">
-                  {isLoading ? (
-                    <>
-                      <div className="referrals-skeleton referrals-username-skeleton"></div>
-                      <div className="referrals-skeleton referrals-multiplier-skeleton"></div>
-                    </>
-                  ) : (
-                    <>
-                      <span className="referral-username">
-                        {address ? `${address.slice(0, 6)}...${address.slice(-4)}` : displayName}
-                      </span>
-                      <div className="user-points-subtitle">
-                        {client && usedRefLink
-                          ? 1.375
-                          : client
-                          ? 1.25
-                          : usedRefLink
-                          ? 1.1
-                          : 1}
-                        x Crystals
-                      </div>
-                    </>
-                  )}
+                  {/* both values are derived locally, so they never wait on the backend fetch */}
+                  <span className="referral-username">
+                    {address ? `${address.slice(0, 6)}...${address.slice(-4)}` : displayName}
+                  </span>
+                  <div className="user-points-subtitle">
+                    {client && usedRefLink
+                      ? 1.375
+                      : client
+                      ? 1.25
+                      : usedRefLink
+                      ? 1.1
+                      : 1}
+                    x Crystals
+                  </div>
                 </div>
               </div>
 
