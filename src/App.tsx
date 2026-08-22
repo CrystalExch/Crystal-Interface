@@ -1807,7 +1807,19 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           );
         }
       }
-      if (err) throw err
+      if (err) {
+        // the fast path resolves off the transaction's own logs, and a reverted
+        // operation emits none, so a timeout here is usually a real failure
+        // rather than a slow block. fetch the receipt and report why it failed
+        // instead of blaming the priority fee
+        if (!receipt) {
+          try {
+            receipt = await waitForTransactionReceipt(config, { hash, pollingInterval: 500, timeout: 8000 })
+          } catch { }
+        }
+        assertOperationSucceeded(receipt)
+        throw err
+      }
       assertOperationSucceeded(receipt)
       return { hash, receipt }
     },
@@ -12468,11 +12480,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       }
     })();
 
+    // the rpc rate limits and answers the handshake with 429 under load. a flat
+    // retry hammered it twice a second, which kept the limit tripped and buried
+    // the console, so this backs off with jitter and resets once a socket opens
+    let chainWsRetries = 0;
     const connectWebSocket = () => {
       if (liveStreamCancelled) return;
       wsRef.current = new WebSocket(WS_URL);
 
       wsRef.current.onopen = async () => {
+        chainWsRetries = 0;
         const subscriptionMessages = [
           JSON.stringify({
             jsonrpc: '2.0',
@@ -13110,13 +13127,23 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           clearInterval(pingIntervalRef.current);
           pingIntervalRef.current = null;
         }
+        if (liveStreamCancelled) return;
+        chainWsRetries += 1;
+        const base = Math.min(15000, 500 * Math.pow(2, Math.min(chainWsRetries, 5)));
+        // jitter, so every open tab does not retry on the same schedule and
+        // stampede the endpoint back into rate limiting
+        const delay = Math.round(base * (0.75 + Math.random() * 0.5));
         reconnectIntervalRef.current = setTimeout(() => {
           connectWebSocket();
-        }, 500);
+        }, delay);
       };
 
-      wsRef.current.onerror = (error) => {
-        console.error(error);
+      // one line per failure streak: a rate limited endpoint fails on every
+      // attempt, and logging each one drowned everything else in the console
+      wsRef.current.onerror = () => {
+        if (chainWsRetries <= 1) {
+          console.warn(`[chain ws] ${WS_URL} unavailable, retrying with backoff`);
+        }
       };
     };
 
