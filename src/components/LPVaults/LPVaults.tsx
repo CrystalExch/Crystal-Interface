@@ -8,6 +8,7 @@ import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import {
   Area,
   AreaChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -1346,7 +1347,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                           className="time-range-select-button"
                           onClick={() => setShowTimeRangeDropdown(!showTimeRangeDropdown)}
                         >
-                          {vaultStrategyTimeRange === 'All' ? 'All-time' : vaultStrategyTimeRange}
+                          {vaultStrategyTimeRange === 'All' ? 'All' : vaultStrategyTimeRange}
                           <ChevronDown size={14} className={showTimeRangeDropdown ? 'open' : ''} />
                         </button>
                         <div
@@ -1386,7 +1387,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                               setShowTimeRangeDropdown(false);
                             }}
                           >
-                            All-time
+                            All
                           </button>
                         </div>
 
@@ -1437,6 +1438,13 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                         yMax = 1;
                       }
 
+                      const pnlZeroOffset = yMin >= 0
+                        ? 100
+                        : yMax <= 0
+                          ? 0
+                          : (yMax / (yMax - yMin)) * 100;
+                      const pnlBlendOffset = pnlZeroOffset > 0 && pnlZeroOffset < 100 ? 2 : 0;
+
                       if (yMin === yMax) {
                         const pad = Math.max(1, Math.abs(yMax) * 0.001);
                         yMin -= pad;
@@ -1472,6 +1480,16 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                                 <stop offset="50%" stopColor="#aaaecf" stopOpacity={0.1} />
                                 <stop offset="100%" stopColor="#aaaecf" stopOpacity={0} />
                               </linearGradient>
+                              <linearGradient id="vaultPnlStroke" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset={`${Math.max(0, pnlZeroOffset - pnlBlendOffset)}%`} stopColor="rgb(67, 254, 154)" />
+                                <stop offset={`${Math.min(100, pnlZeroOffset + pnlBlendOffset)}%`} stopColor="rgb(235, 112, 112)" />
+                              </linearGradient>
+                              <linearGradient id="vaultPnlFill" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor="rgb(67, 254, 154)" stopOpacity={0.3} />
+                                <stop offset={`${Math.max(0, pnlZeroOffset - pnlBlendOffset)}%`} stopColor="rgb(67, 254, 154)" stopOpacity={0.05} />
+                                <stop offset={`${Math.min(100, pnlZeroOffset + pnlBlendOffset)}%`} stopColor="rgb(235, 112, 112)" stopOpacity={0.05} />
+                                <stop offset="100%" stopColor="rgb(235, 112, 112)" stopOpacity={0.3} />
+                              </linearGradient>
                             </defs>
 
                             <XAxis
@@ -1482,24 +1500,45 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                               tick={{ fill: '#e0e8fd90', fontSize: 12 }}
                             />
                             <YAxis hide domain={[yMin, yMax]} />
+                            {vaultStrategyChartType === 'pnl' && (
+                              <ReferenceLine y={0} stroke="rgba(224, 232, 253, 0.3)" strokeWidth={1} />
+                            )}
                             <Tooltip
                               cursor={{ stroke: '#2b2b2bff', strokeWidth: 1 }}
                               contentStyle={{ background: 'none', border: 'none', color: '#aaaecf', fontSize: '0.8rem', lineHeight: '.9' }}
                               formatter={(v: any) =>
                                 vaultStrategyChartType === 'value'
                                   ? [`$${Number(v).toLocaleString()}`, 'Value']
-                                  : [`$${Number(v).toLocaleString()}`, 'PnL']
+                                  : [
+                                      <span style={{ color: Number(v) >= 0 ? 'rgb(67, 254, 154)' : 'rgb(235, 112, 112)' }}>
+                                        {Number(v) < 0 ? '-' : ''}${Math.abs(Number(v)).toLocaleString()}
+                                      </span>,
+                                      'PnL',
+                                    ]
                               }
                               labelFormatter={(l: any) => String(l)}
                             />
                             <Area
                               type="monotoneX"
                               dataKey="value"
-                              stroke="#aaaecf"
+                              stroke={vaultStrategyChartType === 'pnl' ? 'url(#vaultPnlStroke)' : '#aaaecf'}
                               strokeWidth={2}
-                              fill="url(#vaultPerformanceGrad)"
+                              fill={vaultStrategyChartType === 'pnl' ? 'url(#vaultPnlFill)' : 'url(#vaultPerformanceGrad)'}
                               dot={false}
-                              activeDot={{ r: 4, fill: 'rgb(6,6,6)', stroke: '#aaaecf', strokeWidth: 2 }}
+                              activeDot={(props: any) => (
+                                <circle
+                                  cx={props.cx}
+                                  cy={props.cy}
+                                  r={4}
+                                  fill="rgb(6,6,6)"
+                                  stroke={vaultStrategyChartType === 'pnl'
+                                    ? Number(props.payload?.value) >= 0
+                                      ? 'rgb(67, 254, 154)'
+                                      : 'rgb(235, 112, 112)'
+                                    : '#aaaecf'}
+                                  strokeWidth={2}
+                                />
+                              )}
                               isAnimationActive={false}
                               connectNulls
                             />
