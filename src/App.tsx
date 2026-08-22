@@ -12027,10 +12027,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           const query = `
             query {
               account(id: "${address}") {
-                id
-                userIds {
-                  id
-                }
                 openOrderMap {
                   shards(first: 1000) { batches(first: 1000) { orders(first: 1000) {
                     id

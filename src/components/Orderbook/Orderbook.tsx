@@ -138,7 +138,7 @@ const OrderBook: React.FC<OrderBookProps> = ({
         className="layout-dropdown-trigger"
         onClick={() => setIsDropdownOpen(!isDropdownOpen)}
       >
-       <img src={filter} className="filter-icon"/>
+       <img src={filter} className="ob-filter-icon"/>
       </button>
 
       {isDropdownOpen && (
