@@ -1488,7 +1488,7 @@
 
 .chart-type-btn.active {
   color: #fff;
-  background-color: #161618;
+  background-color: rgba(170, 174, 207, .1);
 }
 
 .vault-deposit-form,
@@ -2053,10 +2053,8 @@
 }
 
 .vault-metric {
-  align-items: flex-end;
   display: flex;
   flex-direction: column;
-  text-align: right
 }
 
 .vault-metric-label {
@@ -2128,7 +2126,7 @@
 
 .chart-type-toggle {
   border: 1.5px solid rgba(179, 184, 249, .1);
-  border-radius: 20px;
+  border-radius: 4px;
   display: flex;
   overflow: hidden
 }
@@ -2136,13 +2134,13 @@
 .chart-type-btn {
   background: 0 0;
   border: none;
-  border-radius: 20px;
+  border-radius: 3px;
   color: #e0e8fd90;
   cursor: pointer;
   font-size: .75rem;
-  margin: 3px;
-  padding: .1rem .75rem;
-  transition: all.2s ease
+  margin: 2.5px;
+  padding: .15rem .5rem;
+  transition: all.2s ease;
 }
 
 .time-range-select {
@@ -3887,13 +3885,13 @@
   align-items: center;
   background: none;
   border: 1.5px solid rgba(179, 184, 249, .1);
-  border-radius: 20px;
+  border-radius: 4px;
   color: #fff;
   cursor: pointer;
   display: flex;
   font-size: .75rem;
   gap: .5rem;
-  padding: .25rem .75rem;
+  padding: .15rem .4rem;
   transition: all.2s ease;
   white-space: nowrap
 }
@@ -3910,13 +3908,14 @@
   overflow: hidden;
   position: absolute;
   right: 0;
-  top: calc(100% + 8px);
+  top: calc(100%);
   z-index: 1000;
   opacity: 0;
   visibility: hidden;
   transform: translateY(-10px);
   transition: all 0.2s ease;
   pointer-events: none;
+  min-width: 53px;
 }
 
 .time-range-dropdown-portal.visible {
