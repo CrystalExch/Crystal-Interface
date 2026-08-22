@@ -132,9 +132,9 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
               <button
                 className="claim-button"
                 onClick={handleClaimFees}
-                disabled={totalClaimableFees === 0}
+                disabled={totalClaimableFees === 0 || isSigning}
               >
-                {totalClaimableFees > 0 ? 'Claim Fees' : 'Nothing to Claim'}
+                {isSigning ? 'Claiming...' : totalClaimableFees > 0 ? 'Claim Fees' : 'Nothing to Claim'}
               </button>
               <div className="help-text">
                 Claim your referral earnings from trading fees

@@ -10771,20 +10771,23 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               const quoteIndex = index;
               const quotePrice = token.ticker == 'USDC' ? 1 : Number(tempmids[(token.ticker == wethticker ? ethticker : token.ticker) + 'USDC']?.[0])
                 / Number(markets[(token.ticker == wethticker ? ethticker : token.ticker) + 'USDC']?.priceFactor)
+              // one unpriced token must not turn the whole total into NaN and
+              // disable claiming: it still lists as claimable, just at $0
+              const priceSafe = Number.isFinite(quotePrice) ? quotePrice : 0;
               if (Number(refData[quoteIndex + 1]?.result) > 0) {
                 if (!(newFees as any)[token.address]) {
                   (newFees as any)[token.address] =
                     Number(refData[quoteIndex + 1].result) /
                     10 ** Number(token.decimals);
                   totalFees +=
-                    Number(refData[quoteIndex + 1].result) * quotePrice /
+                    Number(refData[quoteIndex + 1].result) * priceSafe /
                     10 ** Number(token.decimals);
                 } else {
                   (newFees as any)[token.address] +=
                     Number(refData[quoteIndex + 1].result) /
                     10 ** Number(token.decimals);
                   totalFees +=
-                    Number(refData[quoteIndex + 1].result) * quotePrice /
+                    Number(refData[quoteIndex + 1].result) * priceSafe /
                     10 ** Number(token.decimals);
                 }
               }
@@ -13757,11 +13760,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           !!usedRefLink ||
           (usedRefAddress &&
             usedRefAddress !== '0x0000000000000000000000000000000000000000');
-        if (typedRefCode && !alreadyPrompted && !hasReferrer && popup === 0) {
+        const wantsRefPrompt = !!typedRefCode && !alreadyPrompted && !hasReferrer;
+        if (popup === 17) {
+          // the referral prompt is live: never let a sibling branch replace it
+        }
+        else if (wantsRefPrompt && popup === 0) {
           localStorage.setItem(refPromptKey, '1');
           setpopup(17);
         }
-        else if (!localStorage.getItem("firstConnect")) {
+        else if (!wantsRefPrompt && !localStorage.getItem("firstConnect")) {
           localStorage.setItem("firstConnect", "true");
           if (!oneCTSigner) {
             setpopup(28)
@@ -13828,7 +13835,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           },
         });
         if (op?.hash) {
-          try { await waitForTransactionReceipt(config, { hash: op.hash }); } catch { }
+          try {
+            const rc = await waitForTransactionReceipt(config, { hash: op.hash });
+            if (rc?.status !== 'success') {
+              setIsRefSigning(false);
+              return false;
+            }
+          } catch { }
         }
         setUsedRefLink(used);
         setUsedRefAddress('0x0000000000000000000000000000000000000000')
@@ -13852,7 +13865,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           },
         });
         if (op?.hash) {
-          try { await waitForTransactionReceipt(config, { hash: op.hash }); } catch { }
+          try {
+            const rc = await waitForTransactionReceipt(config, { hash: op.hash });
+            if (rc?.status !== 'success') {
+              setIsRefSigning(false);
+              return false;
+            }
+          } catch { }
         }
         try { localStorage.removeItem('crystal_pending_ref'); } catch { }
         setTypedRefCode('');

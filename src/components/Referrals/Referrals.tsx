@@ -123,7 +123,12 @@ const Referrals: React.FC<ReferralProps> = ({
       return;
     }
 
+    // a wallet switch must not let the previous wallet's late responses
+    // overwrite the new wallet's referral identity
+    let cancelled = false;
+
     (async () => {
+      try {
       const refs = (await readContracts(config, {
         contracts: [
           {
@@ -146,8 +151,9 @@ const Referrals: React.FC<ReferralProps> = ({
           },
         ],
       })) as any[];
+      if (cancelled) return;
 
-      setRefLink(refs[0].result);
+      setRefLink(refs[0].result ?? '');
 
       // Get the referrer address and fetch their code
       const referrerAddress = refs[1].result as `0x${string}`;
@@ -165,8 +171,9 @@ const Referrals: React.FC<ReferralProps> = ({
             },
           ],
         })) as any[];
+        if (cancelled) return;
 
-        setUsedRefLink(referrerCodeResult[0].result);
+        setUsedRefLink(referrerCodeResult[0].result ?? '');
       } else {
         setUsedRefLink('');
         setUsedRefAddress('0x0000000000000000000000000000000000000000');
@@ -175,14 +182,11 @@ const Referrals: React.FC<ReferralProps> = ({
       // Set on-chain referred count
       const onChainCount = Number(refs[2].result || 0);
       setReferredCount(onChainCount);
+      } catch (err) {
+        console.error('referral registry read failed', err);
+        if (!cancelled) setIsLoading(false);
+      }
     })();
-
-    if (!address) {
-      setReferredCount(0)
-      setTotalEarnedUsd(0)
-      setIsLoading(false)
-      return
-    }
 
     setIsLoading(true);
 
@@ -191,11 +195,13 @@ const Referrals: React.FC<ReferralProps> = ({
         const res = await fetch(
           `${settings.backend}/referral/${address.toLowerCase()}`
         )
+        if (cancelled) return
         if (!res.ok) {
           setIsLoading(false)
           return
         }
         const data = await res.json()
+        if (cancelled) return
         if (!data?.ok) {
           setIsLoading(false)
           return
@@ -207,13 +213,16 @@ const Referrals: React.FC<ReferralProps> = ({
         setIsLoading(false)
       } catch (err) {
         console.error('referral summary fetch failed', err)
-        setIsLoading(false)
+        if (!cancelled) setIsLoading(false)
       }
     }
 
     fetchInfo()
     const iv = setInterval(fetchInfo, 60000)
-    return () => clearInterval(iv)
+    return () => {
+      cancelled = true
+      clearInterval(iv)
+    }
   }, [address]);
 
   const handleCreateRef = async () => {
