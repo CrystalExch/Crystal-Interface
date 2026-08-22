@@ -11948,6 +11948,80 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         })
         setrecipient('');
         isAddressInfoFetching = true;
+
+        // backend-first: the indexer serves the same order/trade history the
+        // subgraph used to, at chain head. goldsky below stays as the fallback.
+        try {
+          const obWallet = address.toLowerCase();
+          const obBase = settings.backend;
+          const [openRes, allRes, tradesRes] = await Promise.all([
+            fetch(`${obBase}/orderbook/open/${obWallet}`),
+            fetch(`${obBase}/orderbook/orders/${obWallet}?limit=500`),
+            fetch(`${obBase}/orderbook/trades/${obWallet}?limit=500`),
+          ]);
+          if (!openRes.ok || !allRes.ok || !tradesRes.ok) throw new Error('orderbook backend unavailable');
+          const [openBody, allBody, tradesBody] = await Promise.all([
+            openRes.json(), allRes.json(), tradesRes.json(),
+          ]);
+          if (!isAddressInfoFetching) return;
+
+          const statusEnum = (s: string) => (s === 'open' ? 2 : s === 'filled' ? 1 : 0);
+          const mapOrderRow = (o: any, when: number) => {
+            const marketKey = addresstoMarket?.[o.market] ?? '';
+            if (!marketKey || !markets[marketKey]) return null;
+            const price = Number(o.price);
+            if (!price) return null;
+            const original = Number(o.original_size ?? 0);
+            const remaining = Number(o.size ?? 0);
+            const filled = Math.max(0, original - remaining);
+            const scale = Number(markets[marketKey].scaleFactor);
+            return [
+              price,
+              Number(o.order_id ?? 0),
+              o.is_buy ? original * scale / price : original,
+              o.is_buy ? 1 : 0,
+              marketKey,
+              o.txhash ?? '',
+              when,
+              o.is_buy ? filled * scale / price : filled,
+              o.is_buy ? original * scale : price * original,
+              statusEnum(o.status),
+            ];
+          };
+
+          const temporders = (openBody.orders ?? [])
+            .map((o: any) => mapOrderRow(o, Number(o.created_ts ?? 0)))
+            .filter(Boolean);
+          const tempcanceledorders = (allBody.orders ?? [])
+            .map((o: any) => mapOrderRow(o, Number(o.updated_ts ?? o.created_ts ?? 0)))
+            .filter(Boolean);
+          const temptradehistory = (tradesBody.trades ?? [])
+            .map((t: any) => {
+              const marketKey = addresstoMarket?.[t.market] ?? '';
+              if (!marketKey) return null;
+              return [
+                Number(t.amount_in ?? 0),
+                Number(t.amount_out ?? 0),
+                t.is_buy ? 1 : 0,
+                Number((t.end_price ?? t.start_price) ?? 0),
+                marketKey,
+                t.txhash,
+                Number(t.timestamp ?? 0),
+                1,
+              ];
+            })
+            .filter(Boolean);
+
+          setorders((orders) => {
+            return [temporders, tempcanceledorders, orders[2], temptradehistory]
+          })
+          setaddressinfoloading(false);
+          isAddressInfoFetching = false;
+          return;
+        } catch (obError) {
+          console.warn('orderbook backend unavailable, falling back to goldsky', obError);
+        }
+
         try {
           ;
           const query = `
