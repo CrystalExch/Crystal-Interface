@@ -118,6 +118,7 @@ import './components/Orderbook/OrderbookView/TokenViewSelect/TokenViewSelect.css
 import './components/Orderbook/OrderbookView/OrderListHeader/OrderListHeader.css';
 import './components/Orderbook/OrderbookView/PriceIntervalSelect/PriceIntervals.css';
 import './components/Orderbook/OrderbookView/SpreadDisplay/SpreadDisplay.css';
+import { chartResolutionSeconds } from './utils/chartResolution';
 import './components/Orderbook/OrderbookView/ViewModeButtons/ViewModeButtons.css';
 import './components/Orderbook/OrderbookView/OrderbookView.css';
 import './components/Orderbook/TradesView/TradeItem/TradeItem.css';
@@ -6572,12 +6573,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             setChartData((prev: any) => {
               if (!prev || !Array.isArray(prev) || prev.length < 2) return prev;
               const [bars, key, flag] = prev;
-              const sel = key?.split('MON').pop() || ''
-              const RESOLUTION_SECS: Record<string, number> = {
-                '1S': 1, '5S': 5, '15S': 15, '1m': 60, '5m': 300, '15m': 900,
-                '1h': 3600, '4h': 14400, '1d': 86400,
-              };
-              const resSecs = RESOLUTION_SECS[sel] ?? 60;
+              const resSecs = chartResolutionSeconds(key);
               const now = Date.now();
               const bucket = Math.floor(now / (resSecs * 1000)) * resSecs * 1000;
               const volNative = isBuy ? amountIn : amountOut;
@@ -6890,12 +6886,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               setChartData((prev: any) => {
                 if (!prev || !Array.isArray(prev) || prev.length < 2) return prev;
                 const [bars, key, flag] = prev;
-                const sel = key?.split('MON').pop() || ''
-                const RESOLUTION_SECS: Record<string, number> = {
-                  '1S': 1, '5S': 5, '15S': 15, '1m': 60, '5m': 300, '15m': 900,
-                  '1h': 3600, '4h': 14400, '1d': 86400,
-                };
-                const resSecs = RESOLUTION_SECS[sel] ?? 60;
+                const resSecs = chartResolutionSeconds(key);
                 const now = Date.now();
                 const bucket = Math.floor(now / (resSecs * 1000)) * resSecs * 1000;
                 const volNative = isBuy ? amountIn : amountOut;
@@ -7500,12 +7491,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               setChartData((prev: any) => {
                 if (!prev || !Array.isArray(prev) || prev.length < 2) return prev;
                 const [bars, key, flag] = prev;
-                const sel = key?.split('MON').pop() || ''
-                const RESOLUTION_SECS: Record<string, number> = {
-                  '1S': 1, '5S': 5, '15S': 15, '1m': 60, '5m': 300, '15m': 900,
-                  '1h': 3600, '4h': 14400, '1d': 86400,
-                };
-                const resSecs = RESOLUTION_SECS[sel] ?? 60;
+                const resSecs = chartResolutionSeconds(key);
                 const now = Date.now();
                 const bucket = Math.floor(now / (resSecs * 1000)) * resSecs * 1000;
                 const volNative = isBuy ? amountIn : amountOut;
@@ -7982,12 +7968,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               setChartData((prev: any) => {
                 if (!prev || !Array.isArray(prev) || prev.length < 2) return prev;
                 const [bars, key, flag] = prev;
-                const sel = key?.split('MON').pop() || ''
-                const RESOLUTION_SECS: Record<string, number> = {
-                  '1S': 1, '5S': 5, '15S': 15, '1m': 60, '5m': 300, '15m': 900,
-                  '1h': 3600, '4h': 14400, '1d': 86400,
-                };
-                const resSecs = RESOLUTION_SECS[sel] ?? 60;
+                const resSecs = chartResolutionSeconds(key);
                 const now = Date.now();
                 const bucket = Math.floor(now / (resSecs * 1000)) * resSecs * 1000;
                 const volNative = isBuy ? amountIn : amountOut;
