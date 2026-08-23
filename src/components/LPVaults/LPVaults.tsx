@@ -76,60 +76,6 @@ interface LPVaultsProps {
   chartData: any;
 }
 
-const FAKE_VAULT_PNL_DATA: Array<{ name: string; value: number; ts: number }> | null = [
-  -1200.45,
-  -1460.74,
-  -980.26,
-  -1580.18,
-  -1310.63,
-  -620.32,
-  -1040.84,
-  -290.67,
-  180.19,
-  -460.42,
-  720.71,
-  410.16,
-  1050.38,
-  1280.54,
-  620.26,
-  940.81,
-  1550.48,
-  1210.33,
-  2100.69,
-  1730.92,
-  1280.37,
-  1760.47,
-  740.85,
-  250.18,
-  140.74,
-  -368.62,
-  112.91,
-  -726.27,
-  -448.46,
-  -315.93,
-  24.68,
-  72.51,
-  135.73,
-  596.28,
-  210.64,
-  320.77,
-  520.49,
-  210.36,
-  -285.82,
-  340.14,
-  880.37,
-  1450.62,
-  1180.94,
-  740.45,
-  1980.81,
-  1700.33,
-  2250.56,
-  1850.78,
-].map((value, index) => ({
-  name: `${Math.floor(index / 2).toString().padStart(2, '0')}:${index % 2 ? '30' : '00'}`,
-  value: value / 2250.56,
-  ts: index * 1800,
-}));
 const VAULT_CHART_SCALE_FORMATTER = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
@@ -1459,15 +1405,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
                   <div className="performance-chart">
                     {(() => {
-                      const fakePnlActive = vaultStrategyChartType === 'pnl' && FAKE_VAULT_PNL_DATA;
-                      const displayedChartData = fakePnlActive
-                        ? fakePnlActive.map((point) => ({
-                            ...point,
-                            value: Math.round(point.value * (calculateTVL(stableSelectedVault) || 640) * 100) / 100,
-                          }))
-                        : chartData;
-
-                      if (seriesLoading && !fakePnlActive) {
+                      if (seriesLoading) {
                         return (
                           <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#e0e8fd90', fontSize: 13 }}>
                             Loading chart...
@@ -1475,7 +1413,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                         );
                       }
 
-                      if (seriesError && !fakePnlActive) {
+                      if (seriesError) {
                         return (
                           <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgb(235, 112, 112)', fontSize: 13 }}>
                             Failed to load chart
@@ -1483,7 +1421,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                         );
                       }
 
-                      const hasPoints = Array.isArray(displayedChartData) && displayedChartData.length > 0;
+                      const hasPoints = Array.isArray(chartData) && chartData.length > 0;
                       if (!hasPoints) {
                         return (
                           <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#e0e8fd90', fontSize: 13 }}>
@@ -1492,8 +1430,8 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                         );
                       }
 
-                      const vals = Array.isArray(displayedChartData)
-                        ? displayedChartData.map((p: any) => Number(p?.value)).filter((v: number) => Number.isFinite(v))
+                      const vals = Array.isArray(chartData)
+                        ? chartData.map((p: any) => Number(p?.value)).filter((v: number) => Number.isFinite(v))
                         : [];
 
                       let yMin = Number.POSITIVE_INFINITY;
@@ -1533,7 +1471,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       }
 
                       const xTicks = (() => {
-                        const labels = displayedChartData.map((p: any) => p?.name).filter(Boolean);
+                        const labels = chartData.map((p: any) => p?.name).filter(Boolean);
                         const maxTicks = 7;
                         if (labels.length <= maxTicks) return labels;
                         const step = (labels.length - 1) / (maxTicks - 1);
@@ -1545,7 +1483,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
                       return (
                         <ResponsiveContainer width="100%" height="100%">
-                          <AreaChart data={displayedChartData}>
+                          <AreaChart data={chartData}>
                             <defs>
                               <linearGradient id="vaultPerformanceGrad" x1="0" y1="0" x2="0" y2="1">
                                 <stop offset="0%" stopColor="#aaaecf" stopOpacity={0.4} />
