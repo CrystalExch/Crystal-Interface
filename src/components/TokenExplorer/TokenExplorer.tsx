@@ -28,6 +28,7 @@ import { NadFunAbi } from '../../abis/NadFun.ts';
 import { CrystalRouterAbi } from '../../abis/CrystalRouterAbi.ts';
 import { settings as appSettings } from '../../settings';
 import { loadBuyPresets } from '../../utils/presetManager';
+import { tokenImageUrl } from '../../utils/tokenImage';
 import {
   showLoadingPopup,
   updatePopup,
@@ -3436,6 +3437,9 @@ export const TokenRow = React.memo<{
 
   const cssVariables: CSSVars = metricData?.cssVars || {};
   const [imageError, setImageError] = useState(false);
+  // if the resizer cannot serve a token, fall back to the origin image before
+  // giving up on it entirely and drawing the letter placeholder
+  const [imageDirect, setImageDirect] = useState(false);
 
   return (
     <>
@@ -3515,11 +3519,13 @@ export const TokenRow = React.memo<{
               >
                 {token.image && token.image.startsWith("https://") && !imageError ? (
                   <img
-                    src={token.image}
+                    src={imageDirect ? token.image : tokenImageUrl(token.image, 96)}
                     className={`explorer-token-image ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
-                    onError={() => setImageError(true)}
+                    onError={() => (imageDirect ? setImageError(true) : setImageDirect(true))}
                     loading="lazy"
                     decoding="async"
+                    width={96}
+                    height={96}
                   />
                 ) : (
                   <div
@@ -3585,8 +3591,11 @@ export const TokenRow = React.memo<{
                   <div className="explorer-preview-content">
                     {token.image && !imageError ? (
                       <img
-                        src={token.image}
+                        // 2x the display box so it stays crisp on retina
+                        src={tokenImageUrl(token.image, 440)}
                         alt={token.name}
+                        loading="lazy"
+                        decoding="async"
                         style={{
                           width: '220px',
                           height: '220px',
@@ -5605,11 +5614,21 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
       // the source chips always apply (default both-on is a no-op); both-off shows none
       result = applySourceFilter(result, appliedFilters?.[status]);
 
-      // graduated: most recently graduated first; graduating: most recent 75% cross first
+      // graduated: most recently graduated first. graduating: closest to
+      // graduating first, since this column is about what is about to happen
+      // rather than what crossed 75% most recently. ties fall back to the
+      // crossing time and then the id, so the order never reshuffles on a
+      // refresh between two tokens sitting at the same percentage
       if (status === 'graduated') {
         result = result.slice().sort((a, b) => (Number(b.gradAt) || 0) - (Number(a.gradAt) || 0));
       } else if (status === 'graduating') {
-        result = result.slice().sort((a, b) => (Number(b.approaching75At) || 0) - (Number(a.approaching75At) || 0));
+        result = result.slice().sort((a, b) => {
+          const byProgress = (Number(b.bondingPercentage) || 0) - (Number(a.bondingPercentage) || 0);
+          if (byProgress !== 0) return byProgress;
+          const byCross = (Number(b.approaching75At) || 0) - (Number(a.approaching75At) || 0);
+          if (byCross !== 0) return byCross;
+          return String(a.id).localeCompare(String(b.id));
+        });
       }
 
       return result;

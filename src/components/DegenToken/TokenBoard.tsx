@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import './TokenBoard.css';
+import { tokenImageUrl } from '../../utils/tokenImage';
 
 interface Token {
   id: string;
@@ -154,7 +155,7 @@ const TokenCard: React.FC<{
       <div className="board-token-image-container">
         {token.image && !imageError ? (
           <img
-            src={token.image}
+            src={tokenImageUrl(token.image, 96)}
             className="board-token-image"
             onError={() => setImageError(true)}
             alt={token.symbol}

@@ -38,6 +38,7 @@ import { TokenAbi } from '../../abis/TokenAbi.ts';
 import { CrystalDataHelperAbi } from '../../abis/CrystalDataHelperAbi.ts';
 
 import './MemeInterface.css';
+import { tokenImageUrl } from '../../utils/tokenImage';
 
 interface Trade {
   id: string;
@@ -4206,7 +4207,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                   >
                                     {token.image && (
                                       <img
-                                        src={token.image}
+                                        src={tokenImageUrl(token.image, 96)}
                                         className="meme-wallet-token-icon"
                                         onError={(e) => {
                                           e.currentTarget.style.display = 'none';
@@ -6152,7 +6153,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                   >
                                     {token.image && (
                                       <img
-                                        src={token.image}
+                                        src={tokenImageUrl(token.image, 96)}
                                         className="meme-wallet-token-icon"
                                         alt={token.symbol}
                                         onError={(e) => {
