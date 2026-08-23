@@ -89,11 +89,15 @@ export const usePortfolioData = (
         return;
       }
 
-      // resample the hourly series to the range's cadence so each range renders
-      // a visibly different shape, labelled in local time
+      // resample the server series to the range's cadence so each range renders
+      // a visibly different shape, labelled in local time. the cadence is half
+      // the old one everywhere, which doubles the points a range draws and keeps
+      // the real movement between them instead of smoothing it away. a step the
+      // server does not have buckets for simply yields fewer points, so this is
+      // safe to run ahead of the finer buckets arriving
       const resampleServerPoints = (points: any[]) => {
         const cutoff = Math.floor(Date.now() / 1000) - chartDays * 86400;
-        const stepSecs = (chartDays === 1 ? 1 : chartDays === 7 ? 3 : chartDays === 14 ? 6 : 24) * 3600;
+        const stepSecs = chartDays === 1 ? 1800 : chartDays === 7 ? 5400 : chartDays === 14 ? 10800 : 43200;
         const inRange = points.filter((p: any) => Number(p.t) >= cutoff);
         const newest = inRange.length > 0 ? Number(inRange[inRange.length - 1].t) : 0;
         return inRange
