@@ -284,6 +284,22 @@ import { ChevronDown, Play, RotateCcw, SearchIcon, Volume2 } from 'lucide-react'
 import stepaudio from './assets/step_audio.mp3';
 import backaudio from './assets/back_audio.mp3';
 
+// chart callbacks run inside setState updaters, so a throw from one aborts the
+// update and leaves the series frozen for the rest of the session. swallowing
+// silently would hide the next real bug, so the first rejection is reported
+let chartBarRejectionLogged = false;
+const emitChartBar = (cb: any, bar: any) => {
+  if (!cb) return;
+  try {
+    cb(bar);
+  } catch (e) {
+    if (!chartBarRejectionLogged) {
+      chartBarRejectionLogged = true;
+      console.warn('[chart] the series rejected a realtime bar; later ones are suppressed', e);
+    }
+  }
+};
+
 // import main app components
 // route pages load lazily so the entry bundle only carries the shared shell
 // and the clob trade layout; each page's code (and css) arrives on navigation.
@@ -6537,9 +6553,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 updated.push(newBar);
                 const cb =
                   memeRealtimeCallbackRef.current?.[key];
-                // the chart callback runs inside this state updater: if it rejects a
-                // bar, an escaping throw would abort the update and freeze the series
-                if (cb) { try { cb(newBar); } catch { } }
+                emitChartBar(cb, newBar);
               } else {
                 const cur = { ...last };
                 cur.high = Math.max(cur.high, Math.max(startPrice, endPrice));
@@ -6549,9 +6563,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 updated[updated.length - 1] = cur;
                 const cb =
                   memeRealtimeCallbackRef.current?.[key];
-                // the chart callback runs inside this state updater: if it rejects a
-                // bar, an escaping throw would abort the update and freeze the series
-                if (cb) { try { cb(cur); } catch { } }
+                emitChartBar(cb, cur);
               }
               if (updated.length > 1200) updated.splice(0, updated.length - 1200);
               return [updated, key, flag];
@@ -6856,9 +6868,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   updated.push(newBar);
                   const cb =
                     memeRealtimeCallbackRef.current?.[key];
-                  // the chart callback runs inside this state updater: if it rejects a
-                  // bar, an escaping throw would abort the update and freeze the series
-                  if (cb) { try { cb(newBar); } catch { } }
+                  emitChartBar(cb, newBar);
                 } else {
                   const cur = { ...last };
                   cur.high = Math.max(cur.high, price);
@@ -6868,9 +6878,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   updated[updated.length - 1] = cur;
                   const cb =
                     memeRealtimeCallbackRef.current?.[key];
-                  // the chart callback runs inside this state updater: if it rejects a
-                  // bar, an escaping throw would abort the update and freeze the series
-                  if (cb) { try { cb(cur); } catch { } }
+                  emitChartBar(cb, cur);
                 }
                 if (updated.length > 1200) updated.splice(0, updated.length - 1200);
                 return [updated, key, flag];
@@ -7464,9 +7472,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   updated.push(newBar);
                   const cb =
                     memeRealtimeCallbackRef.current?.[key];
-                  // the chart callback runs inside this state updater: if it rejects a
-                  // bar, an escaping throw would abort the update and freeze the series
-                  if (cb) { try { cb(newBar); } catch { } }
+                  emitChartBar(cb, newBar);
                 } else {
                   const cur = { ...last };
                   cur.high = Math.max(cur.high, price);
@@ -7476,9 +7482,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   updated[updated.length - 1] = cur;
                   const cb =
                     memeRealtimeCallbackRef.current?.[key];
-                  // the chart callback runs inside this state updater: if it rejects a
-                  // bar, an escaping throw would abort the update and freeze the series
-                  if (cb) { try { cb(cur); } catch { } }
+                  emitChartBar(cb, cur);
                 }
                 if (updated.length > 1200) updated.splice(0, updated.length - 1200);
                 return [updated, key, flag];
@@ -7945,9 +7949,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   updated.push(newBar);
                   const cb =
                     memeRealtimeCallbackRef.current?.[key];
-                  // the chart callback runs inside this state updater: if it rejects a
-                  // bar, an escaping throw would abort the update and freeze the series
-                  if (cb) { try { cb(newBar); } catch { } }
+                  emitChartBar(cb, newBar);
                 } else {
                   const cur = { ...last };
                   cur.high = Math.max(cur.high, price);
@@ -7957,9 +7959,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   updated[updated.length - 1] = cur;
                   const cb =
                     memeRealtimeCallbackRef.current?.[key];
-                  // the chart callback runs inside this state updater: if it rejects a
-                  // bar, an escaping throw would abort the update and freeze the series
-                  if (cb) { try { cb(cur); } catch { } }
+                  emitChartBar(cb, cur);
                 }
                 if (updated.length > 1200) updated.splice(0, updated.length - 1200);
                 return [updated, key, flag];
