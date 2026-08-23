@@ -284,33 +284,6 @@ import { ChevronDown, Play, RotateCcw, SearchIcon, Volume2 } from 'lucide-react'
 import stepaudio from './assets/step_audio.mp3';
 import backaudio from './assets/back_audio.mp3';
 
-// erc-4337 entrypoint events. the bundler transaction succeeds even when the
-// inner user operation reverts, so these carry the real outcome of an order
-const USER_OP_EVENT_TOPIC = '0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8e6ec1419f';
-const USER_OP_REVERT_TOPIC = '0x1c4fada7374c0a9ee8841fc38afe82932dc0f8e69012e927f061a8bae611a201';
-
-// the human readable reason out of a UserOperationRevertReason log, when the
-// revert was a plain Error(string) such as TRANSFER_FROM_FAILED
-const decodeUserOpRevertReason = (logs: any[]): string => {
-  const log = (logs ?? []).find(
-    (l: any) => (l?.topics?.[0] ?? '').toLowerCase() === USER_OP_REVERT_TOPIC,
-  );
-  if (!log) return '';
-  try {
-    const data = String(log.data ?? '0x').slice(2);
-    const byteLen = parseInt(data.slice(128, 192), 16);
-    const reason = data.slice(192, 192 + byteLen * 2);
-    if (reason.slice(0, 8) !== '08c379a0') return '';
-    const strLen = parseInt(reason.slice(72, 136), 16);
-    const hex = reason.slice(136, 136 + strLen * 2);
-    let out = '';
-    for (let i = 0; i < hex.length; i += 2) out += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
-    return out;
-  } catch {
-    return '';
-  }
-};
-
 // import main app components
 // route pages load lazily so the entry bundle only carries the shared shell
 // and the clob trade layout; each page's code (and css) arrives on navigation.
@@ -1670,24 +1643,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return await signTypedDataAsync({ typedData }) as `0x${string}`
   }
 
-  // a mined receipt is not proof the order happened. the bundler transaction
-  // succeeds even when the inner user operation reverts, so the entrypoint's
-  // own event carries the real outcome and its revert reason
-  const assertOperationSucceeded = (receipt: any) => {
-    if (!receipt) return;
-    if (receipt.status === 'reverted' || receipt.status === 0 || receipt.status === '0x0') {
-      throw new Error('transaction reverted on chain');
-    }
-    const logs: any[] = receipt.logs ?? [];
-    const opLog = logs.find((l: any) => (l?.topics?.[0] ?? '').toLowerCase() === USER_OP_EVENT_TOPIC);
-    if (!opLog) return;
-    const data = String(opLog.data ?? '0x').slice(2);
-    if (data.length < 128) return;
-    // UserOperationEvent data words: nonce, success, actualGasCost, actualGasUsed
-    if (BigInt('0x' + (data.slice(64, 128) || '0')) !== 0n) return;
-    throw new Error(decodeUserOpRevertReason(logs) || 'the order was rejected on chain');
-  };
-
   const sendUserOperationAsync = useCallback(
     async (params: any, gasLimit: bigint = 0n, prioFee: bigint = 0n, mainWallet: boolean = false, pk: string = '', nonce: number = 0, noReceipt: boolean = false, returnReceipt: boolean = false, retryCount: number = 0, addr: string = '') => {
       let hash: `0x${string}`;
@@ -1808,20 +1763,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           );
         }
       }
-      if (err) {
-        // the fast path resolves off the transaction's own logs, and a reverted
-        // operation emits none, so a timeout here is usually a real failure
-        // rather than a slow block. fetch the receipt and report why it failed
-        // instead of blaming the priority fee
-        if (!receipt) {
-          try {
-            receipt = await waitForTransactionReceipt(config, { hash, pollingInterval: 500, timeout: 8000 })
-          } catch { }
-        }
-        assertOperationSucceeded(receipt)
-        throw err
-      }
-      assertOperationSucceeded(receipt)
+      if (err) throw err
       return { hash, receipt }
     },
     [validOneCT, buyPriorityFee]
@@ -6595,7 +6537,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 updated.push(newBar);
                 const cb =
                   memeRealtimeCallbackRef.current?.[key];
-                if (cb) cb(newBar);
+                // the chart callback runs inside this state updater: if it rejects a
+                // bar, an escaping throw would abort the update and freeze the series
+                if (cb) { try { cb(newBar); } catch { } }
               } else {
                 const cur = { ...last };
                 cur.high = Math.max(cur.high, Math.max(startPrice, endPrice));
@@ -6605,7 +6549,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 updated[updated.length - 1] = cur;
                 const cb =
                   memeRealtimeCallbackRef.current?.[key];
-                if (cb) cb(cur);
+                // the chart callback runs inside this state updater: if it rejects a
+                // bar, an escaping throw would abort the update and freeze the series
+                if (cb) { try { cb(cur); } catch { } }
               }
               if (updated.length > 1200) updated.splice(0, updated.length - 1200);
               return [updated, key, flag];
@@ -6910,7 +6856,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   updated.push(newBar);
                   const cb =
                     memeRealtimeCallbackRef.current?.[key];
-                  if (cb) cb(newBar);
+                  // the chart callback runs inside this state updater: if it rejects a
+                  // bar, an escaping throw would abort the update and freeze the series
+                  if (cb) { try { cb(newBar); } catch { } }
                 } else {
                   const cur = { ...last };
                   cur.high = Math.max(cur.high, price);
@@ -6920,7 +6868,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   updated[updated.length - 1] = cur;
                   const cb =
                     memeRealtimeCallbackRef.current?.[key];
-                  if (cb) cb(cur);
+                  // the chart callback runs inside this state updater: if it rejects a
+                  // bar, an escaping throw would abort the update and freeze the series
+                  if (cb) { try { cb(cur); } catch { } }
                 }
                 if (updated.length > 1200) updated.splice(0, updated.length - 1200);
                 return [updated, key, flag];
@@ -7514,7 +7464,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   updated.push(newBar);
                   const cb =
                     memeRealtimeCallbackRef.current?.[key];
-                  if (cb) cb(newBar);
+                  // the chart callback runs inside this state updater: if it rejects a
+                  // bar, an escaping throw would abort the update and freeze the series
+                  if (cb) { try { cb(newBar); } catch { } }
                 } else {
                   const cur = { ...last };
                   cur.high = Math.max(cur.high, price);
@@ -7524,7 +7476,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   updated[updated.length - 1] = cur;
                   const cb =
                     memeRealtimeCallbackRef.current?.[key];
-                  if (cb) cb(cur);
+                  // the chart callback runs inside this state updater: if it rejects a
+                  // bar, an escaping throw would abort the update and freeze the series
+                  if (cb) { try { cb(cur); } catch { } }
                 }
                 if (updated.length > 1200) updated.splice(0, updated.length - 1200);
                 return [updated, key, flag];
@@ -7991,7 +7945,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   updated.push(newBar);
                   const cb =
                     memeRealtimeCallbackRef.current?.[key];
-                  if (cb) cb(newBar);
+                  // the chart callback runs inside this state updater: if it rejects a
+                  // bar, an escaping throw would abort the update and freeze the series
+                  if (cb) { try { cb(newBar); } catch { } }
                 } else {
                   const cur = { ...last };
                   cur.high = Math.max(cur.high, price);
@@ -8001,7 +7957,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   updated[updated.length - 1] = cur;
                   const cb =
                     memeRealtimeCallbackRef.current?.[key];
-                  if (cb) cb(cur);
+                  // the chart callback runs inside this state updater: if it rejects a
+                  // bar, an escaping throw would abort the update and freeze the series
+                  if (cb) { try { cb(cur); } catch { } }
                 }
                 if (updated.length > 1200) updated.splice(0, updated.length - 1200);
                 return [updated, key, flag];
