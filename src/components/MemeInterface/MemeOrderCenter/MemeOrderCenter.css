@@ -187,7 +187,7 @@
 .meme-oc-section-content[data-section="positions"] .meme-oc-header,
 .meme-oc-section-content[data-section="positions"] .meme-oc-item {
   gap: 15px;
-  grid-template-columns: 1.3fr 1fr 1fr 1fr 1.4fr 60px;
+  grid-template-columns: 1fr 0.8fr 0.8fr 1fr 1fr 30px;
 }
 
 .meme-oc-section-content[data-section="orders"] .meme-oc-header,
@@ -199,19 +199,19 @@
 .meme-oc-section-content[data-section="holders"] .meme-oc-header,
 .meme-oc-section-content[data-section="holders"] .meme-oc-item {
   gap: 15px;
-  grid-template-columns: 1.4fr 1fr 1.2fr 1.2fr 1fr 1fr 80px;
+  grid-template-columns: 1.4fr 0.8fr 1fr 1fr 0.8fr 1fr 30px;
 }
 
 .meme-oc-section-content[data-section="topTraders"] .meme-oc-header,
 .meme-oc-section-content[data-section="topTraders"] .meme-oc-item {
   gap: 15px;
-  grid-template-columns: 1.4fr 1fr 1.2fr 1.2fr 1fr 1fr 80px;
+  grid-template-columns: 1.4fr 0.8fr 1fr 1fr 0.8fr 1fr 30px;
 }
 
 .meme-oc-section-content[data-section="devTokens"] .meme-oc-header,
 .meme-oc-section-content[data-section="devTokens"] .meme-oc-item {
   gap: 15px;
-  grid-template-columns: 1.2fr 1fr 1fr 1fr 1fr ;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr 0.6fr ;
 }
 
 

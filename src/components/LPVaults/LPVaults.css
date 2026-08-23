@@ -1076,7 +1076,7 @@
   color: #e0e8fd90;
   display: flex;
   font-size: .9rem;
-  gap: .5rem
+  gap: .25rem
 }
 
 .breadcrumb-link {
@@ -1535,7 +1535,7 @@
   justify-content: center;
   margin-bottom: 20px;
   margin-top: 40px;
-  max-width: 1100px;
+  max-width: 1200px;
   width: 100%
 }
 
@@ -2020,7 +2020,8 @@
   flex-wrap: wrap;
   gap: 1rem;
   justify-content: space-between;
-  padding: 0
+  padding: 0;
+  margin-top: -0.25rem;
 }
 
 .vault-strategy-content {
@@ -2049,7 +2050,7 @@
   align-items: center;
   display: flex;
   gap: 2rem;
-  margin-top: 0.5rem
+  margin-top: 0.75rem
 }
 
 .vault-metric {
@@ -2060,7 +2061,7 @@
 .vault-metric-label {
   color: #e0e8fd90;
   font-size: .75rem;
-  margin-bottom: .25rem;
+  margin-bottom: .05rem;
   letter-spacing: -0.2px;
 }
 
@@ -2114,7 +2115,7 @@
 
 .vault-strategy-performance {
   border-left: 1px solid rgba(179, 184, 249, .1);
-  padding: 1rem;
+  padding: 1rem 1rem 0.2rem 1rem;
   width: 100%
 }
 
@@ -2159,8 +2160,7 @@
 }
 
 .performance-chart {
-  height: 230px;
-  padding: 0 .5rem
+  height: 260px;
 }
 
 .vault-strategy-tabs {
@@ -2504,7 +2504,7 @@
   align-self: center;
   display: flex;
   flex-direction: column;
-  max-width: 1100px;
+  max-width: 1200px;
   padding-bottom: 20px;
   width: 100%;
 }
@@ -2952,14 +2952,13 @@
 }
 
 .vault-strategy-header {
-  padding-bottom: 0.5rem;
+  padding: 0rem 1rem 0.75rem;
   position: relative
 }
 
 .vault-strategy-info {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
 }
 
 .vault-strategy-name {
@@ -2967,7 +2966,6 @@
   font-size: 2rem;
   font-weight: 400;
   letter-spacing: -1px;
-  margin-top: -0.25rem;
 }
 
 .vault-strategy-contract {

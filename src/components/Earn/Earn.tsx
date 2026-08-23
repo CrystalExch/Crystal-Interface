@@ -110,7 +110,7 @@ const Earn: React.FC<EarnProps> = (props) => {
             </button>
           </div>
         </div>
-        {activeTab == 'liquidity' ? <button
+        {/* {activeTab == 'liquidity' ? <button
           className={`add-liquidity-button ${!props.account.connected ? 'disabled' : ''}`}
           onClick={() => {
             if (props.account.connected) {
@@ -136,7 +136,7 @@ const Earn: React.FC<EarnProps> = (props) => {
         >
           <Plus size={16} />
           Create Vault
-        </button>}
+        </button>} */}
       </div>
 
       <div className="earn-content">

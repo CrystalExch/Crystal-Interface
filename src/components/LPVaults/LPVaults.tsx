@@ -76,6 +76,13 @@ interface LPVaultsProps {
   chartData: any;
 }
 
+const VAULT_CHART_SCALE_FORMATTER = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+
 interface VaultSnapshotProps {
   vaultId: string;
   snapshot?: {
@@ -1172,7 +1179,8 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                   <div className="vault-strategy-contract">
                     <span className="contract-label">Vault Address:</span>
                     <span className="contract-address">
-                      {getAddress(stableSelectedVault.address)}
+                      {getAddress(stableSelectedVault.address).slice(0, 6)}...
+                      {getAddress(stableSelectedVault.address).slice(-4)}
                     </span>
                     <a
                       className="copy-address-btn"
@@ -1438,6 +1446,8 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                         yMax = 1;
                       }
 
+                      const yScaleMin = yMin;
+                      const yScaleMax = yMax;
                       const pnlZeroOffset = yMin >= 0
                         ? 100
                         : yMax <= 0
@@ -1499,9 +1509,25 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                               tickLine={false}
                               tick={{ fill: '#e0e8fd90', fontSize: 12 }}
                             />
-                            <YAxis hide domain={[yMin, yMax]} />
+                            <YAxis
+                              domain={[yMin, yMax]}
+                              axisLine={false}
+                              tickLine={false}
+                              tick={{ fill: '#e0e8fd70', fontSize: 10 }}
+                              tickFormatter={(value) => Number(value) === 0 ? '0' : VAULT_CHART_SCALE_FORMATTER.format(Number(value))}
+                              ticks={vaultStrategyChartType === 'pnl'
+                                ? Array.from(new Set([yScaleMin, yScaleMin / 2, 0, yScaleMax / 2, yScaleMax])).sort((a, b) => a - b)
+                                : yScaleMin === yScaleMax
+                                  ? [yMin, yMin + (yMax - yMin) / 3, yMin + ((yMax - yMin) * 2) / 3, yMax]
+                                  : [yScaleMin, yScaleMin + (yScaleMax - yScaleMin) / 3, yScaleMin + ((yScaleMax - yScaleMin) * 2) / 3, yScaleMax]}
+                              width={40}
+                            />
                             {vaultStrategyChartType === 'pnl' && (
-                              <ReferenceLine y={0} stroke="rgba(224, 232, 253, 0.3)" strokeWidth={1} />
+                              <ReferenceLine
+                                y={0}
+                                stroke="rgba(224, 232, 253, 0.14)"
+                                strokeWidth={1}
+                              />
                             )}
                             <Tooltip
                               cursor={{ stroke: '#2b2b2bff', strokeWidth: 1 }}

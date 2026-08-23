@@ -1606,7 +1606,7 @@ const LP: React.FC<LPProps> = ({
     };
   }, [showAddLiquidity, activeTokenSelection]);
 
-  if (showAddLiquidity) {
+  /* if (showAddLiquidity) {
     return (
       <div className="add-liquidity-container">
         <div className="add-liquidity-content">
@@ -1851,7 +1851,7 @@ const LP: React.FC<LPProps> = ({
         </div>
       </div>
     );
-  }
+  } */
 
   return (
     <div className="lp-content-wrapper">

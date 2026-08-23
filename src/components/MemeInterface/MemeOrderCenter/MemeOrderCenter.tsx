@@ -150,19 +150,19 @@ const timeAgo = (tsSec?: number) => {
   const diffMs = Date.now() - tsSec * 1000;
   if (diffMs < 0) return 'just now';
   const sec = Math.floor(diffMs / 1000);
-  if (sec < 60) return `${sec}s ago`;
+  if (sec < 60) return `${sec}s`;
   const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m ago`;
+  if (min < 60) return `${min}m`;
   const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}h ago`;
+  if (hr < 24) return `${hr}h`;
   const day = Math.floor(hr / 24);
-  if (day < 7) return `${day}d ago`;
+  if (day < 7) return `${day}d`;
   const week = Math.floor(day / 7);
-  if (week < 5) return `${week}w ago`;
+  if (week < 5) return `${week}w`;
   const mo = Math.floor(day / 30);
-  if (mo < 12) return `${mo}mo ago`;
+  if (mo < 12) return `${mo}mo`;
   const yr = Math.floor(day / 365);
-  return `${yr}y ago`;
+  return `${yr}y`;
 };
 
 const fmtAmount = (v: number, mode: 'MON' | 'USD', monPrice: number) => {
