@@ -1,4 +1,5 @@
 import { Eye, Search, Eye as EyeIcon, Edit2, Plus, ExternalLink } from 'lucide-react';
+import VolumeTierBadge from '../VolumeTier/VolumeTierBadge';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import Overlay from '../Loading/LoadingComponent';
@@ -3790,7 +3791,10 @@ const Portfolio: React.FC<PortfolioProps> = ({
             <div className="trenches-top-section">
 
               <div className="trenches-balance-section">
-                <h3 className="trenches-balance-title">BALANCE</h3>
+                <div className="trenches-balance-title-row">
+                  <h3 className="trenches-balance-title">BALANCE</h3>
+                  <VolumeTierBadge address={isSpectating ? spectatedAddress : address} showProgress />
+                </div>
                 <div>
                   <div className="trenches-balance-item">
                     <div className="trenches-balance-label">Total Value</div>

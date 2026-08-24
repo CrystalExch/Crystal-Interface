@@ -140,6 +140,73 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
       return true;
     }
   });
+  // denominating a chart in usd has to use the mon/usd rate from each candle's
+  // own moment. multiplying the whole series by today's rate rewrites history
+  // every time mon moves, and leaves the usd chart the same shape as the mon
+  // one, which hides exactly the divergence the toggle exists to show.
+  // rates come from indexed trades, kept sorted so a bar can binary search the
+  // last rate at or before it
+  const monRatesRef = useRef<{ ts: number[]; rate: number[]; before: number }>({ ts: [], rate: [], before: 0 });
+  const monRatesLoadedRef = useRef<Set<string>>(new Set());
+
+  const ensureMonRates = async (fromSec: number, toSec: number, resolutionSec: number) => {
+    const res = Math.max(60, Math.min(resolutionSec, 86400));
+    // one fetch per (range, resolution) bucket; tv paginates the same ranges
+    const tag = `${Math.floor(fromSec / res)}-${Math.ceil(toSec / res)}-${res}`;
+    if (monRatesLoadedRef.current.has(tag)) return;
+    monRatesLoadedRef.current.add(tag);
+    try {
+      const url = `${settings.backend}/mon-usd/series?from_ts=${Math.floor(fromSec)}&to_ts=${Math.ceil(toSec)}&resolution=${res}`;
+      const r = await fetch(url);
+      if (!r.ok) return;
+      const body = await r.json();
+      const merged = new Map<number, number>();
+      const cur = monRatesRef.current;
+      cur.ts.forEach((t, i) => merged.set(t, cur.rate[i]));
+      (body.points ?? []).forEach((p: any) => merged.set(Number(p.t), Number(p.rate)));
+      const ts = Array.from(merged.keys()).sort((a, b) => a - b);
+      monRatesRef.current = {
+        ts,
+        rate: ts.map((t) => merged.get(t) as number),
+        before: Number(body.before ?? 0) || cur.before,
+      };
+    } catch {
+      monRatesLoadedRef.current.delete(tag);
+    }
+  };
+
+  // the last known rate at or before a moment, falling back to the rate before
+  // the loaded range and finally to the live price so a bar is never zeroed
+  const monRateAt = (tsSec: number): number => {
+    const { ts, rate, before } = monRatesRef.current;
+    if (ts.length) {
+      let lo = 0, hi = ts.length - 1, found = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (ts[mid] <= tsSec) { found = mid; lo = mid + 1; } else { hi = mid - 1; }
+      }
+      if (found >= 0) return rate[found];
+    }
+    return before || monUsdPrice || 0;
+  };
+
+  // volume is denominated in mon too, so it converts with the same rate
+  const toUsdBars = (bars: any[]): any[] => {
+    if (!showUSD || !Array.isArray(bars)) return bars;
+    return bars.map((b: any) => {
+      const r = monRateAt(Math.floor(Number(b.time) / 1000));
+      if (!r) return b;
+      return {
+        ...b,
+        open: Number(b.open) * r,
+        high: Number(b.high) * r,
+        low: Number(b.low) * r,
+        close: Number(b.close) * r,
+        volume: Number(b.volume ?? 0) * r,
+      };
+    });
+  };
+
   const subWalletAddressesRef = useRef<string[]>(
     Array.isArray(subWalletAddresses) ? subWalletAddresses.map(a => String(a).toLowerCase()) : []
   );
@@ -441,10 +508,9 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
         priceFormatterFactory: (_symbolInfo: any, _minTick: number) => {
           return {
             format: (price: number) => {
-              let adjusted = showMarketCap ? price * 1_000_000_000 : price;
-              if (showUSD && monUsdPrice > 0) {
-                adjusted = adjusted * monUsdPrice;
-              }
+              // bars are already converted to usd when the toggle is on, so the
+              // only scaling left here is supply for market cap mode
+              const adjusted = showMarketCap ? price * 1_000_000_000 : price;
               return formatMemePrice(adjusted);
             },
           };
@@ -581,6 +647,15 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             bars = bars.filter(
               (bar: any) => bar.time >= from * 1000 && bar.time <= to * 1000,
             );
+            if (showUSD && bars.length) {
+              // resolution of the rate series follows the candle spacing, so a
+              // long range does not ask for a bucket per second
+              const spacing = bars.length > 1
+                ? Math.max(60, Math.round((bars[1].time - bars[0].time) / 1000))
+                : 3600;
+              await ensureMonRates(bars[0].time / 1000, bars[bars.length - 1].time / 1000, spacing);
+              bars = toUsdBars(bars);
+            }
             setTimeout(() => {
               if (bars && bars.length) {
                 onHistoryCallback(bars, { noData: false });
@@ -749,7 +824,11 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
           subscriberUID: string,
         ) => {
           const key = `${symbolInfo.name.split('/')[0]}MON${resolution}`;
-          realtimeCallbackRef.current[key] = onRealtimeCallback;
+          // live bars arrive denominated in mon like the history does, so they
+          // go through the same conversion before the series sees them
+          realtimeCallbackRef.current[key] = (bar: any) => {
+            onRealtimeCallback(showUSD ? toUsdBars([bar])[0] : bar);
+          };
           subsRef.current[subscriberUID] = key;
         },
 

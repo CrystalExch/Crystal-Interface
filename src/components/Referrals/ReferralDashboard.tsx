@@ -3,6 +3,7 @@ import { Share2 } from 'lucide-react';
 import EnterCode from './EnterACode';
 import ReferralResources from './ReferralResources';
 import Leaderboard from './Leaderboard';
+import VolumeTier from '../VolumeTier/VolumeTier';
 import ReferralBackground from '../../assets/referrals_bg.webp';
 import defaultPfp from '../../assets/leaderboard_default.png';
 
@@ -145,6 +146,7 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
                 </div>
               </div>
               </div>
+              <VolumeTier address={address} />
             </div>
           </div>
 

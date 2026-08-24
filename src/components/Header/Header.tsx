@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import VolumeTierBadge from '../VolumeTier/VolumeTierBadge';
 import { useLocation } from 'react-router-dom';
 
 import LanguageSelector from './LanguageSelector/LanguageSelector';
@@ -1357,6 +1358,7 @@ const Header: React.FC<HeaderProps> = ({
                     </span>
                   </div>
                   <div className="header-wallet-dropdown-address-group">
+                    <VolumeTierBadge address={displayAddress} />
                     <div className="header-wallet-dropdown-address"
                       onClick={(e) => {
                         e.stopPropagation();
