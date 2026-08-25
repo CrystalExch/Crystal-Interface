@@ -16,52 +16,53 @@ const VolumeTier: React.FC<VolumeTierProps> = ({ address }) => {
   const windowLabel = data.windowDays > 0 ? `${data.windowDays}d volume` : 'lifetime volume';
 
   return (
-    <div className="volume-tier-card">
-      <div className="volume-tier-head">
-        <div className="volume-tier-heading">
+    <div className="volume-tier-strip">
+      <div className="volume-tier-summary">
+        <div className="volume-tier-labels">
           <span className="volume-tier-title">Trading Tier</span>
           <span className="volume-tier-window">{windowLabel}</span>
         </div>
-        {current && (
-          <span className={`volume-tier-badge vt-tier-${current.tier}`}>{current.name}</span>
+        {address ? (
+          <div className="volume-tier-current">
+            <span className="volume-tier-volume">{exactUsd(data.volumeUsd ?? 0)}</span>
+            {current && (
+              <span className={`volume-tier-badge vt-tier-${current.tier}`}>{current.name}</span>
+            )}
+          </div>
+        ) : (
+          <span className="volume-tier-window">Connect a wallet to see your tier</span>
         )}
       </div>
 
+      <div className="volume-tier-track">
+        <div className="volume-tier-rail">
+          <div className="volume-tier-rail-fill" style={{ width: `${address ? progress : 0}%` }} />
+        </div>
+        <div className="volume-tier-steps">
+          {data.tiers.map((t) => {
+            const reached = current ? t.minVolumeUsd <= current.minVolumeUsd : false;
+            const isCurrent = current ? t.tier === current.tier : false;
+            return (
+              <div
+                key={t.tier}
+                className={`volume-tier-step${isCurrent ? ' is-current' : ''}${reached ? ' is-reached' : ''}`}
+              >
+                <span className={`volume-tier-node vt-tier-${t.tier}`} />
+                <span className="volume-tier-step-name">{t.name}</span>
+                <span className="volume-tier-step-req">{compactUsd(t.minVolumeUsd)}+</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {address && (
-        <div className="volume-tier-progress-block">
-          <div className="volume-tier-volume">{exactUsd(data.volumeUsd ?? 0)}</div>
-          <div className="volume-tier-bar">
-            <div className="volume-tier-bar-fill" style={{ width: `${progress}%` }} />
-          </div>
-          <div className="volume-tier-progress-labels">
-            {next ? (
-              <>
-                <span>{compactUsd(data.remainingUsd ?? 0)} to {next.name}</span>
-                <span>{compactUsd(next.minVolumeUsd)}</span>
-              </>
-            ) : (
-              <span>Top tier reached</span>
-            )}
-          </div>
+        <div className="volume-tier-footnote">
+          {next
+            ? `${compactUsd(data.remainingUsd ?? 0)} more to reach ${next.name}`
+            : 'Top tier reached'}
         </div>
       )}
-
-      <div className="volume-tier-ladder">
-        {data.tiers.map((t) => {
-          const reached = current ? t.minVolumeUsd <= current.minVolumeUsd : false;
-          const isCurrent = current ? t.tier === current.tier : false;
-          return (
-            <div
-              key={t.tier}
-              className={`volume-tier-row${isCurrent ? ' is-current' : ''}${reached ? ' is-reached' : ''}`}
-            >
-              <span className={`volume-tier-dot vt-tier-${t.tier}`} />
-              <span className="volume-tier-row-name">{t.name}</span>
-              <span className="volume-tier-row-req">{compactUsd(t.minVolumeUsd)}+</span>
-            </div>
-          );
-        })}
-      </div>
     </div>
   );
 };

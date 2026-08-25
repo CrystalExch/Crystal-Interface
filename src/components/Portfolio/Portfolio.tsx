@@ -14,6 +14,9 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { formatCommas } from '../../utils/numberDisplayFormat';
 import { settings } from '../../settings';
 import './Portfolio.css';
+import { TrenchesPnlChart } from './TrenchesPnlChart';
+
+export { TrenchesPnlChart };
 import copy from '../../assets/copy.svg'
 import closebutton from '../../assets/close_button.png'
 import monadicon from '../../assets/monadlogo.svg';
@@ -304,96 +307,6 @@ type PortfolioTab = 'spot' | 'Perpetuals' | 'wallets' | 'trenches' | 'predict';
 
 // hover state lives in its own component so crosshair moves re-render the
 // chart alone instead of the whole portfolio tree
-export const TrenchesPnlChart: React.FC<{ dailyPnl: Record<string, any>; monUsdPrice: number }> = ({ dailyPnl, monUsdPrice }) => {
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const boxRef = useRef<HTMLDivElement>(null);
-
-  const entries = Object.entries(dailyPnl)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .slice(-30);
-  if (entries.length === 0) {
-    return <div className="trenches-pnl-placeholder">No trading data</div>;
-  }
-
-  // cumulative realized pnl as a smooth area line rather than per-day bars,
-  // which read as visual noise at this size
-  let cum = 0;
-  const points = entries.map(([date, v]: [string, any]) => {
-    const daily = Number(v?.realized ?? 0) * monUsdPrice;
-    cum += daily;
-    return { date, daily, cum, trades: Number(v?.trades ?? 0) };
-  });
-  if (points.length === 1) points.unshift({ date: '', daily: 0, cum: 0, trades: 0 });
-
-  const vals = points.map((p) => p.cum);
-  const min = Math.min(0, ...vals);
-  const max = Math.max(0, ...vals);
-  const range = max - min || 1;
-  const xPct = (i: number) => (i / (points.length - 1)) * 100;
-  const ySvg = (v: number) => 38 - ((v - min) / range) * 34;
-  const pts = vals.map((v, i) => `${xPct(i).toFixed(2)},${ySvg(v).toFixed(2)}`);
-  const line = `M${pts.join(' L')}`;
-  const net = vals[vals.length - 1] >= 0;
-  const color = net ? 'rgb(67, 254, 154)' : 'rgb(247, 127, 125)';
-  const fill = net ? 'rgba(67, 254, 154, 0.10)' : 'rgba(247, 127, 125, 0.10)';
-
-  const onMove = (e: React.MouseEvent) => {
-    const rect = boxRef.current?.getBoundingClientRect();
-    if (!rect || rect.width === 0) return;
-    const frac = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-    setHoverIdx(Math.round(frac * (points.length - 1)));
-  };
-
-  const hover = hoverIdx != null ? points[Math.min(hoverIdx, points.length - 1)] : null;
-  const hoverLeft = hoverIdx != null ? xPct(Math.min(hoverIdx, points.length - 1)) : 0;
-  const hoverTop = hover ? (ySvg(hover.cum) / 40) * 100 : 0;
-  const fmtUsd = (v: number) => `${v >= 0 ? '+' : '-'}$${Math.abs(v).toFixed(2)}`;
-  const fmtDate = (d: string) => (d.length >= 10 ? `${d.slice(5, 7)}/${d.slice(8, 10)}` : d);
-
-  return (
-    <div
-      ref={boxRef}
-      className="trenches-pnl-hover-layer"
-      onMouseMove={onMove}
-      onMouseLeave={() => setHoverIdx(null)}
-    >
-      {/* absolute fill: with height:100% in the sub-1020px column layout
-          (height:auto chain) the svg fell back to its intrinsic 100:40
-          aspect and inflated the section */}
-      <svg
-        viewBox="0 0 100 40"
-        preserveAspectRatio="none"
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}
-      >
-        <path d={`${line} L100,40 L0,40 Z`} fill={fill} stroke="none" />
-        <path d={line} fill="none" stroke={color} strokeWidth="1.3" vectorEffect="non-scaling-stroke" />
-      </svg>
-      {hover && (
-        <>
-          <div className="trenches-pnl-hover-line" style={{ left: `${hoverLeft}%` }} />
-          <div
-            className="trenches-pnl-hover-dot"
-            style={{ left: `${hoverLeft}%`, top: `${hoverTop}%`, borderColor: color }}
-          />
-          <div
-            className="trenches-pnl-tooltip"
-            style={{ left: `${Math.min(84, Math.max(16, hoverLeft))}%` }}
-          >
-            <div className="trenches-pnl-tooltip-date">{hover.date ? fmtDate(hover.date) : 'start'}</div>
-            <div className={`trenches-pnl-tooltip-value ${hover.cum >= 0 ? 'positive' : 'negative'}`}>
-              {fmtUsd(hover.cum)}
-            </div>
-            {hover.date && (
-              <div className="trenches-pnl-tooltip-daily">
-                {fmtUsd(hover.daily)} on {hover.trades} trade{hover.trades === 1 ? '' : 's'}
-              </div>
-            )}
-          </div>
-        </>
-      )}
-    </div>
-  );
-};
 
 const Portfolio: React.FC<PortfolioProps> = ({
   orders,
@@ -1528,7 +1441,10 @@ const Portfolio: React.FC<PortfolioProps> = ({
     }
     try {
       const bodies = await Promise.all(wallets.map(async (addr) => {
-        const res = await fetch(`${settings.backend}/portfolio/${addr}/daily?days=365`);
+        // days are bucketed in the viewer's own timezone: bucketing them in utc
+        // put an evening trade on the next day's cell for anyone west of it
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        const res = await fetch(`${settings.backend}/portfolio/${addr}/daily?days=365&tz=${encodeURIComponent(tz)}`);
         if (!res.ok) return null;
         return res.json();
       }));
@@ -1637,6 +1553,36 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const [tradesRows, setTradesRows] = useState<any[]>([]);
   const [tradesCursors, setTradesCursors] = useState<Record<string, string | null>>({});
   const [tradesLoading, setTradesLoading] = useState(false);
+
+  // the activity feed is every kind of thing a wallet did, not just fills: one
+  // request across the selected wallets rather than a tab per event type
+  const [activityRows, setActivityRows] = useState<any[]>([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+
+  const fetchActivity = useCallback(async () => {
+    const wallets = dailyPnlWallets.filter(Boolean).map(a => String(a).toLowerCase());
+    if (wallets.length === 0) { setActivityRows([]); return; }
+    setActivityLoading(true);
+    try {
+      const url = `${settings.backend}/activity/${wallets[0]}?limit=50`
+        + (wallets.length > 1 ? `&addresses=${wallets.join(',')}` : '');
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`http ${res.status}`);
+      const body = await res.json();
+      setActivityRows(body.items ?? []);
+    } catch (error) {
+      console.error('activity fetch failed', error);
+      setActivityRows([]);
+    } finally {
+      setActivityLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(dailyPnlWallets)]);
+
+  useEffect(() => {
+    fetchActivity();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(dailyPnlWallets)]);
 
   const fetchTrades = useCallback(async (loadMore: boolean) => {
     const wallets = dailyPnlWallets.filter(Boolean).map(a => String(a).toLowerCase());
@@ -4867,9 +4813,40 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     <div className="meme-oc-header-cell">Explorer</div>
                   </div>
                   <div className="portfolio-meme-oc-items">
-                    <div className="meme-oc-empty">
-                      No recent activity
-                    </div>
+                    {activityLoading && activityRows.length === 0 ? (
+                      <div className="meme-oc-empty">Loading activity…</div>
+                    ) : activityRows.length === 0 ? (
+                      <div className="meme-oc-empty">No recent activity</div>
+                    ) : (
+                      activityRows.map((a: any, i: number) => {
+                        const label = a.type === 'buy' ? 'Buy'
+                          : a.type === 'sell' ? 'Sell'
+                            : a.type === 'vault_deposit' ? 'Vault deposit'
+                              : a.type === 'vault_withdraw' ? 'Vault withdraw' : a.type;
+                        const native = Number(a.amountNative ?? 0) / 1e18;
+                        // market cap uses the price from that moment, matching
+                        // how the chart derives it from supply
+                        const mcapNative = Number(a.priceNative ?? 0) * 1_000_000_000;
+                        const mcapUsd = mcapNative * monUsdPrice;
+                        const ageSecs = Math.max(0, Math.floor(Date.now() / 1000) - Number(a.timestamp ?? 0));
+                        const age = ageSecs < 60 ? `${ageSecs}s`
+                          : ageSecs < 3600 ? `${Math.floor(ageSecs / 60)}m`
+                            : ageSecs < 86400 ? `${Math.floor(ageSecs / 3600)}h`
+                              : `${Math.floor(ageSecs / 86400)}d`;
+                        return (
+                          <div className="meme-oc-row" key={`${a.txhash}-${i}`}>
+                            <div className={`meme-oc-cell ${a.type === 'buy' ? 'positive' : a.type === 'sell' ? 'negative' : ''}`}>{label}</div>
+                            <div className="meme-oc-cell">{a.symbol || a.name || '-'}</div>
+                            <div className="meme-oc-cell">{native.toLocaleString(undefined, { maximumFractionDigits: 4 })} MON</div>
+                            <div className="meme-oc-cell">{mcapUsd > 0 ? `$${mcapUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "-"}</div>
+                            <div className="meme-oc-cell">{age}</div>
+                            <div className="meme-oc-cell">
+                              <a href={`https://monadscan.com/tx/${a.txhash}`} target="_blank" rel="noreferrer">↗</a>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
                   </div>
                 </div>
               </div>
@@ -5065,16 +5042,18 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   </div>
                   <div className="pnl-calendar-footer">
                     {(() => {
+                      // local date parts, matching both the grid above and the
+                      // timezone the rows were bucketed in
                       const keyFor = (d: Date) =>
-                        `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+                        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
                       let currentStreak = 0;
                       const cursor = new Date();
                       // today with no trades yet does not break a running streak
-                      if (!dailyPnl[keyFor(cursor)]) cursor.setUTCDate(cursor.getUTCDate() - 1);
+                      if (!dailyPnl[keyFor(cursor)]) cursor.setDate(cursor.getDate() - 1);
                       while ((dailyPnl[keyFor(cursor)]?.realized ?? 0) > 0) {
                         currentStreak++;
-                        cursor.setUTCDate(cursor.getUTCDate() - 1);
+                        cursor.setDate(cursor.getDate() - 1);
                       }
 
                       const year = currentCalendarDate.getFullYear();

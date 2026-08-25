@@ -1,0 +1,85 @@
+/* styles for the shared realized-pnl chart. they live beside the component
+   so a lazy loaded bundle that imports it is never left unstyled */
+
+.trenches-pnl-chart {
+  flex: 1;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  /* the chart svg fills this box absolutely; keep the box bounded so no child
+     can inflate the section in the height:auto column layout */
+  min-height: 120px;
+  overflow: hidden;
+}
+
+.trenches-pnl-placeholder {
+  color: rgba(217, 222, 243, 0.4);
+  font-size: 14px;
+}
+
+.trenches-pnl-hover-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.trenches-pnl-hover-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(224, 232, 253, 0.25);
+  pointer-events: none;
+}
+
+.trenches-pnl-hover-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(6, 6, 6);
+  border: 2px solid;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.trenches-pnl-tooltip {
+  position: absolute;
+  top: 8px;
+  transform: translateX(-50%);
+  background: rgb(13, 13, 17);
+  border: 1px solid rgba(179, 184, 249, 0.15);
+  border-radius: 6px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 5;
+}
+
+.trenches-pnl-tooltip-date {
+  color: rgba(224, 232, 253, 0.55);
+  font-size: 11px;
+}
+
+.trenches-pnl-tooltip-value {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.trenches-pnl-tooltip-value.positive {
+  color: rgb(67, 254, 154);
+}
+
+.trenches-pnl-tooltip-value.negative {
+  color: rgb(247, 127, 125);
+}
+
+.trenches-pnl-tooltip-daily {
+  color: rgba(224, 232, 253, 0.55);
+  font-size: 11px;
+}
+

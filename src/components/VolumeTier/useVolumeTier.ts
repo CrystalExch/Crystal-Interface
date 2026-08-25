@@ -90,10 +90,12 @@ export const useVolumeTier = (address: string | undefined): TierResponse | null 
   return cache.get(key)?.data ?? null;
 };
 
+const trim = (n: number, digits: number): string => n.toFixed(digits).replace(/\.0+$/, '');
+
 export const compactUsd = (value: number): string => {
   const n = Number(value) || 0;
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M`;
-  if (n >= 1_000) return `$${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1)}K`;
+  if (n >= 1_000_000) return `$${trim(n / 1_000_000, 1)}M`;
+  if (n >= 1_000) return `$${trim(n / 1_000, 1)}K`;
   return `$${n.toFixed(0)}`;
 };
 
