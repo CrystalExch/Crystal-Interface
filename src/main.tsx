@@ -41,8 +41,8 @@ const initialState = cookieToInitialState(
 (globalThis as any).Buffer = Buffer;
 
 const queryClient = new QueryClient();
-const APP_PASSWORD = 'crystal';
-const APP_UNLOCK_KEY = 'crystal_app_unlocked';
+const APP_PASSWORD = 'chud';
+const APP_UNLOCK_KEY = 'chud';
 
 const AppProviders = () => (
   <QueryClientProvider client={queryClient}>
