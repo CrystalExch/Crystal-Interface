@@ -1105,7 +1105,9 @@ body {
 .send-swap-button:active:not(:disabled),
 .swap-button:active:not(:disabled) {
   box-shadow:
-    0 1px 4px rgb(170 174 207/20%);
+    inset 0 1px 1px rgb(255 255 255/20%),
+    inset 0 -1px 1px rgb(0 0 0/35%),
+    0 2px 6px rgb(170 174 207/5%);
 }
 
 .limit-swap-button:disabled:not(.signing),
