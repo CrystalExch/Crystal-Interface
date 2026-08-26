@@ -152,6 +152,10 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
 
   const ensureMonRates = async (fromSec: number, toSec: number, resolutionSec: number) => {
     const res = Math.max(60, Math.min(resolutionSec, 86400));
+    // a single candle in view makes from and to identical, which is not a range
+    // worth asking for. widen it to one bucket rather than sending a degenerate
+    // request per pagination step
+    if (!(toSec > fromSec)) toSec = fromSec + res;
     // one fetch per (range, resolution) bucket; tv paginates the same ranges
     const tag = `${Math.floor(fromSec / res)}-${Math.ceil(toSec / res)}-${res}`;
     if (monRatesLoadedRef.current.has(tag)) return;
@@ -231,6 +235,11 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
   // makes it continuous, and carrying the close into the next open means every
   // candle starts where the last one ended rather than jumping
   const MAX_GAP_FILL_BARS = 5000;
+  // filling is for the quiet stretches inside live trading, not for inventing a
+  // history. a launchpad token that has barely traded would otherwise get a flat
+  // line painted across hours it never existed for, so a gap wider than this is
+  // left as a real gap
+  const MAX_CONSECUTIVE_GAP_BARS = 30;
 
   function enforceOpenEqualsPrevClose(bars: any[] = [], stepMs = 0) {
     if (!Array.isArray(bars) || bars.length === 0) return bars;
@@ -252,10 +261,11 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
     for (let i = 0; i < sorted.length; i++) {
       const b = { ...sorted[i] };
       if (prevClose !== undefined) {
-        // an idle token can leave an enormous gap, so filling is bounded and
-        // simply stops rather than building bars until the tab dies
-        if (step > 0 && filled < MAX_GAP_FILL_BARS) {
-          const last = out[out.length - 1];
+        const last = out[out.length - 1];
+        const missing = step > 0 ? Math.floor((b.time - last.time) / step) - 1 : 0;
+        // a short quiet patch gets connected; a long dead stretch stays empty,
+        // because no trade happened there and a flat candle would claim one did
+        if (missing > 0 && missing <= MAX_CONSECUTIVE_GAP_BARS && filled < MAX_GAP_FILL_BARS) {
           for (let t = last.time + step; t < b.time && filled < MAX_GAP_FILL_BARS; t += step) {
             out.push({ time: t, open: prevClose, high: prevClose, low: prevClose, close: prevClose, volume: 0 });
             filled++;
