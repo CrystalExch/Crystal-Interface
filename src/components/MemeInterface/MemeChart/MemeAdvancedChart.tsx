@@ -234,12 +234,12 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
   // disconnected specks. filling those with a flat bar at the previous close
   // makes it continuous, and carrying the close into the next open means every
   // candle starts where the last one ended rather than jumping
-  const MAX_GAP_FILL_BARS = 5000;
-  // filling is for the quiet stretches inside live trading, not for inventing a
-  // history. a launchpad token that has barely traded would otherwise get a flat
-  // line painted across hours it never existed for, so a gap wider than this is
-  // left as a real gap
-  const MAX_CONSECUTIVE_GAP_BARS = 30;
+  // once a token has traded, every bucket after its first trade is a real part
+  // of its life, so quiet stretches get filled however long they run. buckets
+  // before the first trade are never filled: the series simply starts there,
+  // because the token had no price yet. the bound below is only a guard against
+  // building bars until the tab dies
+  const MAX_GAP_FILL_BARS = 20000;
 
   function enforceOpenEqualsPrevClose(bars: any[] = [], stepMs = 0) {
     if (!Array.isArray(bars) || bars.length === 0) return bars;
@@ -261,11 +261,10 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
     for (let i = 0; i < sorted.length; i++) {
       const b = { ...sorted[i] };
       if (prevClose !== undefined) {
-        const last = out[out.length - 1];
-        const missing = step > 0 ? Math.floor((b.time - last.time) / step) - 1 : 0;
-        // a short quiet patch gets connected; a long dead stretch stays empty,
-        // because no trade happened there and a flat candle would claim one did
-        if (missing > 0 && missing <= MAX_CONSECUTIVE_GAP_BARS && filled < MAX_GAP_FILL_BARS) {
+        // prevClose is only set once a real bar has been seen, so this never
+        // runs ahead of the token's first trade
+        if (step > 0 && filled < MAX_GAP_FILL_BARS) {
+          const last = out[out.length - 1];
           for (let t = last.time + step; t < b.time && filled < MAX_GAP_FILL_BARS; t += step) {
             out.push({ time: t, open: prevClose, high: prevClose, low: prevClose, close: prevClose, volume: 0 });
             filled++;
