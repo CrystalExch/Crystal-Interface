@@ -43,7 +43,7 @@
 }
 
 .order-item.flash::after {
-  animation: flash-effect 0.5s ease forwards;
+  animation: flash-effect 0.75s ease forwards;
   content: '';
   height: 100%;
   left: 0;

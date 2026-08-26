@@ -50,7 +50,7 @@ const OrderItem = React.forwardRef<HTMLLIElement, OrderItemProps>(
 
     useEffect(() => {
       if (flash) {
-        const timeout = setTimeout(() => setFlash(false), 500);
+        const timeout = setTimeout(() => setFlash(false), 750);
         return () => clearTimeout(timeout);
       }
     }, [flash]);

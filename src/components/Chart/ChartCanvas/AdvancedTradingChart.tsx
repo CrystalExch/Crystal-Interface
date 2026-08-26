@@ -7,6 +7,7 @@ import { settings } from '../../../settings';
 import { formatSig } from '../../OrderCenter/utils';
 import customRound from '../../../utils/customRound';
 import normalizeTicker from '../../../utils/normalizeTicker';
+import { chartResolutionSeconds } from '../../../utils/chartResolution';
 import { formatDisplay } from '../../OrderCenter/utils';
 import { overrides } from './overrides';
 
@@ -75,6 +76,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
   const marksRef = useRef<any>();
   const isMarksVisibleRef = useRef<boolean>(isMarksVisible);
   const widgetRef = useRef<any>();
+  const markTime = (time: number) => Math.floor(time / chartResolutionSeconds(`MON${widgetRef.current?.activeChart()?.resolution()}`)) * chartResolutionSeconds(`MON${widgetRef.current?.activeChart()?.resolution()}`);
   const localAdapterRef = useRef<LocalStorageSaveLoadAdapter>();
 
   const previewOrderLineRef = useRef<any>(null);
@@ -207,7 +209,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
             )
             .map((trade: any) => ({
               id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-              time: trade[6],
+              time: markTime(trade[6]),
               hoveredBorderWidth: 0,
               borderWidth: 0,
               color:
@@ -251,7 +253,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
             )
             .map((trade: any) => ({
               id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-              time: trade[6],
+              time: markTime(trade[6]),
               hoveredBorderWidth: 0,
               borderWidth: 0,
               color:
@@ -706,7 +708,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
                   )
                   .map((trade: any) => ({
                     id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-                    time: trade[6],
+                    time: markTime(trade[6]),
                     hoveredBorderWidth: 0,
                     borderWidth: 0,
                     color:
@@ -732,7 +734,8 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
                     labelFontColor: 'black',
                     minSize: 17,
                   }));
-          marksRef.current = onDataCallback;
+
+                  marksRef.current = onDataCallback;
           setTimeout(() => {
             onDataCallback(marks);
           }, 0);

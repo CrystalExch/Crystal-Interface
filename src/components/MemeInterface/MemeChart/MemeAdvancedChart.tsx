@@ -359,7 +359,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             const amt = Number(tr.nativeAmount ?? 0)
             return {
               id: `${tr.tsSec}-${label}-${amt}`,
-              time: tr.tsSec,
+              time: bucket(tr.tsSec),
               hoveredBorderWidth: 0,
               borderWidth: 0,
               color: isBuy
@@ -445,7 +445,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             const amt = Number(tr.nativeAmount ?? 0)
             return {
               id: `${tr.tsSec}-${label}-${amt}`,
-              time: tr.tsSec,
+              time: bucket(tr.tsSec),
               hoveredBorderWidth: 0,
               borderWidth: 0,
               color: isBuy
@@ -822,7 +822,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               const amt = Number(tr.nativeAmount ?? 0)
               return {
                 id: `${tr.tsSec}-${label}-${amt}`,
-                time: tr.tsSec,
+                time: bucket(tr.tsSec),
                 hoveredBorderWidth: 0,
                 borderWidth: 0,
                 color: isBuy
