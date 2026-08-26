@@ -28,6 +28,8 @@ interface Position {
   remainingTokens: number;
   remainingPct: number;
   pnlNative: number;
+  realizedNative?: number;
+  unrealizedNative?: number;
   lastPrice?: number;
 }
 
@@ -457,6 +459,8 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
             lastPrice,
             remainingPct,
             pnlNative,
+            realizedNative: p.realized_pnl_native != null ? Number(p.realized_pnl_native) / 1e18 : undefined,
+            unrealizedNative: p.unrealized_pnl_native != null ? Number(p.unrealized_pnl_native) / 1e18 : undefined,
           };
         });
 
@@ -648,11 +652,11 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
   }, [onClose]);
 
   const totalUnrealizedPnlNative = traderPositions?.reduce((sum, p) => {
-    if (p.remainingTokens > 0) {
+    if (p.unrealizedNative != null) return sum + p.unrealizedNative;
+    if (p.remainingTokens > 0 && p.boughtTokens > 0) {
       const unrealizedValue = p.remainingTokens * (p.lastPrice || 0);
       const spentOnRemaining = (p.remainingTokens / p.boughtTokens) * p.spentNative;
-      const unrealizedPnl = unrealizedValue - spentOnRemaining;
-      return sum + unrealizedPnl;
+      return sum + (unrealizedValue - spentOnRemaining);
     }
     return sum;
   }, 0) || 0;
@@ -661,13 +665,11 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
   const unrealizedSign = totalUnrealizedPnlNative >= 0 ? '+' : '-';
 
   const totalRealizedPnlNative = traderPositions?.reduce((sum, p) => {
-    if (p.remainingTokens > 0 && p.boughtTokens > 0) {
+    if (p.realizedNative != null) return sum + p.realizedNative;
+    if (p.remainingTokens === 0) return sum + (p.receivedNative - p.spentNative);
+    if (p.boughtTokens > 0) {
       const soldPortion = p.soldTokens / p.boughtTokens;
-      const realizedPnl = p.receivedNative - (p.spentNative * soldPortion);
-      return sum + realizedPnl;
-    }
-    if (p.remainingTokens === 0) {
-      return sum + (p.receivedNative - p.spentNative);
+      return sum + (p.receivedNative - p.spentNative * soldPortion);
     }
     return sum;
   }, 0) || 0;

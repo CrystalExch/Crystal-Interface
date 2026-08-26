@@ -152,6 +152,10 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
 
   const ensureMonRates = async (fromSec: number, toSec: number, resolutionSec: number) => {
     const res = Math.max(60, Math.min(resolutionSec, 86400));
+    // a single candle in view makes from and to identical, which is not a range
+    // worth asking for. widen it to one bucket rather than sending a degenerate
+    // request per pagination step
+    if (!(toSec > fromSec)) toSec = fromSec + res;
     // one fetch per (range, resolution) bucket; tv paginates the same ranges
     const tag = `${Math.floor(fromSec / res)}-${Math.ceil(toSec / res)}-${res}`;
     if (monRatesLoadedRef.current.has(tag)) return;
@@ -230,7 +234,12 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
   // disconnected specks. filling those with a flat bar at the previous close
   // makes it continuous, and carrying the close into the next open means every
   // candle starts where the last one ended rather than jumping
-  const MAX_GAP_FILL_BARS = 5000;
+  // once a token has traded, every bucket after its first trade is a real part
+  // of its life, so quiet stretches get filled however long they run. buckets
+  // before the first trade are never filled: the series simply starts there,
+  // because the token had no price yet. the bound below is only a guard against
+  // building bars until the tab dies
+  const MAX_GAP_FILL_BARS = 20000;
 
   function enforceOpenEqualsPrevClose(bars: any[] = [], stepMs = 0) {
     if (!Array.isArray(bars) || bars.length === 0) return bars;
@@ -252,8 +261,8 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
     for (let i = 0; i < sorted.length; i++) {
       const b = { ...sorted[i] };
       if (prevClose !== undefined) {
-        // an idle token can leave an enormous gap, so filling is bounded and
-        // simply stops rather than building bars until the tab dies
+        // prevClose is only set once a real bar has been seen, so this never
+        // runs ahead of the token's first trade
         if (step > 0 && filled < MAX_GAP_FILL_BARS) {
           const last = out[out.length - 1];
           for (let t = last.time + step; t < b.time && filled < MAX_GAP_FILL_BARS; t += step) {
