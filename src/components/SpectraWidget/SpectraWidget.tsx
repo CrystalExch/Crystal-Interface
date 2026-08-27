@@ -30,6 +30,8 @@ import reset from '../../assets/reset.svg';
 import { TwitterHover } from '../TwitterHover/TwitterHover';
 import { CrystalRouterAbi } from '../../abis/CrystalRouterAbi';
 import { NadFunAbi } from '../../abis/NadFun';
+import { zeroXAbi } from '../../abis/zeroXAbi';
+import { zeroXActionsAbi } from '../../abis/zeroXActionsAbi';
 import { encodeFunctionData } from 'viem';
 import './SpectraWidget.css';
 import { HexColorPicker } from 'react-colorful';
@@ -76,6 +78,7 @@ interface Token {
   launchedTokens: number;
   trades?: any;
   source?: 'crystal' | 'nadfun';
+  nadfunVersion?: number;
 }
 
 type ColumnKey = 'new' | 'graduating' | 'graduated';
@@ -3248,9 +3251,51 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
         }
 
         const isNadFun = token.source === 'nadfun';
+        const isV2 = isNadFun && token.nadfunVersion === 2;
         const contractAddress = isNadFun
-          ? settings.chainConfig[activechain].nadFunRouter
+          ? isV2
+            ? settings.chainConfig[activechain].nadFunV2Router
+            : token.status == 'graduated'
+              ? settings.chainConfig[activechain].nadFunDexRouter
+              : settings.chainConfig[activechain].nadFunRouter
           : settings.chainConfig[activechain].router;
+
+        const nadFunUo = (wei: bigint, recipient: string) => {
+          const minOutput = BigInt(Math.floor(Number(wei) / (token.price || 1) * (1 - Number(buyPresets[buttonType == 'primary' ? (token.status == 'new' ? activePresets.new : token.status == 'graduating' ? activePresets.graduating : activePresets.graduated) : (token.status == 'new' ? activePresetsSecond.new : token.status == 'graduating' ? activePresetsSecond.graduating : activePresetsSecond.graduated)]?.slippage || 0) / 100)));
+          return {
+            target: settings.chainConfig[activechain].zeroXSettler as `0x${string}`,
+            data: encodeFunctionData({
+              abi: zeroXAbi,
+              functionName: 'execute',
+              args: [
+                { recipient: recipient as `0x${string}`, buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`, minAmountOut: BigInt(0n) },
+                [
+                  encodeFunctionData({
+                    abi: zeroXActionsAbi,
+                    functionName: 'BASIC',
+                    args: [settings.chainConfig[activechain].eth, 9900n, contractAddress as `0x${string}`, 100n, encodeFunctionData({
+                      abi: NadFunAbi,
+                      functionName: isV2 ? 'buyWithNative' : 'buy',
+                      args: [{
+                        amountOutMin: BigInt(minOutput == 0n ? 1n : minOutput),
+                        token: token.id as `0x${string}`,
+                        to: recipient as `0x${string}`,
+                        deadline: 0n,
+                      }],
+                    })],
+                  }),
+                  encodeFunctionData({
+                    abi: zeroXActionsAbi,
+                    functionName: 'BASIC',
+                    args: [settings.chainConfig[activechain].eth, 10000n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+                  }),
+                ],
+                '0x0000000000000000000000000000000000000000000000000000000000000000',
+              ],
+            }),
+            value: wei,
+          };
+        };
 
         let remaining = val;
         const plan: { addr: string; amount: bigint }[] = [];
@@ -3304,27 +3349,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
             let uo;
 
             if (isNadFun) {
-              // need to calculate reservequote and reservebase based on price
-              // const fee = 99000n;
-              // const iva = partWei * fee / 100000n;
-              // const vNative = token.reserveQuote + iva;
-              // const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
-              // const output = Number(token.reserveBase - vToken) * (1 / (1 + (Number(buyPresets[buttonType == 'primary' ? (token.status == 'new' ? activePresets.new : token.status == 'graduating' ? activePresets.graduating : activePresets.graduated) : (token.status == 'new' ? activePresetsSecond.new : token.status == 'graduating' ? activePresetsSecond.graduating : activePresetsSecond.graduated)]?.slippage) / 100)));
-
-              uo = {
-                target: contractAddress as `0x${string}`,
-                data: encodeFunctionData({
-                  abi: NadFunAbi,
-                  functionName: 'buy',
-                  args: [{
-                    amountOutMin: BigInt(0),
-                    token: token.id as `0x${string}`,
-                    to: account?.address as `0x${string}`,
-                    deadline: BigInt(Math.floor(Date.now() / 1000) + 600),
-                  }],
-                }),
-                value: partWei,
-              };
+              uo = nadFunUo(partWei, addr);
             } else {
               // const fee = 99000n;
               // const iva = partWei * fee / 100000n;
@@ -3344,7 +3369,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
             }
 
             const wallet = nonces.current.get(addr);
-            const params = [{ uo }, 0n, 0n, false, pk, wallet?.nonce];
+            const params = [{ uo }, 0n, 0n, false, pk, wallet?.nonce, false, false, 1, addr];
             if (wallet) wallet.nonce += 1;
             wallet?.pendingtxs.push(params);
 
@@ -3370,20 +3395,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
             let uo;
 
             if (isNadFun) {
-              uo = {
-                target: contractAddress as `0x${string}`,
-                data: encodeFunctionData({
-                  abi: NadFunAbi,
-                  functionName: 'buy',
-                  args: [{
-                    amountOutMin: 0n,
-                    token: token.id as `0x${string}`,
-                    to: account.address as `0x${string}`,
-                    deadline: BigInt(Math.floor(Date.now() / 1000) + 600),
-                  }],
-                }),
-                value: val,
-              };
+              uo = nadFunUo(val, account.address);
             } else {
               uo = {
                 target: contractAddress as `0x${string}`,
@@ -3396,7 +3408,9 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
               };
             }
 
-            const transferPromise = sendUserOperationAsync({ uo });
+            const transferPromise = sendUserOperationAsync({ uo })
+              .then(() => true)
+              .catch(() => false);
             transferPromises.push(transferPromise);
           }
         }
@@ -3450,6 +3464,9 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
       account,
       nonces,
       activechain,
+      buyPresets,
+      activePresets,
+      activePresetsSecond,
     ],
   );
 
