@@ -28,6 +28,7 @@ import circle from '../../assets/circle_handle.png';
 import gas from '../../assets/gas.svg';
 import reset from '../../assets/reset.svg';
 import { TwitterHover } from '../TwitterHover/TwitterHover';
+import FilterPopup from '../TokenExplorer/FilterPopup';
 import { CrystalRouterAbi } from '../../abis/CrystalRouterAbi';
 import { NadFunAbi } from '../../abis/NadFun';
 import { zeroXAbi } from '../../abis/zeroXAbi';
@@ -175,6 +176,17 @@ interface SpectraWidgetProps {
   isOpen: boolean;
   onClose: () => void;
   appliedFilters?: TabFilters;
+  explorerFilters?: TabFilters;
+  explorerFiltersActiveTab?: 'new' | 'graduating' | 'graduated';
+  explorerFiltersActiveSection?: 'audit' | 'metrics' | 'socials';
+  setExplorerFiltersActiveSection?: any;
+  handleExplorerTabSwitch?: (tab: 'new' | 'graduating' | 'graduated') => void;
+  handleExplorerFiltersReset?: () => void;
+  handleExplorerFilterInputChange?: (field: string, value: string | boolean) => void;
+  handleExplorerFiltersApply?: () => void;
+  alertSettings?: any;
+  setAlertSettings?: any;
+  serverFilteredTokens?: Record<string, { tokens: any[]; total: number } | null>;
   onSnapChange?: (snapSide: 'left' | 'right' | null, width: number) => void;
   tokensByStatus?: { new: any[]; graduating: any[]; graduated: any[] };
   monUsdPrice?: number;
@@ -2558,11 +2570,37 @@ const safeParse = <T,>(raw: string | null | undefined, fallback: T): T => {
   }
 };
 
+const FILTER_RANGES: Array<[string, string, number]> = [
+  ['price', 'price', 1],
+  ['marketCap', 'marketCap', 0],
+  ['volume24h', 'volume24h', 0],
+  ['holders', 'holders', 1],
+  ['proTraders', 'proTraders', 1],
+  ['top10Holding', 'top10Holding', 1],
+  ['devHolding', 'devHolding', 1],
+  ['sniperHolding', 'sniperHolding', 1],
+  ['insiderHolding', 'insiderHolding', 1],
+  ['globalFees', 'globalFeesPaid', 1],
+  ['buyTransactions', 'buyTransactions', 1],
+  ['sellTransactions', 'sellTransactions', 1],
+];
+
 const SpectraWidget: React.FC<SpectraWidgetProps> = ({
   isOpen,
   onClose,
   onSnapChange,
   appliedFilters,
+  explorerFilters = { new: {}, graduating: {}, graduated: {} },
+  explorerFiltersActiveTab = 'new',
+  explorerFiltersActiveSection = 'audit',
+  setExplorerFiltersActiveSection = () => {},
+  handleExplorerTabSwitch = () => {},
+  handleExplorerFiltersReset = () => {},
+  handleExplorerFilterInputChange = () => {},
+  handleExplorerFiltersApply = () => {},
+  alertSettings = { soundAlertsEnabled: true, volume: 50, sounds: { newPairs: '', pairMigrating: '', migrated: '' } },
+  setAlertSettings = () => {},
+  serverFilteredTokens,
   tokensByStatus = { new: [], graduating: [], graduated: [] },
   monUsdPrice = 1,
   routerAddress,
@@ -2810,8 +2848,56 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [pausedColumn, setPausedColumn] = useState<Token['status'] | null>(null);
+  const [isFilterPopupOpen, setIsFilterPopupOpen] = useState(false);
+  const hasAppliedFilters = Object.values(appliedFilters ?? {}).some(Boolean);
+
   const filteredTokens = useMemo(() => {
-    const tokens = tokensByStatus[activeTab] || [];
+    let tokens = tokensByStatus[activeTab] || [];
+    const fil = (appliedFilters as any)?.[activeTab];
+
+    if (fil) {
+      const fromServer = serverFilteredTokens?.[activeTab];
+      if (fromServer) {
+        tokens = fromServer.tokens;
+      } else {
+        const num = (v: any) => (v === undefined || v === null || v === '' ? null : Number(v));
+        tokens = tokens.filter((t: any) => {
+          for (const [key, field, scale] of FILTER_RANGES) {
+            const min = num(fil[`${key}Min`]);
+            const max = num(fil[`${key}Max`]);
+            if (min === null && max === null) continue;
+            const factor = scale === 0 ? monUsdPrice : scale;
+            const raw = Number(t[field]) * factor;
+            if (!Number.isFinite(raw)) continue;
+            if (min !== null && Number.isFinite(min) && raw < min) return false;
+            if (max !== null && Number.isFinite(max) && raw > max) return false;
+          }
+          const ageMin = num(fil.ageMin);
+          const ageMax = num(fil.ageMax);
+          if (ageMin !== null || ageMax !== null) {
+            const ageHours = (Date.now() / 1000 - Number(t.created ?? 0)) / 3600;
+            if (ageMin !== null && Number.isFinite(ageMin) && ageHours < ageMin) return false;
+            if (ageMax !== null && Number.isFinite(ageMax) && ageHours > ageMax) return false;
+          }
+          const search = String(fil.searchKeywords ?? '').trim().toLowerCase();
+          if (search) {
+            const haystack = `${t.name ?? ''} ${t.symbol ?? ''} ${t.description ?? ''} ${t.id ?? ''}`.toLowerCase();
+            if (!haystack.includes(search)) return false;
+          }
+          if (fil.hasTwitter && !t.twitterHandle) return false;
+          if (fil.hasWebsite && !t.website) return false;
+          if (fil.hasTelegram && !t.telegramHandle) return false;
+          if (fil.hasDiscord && !t.discordHandle) return false;
+          return true;
+        });
+      }
+    }
+
+    const wantCrystal = fil?.sourceCrystal ?? true;
+    const wantNadfun = fil?.sourceNadfun ?? true;
+    if (!(wantCrystal && wantNadfun)) {
+      tokens = tokens.filter((t: any) => (t.source === 'nadfun' ? wantNadfun : wantCrystal));
+    }
 
     if (!searchQuery) return tokens;
 
@@ -2829,7 +2915,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
       }
       return false;
     });
-  }, [tokensByStatus, activeTab, searchQuery]);
+  }, [tokensByStatus, activeTab, searchQuery, appliedFilters, serverFilteredTokens, monUsdPrice]);
   const handleDragStart = useCallback((e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
 
@@ -3693,10 +3779,11 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
               />
               <Tooltip content="Filters">
                 <button
-                  className={`column-filter-icon ${appliedFilters?.new ? 'active' : ''}`}
+                  className={`column-filter-icon ${hasAppliedFilters ? 'active' : ''}`}
+                  onClick={() => setIsFilterPopupOpen(true)}
                 >
                   <img className="filter-icon" src={filter} />
-                  {appliedFilters?.new && (
+                  {hasAppliedFilters && (
                     <span className="filter-active-dot" />
                   )}
                 </button>
@@ -3777,6 +3864,20 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
           <div className="spectra-resize-handle left snapped-resize" onMouseDown={(e) => handleResizeStart(e, 'left')} />
         )}
       </div>
+      <FilterPopup
+        isOpen={isFilterPopupOpen}
+        onClose={() => setIsFilterPopupOpen(false)}
+        settings={alertSettings}
+        onSettingsChange={setAlertSettings}
+        explorerFilters={explorerFilters}
+        explorerFiltersActiveTab={explorerFiltersActiveTab}
+        explorerFiltersActiveSection={explorerFiltersActiveSection}
+        setExplorerFiltersActiveSection={setExplorerFiltersActiveSection}
+        handleExplorerTabSwitch={handleExplorerTabSwitch}
+        handleExplorerFiltersReset={handleExplorerFiltersReset}
+        handleExplorerFilterInputChange={handleExplorerFilterInputChange}
+        handleExplorerFiltersApply={handleExplorerFiltersApply}
+      />
     </>
   );
 };
