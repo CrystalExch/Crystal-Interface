@@ -4207,7 +4207,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                   >
                                     {token.image && (
                                       <img
-                                        src={tokenImageUrl(token.image, 96)}
+                                        src={tokenImageUrl(token.image, 100)}
                                         className="meme-wallet-token-icon"
                                         onError={(e) => {
                                           e.currentTarget.style.display = 'none';
@@ -6149,7 +6149,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                   >
                                     {token.image && (
                                       <img
-                                        src={tokenImageUrl(token.image, 96)}
+                                        src={tokenImageUrl(token.image, 100)}
                                         className="meme-wallet-token-icon"
                                         alt={token.symbol}
                                         onError={(e) => {

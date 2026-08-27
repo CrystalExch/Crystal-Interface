@@ -2916,7 +2916,7 @@ export const TokenRow = React.memo<{
               >
                 {token.image && token.image.startsWith("https://") && !imageError ? (
                   <img
-                    src={imageDirect ? token.image : tokenImageUrl(token.image, 96)}
+                    src={imageDirect ? token.image : tokenImageUrl(token.image, 100)}
                     className={`explorer-token-image ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
                     onError={() => (imageDirect ? setImageError(true) : setImageDirect(true))}
                     loading="lazy"
