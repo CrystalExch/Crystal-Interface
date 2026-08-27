@@ -6200,7 +6200,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   }, [!['launchpad', 'spectra', 'meme', 'trackers'].includes(location.pathname.split('/')[1])]);
 
   useEffect(() => {
-    if (!['launchpad', 'spectra', 'meme', 'portfolio', 'trackers'].includes(location.pathname.split('/')[1])) {
+    if (!isSpectraWidgetOpen && !['launchpad', 'spectra', 'meme', 'portfolio', 'trackers'].includes(location.pathname.split('/')[1])) {
       setstateloading(false)
       setaddressinfoloading(false)
       return;
@@ -8105,7 +8105,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         explorerWsRef.current = null;
       }
     };
-  }, [!['launchpad', 'spectra', 'meme', 'portfolio', 'trackers'].includes(location.pathname.split('/')[1])]);
+  }, [!isSpectraWidgetOpen && !['launchpad', 'spectra', 'meme', 'portfolio', 'trackers'].includes(location.pathname.split('/')[1])]);
 
   // memeinterface
   const token: Token = useMemo(() => {
