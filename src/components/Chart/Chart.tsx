@@ -241,8 +241,48 @@ const ChartComponent: React.FC<ChartComponentProps> = ({
               10 ** Number(activeMarket.baseDecimals),
           };
         });
+        // a bucket nobody traded in still has to occupy its slot on the time
+        // axis, otherwise two candles an hour apart are drawn side by side and
+        // the quiet stretch reads as continuous activity. filling only starts
+        // after a real candle has been seen, so a market that has never traded
+        // stays empty instead of growing a flat line out of nothing
+        const stepMs =
+          (selectedInterval === '1d'
+            ? 86400
+            : selectedInterval === '4h'
+              ? 14400
+              : selectedInterval === '1h'
+                ? 3600
+                : (Number(selectedInterval.replace('m', '')) || 1) * 60) * 1000;
+        const gapFilled: any[] = [];
+        // a runaway guard only: a wide range on a fine resolution should not be
+        // able to allocate an unbounded number of bars
+        let filled = 0;
+        for (const bar of subgraphData) {
+          const last = gapFilled[gapFilled.length - 1];
+          if (last && stepMs > 0 && filled < 20000) {
+            const flat = last.close;
+            for (
+              let t = last.time + stepMs;
+              t < bar.time && filled < 20000;
+              t += stepMs
+            ) {
+              gapFilled.push({
+                time: t,
+                open: flat,
+                high: flat,
+                low: flat,
+                close: flat,
+                volume: 0,
+              });
+              filled++;
+            }
+          }
+          gapFilled.push(bar);
+        }
+
         setData([
-          subgraphData,
+          gapFilled,
           normalizeTicker(activeMarket.baseAsset, activechain) +
             normalizeTicker(activeMarket.quoteAsset, activechain) +
             (selectedInterval === '1d'
