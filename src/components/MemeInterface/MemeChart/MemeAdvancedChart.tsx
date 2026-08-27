@@ -148,6 +148,11 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
   // last rate at or before it
   const monRatesRef = useRef<{ ts: number[]; rate: number[]; before: number }>({ ts: [], rate: [], before: 0 });
   const monRatesLoadedRef = useRef<Set<string>>(new Set());
+  // the last close the series was actually handed, per chart key, and the open
+  // assigned to the bar still forming. live bars arrive with an open matched to
+  // the previous close in mon, which is the wrong anchor once converted
+  const lastUsdCloseRef = useRef<Record<string, number>>({});
+  const liveUsdBarRef = useRef<Record<string, { time: number; open: number }>>({});
 
   const ensureMonRates = async (fromSec: number, toSec: number, resolutionSec: number) => {
     const res = Math.max(60, Math.min(resolutionSec, 86400));
@@ -653,14 +658,8 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               const intervalCheck = setInterval(check, 50);
               check();
             });
-            let bars = enforceOpenEqualsPrevClose(dataRef.current[key]) || [];
-            const nextTime =
-              bars
-                .map((bar: any) => bar.time / 1000)
-                .filter((t) => t < from)
-                .pop() || null;
-            bars = bars.filter(
-              (bar: any) => bar.time >= from * 1000 && bar.time <= to * 1000,
+            let bars = [...(dataRef.current[key] || [])].sort(
+              (a: any, b: any) => a.time - b.time,
             );
             if (showUSD && bars.length) {
               // resolution of the rate series follows the candle spacing, so a
@@ -668,8 +667,27 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               const spacing = bars.length > 1
                 ? Math.max(60, Math.round((bars[1].time - bars[0].time) / 1000))
                 : 3600;
-              await ensureMonRates(bars[0].time / 1000, bars[bars.length - 1].time / 1000, spacing);
+              await ensureMonRates(from, to, spacing);
               bars = toUsdBars(bars);
+            }
+            // continuity has to be enforced in the space the chart actually
+            // draws. every bar converts at the rate of its own moment, so a bar
+            // whose open was matched to the previous close in mon lands
+            // somewhere else in usd as soon as the rate moves between them. the
+            // series then breaks into disconnected pieces at every rate change,
+            // which is most of them: the rate feed only carries a point where
+            // mon itself traded
+            bars = enforceOpenEqualsPrevClose(bars) || [];
+            const nextTime =
+              bars
+                .map((bar: any) => bar.time / 1000)
+                .filter((t: number) => t < from)
+                .pop() || null;
+            bars = bars.filter(
+              (bar: any) => bar.time >= from * 1000 && bar.time <= to * 1000,
+            );
+            if (bars.length) {
+              lastUsdCloseRef.current[key] = Number(bars[bars.length - 1].close);
             }
             setTimeout(() => {
               if (bars && bars.length) {
@@ -842,7 +860,25 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
           // live bars arrive denominated in mon like the history does, so they
           // go through the same conversion before the series sees them
           realtimeCallbackRef.current[key] = (bar: any) => {
-            onRealtimeCallback(showUSD ? toUsdBars([bar])[0] : bar);
+            if (!showUSD) {
+              onRealtimeCallback(bar);
+              return;
+            }
+            const conv = { ...toUsdBars([bar])[0] };
+            const forming = liveUsdBarRef.current[key];
+            if (!forming || forming.time !== conv.time) {
+              // a new bucket opens where the drawn series left off
+              const prevClose = lastUsdCloseRef.current[key];
+              if (prevClose !== undefined) conv.open = prevClose;
+              liveUsdBarRef.current[key] = { time: conv.time, open: conv.open };
+            } else {
+              // the same bucket ticking again keeps the open it was given
+              conv.open = forming.open;
+            }
+            if (conv.high < conv.open) conv.high = conv.open;
+            if (conv.low > conv.open) conv.low = conv.open;
+            lastUsdCloseRef.current[key] = Number(conv.close);
+            onRealtimeCallback(conv);
           };
           subsRef.current[subscriberUID] = key;
         },
