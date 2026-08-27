@@ -3735,6 +3735,35 @@
   grid-template-columns: 1.2fr 0.55fr 0.95fr 1fr 1.7fr;
 }
 
+.meme-oc-section-content[data-section="activity"] .meme-oc-header,
+.meme-oc-section-content[data-section="activity"] .meme-portfolio-oc-item {
+  gap: 15px;
+  grid-template-columns: 1fr 1fr 1.15fr 1.15fr 0.6fr 60px;
+}
+
+.meme-oc-section-content[data-section="activity"] .meme-portfolio-oc-item {
+  min-height: 34px;
+  max-height: 34px;
+}
+
+.meme-oc-section-content[data-section="activity"] .meme-portfolio-oc-item:hover {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+.meme-oc-section-content[data-section="activity"] .activity-explorer {
+  justify-content: flex-end;
+}
+
+.meme-oc-section-content[data-section="activity"] .activity-explorer a {
+  color: #e0e3f473;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.meme-oc-section-content[data-section="activity"] .activity-explorer a:hover {
+  color: #aaaecf;
+}
+
 /* trade rows are one-liners, so the 52px position row height reads as padding */
 .meme-oc-section-content[data-section="trades"] .meme-portfolio-oc-item {
   min-height: 34px;

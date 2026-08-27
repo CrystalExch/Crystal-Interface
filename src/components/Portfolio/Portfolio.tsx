@@ -4803,7 +4803,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   </div>
                 </div>
 
-                <div className="meme-oc-section-content">
+                <div className="meme-oc-section-content" data-section="activity">
                   <div className="meme-oc-header">
                     <div className="meme-oc-header-cell">Type</div>
                     <div className="meme-oc-header-cell">Token</div>
@@ -4834,13 +4834,13 @@ const Portfolio: React.FC<PortfolioProps> = ({
                             : ageSecs < 86400 ? `${Math.floor(ageSecs / 3600)}h`
                               : `${Math.floor(ageSecs / 86400)}d`;
                         return (
-                          <div className="meme-oc-row" key={`${a.txhash}-${i}`}>
+                          <div className="meme-portfolio-oc-item" key={`${a.txhash}-${i}`}>
                             <div className={`meme-oc-cell ${a.type === 'buy' ? 'positive' : a.type === 'sell' ? 'negative' : ''}`}>{label}</div>
                             <div className="meme-oc-cell">{a.symbol || a.name || '-'}</div>
                             <div className="meme-oc-cell">{native.toLocaleString(undefined, { maximumFractionDigits: 4 })} MON</div>
                             <div className="meme-oc-cell">{mcapUsd > 0 ? `$${mcapUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "-"}</div>
                             <div className="meme-oc-cell">{age}</div>
-                            <div className="meme-oc-cell">
+                            <div className="meme-oc-cell activity-explorer">
                               <a href={`https://monadscan.com/tx/${a.txhash}`} target="_blank" rel="noreferrer">↗</a>
                             </div>
                           </div>
