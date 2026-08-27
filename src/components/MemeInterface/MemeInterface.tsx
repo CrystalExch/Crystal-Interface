@@ -4698,11 +4698,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       Advanced Trading Strategy
                     </span>
                   </div>
-                  <Tooltip content="Advanced Trading Strategy — Coming Soon!">
-                    <span style={{ display: 'inline-flex', opacity: 0.4, cursor: 'not-allowed' }}>
-                      <ToggleSwitch checked={false} onChange={() => { }} />
-                    </span>
-                  </Tooltip>
+                  <ToggleSwitch checked={false} onChange={() => { }} />
                 </div>
 
                 {advancedTradingEnabled && (

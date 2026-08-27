@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { LocalStorageSaveLoadAdapter } from './LocalStorageSaveLoadAdapter';
 import { memeOverrides } from './memeOverrides';
 import { settings } from '../../../settings';
+import { chartResolutionSeconds } from '../../../utils/chartResolution';
 
 interface MemeAdvancedChartProps {
   data: any;
@@ -151,6 +152,10 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
 
   const ensureMonRates = async (fromSec: number, toSec: number, resolutionSec: number) => {
     const res = Math.max(60, Math.min(resolutionSec, 86400));
+    // a single candle in view makes from and to identical, which is not a range
+    // worth asking for. widen it to one bucket rather than sending a degenerate
+    // request per pagination step
+    if (!(toSec > fromSec)) toSec = fromSec + res;
     // one fetch per (range, resolution) bucket; tv paginates the same ranges
     const tag = `${Math.floor(fromSec / res)}-${Math.ceil(toSec / res)}-${res}`;
     if (monRatesLoadedRef.current.has(tag)) return;
@@ -225,20 +230,52 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
     return map;
   }, [trackedWallets]);
 
-  function enforceOpenEqualsPrevClose(bars: any[] = []) {
-    if (!Array.isArray(bars) || bars.length === 0) return bars;
-    const out = [...bars].sort((a, b) => a.time - b.time);
-    let prevClose: number | undefined = undefined;
+  // a bucket nobody traded in produces no bar at all, so the series draws as
+  // disconnected specks. filling those with a flat bar at the previous close
+  // makes it continuous, and carrying the close into the next open means every
+  // candle starts where the last one ended rather than jumping
+  // once a token has traded, every bucket after its first trade is a real part
+  // of its life, so quiet stretches get filled however long they run. buckets
+  // before the first trade are never filled: the series simply starts there,
+  // because the token had no price yet. the bound below is only a guard against
+  // building bars until the tab dies
+  const MAX_GAP_FILL_BARS = 20000;
 
-    for (let i = 0; i < out.length; i++) {
-      const b = { ...out[i] };
+  function enforceOpenEqualsPrevClose(bars: any[] = [], stepMs = 0) {
+    if (!Array.isArray(bars) || bars.length === 0) return bars;
+    const sorted = [...bars].sort((a, b) => a.time - b.time);
+
+    // bars are bucketed, so the tightest real spacing is the bucket width
+    let step = stepMs;
+    if (step <= 0) {
+      for (let i = 1; i < sorted.length; i++) {
+        const d = sorted[i].time - sorted[i - 1].time;
+        if (d > 0 && (step === 0 || d < step)) step = d;
+      }
+    }
+
+    const out: any[] = [];
+    let prevClose: number | undefined = undefined;
+    let filled = 0;
+
+    for (let i = 0; i < sorted.length; i++) {
+      const b = { ...sorted[i] };
       if (prevClose !== undefined) {
+        // prevClose is only set once a real bar has been seen, so this never
+        // runs ahead of the token's first trade
+        if (step > 0 && filled < MAX_GAP_FILL_BARS) {
+          const last = out[out.length - 1];
+          for (let t = last.time + step; t < b.time && filled < MAX_GAP_FILL_BARS; t += step) {
+            out.push({ time: t, open: prevClose, high: prevClose, low: prevClose, close: prevClose, volume: 0 });
+            filled++;
+          }
+        }
         b.open = prevClose;
         if (b.high < b.open) b.high = b.open;
         if (b.low > b.open) b.low = b.open;
       }
       prevClose = b.close;
-      out[i] = b;
+      out.push(b);
     }
     return out;
   }
@@ -331,7 +368,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             const amt = Number(tr.nativeAmount ?? 0)
             return {
               id: `${tr.tsSec}-${label}-${amt}`,
-              time: tr.tsSec,
+              time: bucket(tr.tsSec),
               hoveredBorderWidth: 0,
               borderWidth: 0,
               color: isBuy
@@ -417,7 +454,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             const amt = Number(tr.nativeAmount ?? 0)
             return {
               id: `${tr.tsSec}-${label}-${amt}`,
-              time: tr.tsSec,
+              time: bucket(tr.tsSec),
               hoveredBorderWidth: 0,
               borderWidth: 0,
               color: isBuy
@@ -454,7 +491,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
   }, [tradehistory.length, chartReady, isMarksVisible]);
 
   useEffect(() => {
-    dataRef.current[data[1]] = enforceOpenEqualsPrevClose(data[0]);
+    dataRef.current[data[1]] = enforceOpenEqualsPrevClose(data[0], chartResolutionSeconds(data[1]) * 1000);
   }, [data]);
 
   useEffect(() => {
@@ -638,7 +675,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               const intervalCheck = setInterval(check, 50);
               check();
             });
-            let bars = enforceOpenEqualsPrevClose(dataRef.current[key]) || [];
+            let bars = enforceOpenEqualsPrevClose(dataRef.current[key], chartResolutionSeconds(key) * 1000) || [];
             const nextTime =
               bars
                 .map((bar: any) => bar.time / 1000)
@@ -794,7 +831,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               const amt = Number(tr.nativeAmount ?? 0)
               return {
                 id: `${tr.tsSec}-${label}-${amt}`,
-                time: tr.tsSec,
+                time: bucket(tr.tsSec),
                 hoveredBorderWidth: 0,
                 borderWidth: 0,
                 color: isBuy

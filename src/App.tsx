@@ -6136,6 +6136,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const positionsWsAtRef = useRef<number>(0);
   const memePositionsSnapRef = useRef<string>('');
   const launchpadSubRef = useRef<string>('');
+  const routerSubRef = useRef<string>('');
   const processedTradeIds = useRef<Set<string>>(new Set());
 
   const [page, _setPage] = useState(0);
@@ -6389,6 +6390,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             }
             if (msg?.id == "sub_launchpad") {
               launchpadSubRef.current = msg?.result;
+            }
+            if (msg?.id == "sub_router") {
+              routerSubRef.current = msg?.result;
             }
             return;
           }
@@ -8536,6 +8540,45 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     ];
     return () => { unsubs.forEach((fn) => fn()); };
   }, [address, scaAddress]);
+
+  // the router's launchpad and clob trades are not scoped to a selected token, so
+  // they need a subscription that isn't either. sub_launchpad below only covers the
+  // one token being viewed, which left a tracked wallet's crystal-native trades
+  // invisible on /trackers (nad.fun curves and graduated markets were covered, the
+  // native launchpad was not). kept separate from sub_uni_update so it survives
+  // token switches instead of resubscribing on every one.
+  useEffect(() => {
+    if (!wsReady) return;
+    const ws = explorerWsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    const routerAddress = settings.chainConfig[activechain]?.router;
+    if (!routerAddress) return;
+
+    ws.send(JSON.stringify({
+      jsonrpc: '2.0',
+      id: 'sub_router',
+      method: 'eth_subscribe',
+      params: [
+        'monadLogs',
+        {
+          address: routerAddress,
+          topics: [[CRYSTAL_EVENTS.LaunchpadTrade, CRYSTAL_EVENTS.Trade]],
+        },
+      ],
+    }));
+
+    return () => {
+      if (routerSubRef.current && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          jsonrpc: '2.0',
+          id: 'unsub_router',
+          method: 'eth_unsubscribe',
+          params: [routerSubRef.current],
+        }));
+      }
+      routerSubRef.current = '';
+    };
+  }, [wsReady, activechain]);
 
   useEffect(() => {
     if (!explorerWsRef.current) return;

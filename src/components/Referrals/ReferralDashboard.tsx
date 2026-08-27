@@ -146,9 +146,10 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
                 </div>
               </div>
               </div>
-              <VolumeTier address={address} />
             </div>
           </div>
+
+          <VolumeTier address={address} />
 
           <div className="referral-grid">
             <div className="refer-section">

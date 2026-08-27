@@ -11,6 +11,7 @@ import {
   showLoadingPopup,
   updatePopup,
 } from '../../../MemeTransactionPopup/MemeTransactionPopupManager';
+import { TrenchesPnlChart } from '../../../Portfolio/TrenchesPnlChart';
 import './TraderPortfolioPopup.css';
 import { createPortal } from 'react-dom';
 
@@ -27,6 +28,8 @@ interface Position {
   remainingTokens: number;
   remainingPct: number;
   pnlNative: number;
+  realizedNative?: number;
+  unrealizedNative?: number;
   lastPrice?: number;
 }
 
@@ -355,6 +358,45 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
   // rpc fallback read does not overwrite it
   const nativeFromServerRef = useRef(false);
 
+  // the realized pnl calendar and chart run off one daily series for this
+  // wallet, the same endpoint and shape the portfolio page uses
+  useEffect(() => {
+    if (!traderAddress) {
+      setDailyPnl({});
+      return;
+    }
+    const ac = new AbortController();
+    (async () => {
+      try {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        const res = await fetch(
+          `${settings.backend}/portfolio/${traderAddress}/daily?days=365&tz=${encodeURIComponent(tz)}`,
+          { signal: ac.signal }
+        );
+        if (!res.ok) return;
+        const body = await res.json();
+        const merged: Record<string, {
+          realized: number; buyVolume: number; sellVolume: number;
+          trades: number; buyCount: number; sellCount: number;
+        }> = {};
+        for (const row of body?.rows ?? []) {
+          merged[row.day] = {
+            realized: Number(row.realized_pnl_native ?? 0) / 1e18,
+            buyVolume: Number(row.buy_volume_native ?? 0) / 1e18,
+            sellVolume: Number(row.sell_volume_native ?? 0) / 1e18,
+            trades: Number(row.trade_count ?? 0),
+            buyCount: Number(row.buy_count ?? 0),
+            sellCount: Number(row.sell_count ?? 0),
+          };
+        }
+        setDailyPnl(merged);
+      } catch {
+        // an aborted or failed load leaves the previous series in place
+      }
+    })();
+    return () => ac.abort();
+  }, [traderAddress]);
+
   useEffect(() => {
     if (!traderAddress) return;
 
@@ -417,6 +459,8 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
             lastPrice,
             remainingPct,
             pnlNative,
+            realizedNative: p.realized_pnl_native != null ? Number(p.realized_pnl_native) / 1e18 : undefined,
+            unrealizedNative: p.unrealized_pnl_native != null ? Number(p.unrealized_pnl_native) / 1e18 : undefined,
           };
         });
 
@@ -443,8 +487,11 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
   const [amountMode, setAmountMode] = useState<'MON' | 'USD'>('MON');
   const [tokenImageErrors, setTokenImageErrors] = useState<Record<string, boolean>>({});
   const [showPNLCalendar, setShowPNLCalendar] = useState(false);
-  const [pnlCalendarLoading, setPNLCalendarLoading] = useState(false);
   const [currentCalendarDate, setCurrentCalendarDate] = useState(new Date());
+  const [dailyPnl, setDailyPnl] = useState<Record<string, {
+    realized: number; buyVolume: number; sellVolume: number;
+    trades: number; buyCount: number; sellCount: number;
+  }>>({});
   const [totalAccountValue, setTotalAccountValue] = useState<number | null>(null);
   const [tokenBalances, setTokenBalances] = useState<{ [key: string]: string }>({});
 
@@ -535,6 +582,13 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
     return v.toLocaleString('en-US', { maximumFractionDigits: d });
   };
 
+  const todayKey = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+  const today = dailyPnl[todayKey];
+  const todayRealizedUsd = (today?.realized ?? 0) * monUsdPrice;
+
   const formatNumberWithCommas = (num: number, decimals = 2) => {
     if (num === 0) return "0";
     if (num >= 1e9) return `${(num / 1e9).toFixed(decimals)}B`;
@@ -598,11 +652,11 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
   }, [onClose]);
 
   const totalUnrealizedPnlNative = traderPositions?.reduce((sum, p) => {
-    if (p.remainingTokens > 0) {
+    if (p.unrealizedNative != null) return sum + p.unrealizedNative;
+    if (p.remainingTokens > 0 && p.boughtTokens > 0) {
       const unrealizedValue = p.remainingTokens * (p.lastPrice || 0);
       const spentOnRemaining = (p.remainingTokens / p.boughtTokens) * p.spentNative;
-      const unrealizedPnl = unrealizedValue - spentOnRemaining;
-      return sum + unrealizedPnl;
+      return sum + (unrealizedValue - spentOnRemaining);
     }
     return sum;
   }, 0) || 0;
@@ -611,13 +665,11 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
   const unrealizedSign = totalUnrealizedPnlNative >= 0 ? '+' : '-';
 
   const totalRealizedPnlNative = traderPositions?.reduce((sum, p) => {
-    if (p.remainingTokens > 0 && p.boughtTokens > 0) {
+    if (p.realizedNative != null) return sum + p.realizedNative;
+    if (p.remainingTokens === 0) return sum + (p.receivedNative - p.spentNative);
+    if (p.boughtTokens > 0) {
       const soldPortion = p.soldTokens / p.boughtTokens;
-      const realizedPnl = p.receivedNative - (p.spentNative * soldPortion);
-      return sum + realizedPnl;
-    }
-    if (p.remainingTokens === 0) {
-      return sum + (p.receivedNative - p.spentNative);
+      return sum + (p.receivedNative - p.spentNative * soldPortion);
     }
     return sum;
   }, 0) || 0;
@@ -823,13 +875,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                 <h3 className="trenches-pnl-title">REALIZED PNL</h3>
                 <button
                   className="trenches-pnl-calendar-button"
-                  onClick={() => {
-                    setPNLCalendarLoading(true);
-                    setTimeout(() => {
-                      setPNLCalendarLoading(false);
-                      setShowPNLCalendar(true);
-                    }, 2000);
-                  }}
+                  onClick={() => setShowPNLCalendar(true)}
                 >
                   <svg fill="#cfcfdfff" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="18" height="18">
                     <path d="M 8 8 L 8 20 L 56 20 L 56 8 L 46 8 L 46 9 C 46 10.657 44.657 12 43 12 C 41.343 12 40 10.657 40 9 L 40 8 L 24 8 L 24 9 C 24 10.657 22.657 12 21 12 C 19.343 12 18 10.657 18 9 L 18 8 L 8 8 z M 8 22 L 8 56 L 56 56 L 56 24 L 52 23.832031 L 52 45 C 52 47 47 47 47 47 C 47 47 47 52 44 52 L 12 52 L 12 22.167969 L 8 22 z M 19 29 L 19 35 L 25 35 L 25 29 L 19 29 z M 29 29 L 29 35 L 35 35 L 35 29 L 29 29 z M 39 29 L 39 35 L 45 35 L 45 29 L 39 29 z M 19 39 L 19 45 L 25 45 L 25 39 L 19 39 z M 29 39 L 29 45 L 35 45 L 35 39 L 29 39 z M 39 39 L 39 45 L 45 45 L 45 39 L 39 39 z" />
@@ -837,9 +883,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                 </button>
               </div>
               <div className="trenches-pnl-chart">
-                <div className="trenches-pnl-placeholder">
-                  No trading data
-                </div>
+                <TrenchesPnlChart dailyPnl={dailyPnl} monUsdPrice={monUsdPrice} />
               </div>
             </div>
 
@@ -856,14 +900,14 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                 </div>
                 <div className="trenches-performance-stat-row">
                   <span className="trenches-performance-stat-label">1d Realized PNL</span>
-                  <span className={`trenches-performance-stat-value ${isBlurred ? 'blurred' : ''}`}>
-                    $0.00
+                  <span className={`trenches-performance-stat-value ${todayRealizedUsd === 0 ? '' : todayRealizedUsd > 0 ? 'positive' : 'negative'} ${isBlurred ? 'blurred' : ''}`}>
+                    {`${todayRealizedUsd >= 0 ? '+' : '-'}$${formatNumberWithCommas(Math.abs(todayRealizedUsd), 2)}`}
                   </span>
                 </div>
                 <div className="trenches-performance-stat-row">
                   <span className="trenches-performance-stat-label">1d TXNS</span>
                   <span className={`trenches-performance-stat-value ${isBlurred ? 'blurred' : ''}`}>
-                    0.0/0
+                    {`${today?.buyCount ?? 0}/${today?.sellCount ?? 0}`}
                   </span>
                 </div>
               </div>
@@ -1199,51 +1243,6 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
             </div>
           </div>
 
-          {pnlCalendarLoading && (
-            <div className="pnl-calendar-backdrop">
-              <div className="pnl-calendar-container">
-                <div className="pnl-calendar-header">
-                  <div className="pnl-calendar-title-section">
-                    <div className="skeleton-loading skeleton-title"></div>
-                    <div className="pnl-calendar-nav">
-                      <div className="skeleton-loading skeleton-nav-button"></div>
-                      <div className="skeleton-loading skeleton-month"></div>
-                      <div className="skeleton-loading skeleton-nav-button"></div>
-                    </div>
-                  </div>
-                </div>
-                <div className="pnl-calendar-gradient-bar">
-                  <div className="skeleton-loading skeleton-gradient"></div>
-                  <div className="pnl-calendar-gradient-labels">
-                    <div className="skeleton-loading skeleton-label"></div>
-                    <div className="skeleton-loading skeleton-label"></div>
-                  </div>
-                </div>
-                <div className="pnl-calendar-content">
-                  <div className="pnl-calendar-weekdays">
-                    {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, i) => (
-                      <div key={i} className="pnl-calendar-weekday">{day}</div>
-                    ))}
-                  </div>
-                  <div className="pnl-calendar-grid">
-                    {Array.from({ length: 31 }, (_, i) => (
-                      <div key={i + 1} className="pnl-calendar-day skeleton-day">
-                        <div className="skeleton-loading skeleton-day-number"></div>
-                        <div className="skeleton-loading skeleton-day-pnl"></div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div className="pnl-calendar-footer">
-                  <div className="pnl-calendar-stats">
-                    <div className="skeleton-loading skeleton-stat"></div>
-                    <div className="skeleton-loading skeleton-stat"></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
           {showPNLCalendar && (
             <div className="pnl-calendar-backdrop" onClick={() => setShowPNLCalendar(false)}>
               <div className="pnl-calendar-container" onClick={(e) => e.stopPropagation()}>
@@ -1290,17 +1289,41 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                     </button>
                   </div>
                 </div>
-                <div className="pnl-calendar-gradient-bar">
-                  <span className="pnl-calendar-total-label">$0</span>
-                  <div className="pnl-calendar-ratio-container">
-                    <div className="pnl-calendar-ratio-buy"></div>
-                    <div className="pnl-calendar-ratio-sell"></div>
-                  </div>
-                  <div className="pnl-calendar-gradient-labels">
-                    <span><span className="pnl-buy-color">0</span> / <span className="pnl-buy-color">$0</span></span>
-                    <span><span className="pnl-sell-color">0</span> / <span className="pnl-sell-color">$0</span></span>
-                  </div>
-                </div>
+                {(() => {
+                  // the summary bar covers the month on screen, so paging back
+                  // reports that month rather than a lifetime figure
+                  const prefix = `${currentCalendarDate.getFullYear()}-${String(currentCalendarDate.getMonth() + 1).padStart(2, '0')}-`;
+                  let realized = 0, buyVolume = 0, sellVolume = 0, buyCount = 0, sellCount = 0;
+                  for (const [day, v] of Object.entries(dailyPnl)) {
+                    if (!day.startsWith(prefix)) continue;
+                    realized += v.realized;
+                    buyVolume += v.buyVolume;
+                    sellVolume += v.sellVolume;
+                    buyCount += v.buyCount;
+                    sellCount += v.sellCount;
+                  }
+                  const totalUsd = realized * monUsdPrice;
+                  const flow = buyVolume + sellVolume;
+                  const buyPct = flow > 0 ? (buyVolume / flow) * 100 : 50;
+                  return (
+                    <div className="pnl-calendar-gradient-bar">
+                      <span
+                        className="pnl-calendar-total-label"
+                        style={{ color: totalUsd === 0 ? undefined : totalUsd > 0 ? 'rgb(67, 254, 154)' : 'rgb(247, 127, 125)' }}
+                      >
+                        {`${totalUsd >= 0 ? '+' : '-'}$${formatNumberWithCommas(Math.abs(totalUsd), 2)}`}
+                      </span>
+                      <div className="pnl-calendar-ratio-container">
+                        <div className="pnl-calendar-ratio-buy" style={{ width: `${buyPct}%` }}></div>
+                        <div className="pnl-calendar-ratio-sell" style={{ width: `${100 - buyPct}%` }}></div>
+                      </div>
+                      <div className="pnl-calendar-gradient-labels">
+                        <span><span className="pnl-buy-color">{buyCount}</span> / <span className="pnl-buy-color">${formatNumberWithCommas(buyVolume * monUsdPrice, 2)}</span></span>
+                        <span><span className="pnl-sell-color">{sellCount}</span> / <span className="pnl-sell-color">${formatNumberWithCommas(sellVolume * monUsdPrice, 2)}</span></span>
+                      </div>
+                    </div>
+                  );
+                })()}
                 <div className="pnl-calendar-content">
                   <div className="pnl-calendar-weekdays">
                     {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, i) => (
@@ -1333,13 +1356,25 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                           (year === todayYear && month === todayMonth && day <= todayDay)
                         );
 
+                        const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                        const dayData = dailyPnl[dateKey];
+                        const realizedUsd = (dayData?.realized ?? 0) * monUsdPrice;
+                        const pnlColor = !dayData || realizedUsd === 0
+                          ? undefined
+                          : realizedUsd > 0 ? 'rgb(67, 254, 154)' : 'rgb(247, 127, 125)';
+
                         days.push(
                           <div
                             key={`day-${day}`}
                             className={`pnl-calendar-day ${isPastOrToday ? 'past-or-today' : ''}`}
+                            title={dayData ? `${dayData.trades} trades` : undefined}
                           >
                             <div className="pnl-calendar-day-number">{day}</div>
-                            <div className="pnl-calendar-day-pnl">$0</div>
+                            <div className="pnl-calendar-day-pnl" style={pnlColor ? { color: pnlColor } : undefined}>
+                              {dayData
+                                ? `${realizedUsd >= 0 ? '+' : '-'}$${formatNumberWithCommas(Math.abs(realizedUsd), 2)}`
+                                : '$0'}
+                            </div>
                           </div>
                         );
                       }
@@ -1349,10 +1384,40 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                   </div>
                 </div>
                 <div className="pnl-calendar-footer">
-                  <div className="pnl-calendar-stats">
-                    <span>Current Positive Streak: <strong>0d</strong></span>
-                    <span>Best Positive Streak in {currentCalendarDate.toLocaleDateString('en-US', { month: 'short' })}: <strong>0d</strong></span>
-                  </div>
+                  {(() => {
+                    const keyFor = (d: Date) =>
+                      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+                    let currentStreak = 0;
+                    const cursor = new Date();
+                    // today with no trades yet does not break a running streak
+                    if (!dailyPnl[keyFor(cursor)]) cursor.setDate(cursor.getDate() - 1);
+                    while ((dailyPnl[keyFor(cursor)]?.realized ?? 0) > 0) {
+                      currentStreak++;
+                      cursor.setDate(cursor.getDate() - 1);
+                    }
+
+                    const year = currentCalendarDate.getFullYear();
+                    const month = currentCalendarDate.getMonth();
+                    const daysInMonth = new Date(year, month + 1, 0).getDate();
+                    let bestStreak = 0, run = 0;
+                    for (let day = 1; day <= daysInMonth; day++) {
+                      const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                      if ((dailyPnl[key]?.realized ?? 0) > 0) {
+                        run++;
+                        bestStreak = Math.max(bestStreak, run);
+                      } else {
+                        run = 0;
+                      }
+                    }
+
+                    return (
+                      <div className="pnl-calendar-stats">
+                        <span>Current Positive Streak: <strong>{currentStreak}d</strong></span>
+                        <span>Best Positive Streak in {currentCalendarDate.toLocaleDateString('en-US', { month: 'short' })}: <strong>{bestStreak}d</strong></span>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             </div>
