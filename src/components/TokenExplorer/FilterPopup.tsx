@@ -36,6 +36,7 @@ interface FilterPopupProps {
   handleExplorerFiltersReset: () => void;
   handleExplorerFilterInputChange: (field: string, value: string | boolean) => void;
   handleExplorerFiltersApply: () => void;
+  dropdown?: boolean;
 }
 
 const FilterPopup: React.FC<FilterPopupProps> = ({
@@ -51,6 +52,7 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
   handleExplorerFiltersReset,
   handleExplorerFilterInputChange,
   handleExplorerFiltersApply,
+  dropdown = false,
 }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [openDropdowns, setOpenDropdowns] = useState<Record<string, boolean>>(
@@ -206,8 +208,7 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
 
   if (!isOpen) return null;
 
-  return (
-    <div className="alerts-popup-overlay" onClick={onClose}>
+  const popup = (
       <div className="explorer-filters-popup" onClick={(e) => e.stopPropagation()}>
         <div className="explorer-filters-header">
           <h2 className="filters-title">Filters</h2>
@@ -611,7 +612,12 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
           </div>
         </div>
       </div>
-    </div>
+  );
+
+  return dropdown ? (
+    <div className="spectra-filter-dropdown">{popup}</div>
+  ) : (
+    <div className="alerts-popup-overlay" onClick={onClose}>{popup}</div>
   );
 };
 

@@ -2850,6 +2850,18 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
   const [pausedColumn, setPausedColumn] = useState<Token['status'] | null>(null);
   const [isFilterPopupOpen, setIsFilterPopupOpen] = useState(false);
   const hasAppliedFilters = Object.values(appliedFilters ?? {}).some(Boolean);
+  const filterDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isFilterPopupOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (!filterDropdownRef.current?.contains(e.target as Node)) {
+        setIsFilterPopupOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isFilterPopupOpen]);
 
   const filteredTokens = useMemo(() => {
     let tokens = tokensByStatus[activeTab] || [];
@@ -2920,7 +2932,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
     const target = e.target as HTMLElement;
 
     const isInteractive = target.closest('button, input, select, a, svg, [role="button"]');
-    const isInDropdown = target.closest('.display-dropdown-content, .color-picker-dropdown, .metric-color-picker-dropdown');
+    const isInDropdown = target.closest('.display-dropdown-content, .color-picker-dropdown, .metric-color-picker-dropdown, .spectra-filter-dropdown');
 
     if (isInteractive || isInDropdown) {
       return;
@@ -3777,17 +3789,34 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
-              <Tooltip content="Filters">
-                <button
-                  className={`column-filter-icon ${hasAppliedFilters ? 'active' : ''}`}
-                  onClick={() => setIsFilterPopupOpen(true)}
-                >
-                  <img className="filter-icon" src={filter} />
-                  {hasAppliedFilters && (
-                    <span className="filter-active-dot" />
-                  )}
-                </button>
-              </Tooltip>
+              <div className="spectra-filter-dropdown-container" ref={filterDropdownRef}>
+                <Tooltip content="Filters">
+                  <button
+                    className={`column-filter-icon ${hasAppliedFilters ? 'active' : ''}`}
+                    onClick={() => setIsFilterPopupOpen((o) => !o)}
+                  >
+                    <img className="filter-icon" src={filter} />
+                    {hasAppliedFilters && (
+                      <span className="filter-active-dot" />
+                    )}
+                  </button>
+                </Tooltip>
+                <FilterPopup
+                  isOpen={isFilterPopupOpen}
+                  onClose={() => setIsFilterPopupOpen(false)}
+                  settings={alertSettings}
+                  onSettingsChange={setAlertSettings}
+                  explorerFilters={explorerFilters}
+                  explorerFiltersActiveTab={explorerFiltersActiveTab}
+                  explorerFiltersActiveSection={explorerFiltersActiveSection}
+                  setExplorerFiltersActiveSection={setExplorerFiltersActiveSection}
+                  handleExplorerTabSwitch={handleExplorerTabSwitch}
+                  handleExplorerFiltersReset={handleExplorerFiltersReset}
+                  handleExplorerFilterInputChange={handleExplorerFilterInputChange}
+                  handleExplorerFiltersApply={handleExplorerFiltersApply}
+                  dropdown
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -3864,20 +3893,6 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
           <div className="spectra-resize-handle left snapped-resize" onMouseDown={(e) => handleResizeStart(e, 'left')} />
         )}
       </div>
-      <FilterPopup
-        isOpen={isFilterPopupOpen}
-        onClose={() => setIsFilterPopupOpen(false)}
-        settings={alertSettings}
-        onSettingsChange={setAlertSettings}
-        explorerFilters={explorerFilters}
-        explorerFiltersActiveTab={explorerFiltersActiveTab}
-        explorerFiltersActiveSection={explorerFiltersActiveSection}
-        setExplorerFiltersActiveSection={setExplorerFiltersActiveSection}
-        handleExplorerTabSwitch={handleExplorerTabSwitch}
-        handleExplorerFiltersReset={handleExplorerFiltersReset}
-        handleExplorerFilterInputChange={handleExplorerFilterInputChange}
-        handleExplorerFiltersApply={handleExplorerFiltersApply}
-      />
     </>
   );
 };
