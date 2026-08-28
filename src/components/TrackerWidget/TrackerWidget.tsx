@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './TrackerWidget.css';
 
+import { settings } from '../../settings';
+
+const trackApiUrl = () => `${settings.backend.replace(/\/+$/, '')}/x/track`;
+const trackSocketUrl = () =>
+  `${settings.backend.replace(/^http/, 'ws').replace(/\/+$/, '')}/x/ws`;
+
 interface TrackerWidgetProps {
   isOpen: boolean;
   onClose: () => void;
@@ -243,7 +249,7 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
     if (!isOpen) return;
 
     console.log('🔌 Connecting WebSocket...');
-    const ws = new WebSocket('ws://localhost:8000/ws');
+    const ws = new WebSocket(trackSocketUrl());
     wsRef.current = ws;
 
     ws.onopen = () => {
@@ -287,7 +293,7 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
     if (!newUsername.trim()) return;
 
     try {
-      const response = await fetch('http://localhost:8000/track', {
+      const response = await fetch(trackApiUrl(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ usernames: [newUsername.trim()] }),
@@ -304,7 +310,7 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
 
   const removeUser = async (username: string) => {
     try {
-      const response = await fetch('http://localhost:8000/track', {
+      const response = await fetch(trackApiUrl(), {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ usernames: [username] }),
