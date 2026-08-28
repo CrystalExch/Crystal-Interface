@@ -257,6 +257,7 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
       try {
         const tweetData: TweetData = JSON.parse(event.data);
         console.log('✅ Parsed tweet data:', tweetData);
+        if (!tweetData?.tweet?.id) return;
         setTweets((prev) => {
           console.log('📝 Current tweets:', prev.length, 'Adding new tweet');
           const newTweets = [...prev, tweetData];
