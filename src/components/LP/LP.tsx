@@ -700,12 +700,19 @@ const LP: React.FC<LPProps> = ({
             return null;
           }
         };
-        // totalShares is deliberately NOT taken from the api: it is derived from
-        // indexed lp transfers and currently understates the real supply, which
-        // would inflate the withdraw preview and make every min-out unreachable
         if (!chainUserSharesOk) {
           const apiShares = toBig(apiPosition?.shares);
           if (apiShares != null) userShares = apiShares;
+        }
+        // the indexed total supply is reconciled against the chain every sweep,
+        // but it can only ever be trusted when it is at least the holder's own
+        // balance: an understated total inflates the withdraw preview and makes
+        // every min-out unreachable
+        if (!chainTotalSharesOk) {
+          const apiTotal = toBig(poolStats?.totalShares);
+          if (apiTotal != null && apiTotal > 0n && apiTotal >= userShares) {
+            totalShares = apiTotal;
+          }
         }
 
         // Backend reserves can lag or be unsynced (reserveQuote "0" with live
@@ -2159,7 +2166,6 @@ const LP: React.FC<LPProps> = ({
 
             {filteredVaults.length > 0 ? (
               filteredVaults.map((vault) => {
-  const { t } = useLanguage();
 
                 const stats =
                   poolStatsMap[vault.address?.toLowerCase() || ''] ||
