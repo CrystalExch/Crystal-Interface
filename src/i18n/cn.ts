@@ -585,6 +585,10 @@ const cn: Record<string, string> = {
     'switchToOrderHistory': '切换到订单历史',
     'viewOrderHistoryTab': '查看订单历史选项卡',
     'resetKeybinds': '重置快捷键',
+  Trackers: "追踪器",
+  Menu: "菜单",
+  Lending: "借贷",
+  Perpetuals: "永续合约",
 };
 
 export default cn;

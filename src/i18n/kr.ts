@@ -585,6 +585,10 @@ const kr: Record<string, string> = {
     'switchToOrderHistory': '주문 내역으로 전환',
     'viewOrderHistoryTab': '주문 내역 탭 보기',
     'resetKeybinds': '키바인드 재설정',
+  Trackers: "트래커",
+  Menu: "메뉴",
+  Lending: "대출",
+  Perpetuals: "무기한 선물",
 };
 
 export default kr;

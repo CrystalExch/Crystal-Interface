@@ -585,6 +585,10 @@ const id: Record<string, string> = {
     'switchToOrderHistory': 'Beralih ke Riwayat Order',
     'viewOrderHistoryTab': 'Lihat tab riwayat order',
     'resetKeybinds': 'Reset Keybind',
+  Trackers: "Pelacak",
+  Menu: "Menu",
+  Lending: "Pinjaman",
+  Perpetuals: "Perpetual",
 };
 
 export default id;

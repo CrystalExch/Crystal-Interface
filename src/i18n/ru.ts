@@ -586,6 +586,10 @@ const ru: Record<string, string> = {
     'viewOrderHistoryTab': 'Просмотреть вкладку истории ордеров',
     'resetKeybinds': 'Сбросить горячие клавиши',
 
+  Trackers: "Трекеры",
+  Menu: "Меню",
+  Lending: "Кредитование",
+  Perpetuals: "Бессрочные",
 };
 
 export default ru;

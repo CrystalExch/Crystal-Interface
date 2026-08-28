@@ -585,6 +585,10 @@ const es: Record<string, string> = {
     'switchToOrderHistory': 'Cambiar a Historial de Órdenes',
     'viewOrderHistoryTab': 'Ver pestaña de historial de órdenes',
     'resetKeybinds': 'Restablecer Atajos',
+  Trackers: "Rastreadores",
+  Menu: "Menú",
+  Lending: "Préstamos",
+  Perpetuals: "Perpetuos",
 };
 
 export default es;

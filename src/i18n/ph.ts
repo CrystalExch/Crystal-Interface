@@ -585,6 +585,10 @@ const ph: Record<string, string> = {
     'switchToOrderHistory': 'Mag-switch sa Order History',
     'viewOrderHistoryTab': 'Tingnan ang order history tab',
     'resetKeybinds': 'I-reset ang mga Keybind',
+  Trackers: "Mga Tracker",
+  Menu: "Menu",
+  Lending: "Pagpapautang",
+  Perpetuals: "Perpetuals",
 };
 
 export default ph;

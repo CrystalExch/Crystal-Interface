@@ -585,6 +585,10 @@ const jp: Record<string, string> = {
     'switchToOrderHistory': 'オーダー履歴に切替',
     'viewOrderHistoryTab': 'オーダー履歴タブを表示',
     'resetKeybinds': 'キーバインドリセット',
+  Trackers: "トラッカー",
+  Menu: "メニュー",
+  Lending: "レンディング",
+  Perpetuals: "無期限先物",
 };
 
 export default jp;

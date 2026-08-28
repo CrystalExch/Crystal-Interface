@@ -585,6 +585,10 @@ const vn: Record<string, string> = {
     'switchToOrderHistory': 'Chuyển Sang Lịch Sử Lệnh',
     'viewOrderHistoryTab': 'Xem tab lịch sử lệnh',
     'resetKeybinds': 'Đặt Lại Phím Tắt',
+  Trackers: "Trình theo dõi",
+  Menu: "Menu",
+  Lending: "Cho vay",
+  Perpetuals: "Hợp đồng vĩnh cửu",
 };
 
 export default vn;

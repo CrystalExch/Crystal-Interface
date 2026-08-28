@@ -595,7 +595,11 @@ const en: Record<string, string> = {
     perps: 'Perps',
     spectra: 'Spectra',
     spectraUsesFixedLayout: 'Spectra uses a fixed layout',
-    noActivePositions: 'No active positions'
+    noActivePositions: 'No active positions',
+  Trackers: "Trackers",
+  Menu: "Menu",
+  Lending: "Lending",
+  Perpetuals: "Perpetuals",
 };
 
 export default en;

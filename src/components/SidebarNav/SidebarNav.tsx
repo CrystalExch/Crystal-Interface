@@ -141,7 +141,7 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
               }}
             >
               <img src={candlestick} className="sidebar-icon" />
-              <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('Trade')}</span>
+              <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('trade')}</span>
             </Link>
             {/* <Link
               to="/perps"
@@ -160,7 +160,7 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
               onClick={handleLinkClick}
             >
               <img src={explorer} className="sidebar-icon" />
-              <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('Spectra')}</span>
+              <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('spectra')}</span>
             </Link>
             <Link
               to="/swap"
@@ -175,7 +175,7 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
               }}
             >
               <img src={swap} className="sidebar-icon" />
-              <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('Swap')}</span>
+              <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('swap')}</span>
             </Link>
             <Link
               to="/earn"
@@ -187,7 +187,7 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
             >
               <img src={liquidity} className="sidebar-icon" />
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>
-                {t('Earn')}
+                {t('earn')}
               </span>
             </Link>
             <Link
