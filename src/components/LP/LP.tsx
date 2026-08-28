@@ -1299,7 +1299,16 @@ const LP: React.FC<LPProps> = ({
   };
 
   const isWithdrawEnabled = () => {
-    return withdrawPercentage !== '' && parseFloat(withdrawPercentage) > 0 && !withdrawExceedsBalance && withdrawPreview;
+    // a preview object is not enough: when the position reads as zero it carries
+    // zero shares, and the router accepts a zero withdraw as a successful no-op
+    // that still costs gas
+    return (
+      withdrawPercentage !== '' &&
+      parseFloat(withdrawPercentage) > 0 &&
+      !withdrawExceedsBalance &&
+      !!withdrawPreview &&
+      BigInt(withdrawPreview.shares || 0) > 0n
+    );
   };
 
   const handleVaultDeposit = async () => {
@@ -1439,7 +1448,12 @@ const LP: React.FC<LPProps> = ({
         await setChain();
       }
 
-      const sharesToWithdraw = withdrawPreview.shares;
+      const sharesToWithdraw = BigInt(withdrawPreview.shares || 0);
+      if (sharesToWithdraw <= 0n) {
+        setWithdrawVaultError('No position to withdraw yet, refresh and try again');
+        setWithdrawVaultStep('idle');
+        return;
+      }
       const amountQuoteMin = (withdrawPreview.amountQuote * 95n) / 100n;
       const amountBaseMin = (withdrawPreview.amountBase * 95n) / 100n;
 
