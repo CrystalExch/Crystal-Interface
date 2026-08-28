@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
+import { tokenImageUrl } from '../../utils/tokenImage';
 import ReactDOM, { createPortal } from 'react-dom';
 import {
   BarChart3,
@@ -930,7 +931,7 @@ const TokenCardBase: React.FC<{
                 <div className={`spectra-image-wrapper ${!displaySettings.squareImages ? 'circle-mode' : ''}`}>
                   {token.image && !imageError ? (
                     <img
-                      src={token.image}
+                      src={tokenImageUrl(token.image, 100)}
                       className={`spectra-market-image ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
                       alt={token.symbol}
                       loading="lazy"
@@ -1014,7 +1015,7 @@ const TokenCardBase: React.FC<{
               >
                 {token.image && !imageError ? (
                   <img
-                    src={token.image}
+                    src={tokenImageUrl(token.image, 100)}
                     alt={token.name}
                     loading="lazy"
                     decoding="async"

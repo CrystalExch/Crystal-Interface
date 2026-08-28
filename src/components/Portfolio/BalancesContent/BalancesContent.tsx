@@ -1,4 +1,5 @@
 import React from 'react';
+import { tokenImageUrl } from '../../../utils/tokenImage';
 
 import AssetRow from '../AssetRow/AssetRow.tsx';
 
@@ -147,7 +148,7 @@ const PortfolioContent: React.FC<PortfolioContentProps> = ({
         sortedTokens.map((token) => (
           <AssetRow
             key={token.address}
-            logo={token.image}
+            logo={tokenImageUrl(token.image, 100)}
             assetName={token.ticker}
             assetAmount={token.balance.toString()}
             tokenName={token.name}

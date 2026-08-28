@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { tokenImageUrl } from '../../utils/tokenImage';
 import VolumeTierBadge from '../VolumeTier/VolumeTierBadge';
 import { useLocation } from 'react-router-dom';
 
@@ -1162,7 +1163,7 @@ const Header: React.FC<HeaderProps> = ({
                 <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
               </svg>
               <img
-                src={copiedToken.image || copiedToken.icon}
+                src={tokenImageUrl(copiedToken.image || copiedToken.icon, 100)}
                 alt={copiedToken.symbol}
                 className="copied-token-icon"
                 onError={(e) => {

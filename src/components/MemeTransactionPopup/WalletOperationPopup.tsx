@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { tokenImageUrl } from '../../utils/tokenImage';
 import './WalletOperationPopup.css';
 import closebutton from '../../assets/close_button.png';
 import clipboard from '../../assets/clipboard.png';
@@ -130,7 +131,7 @@ const WalletOperationPopup: React.FC<WalletOperationPopupProps> = ({
           <span>
             {beforeToken}
             <img
-              src={tokenImage}
+              src={tokenImageUrl(tokenImage, 100)}
               alt="Token"
               className="wallet-popup-token-image"
               style={{
@@ -186,7 +187,7 @@ const WalletOperationPopup: React.FC<WalletOperationPopupProps> = ({
                     <span>                {
                       tokenImage && (
                         <div className="wallet-popup-token-icon-wrapper">
-                          <img src={tokenImage} alt="Token" className="wallet-popup-token-icon" />
+                          <img src={tokenImageUrl(tokenImage, 100)} alt="Token" className="wallet-popup-token-icon" />
                         </div>
                       )}</span>
                   </div>
@@ -249,7 +250,7 @@ const WalletOperationPopup: React.FC<WalletOperationPopupProps> = ({
                 <div className="wallet-popup-emoji-avatar">
                   {tokenImage ? (
                     <div className="wallet-popup-token-icon-wrapper">
-                      <img src={tokenImage} alt="Token" className="wallet-popup-token-icon" />
+                      <img src={tokenImageUrl(tokenImage, 100)} alt="Token" className="wallet-popup-token-icon" />
                     </div>
                   ) : (
                     <span className={`wallet-popup-status-icon status-${variant}`} aria-hidden="true">
