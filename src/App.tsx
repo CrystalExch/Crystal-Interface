@@ -416,8 +416,8 @@ interface Token {
   change24h: number;
   changeSinceLaunch: number;
   volume24h: number;
-  reserveQuote?: string;
-  reserveBase?: string;
+  reserveQuote?: bigint;
+  reserveBase?: bigint;
   mini: any;
   holders: number;
   proTraders: number;
@@ -1274,8 +1274,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     buyTransactions: Number(m.tx?.buy ?? 0),
     sellTransactions: Number(m.tx?.sell ?? 0),
     volume24h: volume,
-    reserveQuote: String(m.reserveQuote ?? '0'),
-    reserveBase: String(m.reserveBase ?? '0'),
+    reserveQuote: BigInt(m.reserveQuote ?? 0n),
+    reserveBase: BigInt(m.reserveBase ?? 0n),
     volumeDelta: 0,
     launchedTokens: Number(m.developer_tokens_created ?? 0),
     graduatedTokens: Number(m.developer_tokens_graduated ?? 0),
@@ -8156,7 +8156,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       ...baseDefaults,
       ...snapshot,
     } as Token;
-
+    merged.reserveBase = BigInt(merged.reserveBase || 0)
+    merged.reserveQuote = BigInt(merged.reserveQuote || 0)
     merged.id = (tokenAddress || "").toLowerCase();
     if (!merged.created) {
       merged.created = Math.floor(Date.now() / 1000);
@@ -9499,23 +9500,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             tokenAddresses
           ]
         })),
-        ...([
-          token.source === "nadfun"
-            ? {
-              disabled: !token.id,
-              to: balancegetter,
-              abi: CrystalDataHelperAbi,
-              functionName: "getReserves",
-              args: [settings.chainConfig[activechain].nadFunBondingCurve, token?.market || token.id, weth, token.id, settings.chainConfig[activechain].zeroXAllowanceHolder, [scaAddress].concat(subWallets.map(w => w.address))]
-            }
-            : {
-              disabled: !token.id,
-              to: router,
-              abi: CrystalRouterAbi,
-              functionName: "getVirtualReserves",
-              args: [token.id]
-            }
-        ])
+        {
+          disabled: !token.id,
+          to: balancegetter,
+          abi: CrystalDataHelperAbi,
+          functionName: 'batchAllowance',
+          args: [token.id, settings.chainConfig[activechain].zeroXAllowanceHolder, [scaAddress].concat(subWallets.map(w => w.address))]
+        },
       ];
 
       const groups: any = {
@@ -9524,23 +9515,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
       if (sellToken?.tokenId) {
         const sellGroup: any = [
-          ...([
-            true
-              ? {
-                disabled: false,
-                to: balancegetter,
-                abi: CrystalDataHelperAbi,
-                functionName: "getReserves",
-                args: [settings.chainConfig[activechain].nadFunBondingCurve, sellToken?.market || sellToken.tokenId, weth, sellToken.tokenId, settings.chainConfig[activechain].zeroXAllowanceHolder, [scaAddress].concat(subWallets.map(w => w.address))]
-              }
-              : {
-                disabled: false,
-                to: balancegetter,
-                abi: CrystalDataHelperAbi,
-                functionName: "getVirtualReserves",
-                args: [router, sellToken.tokenId, weth, BigInt(1000000), BigInt(1), BigInt(100)]
-              }
-          ])
+          {
+            disabled: !false,
+            to: balancegetter,
+            abi: CrystalDataHelperAbi,
+            functionName: 'batchAllowance',
+            args: [sellToken.tokenId, settings.chainConfig[activechain].zeroXAllowanceHolder, [scaAddress].concat(subWallets.map(w => w.address))]
+          },
         ];
         groups.sellGroup = sellGroup;
       }
@@ -9761,12 +9742,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       if (groupResults?.mainGroup?.at(-1)?.result) {
         const reservesData = groupResults?.mainGroup?.at(-1)?.result;
         setTokenData((prev: any) => ({
-          ...prev, migrated: token.source === "nadfun" ? reservesData[2] : prev?.migrated, reserveQuote: token.source === "nadfun" ? reservesData[0] : reservesData[0], reserveBase: token.source === "nadfun" ? reservesData[1] : reservesData[1], allowances: Object.fromEntries(
+          ...prev, allowances: Object.fromEntries(
             [scaAddress, ...subWallets.map(w => w.address)].map((wallet, i) => [
               String(wallet ?? '').toLowerCase(),
               {
-                allowance: reservesData[3]?.[i] ?? 0n,
-                nonce: reservesData[4]?.[i] ?? 0n
+                allowance: reservesData[0]?.[i] ?? 0n,
+                nonce: reservesData[1]?.[i] ?? 0n
               }
             ])
           )
@@ -9776,12 +9757,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       if (groupResults?.sellGroup?.at(-1)?.result) {
         const reservesData = groupResults?.sellGroup?.at(-1)?.result;
         setSellToken((prev: any) => ({
-          ...prev, migrated: true ? reservesData[2] : prev?.migrated, reserveQuote: true ? reservesData[0] : reservesData[0], reserveBase: true ? reservesData[1] : reservesData[1], allowances: Object.fromEntries(
+          ...prev, allowances: Object.fromEntries(
             [scaAddress, ...subWallets.map(w => w.address)].map((wallet, i) => [
               String(wallet ?? '').toLowerCase(),
               {
-                allowance: reservesData[3]?.[i] ?? 0n,
-                nonce: reservesData[4]?.[i] ?? 0n
+                allowance: reservesData[0]?.[i] ?? 0n,
+                nonce: reservesData[1]?.[i] ?? 0n
               }
             ])
           )

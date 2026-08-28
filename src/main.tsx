@@ -41,8 +41,8 @@ const initialState = cookieToInitialState(
 (globalThis as any).Buffer = Buffer;
 
 const queryClient = new QueryClient();
-const APP_PASSWORD = 'chud';
-const APP_UNLOCK_KEY = 'chud';
+const APP_PASSWORD = '';
+const APP_UNLOCK_KEY = '';
 
 const AppProviders = () => (
   <QueryClientProvider client={queryClient}>

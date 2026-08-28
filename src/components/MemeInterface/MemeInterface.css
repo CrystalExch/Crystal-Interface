@@ -587,7 +587,7 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   margin-top: 12px;
-  padding: 8px 4px 8px 4px;
+  padding: 8px 6px 8px 4px;
 }
 
 .meme-portfolio-stat {
