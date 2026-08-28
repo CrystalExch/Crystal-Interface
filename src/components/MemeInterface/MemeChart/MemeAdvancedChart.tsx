@@ -121,6 +121,9 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
   const widgetRef = useRef<any>();
   const localAdapterRef = useRef<LocalStorageSaveLoadAdapter>();
   const subsRef = useRef<Record<string, string>>({});
+  // getBars parks here until the series for its key arrives, instead of polling
+  // a ref every 50ms and paying up to that much latency on the first candle
+  const barWaitersRef = useRef<Array<{ key: string; resolve: () => void }>>([]);
   // range-keyed ttl cache + abort so live trading doesn't refetch 1000 rows per second
   const marksTradesCacheRef = useRef<Map<string, { at: number; rows: any[] }>>(new Map());
   const marksAbortRef = useRef<AbortController | null>(null);
@@ -520,6 +523,12 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
 
   useEffect(() => {
     dataRef.current[data[1]] = enforceOpenEqualsPrevClose(data[0]);
+    // wake whoever was waiting on this key rather than letting them poll for it
+    barWaitersRef.current = barWaitersRef.current.filter((w) => {
+      if (!dataRef.current[w.key]) return true;
+      w.resolve();
+      return false;
+    });
   }, [data]);
 
   useEffect(() => {
@@ -672,7 +681,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
           const { from, to } = periodParams || {};
 
           try {
-            setSelectedInterval(
+            const intervalKey =
               resolution.endsWith('S')
                 ? `${resolution.slice(0, -1)}s`
                 : resolution === '1D'
@@ -681,37 +690,46 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
                     ? '4h'
                     : resolution === '60'
                       ? '1h'
-                      : resolution + 'm',
-            );
+                      : resolution + 'm';
+            setSelectedInterval(intervalKey);
 
             const key =
               symbolInfo.name.split('/')[0] +
               'MON' +
               resolution;
 
-            // wait for the prop-fed cache, but with a deadline so a missing key
-            // can't spin this interval (and the loading overlay) forever
-            await new Promise<void>((resolve) => {
-              const deadline = Date.now() + 15000;
-              const check = () => {
-                if (dataRef.current[key] || Date.now() > deadline) {
-                  clearInterval(intervalCheck);
-                  resolve();
-                }
-              };
+            // the rate series resolution follows the chart resolution, which is
+            // known before any bars are: deriving it from the gap between the
+            // first two bars instead would overstate it whenever the series is
+            // sparse, and would also land on a different cache key than the
+            // prefetch below
+            const spacing = Math.max(60, RES_SECONDS[intervalKey] ?? 3600);
+            // the token payload this chart waits on takes ~1s, so the rates for
+            // the requested window are fetched alongside that wait rather than
+            // after it. the series-span call below is then normally covered
+            // already, or needs only a small edge
+            const ratesPrefetch = showUSD
+              ? ensureMonRates(from, to, spacing).catch(() => { })
+              : null;
 
-              const intervalCheck = setInterval(check, 50);
-              check();
+            // park until the series for this key lands, with a deadline so a
+            // token whose data never arrives can't hang the loading overlay
+            await new Promise<void>((resolve) => {
+              if (dataRef.current[key]) { resolve(); return; }
+              const entry = {
+                key,
+                resolve: () => { clearTimeout(timer); resolve(); },
+              };
+              const timer = setTimeout(() => {
+                barWaitersRef.current = barWaitersRef.current.filter((w) => w !== entry);
+                resolve();
+              }, 15000);
+              barWaitersRef.current.push(entry);
             });
             let bars = [...(dataRef.current[key] || [])].sort(
               (a: any, b: any) => a.time - b.time,
             );
             if (showUSD && bars.length) {
-              // resolution of the rate series follows the candle spacing, so a
-              // long range does not ask for a bucket per second
-              const spacing = bars.length > 1
-                ? Math.max(60, Math.round((bars[1].time - bars[0].time) / 1000))
-                : 3600;
               // these bars are the whole locally cached series and toUsdBars
               // converts all of them, so the rates have to span the data, not
               // the page tv happens to be asking for. asking per page both left
@@ -720,6 +738,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               // series covers it once and every later page needs no request
               const firstSec = Math.floor(bars[0].time / 1000);
               const lastSec = Math.ceil(bars[bars.length - 1].time / 1000);
+              if (ratesPrefetch) await ratesPrefetch;
               await ensureMonRates(Math.min(firstSec, from), Math.max(lastSec, to), spacing);
               bars = toUsdBars(bars);
             }
