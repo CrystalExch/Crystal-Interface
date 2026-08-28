@@ -1235,6 +1235,18 @@ const LP: React.FC<LPProps> = ({
   // so the subtraction can miss zero by dust in either direction; clamp
   // negatives and sub-billionth residuals to zero so the preview never renders
   // a negative / scientific-notation residual.
+  // an unknown total supply means the share of the reserves is unknowable, not
+  // the whole pool: dividing by a fallback of 1 printed reserves * shares
+  const userSideBalance = (reserve: any, shares: any, total: any): bigint => {
+    try {
+      const t = BigInt(total || 0);
+      if (t <= 0n) return 0n;
+      return (BigInt(reserve || 0) * BigInt(shares || 0)) / t;
+    } catch {
+      return 0n;
+    }
+  };
+
   const remainingAfterWithdraw = (currentRaw: bigint, withdrawRaw: bigint): bigint => {
     const remaining = currentRaw - BigInt(withdrawRaw || 0n);
     if (remaining <= 0n) return 0n;
@@ -2752,7 +2764,7 @@ const LP: React.FC<LPProps> = ({
                                   </div>
                                   <span className="token-amount">
                                     <span className="deposit-token-amount-before">
-                                      {formatDisplayValue((BigInt(selectedVaultData?.quoteBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1), Number(tokenForAddress(selectedVaultData?.quoteAddress)?.decimals || 18))}
+                                      {formatDisplayValue(userSideBalance(selectedVaultData?.quoteBalance, selectedVaultData?.userShares, selectedVaultData?.totalShares), Number(tokenForAddress(selectedVaultData?.quoteAddress)?.decimals || 18))}
                                     </span>
                                     {withdrawPreview?.amountQuote != undefined && (
                                       <>
@@ -2760,7 +2772,7 @@ const LP: React.FC<LPProps> = ({
                                           <path d="M5 12h14" />
                                           <path d="m12 5 7 7-7 7" />
                                         </svg>
-                                        {formatDisplayValue(remainingAfterWithdraw((BigInt(selectedVaultData?.quoteBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1), BigInt(withdrawPreview?.amountQuote || 0)), Number(tokenForAddress(selectedVaultData?.quoteAddress)?.decimals || 18))}
+                                        {formatDisplayValue(remainingAfterWithdraw(userSideBalance(selectedVaultData?.quoteBalance, selectedVaultData?.userShares, selectedVaultData?.totalShares), BigInt(withdrawPreview?.amountQuote || 0)), Number(tokenForAddress(selectedVaultData?.quoteAddress)?.decimals || 18))}
                                       </>
                                     )}
                                   </span>
@@ -2777,7 +2789,7 @@ const LP: React.FC<LPProps> = ({
                                   </div>
                                   <span className="token-amount">
                                     <span className="deposit-token-amount-before">
-                                      {formatDisplayValue((BigInt(selectedVaultData?.baseBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1), Number(tokenForAddress(selectedVaultData?.baseAddress)?.decimals || 18))}
+                                      {formatDisplayValue(userSideBalance(selectedVaultData?.baseBalance, selectedVaultData?.userShares, selectedVaultData?.totalShares), Number(tokenForAddress(selectedVaultData?.baseAddress)?.decimals || 18))}
                                     </span>
                                     {withdrawPreview?.amountBase != undefined && (
                                       <>
@@ -2785,7 +2797,7 @@ const LP: React.FC<LPProps> = ({
                                           <path d="M5 12h14" />
                                           <path d="m12 5 7 7-7 7" />
                                         </svg>
-                                        {formatDisplayValue(remainingAfterWithdraw((BigInt(selectedVaultData?.baseBalance || 0) * BigInt(selectedVaultData?.userShares || 0)) / BigInt(selectedVaultData?.totalShares || 1), BigInt(withdrawPreview?.amountBase || 0)), Number(tokenForAddress(selectedVaultData?.baseAddress)?.decimals || 18))}
+                                        {formatDisplayValue(remainingAfterWithdraw(userSideBalance(selectedVaultData?.baseBalance, selectedVaultData?.userShares, selectedVaultData?.totalShares), BigInt(withdrawPreview?.amountBase || 0)), Number(tokenForAddress(selectedVaultData?.baseAddress)?.decimals || 18))}
                                       </>
                                     )}
                                   </span>
