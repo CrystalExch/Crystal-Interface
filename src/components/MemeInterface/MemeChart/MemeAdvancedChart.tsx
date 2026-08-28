@@ -162,6 +162,14 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
   // assigned to the bar still forming. live bars arrive with an open matched to
   // the previous close in mon, which is the wrong anchor once converted
   const lastUsdCloseRef = useRef<Record<string, number>>({});
+  // the bar time that close came from. getBars runs for every page tv asks for,
+  // including old ones while scrolling back, so without this an ancient page
+  // would overwrite the anchor and the next live bucket would open at a price
+  // from hours ago: a candle stretching from old history to spot
+  const lastUsdCloseAtRef = useRef<Record<string, number>>({});
+  // pages of older history already requested, so a scroll that lingers over the
+  // same boundary does not refetch it on every getBars call
+  const olderPagesRef = useRef<Set<string>>(new Set());
   const liveUsdBarRef = useRef<Record<string, { time: number; open: number }>>({});
 
   // `extendsOldest` says this window starts earlier than anything loaded so far.
@@ -691,7 +699,11 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
                     : resolution === '60'
                       ? '1h'
                       : resolution + 'm';
-            setSelectedInterval(intervalKey);
+            // deliberately NOT setSelectedInterval here. tv calls getBars once per
+            // page while scrolling, and the interval effect upstream reacts to that
+            // state by refetching the entire token payload, so a scroll turned into
+            // a series refetch. the user's interval control and onIntervalChanged
+            // already own this state
 
             const key =
               symbolInfo.name.split('/')[0] +
@@ -712,6 +724,39 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               ? ensureMonRates(from, to, spacing).catch(() => { })
               : null;
 
+            // the prop-fed cache comes from the token overview, which also
+            // assembles holders, top traders, snipers, dev tokens and 50 trades —
+            // roughly 1.3s of work for a chart that needs one field of it. race
+            // the dedicated candles endpoint against that wait: it answers in
+            // about half the time, and whichever lands first paints
+            if (!dataRef.current[key]) {
+              const tokenId = String(token?.id ?? '').toLowerCase();
+              const resSec = RES_SECONDS[intervalKey] ?? 60;
+              if (tokenId) {
+                fetch(`${settings.backend}/chart/${tokenId}/${resSec}?limit=1000`)
+                  .then((r) => (r.ok ? r.json() : null))
+                  .then((body) => {
+                    // the overview may have landed while this was in flight; it is
+                    // the same stitched builder, so first writer wins and the other
+                    // is a no-op rather than a conflict
+                    if (!body?.klines?.length || dataRef.current[key]) return;
+                    dataRef.current[key] = body.klines.map((k: any) => ({
+                      time: Number(k.time) * 1000,
+                      open: Number(k.open),
+                      high: Number(k.high),
+                      low: Number(k.low),
+                      close: Number(k.close),
+                      volume: Number(k.quoteVolume ?? 0) / 1e18,
+                    }));
+                    barWaitersRef.current
+                      .filter((w) => w.key === key)
+                      .forEach((w) => w.resolve());
+                    barWaitersRef.current = barWaitersRef.current.filter((w) => w.key !== key);
+                  })
+                  .catch(() => { });
+              }
+            }
+
             // park until the series for this key lands, with a deadline so a
             // token whose data never arrives can't hang the loading overlay
             await new Promise<void>((resolve) => {
@@ -729,6 +774,43 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             let bars = [...(dataRef.current[key] || [])].sort(
               (a: any, b: any) => a.time - b.time,
             );
+
+            // the prop-fed cache is one window of history. scrolling past its
+            // oldest bar used to hand tv nothing, which is what stopped the chart
+            // dead at that point; fetch the page before it instead and keep the
+            // result so the same range is never asked for twice
+            const oldestMs = bars.length ? Number(bars[0].time) : null;
+            if (oldestMs !== null && from * 1000 < oldestMs) {
+              const tokenId = String(token?.id ?? '').toLowerCase();
+              const resSec = RES_SECONDS[intervalKey] ?? 60;
+              const pageKey = `${key}|${Math.floor(oldestMs / 1000)}`;
+              if (tokenId && !olderPagesRef.current.has(pageKey)) {
+                olderPagesRef.current.add(pageKey);
+                try {
+                  const r = await fetch(
+                    `${settings.backend}/chart/${tokenId}/${resSec}` +
+                    `?before_ts=${Math.floor(oldestMs / 1000)}&limit=1000`,
+                  );
+                  if (r.ok) {
+                    const body = await r.json();
+                    const older = (body?.klines ?? []).map((k: any) => ({
+                      time: Number(k.time) * 1000,
+                      open: Number(k.open),
+                      high: Number(k.high),
+                      low: Number(k.low),
+                      close: Number(k.close),
+                      volume: Number(k.quoteVolume ?? 0) / 1e18,
+                    }));
+                    if (older.length) {
+                      const merged = new Map<number, any>();
+                      for (const b of [...older, ...bars]) merged.set(b.time, b);
+                      bars = Array.from(merged.values()).sort((a, b) => a.time - b.time);
+                      dataRef.current[key] = bars;
+                    }
+                  }
+                } catch { }
+              }
+            }
             if (showUSD && bars.length) {
               // these bars are the whole locally cached series and toUsdBars
               // converts all of them, so the rates have to span the data, not
@@ -759,7 +841,14 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               (bar: any) => bar.time >= from * 1000 && bar.time <= to * 1000,
             );
             if (bars.length) {
-              lastUsdCloseRef.current[key] = Number(bars[bars.length - 1].close);
+              // only the newest page may set the anchor; an older page carries an
+              // older close and must not drag the live bar's open back with it
+              const newest = bars[bars.length - 1];
+              const anchoredAt = lastUsdCloseAtRef.current[key] ?? -Infinity;
+              if (Number(newest.time) >= anchoredAt) {
+                lastUsdCloseAtRef.current[key] = Number(newest.time);
+                lastUsdCloseRef.current[key] = Number(newest.close);
+              }
             }
             setTimeout(() => {
               if (bars && bars.length) {
@@ -950,6 +1039,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             if (conv.high < conv.open) conv.high = conv.open;
             if (conv.low > conv.open) conv.low = conv.open;
             lastUsdCloseRef.current[key] = Number(conv.close);
+            lastUsdCloseAtRef.current[key] = Number(conv.time);
             onRealtimeCallback(conv);
           };
           subsRef.current[subscriberUID] = key;
