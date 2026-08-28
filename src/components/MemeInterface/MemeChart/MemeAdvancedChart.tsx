@@ -352,6 +352,58 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
     return out;
   }
 
+  const chartPrefetchInflightRef = useRef<Set<string>>(new Set());
+
+  const prefetchChartPage = (key: string, tokenId: string, resSec: number) => {
+    if (!tokenId || dataRef.current[key] || chartPrefetchInflightRef.current.has(key)) return;
+    chartPrefetchInflightRef.current.add(key);
+    fetch(
+      `${settings.backend}/chart/${tokenId}/${resSec}?limit=500` +
+      (showUSDRef.current ? '&rates=1' : ''),
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body) => {
+        if (body?.monUsd) {
+          const c = monRatesCoverRef.current;
+          mergeRatePoints(body.monUsd, !c || Number(body.monUsd.from) < c.from);
+          markRateCover(Number(body.monUsd.from), Number(body.monUsd.to));
+        }
+        if (!body?.klines?.length || dataRef.current[key]) return;
+        dataRef.current[key] = body.klines.map((k: any) => ({
+          time: Number(k.time) * 1000,
+          open: Number(k.open) / 1e9,
+          high: Number(k.high) / 1e9,
+          low: Number(k.low) / 1e9,
+          close: Number(k.close) / 1e9,
+          volume: Number(k.quoteVolume ?? 0) / 1e18,
+        }));
+        barWaitersRef.current
+          .filter((w) => w.key === key)
+          .forEach((w) => w.resolve());
+        barWaitersRef.current = barWaitersRef.current.filter((w) => w.key !== key);
+      })
+      .catch(() => { })
+      .finally(() => { chartPrefetchInflightRef.current.delete(key); });
+  };
+
+  useEffect(() => {
+    const tokenId = String(token?.id ?? '').toLowerCase();
+    if (!tokenId || token.symbol === 'TKN') return;
+    const interval = selectedIntervalRef.current || selectedInterval;
+    const tvRes =
+      interval === '1d'
+        ? '1D'
+        : interval === '4h'
+          ? '240'
+          : interval === '1h'
+            ? '60'
+            : interval.endsWith('s')
+              ? interval.slice(0, -1).toUpperCase() + 'S'
+              : interval.slice(0, -1);
+    prefetchChartPage(`${token.symbol}MON${tvRes}`, tokenId, RES_SECONDS[interval] ?? 60);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token.id, token.symbol]);
+
   useEffect(() => { addressRef.current = address; }, [address]);
   useEffect(() => { devAddressRef.current = devAddress; }, [devAddress]);
   useEffect(() => { trackedAddressesRef.current = Array.isArray(trackedAddresses) ? trackedAddresses : []; }, [trackedAddresses]);
@@ -763,41 +815,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             // the dedicated candles endpoint against that wait: it answers in
             // about half the time, and whichever lands first paints
             if (!dataRef.current[key]) {
-              const tokenId = String(token?.id ?? '').toLowerCase();
-              const resSec = RES_SECONDS[intervalKey] ?? 60;
-              if (tokenId) {
-                fetch(
-                  `${settings.backend}/chart/${tokenId}/${resSec}?limit=500` +
-                  (showUSDRef.current ? '&rates=1' : ''),
-                )
-                  .then((r) => (r.ok ? r.json() : null))
-                  .then((body) => {
-                    // rates ride the same response, so a usd first paint needs
-                    // no second round trip and no coverage discovery
-                    if (body?.monUsd) {
-                      const c = monRatesCoverRef.current;
-                      mergeRatePoints(body.monUsd, !c || Number(body.monUsd.from) < c.from);
-                      markRateCover(Number(body.monUsd.from), Number(body.monUsd.to));
-                    }
-                    // the overview may have landed while this was in flight; it is
-                    // the same stitched builder, so first writer wins and the other
-                    // is a no-op rather than a conflict
-                    if (!body?.klines?.length || dataRef.current[key]) return;
-                    dataRef.current[key] = body.klines.map((k: any) => ({
-                      time: Number(k.time) * 1000,
-                      open: Number(k.open),
-                      high: Number(k.high),
-                      low: Number(k.low),
-                      close: Number(k.close),
-                      volume: Number(k.quoteVolume ?? 0) / 1e18,
-                    }));
-                    barWaitersRef.current
-                      .filter((w) => w.key === key)
-                      .forEach((w) => w.resolve());
-                    barWaitersRef.current = barWaitersRef.current.filter((w) => w.key !== key);
-                  })
-                  .catch(() => { });
-              }
+              prefetchChartPage(key, String(token?.id ?? '').toLowerCase(), RES_SECONDS[intervalKey] ?? 60);
             }
 
             // park until the series for this key lands, with a deadline so a
@@ -850,10 +868,10 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
                     }
                     const older = (body?.klines ?? []).map((k: any) => ({
                       time: Number(k.time) * 1000,
-                      open: Number(k.open),
-                      high: Number(k.high),
-                      low: Number(k.low),
-                      close: Number(k.close),
+                      open: Number(k.open) / 1e9,
+                      high: Number(k.high) / 1e9,
+                      low: Number(k.low) / 1e9,
+                      close: Number(k.close) / 1e9,
                       volume: Number(k.quoteVolume ?? 0) / 1e18,
                     }));
                     if (older.length) {
