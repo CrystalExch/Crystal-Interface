@@ -4825,7 +4825,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         const label = a.type === 'buy' ? 'Buy'
                           : a.type === 'sell' ? 'Sell'
                             : a.type === 'vault_deposit' ? 'Vault deposit'
-                              : a.type === 'vault_withdraw' ? 'Vault withdraw' : a.type;
+                              : a.type === 'vault_withdraw' ? 'Vault withdraw'
+                                : a.type === 'fee_claim' ? 'Fee claim' : a.type;
                         const native = Number(a.amountNative ?? 0) / 1e18;
                         // market cap uses the price from that moment, matching
                         // how the chart derives it from supply

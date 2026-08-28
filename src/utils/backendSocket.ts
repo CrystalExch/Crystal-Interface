@@ -52,6 +52,42 @@ const addressesForToken = (token: string): string[] => {
   return Array.from(out);
 };
 
+const pendingSubs = new Map<string, Set<string>>();
+const pendingUnsubs = new Map<string, Set<string>>();
+let flushQueued = false;
+
+const queueControlFrame = (token: string, channel: string, kind: 'sub' | 'unsub') => {
+  const add = kind === 'sub' ? pendingSubs : pendingUnsubs;
+  const cancel = kind === 'sub' ? pendingUnsubs : pendingSubs;
+  const opposing = cancel.get(token);
+  if (opposing?.delete(channel)) {
+    if (opposing.size === 0) cancel.delete(token);
+    return;
+  }
+  if (!add.has(token)) add.set(token, new Set());
+  add.get(token)!.add(channel);
+  if (flushQueued) return;
+  flushQueued = true;
+  queueMicrotask(() => {
+    flushQueued = false;
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      pendingSubs.clear();
+      pendingUnsubs.clear();
+      return;
+    }
+    pendingUnsubs.forEach((channels, tok) => {
+      try {
+        socket!.send(JSON.stringify({ op: 'unsubscribe', token: tok, channels: Array.from(channels) }));
+      } catch { }
+    });
+    pendingUnsubs.clear();
+    pendingSubs.forEach((channels, tok) => {
+      sendSubscribe(tok, Array.from(channels), addressesForToken(tok));
+    });
+    pendingSubs.clear();
+  });
+};
+
 const resubscribeAll = () => {
   activeTokenChannels().forEach((channels, token) => {
     sendSubscribe(token, Array.from(channels), addressesForToken(token));
@@ -175,7 +211,7 @@ export const subscribeBackendChannel = (
   if (!socket) {
     connect();
   } else if (socket.readyState === WebSocket.OPEN && (!alreadySubscribed || bringsNewAddresses)) {
-    sendSubscribe(normalized, [channel], addressesForToken(normalized));
+    queueControlFrame(normalized, channel, 'sub');
   }
 
   return () => {
@@ -184,9 +220,7 @@ export const subscribeBackendChannel = (
       s => s.token === normalized && s.channel === channel,
     );
     if (!stillWanted && socket && socket.readyState === WebSocket.OPEN) {
-      try {
-        socket.send(JSON.stringify({ op: 'unsubscribe', token: normalized, channels: [channel] }));
-      } catch { }
+      queueControlFrame(normalized, channel, 'unsub');
     }
     if (subscriptions.size === 0) {
       if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }

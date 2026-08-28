@@ -334,6 +334,28 @@ const loadTokenExplorer = () => import('./components/TokenExplorer/TokenExplorer
 const TokenExplorer = lazy(loadTokenExplorer);
 const loadMemeInterface = () => import('./components/MemeInterface/MemeInterface.tsx');
 const MemeInterface = lazy(loadMemeInterface);
+
+const MERGED_PAGE = 500;
+const fetchMergedPortfolio = async (addrs: string, signal?: AbortSignal) => {
+  const page = async (offset: number) => {
+    const r = await fetch(
+      `${settings.backend}/user?addresses=${addrs}&merged=1&limit=${MERGED_PAGE}&offset=${offset}`,
+      signal ? { signal } : undefined,
+    );
+    return r.ok ? await r.json() : null;
+  };
+  const first = await page(0);
+  const total = Number(first?.merged?.total ?? 0);
+  const got = first?.merged?.positions?.length ?? 0;
+  if (!first?.merged || total <= got) return first;
+  const offsets: number[] = [];
+  for (let o = got; o < total; o += MERGED_PAGE) offsets.push(o);
+  const rest = await Promise.all(offsets.map(page));
+  for (const b of rest) {
+    if (b?.merged?.positions) first.merged.positions.push(...b.merged.positions);
+  }
+  return first;
+};
 import MemeTransactionPopupManager from './components/MemeTransactionPopup/MemeTransactionPopupManager';
 const loadTokenBoard = () => import('./components/DegenToken/TokenBoard');
 const TokenBoard = lazy(loadTokenBoard);
@@ -2117,11 +2139,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     // cost basis the indexer maintains, so the client stops re-deriving it
     try {
       const addrs = walletAddresses.map(a => String(a || '').toLowerCase()).filter(Boolean).join(',');
-      const res = await fetch(`${settings.backend}/user?addresses=${addrs}&merged=1`);
       // a backend that predates merged mode ignores the param and answers the
       // per-wallet shape; only a body that actually carries `merged` counts,
       // anything else falls through to the legacy fan-out below
-      const body = res.ok ? await res.json() : null;
+      const body = await fetchMergedPortfolio(addrs);
       if (body?.merged) {
         const rows: any[] = body.merged.positions ?? [];
         const mapped: Position[] = rows.map((p: any) => {
@@ -9145,11 +9166,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         // pnl and last price, so the stitching + re-derivation below becomes a
         // fallback for older backends only
         try {
-          const mergedRes = await fetch(
-            `${settings.backend}/user?addresses=${uniqueAddresses.join(',')}&merged=1`,
-            { method: 'GET', headers: { 'content-type': 'application/json' }, signal: ac.signal },
-          );
-          const mergedBody = mergedRes.ok ? await mergedRes.json() : null;
+          const mergedBody = await fetchMergedPortfolio(uniqueAddresses.join(','), ac.signal);
           // only a response that actually carries `merged` counts; an older
           // backend ignores the param and must fall through to the legacy path
           if (mergedBody?.merged) {
