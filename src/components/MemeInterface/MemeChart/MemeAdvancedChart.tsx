@@ -692,7 +692,12 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
       favorites: {
         intervals: ['1S', '5S', '15S', '1', '5', '15', '60', '240', '1D'],
       },
-      overrides: memeOverrides,
+      overrides: {
+        ...memeOverrides,
+        ...(token.symbol === 'TKN'
+          ? { 'paneProperties.legendProperties.showSeriesTitle': false }
+          : {}),
+      },
       studies: ['Volume@tv-basicstudies'],
       studies_overrides: {
         'volume.volume.color.0': 'rgba(239, 81, 81, 0.4)',
@@ -1282,6 +1287,11 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             setOverlayVisible(false);
           },
         );
+        if (token.symbol !== 'TKN') {
+          widgetRef.current.applyOverrides({
+            'paneProperties.legendProperties.showSeriesTitle': true,
+          });
+        }
       }
     } catch (e) {
       console.log(e)
