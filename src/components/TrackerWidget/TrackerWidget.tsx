@@ -244,6 +244,24 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
     scrollToBottom();
   }, [tweets]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(trackApiUrl());
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && Array.isArray(data?.tracked)) setTrackedUsers(data.tracked);
+      } catch (error) {
+        console.error('Error loading tracked users:', error);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
   // WebSocket connection
   useEffect(() => {
     if (!isOpen) return;
@@ -300,7 +318,12 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
       });
 
       if (response.ok) {
-        setTrackedUsers((prev) => [...prev, newUsername.trim()]);
+        const data = await response.json();
+        if (Array.isArray(data?.tracked)) {
+          setTrackedUsers(data.tracked);
+        } else {
+          setTrackedUsers((prev) => [...prev, newUsername.trim()]);
+        }
         setNewUsername('');
       }
     } catch (error) {
@@ -317,7 +340,12 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
       });
 
       if (response.ok) {
-        setTrackedUsers((prev) => prev.filter((u) => u !== username));
+        const data = await response.json();
+        if (Array.isArray(data?.tracked)) {
+          setTrackedUsers(data.tracked);
+        } else {
+          setTrackedUsers((prev) => prev.filter((u) => u !== username));
+        }
       }
     } catch (error) {
       console.error('Error removing user:', error);
