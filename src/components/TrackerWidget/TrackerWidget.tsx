@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './TrackerWidget.css';
-import circle from '../../assets/circle_handle.png';
 
 interface TrackerWidgetProps {
   isOpen: boolean;
@@ -244,7 +243,7 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
     if (!isOpen) return;
 
     console.log('🔌 Connecting WebSocket...');
-    const ws = new WebSocket('wss://crystal-api.yellowfield-3f176fc9.japaneast.azurecontainerapps.io/ws');
+    const ws = new WebSocket('ws://localhost:8000/ws');
     wsRef.current = ws;
 
     ws.onopen = () => {
@@ -288,7 +287,7 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
     if (!newUsername.trim()) return;
 
     try {
-      const response = await fetch('https://crystal-api.yellowfield-3f176fc9.japaneast.azurecontainerapps.io/track', {
+      const response = await fetch('http://localhost:8000/track', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ usernames: [newUsername.trim()] }),
@@ -305,7 +304,7 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
 
   const removeUser = async (username: string) => {
     try {
-      const response = await fetch('https://crystal-api.yellowfield-3f176fc9.japaneast.azurecontainerapps.io/track', {
+      const response = await fetch('http://localhost:8000/track', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ usernames: [username] }),
@@ -581,11 +580,6 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
           <h3 className="tracker-title">
             Twitter Alerts
           </h3>
-          <div className="quickbuy-drag-handle">
-            <div className="circle-row">
-              <img src={circle} className="circle" />
-            </div>
-          </div>
         </div>
 
         <div className="tracker-content">

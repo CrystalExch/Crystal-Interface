@@ -331,7 +331,7 @@ const { refs, floatingStyles, context } = useFloating({
     abortRef.current = new AbortController();
 
     const makeUrl = (path: string) =>
-      `${joinUrl(settings.backend, path)}?url=${encodeURIComponent(stableUrl)}`;
+      `${joinUrl('http://localhost:8000', path)}?url=${encodeURIComponent(stableUrl)}`;
 
     try {
       // Try primary `/x` first
