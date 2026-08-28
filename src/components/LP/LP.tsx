@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { ChevronDown, ChevronLeft, Plus, Search, Star } from 'lucide-react';
 import { XAxis, YAxis, Tooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
@@ -123,6 +124,8 @@ const LP: React.FC<LPProps> = ({
   showAddLiquidity,
   setShowAddLiquidity
 }) => {
+  const { t } = useLanguage();
+
   const [depositVaultStep, setDepositVaultStep] = useState<'idle' | 'validating' | 'approve-quote' | 'approve-base' | 'depositing' | 'success'>('idle');
   const [withdrawVaultStep, setWithdrawVaultStep] = useState<'idle' | 'validating' | 'withdrawing' | 'success'>('idle');
   const [isVaultDepositSigning, setIsVaultDepositSigning] = useState(false);
@@ -697,10 +700,9 @@ const LP: React.FC<LPProps> = ({
             return null;
           }
         };
-        if (!chainTotalSharesOk) {
-          const apiTotal = toBig(poolStats?.totalShares);
-          if (apiTotal != null && apiTotal > 0n) totalShares = apiTotal;
-        }
+        // totalShares is deliberately NOT taken from the api: it is derived from
+        // indexed lp transfers and currently understates the real supply, which
+        // would inflate the withdraw preview and make every min-out unreachable
         if (!chainUserSharesOk) {
           const apiShares = toBig(apiPosition?.shares);
           if (apiShares != null) userShares = apiShares;
@@ -1935,13 +1937,13 @@ const LP: React.FC<LPProps> = ({
                 className={`lp-tab ${activeTab === 'all' ? 'active' : ''}`}
                 onClick={() => setActiveTab('all')}
               >
-                Pools
+                {t('pools')}
               </button>
               <button
                 className={`lp-tab ${activeTab === 'deposited' ? 'active' : ''}`}
                 onClick={() => setActiveTab('deposited')}
               >
-                My Positions (
+                {t('myPositions')}
                 {
                   Object.values(lpBalances).filter((bal) => bal > 0n).length
                 }
@@ -2023,7 +2025,7 @@ const LP: React.FC<LPProps> = ({
                       ))}
                     </div>
                     <div className="lp-trending-header">
-                      <span className="lp-trending-title"> Default tokens</span>
+                      <span className="lp-trending-title"> {t('defaultTokens')}</span>
                       <div className="lp-trending-line"> </div>
                     </div>
                     {searchQuery.length > 0 && (
@@ -2050,7 +2052,7 @@ const LP: React.FC<LPProps> = ({
                             </div>
                           ))
                         ) : (
-                          <div className="lp-search-empty">No tokens found</div>
+                          <div className="lp-search-empty">{t('noTokens')}</div>
                         )}
                       </>
                     )}
@@ -2088,7 +2090,7 @@ const LP: React.FC<LPProps> = ({
         {!selectedVault ? (
           <div className="lp-vaults-grid" key={selectedVault}>
             <div className="lp-vaults-list-header">
-              <div className="lp-col lp-asset-col">Pool</div>
+              <div className="lp-col lp-asset-col">{t('pool')}</div>
               <div
                 className="lp-col lp-supply-col"
                 role="button"
@@ -2100,7 +2102,7 @@ const LP: React.FC<LPProps> = ({
                     togglePoolSort('tvl');
                   }
                 }}
-                title="Sort by TVL"
+                title={t('sortByTvl')}
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center' }}>
                   TVL
@@ -2121,17 +2123,17 @@ const LP: React.FC<LPProps> = ({
                     togglePoolSort('volume');
                   }
                 }}
-                title="Sort by 24h volume"
+                title={t('sortBy24hVolume')}
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center' }}>
-                  24h Volume
+                  {t('n24hVolume')}
                   <SortArrow
                     sortDirection={poolSortArrowDirection('volume')}
                     onClick={() => togglePoolSort('volume')}
                   />
                 </span>
               </div>
-              <div className="lp-col lp-borrowed-col">24h Fees</div>
+              <div className="lp-col lp-borrowed-col">{t('n24hFees')}</div>
               <div
                 className="lp-col lp-borrow-apy-col"
                 role="button"
@@ -2143,10 +2145,10 @@ const LP: React.FC<LPProps> = ({
                     togglePoolSort('apy');
                   }
                 }}
-                title="Sort by 24h APY (estimated)"
+                title={t('sortBy24hApyEstimated')}
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center' }}>
-                  24h APY (est.)
+                  {t('n24hApyEst')}
                   <SortArrow
                     sortDirection={poolSortArrowDirection('apy')}
                     onClick={() => togglePoolSort('apy')}
@@ -2157,6 +2159,8 @@ const LP: React.FC<LPProps> = ({
 
             {filteredVaults.length > 0 ? (
               filteredVaults.map((vault) => {
+  const { t } = useLanguage();
+
                 const stats =
                   poolStatsMap[vault.address?.toLowerCase() || ''] ||
                   poolStatsMap[String(vault.market || '').toLowerCase()] ||
@@ -2206,7 +2210,7 @@ const LP: React.FC<LPProps> = ({
                           {vault?.verified && (
                             <img
                               src={verified}
-                              alt="Verified"
+                              alt={t('verified')}
                               className="lp-verified-badge"
                             />
                           )}
@@ -2244,7 +2248,7 @@ const LP: React.FC<LPProps> = ({
               })
             ) : (
               <div className="no-vaults-message">
-                <p>No vaults found matching your criteria.</p>
+                <p>{t('noVaultsFoundMatchingYourCriteria')}</p>
               </div>)}
           </div>
         ) : (
@@ -2252,10 +2256,10 @@ const LP: React.FC<LPProps> = ({
             <div className="lp-detail-header">
               <div className="add-liquidity-breadcrumb">
                 <button onClick={backToList} className="breadcrumb-link">
-                  Liquidity Pools
+                  {t('liquidityPools')}
                 </button>
                 <ChevronLeft size={16} className="earn-breadcrumb-arrow" />
-                <span className="breadcrumb-current">{selectedVaultData?.name} Pool</span>
+                <span className="breadcrumb-current">{selectedVaultData?.name} {t('pool')}</span>
               </div>
             </div>
             {loadingVaultDetails ? (
@@ -2359,7 +2363,7 @@ const LP: React.FC<LPProps> = ({
                       </div>
                       <div className="lp-detail-stats">
                         <div className="lp-detail-stat">
-                          <span className="lp-stat-label">APY (est.)</span>
+                          <span className="lp-stat-label">{t('apyEst')}</span>
                           <span className="lp-stat-value">
                             {`${customRound(Number(selectedVaultData.apy24hPercent ?? 0), 2).toLocaleString()}%`}
                           </span>
@@ -2371,13 +2375,13 @@ const LP: React.FC<LPProps> = ({
                           </span>
                         </div>
                         <div className="lp-detail-stat">
-                          <span className="lp-stat-label">Daily Yield</span>
+                          <span className="lp-stat-label">{t('dailyYield')}</span>
                           <span className="lp-stat-value">
                             {`${customRound(Number(selectedVaultData.dailyYieldPercent ?? 0), 2).toLocaleString()}%`}
                           </span>
                         </div>
                         <div className="lp-detail-stat">
-                          <span className="lp-stat-label">Your Balance</span>
+                          <span className="lp-stat-label">{t('yourBalance')}</span>
                           <span className="lp-stat-value">
                             {`$${customRound(Number(selectedVaultData.userBalanceUsd ?? 0), 2).toLocaleString()}`}
                           </span>
@@ -2387,7 +2391,7 @@ const LP: React.FC<LPProps> = ({
 
                     <div className="lp-performance-chart-container">
                       <h4 className="lp-performance-chart-header">
-                        PERFORMANCE
+                        {t('performance')}
                       </h4>
                       {performanceSeries.length > 0 ? (
                         <ResponsiveContainer width="100%" height="100%">
@@ -2442,7 +2446,7 @@ const LP: React.FC<LPProps> = ({
                         </ResponsiveContainer>
                       ) : (
                         <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#e0e8fd90', fontSize: 13 }}>
-                          No TVL history yet
+                          {t('noTvlHistoryYet')}
                         </div>
                       )}
                     </div>
@@ -2455,13 +2459,13 @@ const LP: React.FC<LPProps> = ({
                       className={`lp-vault-tab-deposit ${activeVaultDetailTab === 'deposit' ? 'active' : ''}`}
                       onClick={() => setActiveVaultDetailTab('deposit')}
                     >
-                      Deposit
+                      {t('deposit')}
                     </button>
                     <button
                       className={`lp-vault-tab-withdraw ${activeVaultDetailTab === 'withdraw' ? 'active' : ''}`}
                       onClick={() => setActiveVaultDetailTab('withdraw')}
                     >
-                      Withdraw
+                      {t('withdraw')}
                     </button>
                   </div>
 
@@ -2490,7 +2494,7 @@ const LP: React.FC<LPProps> = ({
                                 </div>
                                 <div className="deposit-balance">
                                   <div className="deposit-balance-value">
-                                    Balance: {formatDisplayValue(
+                                    {t('boardBalance')} {formatDisplayValue(
                                       getTokenBalance(selectedVaultData.baseAsset),
                                       Number(
                                         (Object.values(tokendict).find(t => t.ticker === selectedVaultData.baseAsset)?.decimals) || 18
@@ -2501,7 +2505,7 @@ const LP: React.FC<LPProps> = ({
                                     className="vault-max-button"
                                     onClick={() => handleVaultDepositMax('base')}
                                   >
-                                    Max
+                                    {t('boardMax')}
                                   </button>
                                 </div>
                               </div>
@@ -2527,7 +2531,7 @@ const LP: React.FC<LPProps> = ({
                                 </div>
                                 <div className="deposit-balance">
                                   <div className="deposit-balance-value">
-                                    Balance: {formatDisplayValue(
+                                    {t('boardBalance')} {formatDisplayValue(
                                       getTokenBalance(selectedVaultData.quoteAsset),
                                       Number(
                                         (Object.values(tokendict).find(t => t.ticker === selectedVaultData.quoteAsset)?.decimals) || 18
@@ -2538,7 +2542,7 @@ const LP: React.FC<LPProps> = ({
                                     className="vault-max-button"
                                     onClick={() => handleVaultDepositMax('quote')}
                                   >
-                                    Max
+                                    {t('boardMax')}
                                   </button>
                                 </div>
                               </div>
@@ -2547,11 +2551,11 @@ const LP: React.FC<LPProps> = ({
 
                           <div className="deposit-summary">
                             <div className="deposit-summary-row">
-                              <span className="deposit-summary-row-title">Pool Share:</span>
+                              <span className="deposit-summary-row-title">{t('poolShare')}</span>
                               <span>~{expectedPoolSharePercent()}%</span>
                             </div>
                             <div className="deposit-summary-row">
-                              <span className="deposit-summary-row-title">Total Value:</span>
+                              <span className="deposit-summary-row-title">{t('totalValue')}</span>
                               <span>
                                 {(() => {
                                   const firstUSD = calculateUSD(vaultInputStrings.base, selectedVaultData.baseAsset);
@@ -2583,8 +2587,8 @@ const LP: React.FC<LPProps> = ({
                                 )}
                               </div>
                               <div className="step-progress-content">
-                                <div className="step-progress-title">Validating</div>
-                                <div className="step-progress-description">Checking balances and amounts</div>
+                                <div className="step-progress-title">{t('validating')}</div>
+                                <div className="step-progress-description">{t('checkingBalancesAndAmounts')}</div>
                               </div>
                             </div>
 
@@ -2602,8 +2606,8 @@ const LP: React.FC<LPProps> = ({
                                   )}
                                 </div>
                                 <div className="step-progress-content">
-                                  <div className="step-progress-title">Approve {selectedVaultData.baseAsset}</div>
-                                  <div className="step-progress-description">Grant contract permission</div>
+                                  <div className="step-progress-title">{t('approve')} {selectedVaultData.baseAsset}</div>
+                                  <div className="step-progress-description">{t('grantContractPermission')}</div>
                                 </div>
                               </div>
                             )}
@@ -2624,8 +2628,8 @@ const LP: React.FC<LPProps> = ({
                                   )}
                                 </div>
                                 <div className="step-progress-content">
-                                  <div className="step-progress-title">Approve {selectedVaultData.quoteAsset}</div>
-                                  <div className="step-progress-description">Grant contract permission</div>
+                                  <div className="step-progress-title">{t('approve')} {selectedVaultData.quoteAsset}</div>
+                                  <div className="step-progress-description">{t('grantContractPermission')}</div>
                                 </div>
                               </div>
                             )}
@@ -2650,8 +2654,8 @@ const LP: React.FC<LPProps> = ({
                                 )}
                               </div>
                               <div className="step-progress-content">
-                                <div className="step-progress-title">Depositing</div>
-                                <div className="step-progress-description">Adding liquidity to pool</div>
+                                <div className="step-progress-title">{t('depositing')}</div>
+                                <div className="step-progress-description">{t('addingLiquidityToPool')}</div>
                               </div>
                             </div>
                           </div>
@@ -2668,7 +2672,7 @@ const LP: React.FC<LPProps> = ({
                             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                               <path d="M13.5 4L6 11.5L2.5 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                             </svg>
-                            Deposit Complete!
+                            {t('depositComplete')}
                           </div>
                         ) : depositVaultStep !== 'idle' ? (
                           <div className="button-content">
@@ -2723,12 +2727,12 @@ const LP: React.FC<LPProps> = ({
                                   className={`percentage-btn ${withdrawPercentage === '100' ? 'active' : ''}`}
                                   onClick={() => handleWithdrawPercentageChange('100')}
                                 >
-                                  Max
+                                  {t('boardMax')}
                                 </button>
                               </div>
                             </div>
                             <div className="withdraw-preview">
-                              <div className="preview-title">Your position:</div>
+                              <div className="preview-title">{t('yourPosition2')}</div>
                               <div className="withdraw-token-preview">
                                 <div className="withdraw-token-item">
                                   <div className="deposit-token-info">
@@ -2802,8 +2806,8 @@ const LP: React.FC<LPProps> = ({
                                 )}
                               </div>
                               <div className="step-progress-content">
-                                <div className="step-progress-title">Validating</div>
-                                <div className="step-progress-description">Checking withdrawal amount</div>
+                                <div className="step-progress-title">{t('validating')}</div>
+                                <div className="step-progress-description">{t('checkingWithdrawalAmount')}</div>
                               </div>
                             </div>
 
@@ -2820,8 +2824,8 @@ const LP: React.FC<LPProps> = ({
                                 )}
                               </div>
                               <div className="step-progress-content">
-                                <div className="step-progress-title">Withdrawing</div>
-                                <div className="step-progress-description">Processing withdrawal from pool</div>
+                                <div className="step-progress-title">{t('withdrawing')}</div>
+                                <div className="step-progress-description">{t('processingWithdrawalFromPool')}</div>
                               </div>
                             </div>
                           </div>
@@ -2837,7 +2841,7 @@ const LP: React.FC<LPProps> = ({
                             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                               <path d="M13.5 4L6 11.5L2.5 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                             </svg>
-                            Withdrawal Complete!
+                            {t('withdrawalComplete')}
                           </div>
                         ) : withdrawVaultStep !== 'idle' ? (
                           <div className="button-content">
