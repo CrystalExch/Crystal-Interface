@@ -938,8 +938,14 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
 
         unsubscribeBars: (subscriberUID: string) => {
           const key = subsRef.current[subscriberUID];
-          if (key && realtimeCallbackRef.current[key]) delete realtimeCallbackRef.current[key];
           delete subsRef.current[subscriberUID];
+          if (!key) return;
+          // tv subscribes the replacement stream before dropping the old one, and
+          // both map to the same key, so dropping the callback on any unsubscribe
+          // killed the live feed that had just been registered. only clear it once
+          // no subscriber is left holding the key
+          const stillSubscribed = Object.values(subsRef.current).includes(key);
+          if (!stillSubscribed) delete realtimeCallbackRef.current[key];
         },
       },
     });
