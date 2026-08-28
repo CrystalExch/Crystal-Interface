@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { tokenImageUrl } from '../../utils/tokenImage';
 import { Search, Trash2, Clock, TrendingUp, BarChart3, Droplet, Users, Settings2 } from 'lucide-react';
 import './MemeSearch.css';
 import { TwitterHover } from '../TwitterHover/TwitterHover';
@@ -1669,7 +1670,7 @@ const abortRef = useRef<AbortController | null>(null);
                                                 <div className="meme-token-content">
                                                     <div className="meme-token-avatar">
                                                         <img
-                                                            src={market.image}
+                                                            src={tokenImageUrl(market.image, 100)}
                                                             alt={market.baseAsset}
                                                             className="meme-token-image"
                                                             onError={(e) => {

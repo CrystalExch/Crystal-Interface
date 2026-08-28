@@ -155,7 +155,7 @@ const TokenCard: React.FC<{
       <div className="board-token-image-container">
         {token.image && !imageError ? (
           <img
-            src={tokenImageUrl(token.image, 96)}
+            src={tokenImageUrl(token.image, 100)}
             className="board-token-image"
             onError={() => setImageError(true)}
             alt={token.symbol}

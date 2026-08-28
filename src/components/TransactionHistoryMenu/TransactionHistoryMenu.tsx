@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { tokenImageUrl } from '../../utils/tokenImage';
 import { FixedSizeList as List } from 'react-window';
 import closebutton from '../../assets/close_button.png';
 import backarrow from '../../assets/arrow.svg';
@@ -211,12 +212,12 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
             </div>
             <div className="txhistory-swap-details">
               <div className="txhistory-token-group">
-                <img src={tokenIn.image} className="txhistory-token-icon" />
+                <img src={tokenImageUrl(tokenIn.image, 100)} className="txhistory-token-icon" />
                 <span className="txhistory-amount">
                   {formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenIn.ticker}
                 </span>
                 <span className="txhistory-arrow">→</span>
-                <img src={tokenOut.image} className="txhistory-token-icon" />
+                <img src={tokenImageUrl(tokenOut.image, 100)} className="txhistory-token-icon" />
                 <span className="txhistory-amount">
                   {formatBalance(tx.amountOut, tokenOut.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenOut.ticker}
                 </span>
@@ -239,12 +240,12 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
           </div>
             <div className="txhistory-swap-details">
               <div className="txhistory-token-group">
-                <img src={tokenIn.image} className="txhistory-token-icon" />
+                <img src={tokenImageUrl(tokenIn.image, 100)} className="txhistory-token-icon" />
                 <span className="txhistory-amount">
                   {formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenIn.ticker}
                 </span>
                 <span className="txhistory-arrow">→</span>
-                <img src={tokenOut.image} className="txhistory-token-icon" />
+                <img src={tokenImageUrl(tokenOut.image, 100)} className="txhistory-token-icon" />
                 <span className="txhistory-amount">
                   {formatBalance(tx.amountOut, tokenOut.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenOut.ticker}
                 </span>
@@ -270,7 +271,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
             <div className="txhistory-item-time">{formatTimeAgo(tx.timestamp)}</div>
           </div>
             <div className="txhistory-token-details">
-              <img src={tokenIn.image} className="txhistory-token-icon" />
+              <img src={tokenImageUrl(tokenIn.image, 100)} className="txhistory-token-icon" />
               <div className="txhistory-token-group">
                 <span className="txhistory-amount">
                   {formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenIn.ticker}
@@ -298,12 +299,12 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
           </div>
             <div className="txhistory-swap-details">
               <div className="txhistory-token-group">
-                <img src={tokenIn.image} className="txhistory-token-icon" />
+                <img src={tokenImageUrl(tokenIn.image, 100)} className="txhistory-token-icon" />
                 <span className="txhistory-amount">
                   {formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenIn.ticker}
                 </span>
                 <span className="txhistory-arrow">→</span>
-                <img src={tokenOut.image} className="txhistory-token-icon" />
+                <img src={tokenImageUrl(tokenOut.image, 100)} className="txhistory-token-icon" />
                 <span className="txhistory-amount">
                   {formatBalance(tx.amountOut, tokenOut.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenOut.ticker}
                 </span>
@@ -330,12 +331,12 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
           </div>
             <div className="txhistory-swap-details">
               <div className="txhistory-token-group">
-                <img src={tokenIn.image} className="txhistory-token-icon" />
+                <img src={tokenImageUrl(tokenIn.image, 100)} className="txhistory-token-icon" />
                 <span className="txhistory-amount">
                   {formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenIn.ticker}
                 </span>
                 <span className="txhistory-arrow">→</span>
-                <img src={tokenOut.image} className="txhistory-token-icon" />
+                <img src={tokenImageUrl(tokenOut.image, 100)} className="txhistory-token-icon" />
                 <span className="txhistory-amount">
                   {formatBalance(tx.amountOut, tokenOut.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenOut.ticker}
                 </span>
@@ -362,12 +363,12 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
             </div>
             <div className="txhistory-swap-details">
               <div className="txhistory-token-group">
-                <img src={tokenIn.image} className="txhistory-token-icon" />
+                <img src={tokenImageUrl(tokenIn.image, 100)} className="txhistory-token-icon" />
                 <span className="txhistory-amount">
                   {formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenIn.ticker}
                 </span>
                 <span className="txhistory-arrow">→</span>
-                <img src={tokenOut.image} className="txhistory-token-icon" />
+                <img src={tokenImageUrl(tokenOut.image, 100)} className="txhistory-token-icon" />
                 <span className="txhistory-amount">
                   {formatBalance(tx.amountOut, tokenOut.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenOut.ticker}
                 </span>
@@ -390,12 +391,12 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
             </div>
             <div className="txhistory-swap-details">
               <div className="txhistory-token-group">
-                <img src={tokenIn.image} className="txhistory-token-icon" />
+                <img src={tokenImageUrl(tokenIn.image, 100)} className="txhistory-token-icon" />
                 <span className="txhistory-amount">
                   {formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenIn.ticker}
                 </span>
                 <span className="txhistory-arrow">→</span>
-                <img src={tokenOut.image} className="txhistory-token-icon" />
+                <img src={tokenImageUrl(tokenOut.image, 100)} className="txhistory-token-icon" />
                 <span className="txhistory-amount">
                   {formatBalance(tx.amountOut, tokenOut.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenOut.ticker}
                 </span>
@@ -418,12 +419,12 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
             </div>
             <div className="txhistory-swap-details">
               <div className="txhistory-token-group">
-                <img src={tokenIn.image} className="txhistory-token-icon" />
+                <img src={tokenImageUrl(tokenIn.image, 100)} className="txhistory-token-icon" />
                 <span className="txhistory-amount">
                   {formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenIn.ticker}
                 </span>
                 <span className="txhistory-arrow">→</span>
-                <img src={tokenOut.image} className="txhistory-token-icon" />
+                <img src={tokenImageUrl(tokenOut.image, 100)} className="txhistory-token-icon" />
                 <span className="txhistory-amount">
                   {formatBalance(tx.amountOut, tokenOut.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenOut.ticker}
                 </span>
@@ -445,7 +446,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
               <div className="txhistory-item-time">{formatTimeAgo(tx.timestamp)}</div>
             </div>
             <div className="txhistory-token-details">
-              <img src={tokenIn.image} className="txhistory-token-icon" />
+              <img src={tokenImageUrl(tokenIn.image, 100)} className="txhistory-token-icon" />
               <div className="txhistory-token-group">
                 <span className="txhistory-amount">
                   {formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenIn.ticker}
@@ -596,7 +597,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
     <div className="tx-detail-row">
       <div className="tx-detail-label">{t('fromToken')}</div>
       <div className="tx-detail-value tx-detail-token">
-        <img src={tokenIn.image} className="tx-detail-token-icon-small" />
+        <img src={tokenImageUrl(tokenIn.image, 100)} className="tx-detail-token-icon-small" />
         <span>{formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token')} {tokenIn.ticker}</span>
       </div>
     </div>
@@ -604,7 +605,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
     <div className="tx-detail-row">
       <div className="tx-detail-label">{t('toToken')}</div>
       <div className="tx-detail-value tx-detail-token">
-        <img src={tokenOut.image} className="tx-detail-token-icon-small" />
+        <img src={tokenImageUrl(tokenOut.image, 100)} className="tx-detail-token-icon-small" />
         <span>{formatBalance(tx.amountOut, tokenOut.ticker === 'USDC' ? 'usd' : 'token')} {tokenOut.ticker}</span>
       </div>
     </div>
@@ -633,7 +634,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
       <div className="tx-detail-row">
         <div className="tx-detail-label">{t('fromToken')}</div>
         <div className="tx-detail-value tx-detail-token">
-          <img src={tokenIn.image} className="tx-detail-token-icon-small" />
+          <img src={tokenImageUrl(tokenIn.image, 100)} className="tx-detail-token-icon-small" />
           <span>{formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token')} {tokenIn.ticker}</span>
         </div>
       </div>
@@ -643,7 +644,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
       <div className="tx-detail-row">
         <div className="tx-detail-label">{t('toToken')}</div>
         <div className="tx-detail-value tx-detail-token">
-          <img src={tokenOut.image} className="tx-detail-token-icon-small" />
+          <img src={tokenImageUrl(tokenOut.image, 100)} className="tx-detail-token-icon-small" />
           <span>{formatBalance(tx.amountOut, tokenOut.ticker === 'USDC' ? 'usd' : 'token')} {tokenOut.ticker}</span>
         </div>
       </div>

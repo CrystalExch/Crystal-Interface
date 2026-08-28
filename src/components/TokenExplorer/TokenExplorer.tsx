@@ -2598,6 +2598,49 @@ const subscribeAgeTick = (periodMs: number, fn: () => void): (() => void) => {
   };
 };
 
+const EXPLORER_ROW_HEIGHT = 112;
+const EXPLORER_OVERSCAN = 3;
+
+const useWindowedRows = (count: number) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [range, setRange] = useState({ start: 0, end: 0 });
+
+  const recompute = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const start = Math.max(
+      0,
+      Math.floor(el.scrollTop / EXPLORER_ROW_HEIGHT) - EXPLORER_OVERSCAN,
+    );
+    const visible = Math.ceil(el.clientHeight / EXPLORER_ROW_HEIGHT);
+    const end = Math.min(count, start + visible + EXPLORER_OVERSCAN * 2);
+    setRange((prev) =>
+      prev.start === start && prev.end === end ? prev : { start, end },
+    );
+  }, [count]);
+
+  useEffect(() => {
+    recompute();
+  }, [recompute]);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(recompute);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [recompute]);
+
+  return {
+    ref,
+    onScroll: recompute,
+    start: range.start,
+    end: range.end,
+    padTop: range.start * EXPLORER_ROW_HEIGHT,
+    padBottom: Math.max(0, (count - range.end) * EXPLORER_ROW_HEIGHT),
+  };
+};
+
 export const TokenRow = React.memo<{
   token: Token;
   quickbuyAmount: string;
@@ -2916,7 +2959,7 @@ export const TokenRow = React.memo<{
               >
                 {token.image && token.image.startsWith("https://") && !imageError ? (
                   <img
-                    src={imageDirect ? token.image : tokenImageUrl(token.image, 96)}
+                    src={imageDirect ? token.image : tokenImageUrl(token.image, 100)}
                     className={`explorer-token-image ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
                     onError={() => (imageDirect ? setImageError(true) : setImageDirect(true))}
                     loading="lazy"
@@ -5110,6 +5153,10 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
     };
   }, [pausedColumn, newTokens, graduatingTokens, graduatedTokens]);
 
+  const newWindow = useWindowedRows(displayTokens.new.length);
+  const graduatingWindow = useWindowedRows(displayTokens.graduating.length);
+  const graduatedWindow = useWindowedRows(displayTokens.graduated.length);
+
   const trendingTokens = useMemo(() => {
     const allTokens = [
       ...tokensByStatus.new,
@@ -5676,6 +5723,8 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                         </div>
 
                         <div className="explorer-tokens-list"
+                          ref={newWindow.ref}
+                          onScroll={newWindow.onScroll}
                           onMouseEnter={() => handleColumnHover(columnType)}
                           onMouseLeave={handleColumnLeave}>
                           {isLoading ? (
@@ -5738,7 +5787,9 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                               </div>
                             ))
                           ) : displayTokens.new.length ? (
-                            displayTokens.new.map((t) => (
+                            <>
+                            <div style={{ height: newWindow.padTop }} />
+                            {displayTokens.new.slice(newWindow.start, newWindow.end).map((t) => (
                               <TokenRow
                                 key={t.id}
                                 token={t}
@@ -5766,7 +5817,9 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                 blacklistSettings={blacklistSettings}
                                 formatTimeAgo={formatTimeAgo}
                               />
-                            ))
+                            ))}
+                            <div style={{ height: newWindow.padBottom }} />
+                            </>
                           ) : (
                             <div className="no-tokens-message">
                               <img src={empty} className="empty-icon" />
@@ -5902,6 +5955,8 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                         </div>
 
                         <div className="explorer-tokens-list"
+                          ref={graduatingWindow.ref}
+                          onScroll={graduatingWindow.onScroll}
                           onMouseEnter={() => handleColumnHover(columnType)}
                           onMouseLeave={handleColumnLeave}>
                           {isLoading ? (
@@ -5964,7 +6019,9 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                               </div>
                             ))
                           ) : displayTokens.graduating.length ? (
-                            displayTokens.graduating.map((t) => (
+                            <>
+                            <div style={{ height: graduatingWindow.padTop }} />
+                            {displayTokens.graduating.slice(graduatingWindow.start, graduatingWindow.end).map((t) => (
                               <TokenRow
                                 key={t.id}
                                 token={t}
@@ -5992,7 +6049,9 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                 blacklistSettings={blacklistSettings}
                                 formatTimeAgo={formatTimeAgo}
                               />
-                            ))
+                            ))}
+                            <div style={{ height: graduatingWindow.padBottom }} />
+                            </>
                           ) : (
                             <div className="no-tokens-message">
                               <img src={empty} className="empty-icon" />
@@ -6128,6 +6187,8 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                         </div>
 
                         <div className="explorer-tokens-list"
+                          ref={graduatedWindow.ref}
+                          onScroll={graduatedWindow.onScroll}
                           onMouseEnter={() => handleColumnHover(columnType)}
                           onMouseLeave={handleColumnLeave}>
                           {isLoading ? (
@@ -6190,7 +6251,9 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                               </div>
                             ))
                           ) : displayTokens.graduated.length ? (
-                            displayTokens.graduated.map((t) => (
+                            <>
+                            <div style={{ height: graduatedWindow.padTop }} />
+                            {displayTokens.graduated.slice(graduatedWindow.start, graduatedWindow.end).map((t) => (
                               <TokenRow
                                 key={t.id}
                                 token={t}
@@ -6218,7 +6281,9 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                 blacklistSettings={blacklistSettings}
                                 formatTimeAgo={formatTimeAgo}
                               />
-                            ))
+                            ))}
+                            <div style={{ height: graduatedWindow.padBottom }} />
+                            </>
                           ) : (
                             <div className="no-tokens-message">
                               <img src={empty} className="empty-icon" />
