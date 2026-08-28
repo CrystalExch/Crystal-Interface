@@ -147,12 +147,40 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
   // rates come from indexed trades, kept sorted so a bar can binary search the
   // last rate at or before it
   const monRatesRef = useRef<{ ts: number[]; rate: number[]; before: number }>({ ts: [], rate: [], before: 0 });
-  const monRatesLoadedRef = useRef<Set<string>>(new Set());
+  // what has actually been loaded, as one contiguous span per resolution. the
+  // points all merge into monRatesRef above, so once a span is loaded any range
+  // inside it is already answerable and must not refetch. keyed per resolution
+  // because a coarse series can't stand in for a fine one: monRateAt takes the
+  // last point at or before a bar, so hourly points would age a 1m bar's rate
+  const monRatesCoverRef = useRef<Map<number, { from: number; to: number }>>(new Map());
+  // tv paginates concurrently, so two calls can want the same gap at once
+  const monRatesInflightRef = useRef<Map<string, Promise<void>>>(new Map());
   // the last close the series was actually handed, per chart key, and the open
   // assigned to the bar still forming. live bars arrive with an open matched to
   // the previous close in mon, which is the wrong anchor once converted
   const lastUsdCloseRef = useRef<Record<string, number>>({});
   const liveUsdBarRef = useRef<Record<string, { time: number; open: number }>>({});
+
+  // `extendsOldest` says this window starts earlier than anything loaded so far.
+  // the api's `before` is the rate preceding the window it was asked for, so it
+  // is only a valid pre-series fallback when the window is the earliest one;
+  // taking it from a newer window would install a later rate as the fallback
+  const fetchMonRates = async (fromSec: number, toSec: number, res: number, extendsOldest: boolean) => {
+    const url = `${settings.backend}/mon-usd/series?from_ts=${Math.floor(fromSec)}&to_ts=${Math.ceil(toSec)}&resolution=${res}`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`mon-usd/series ${r.status}`);
+    const body = await r.json();
+    const merged = new Map<number, number>();
+    const cur = monRatesRef.current;
+    cur.ts.forEach((t, i) => merged.set(t, cur.rate[i]));
+    (body.points ?? []).forEach((p: any) => merged.set(Number(p.t), Number(p.rate)));
+    const ts = Array.from(merged.keys()).sort((a, b) => a - b);
+    monRatesRef.current = {
+      ts,
+      rate: ts.map((t) => merged.get(t) as number),
+      before: extendsOldest ? (Number(body.before ?? 0) || cur.before) : cur.before,
+    };
+  };
 
   const ensureMonRates = async (fromSec: number, toSec: number, resolutionSec: number) => {
     const res = Math.max(60, Math.min(resolutionSec, 86400));
@@ -160,27 +188,44 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
     // worth asking for. widen it to one bucket rather than sending a degenerate
     // request per pagination step
     if (!(toSec > fromSec)) toSec = fromSec + res;
-    // one fetch per (range, resolution) bucket; tv paginates the same ranges
-    const tag = `${Math.floor(fromSec / res)}-${Math.ceil(toSec / res)}-${res}`;
-    if (monRatesLoadedRef.current.has(tag)) return;
-    monRatesLoadedRef.current.add(tag);
+    const from = Math.floor(fromSec);
+    const to = Math.ceil(toSec);
+
+    const cover = monRatesCoverRef.current.get(res);
+    if (cover && from >= cover.from && to <= cover.to) return;
+
+    // ask only for what is missing. scrolling back extends the old edge, the
+    // live chart extends the new one, so this is normally a single small gap
+    const gaps: Array<{ from: number; to: number; extendsOldest: boolean }> = [];
+    if (!cover) {
+      gaps.push({ from, to, extendsOldest: true });
+    } else {
+      if (from < cover.from) gaps.push({ from, to: cover.from, extendsOldest: true });
+      if (to > cover.to) gaps.push({ from: cover.to, to, extendsOldest: false });
+    }
+    if (!gaps.length) return;
+
+    // claim the widened span up front so concurrent pagination doesn't refetch
+    // the same gap; put it back on failure so a later pass can retry
+    const previous = cover ? { ...cover } : null;
+    monRatesCoverRef.current.set(res, {
+      from: cover ? Math.min(cover.from, from) : from,
+      to: cover ? Math.max(cover.to, to) : to,
+    });
+
     try {
-      const url = `${settings.backend}/mon-usd/series?from_ts=${Math.floor(fromSec)}&to_ts=${Math.ceil(toSec)}&resolution=${res}`;
-      const r = await fetch(url);
-      if (!r.ok) return;
-      const body = await r.json();
-      const merged = new Map<number, number>();
-      const cur = monRatesRef.current;
-      cur.ts.forEach((t, i) => merged.set(t, cur.rate[i]));
-      (body.points ?? []).forEach((p: any) => merged.set(Number(p.t), Number(p.rate)));
-      const ts = Array.from(merged.keys()).sort((a, b) => a - b);
-      monRatesRef.current = {
-        ts,
-        rate: ts.map((t) => merged.get(t) as number),
-        before: Number(body.before ?? 0) || cur.before,
-      };
+      await Promise.all(gaps.map((gap) => {
+        const key = `${res}:${gap.from}-${gap.to}`;
+        const existing = monRatesInflightRef.current.get(key);
+        if (existing) return existing;
+        const p = fetchMonRates(gap.from, gap.to, res, gap.extendsOldest)
+          .finally(() => { monRatesInflightRef.current.delete(key); });
+        monRatesInflightRef.current.set(key, p);
+        return p;
+      }));
     } catch {
-      monRatesLoadedRef.current.delete(tag);
+      if (previous) monRatesCoverRef.current.set(res, previous);
+      else monRatesCoverRef.current.delete(res);
     }
   };
 
@@ -667,7 +712,15 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               const spacing = bars.length > 1
                 ? Math.max(60, Math.round((bars[1].time - bars[0].time) / 1000))
                 : 3600;
-              await ensureMonRates(from, to, spacing);
+              // these bars are the whole locally cached series and toUsdBars
+              // converts all of them, so the rates have to span the data, not
+              // the page tv happens to be asking for. asking per page both left
+              // every out-of-window bar converting on a fallback rate and made
+              // pagination refetch rates for data already in hand; spanning the
+              // series covers it once and every later page needs no request
+              const firstSec = Math.floor(bars[0].time / 1000);
+              const lastSec = Math.ceil(bars[bars.length - 1].time / 1000);
+              await ensureMonRates(Math.min(firstSec, from), Math.max(lastSec, to), spacing);
               bars = toUsdBars(bars);
             }
             // continuity has to be enforced in the space the chart actually
