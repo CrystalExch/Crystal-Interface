@@ -778,9 +778,15 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             // the prop-fed cache is one window of history. scrolling past its
             // oldest bar used to hand tv nothing, which is what stopped the chart
             // dead at that point; fetch the page before it instead and keep the
-            // result so the same range is never asked for twice
+            // result so the same range is never asked for twice.
+            //
+            // only when the whole requested window sits older than everything we
+            // hold. tv's first call asks for a generous range that starts before
+            // the cache does, and paging on `from` alone made first paint wait on
+            // a thousand extra bars it was not going to draw. if any part of the
+            // window is covered, answer from cache — tv comes back for the rest
             const oldestMs = bars.length ? Number(bars[0].time) : null;
-            if (oldestMs !== null && from * 1000 < oldestMs) {
+            if (oldestMs !== null && to * 1000 <= oldestMs) {
               const tokenId = String(token?.id ?? '').toLowerCase();
               const resSec = RES_SECONDS[intervalKey] ?? 60;
               const pageKey = `${key}|${Math.floor(oldestMs / 1000)}`;
