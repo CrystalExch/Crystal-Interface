@@ -903,6 +903,8 @@
 
 .lp-detail-view {
     width: 100%;
+    padding-lefT: 10px;
+    padding-right: 10px;
 }
 
 .lp-detail-header {
