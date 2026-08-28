@@ -352,12 +352,13 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
     return out;
   }
 
-  const chartPrefetchInflightRef = useRef<Set<string>>(new Set());
+  const chartPageCacheRef = useRef<Map<string, Promise<any>>>(new Map());
 
-  const prefetchChartPage = (key: string, tokenId: string, resSec: number) => {
-    if (!tokenId || dataRef.current[key] || chartPrefetchInflightRef.current.has(key)) return;
-    chartPrefetchInflightRef.current.add(key);
-    fetch(
+  const fetchChartPage = (tokenId: string, resSec: number): Promise<any> => {
+    const cacheKey = `${tokenId}|${resSec}`;
+    const existing = chartPageCacheRef.current.get(cacheKey);
+    if (existing) return existing;
+    const p = fetch(
       `${settings.backend}/chart/${tokenId}/${resSec}?limit=500` +
       (showUSDRef.current ? '&rates=1' : ''),
     )
@@ -368,41 +369,39 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
           mergeRatePoints(body.monUsd, !c || Number(body.monUsd.from) < c.from);
           markRateCover(Number(body.monUsd.from), Number(body.monUsd.to));
         }
-        if (!body?.klines?.length || dataRef.current[key]) return;
-        dataRef.current[key] = body.klines.map((k: any) => ({
-          time: Number(k.time) * 1000,
-          open: Number(k.open) / 1e9,
-          high: Number(k.high) / 1e9,
-          low: Number(k.low) / 1e9,
-          close: Number(k.close) / 1e9,
-          volume: Number(k.quoteVolume ?? 0) / 1e18,
-        }));
-        barWaitersRef.current
-          .filter((w) => w.key === key)
-          .forEach((w) => w.resolve());
-        barWaitersRef.current = barWaitersRef.current.filter((w) => w.key !== key);
+        return body;
       })
-      .catch(() => { })
-      .finally(() => { chartPrefetchInflightRef.current.delete(key); });
+      .catch(() => null);
+    chartPageCacheRef.current.set(cacheKey, p);
+    return p;
+  };
+
+  const prefetchChartPage = (key: string, tokenId: string, resSec: number) => {
+    if (!tokenId || dataRef.current[key]) return;
+    fetchChartPage(tokenId, resSec).then((body) => {
+      if (!body?.klines?.length || dataRef.current[key]) return;
+      dataRef.current[key] = body.klines.map((k: any) => ({
+        time: Number(k.time) * 1000,
+        open: Number(k.open) / 1e9,
+        high: Number(k.high) / 1e9,
+        low: Number(k.low) / 1e9,
+        close: Number(k.close) / 1e9,
+        volume: Number(k.quoteVolume ?? 0) / 1e18,
+      }));
+      barWaitersRef.current
+        .filter((w) => w.key === key)
+        .forEach((w) => w.resolve());
+      barWaitersRef.current = barWaitersRef.current.filter((w) => w.key !== key);
+    });
   };
 
   useEffect(() => {
     const tokenId = String(token?.id ?? '').toLowerCase();
-    if (!tokenId || token.symbol === 'TKN') return;
+    if (!tokenId) return;
     const interval = selectedIntervalRef.current || selectedInterval;
-    const tvRes =
-      interval === '1d'
-        ? '1D'
-        : interval === '4h'
-          ? '240'
-          : interval === '1h'
-            ? '60'
-            : interval.endsWith('s')
-              ? interval.slice(0, -1).toUpperCase() + 'S'
-              : interval.slice(0, -1);
-    prefetchChartPage(`${token.symbol}MON${tvRes}`, tokenId, RES_SECONDS[interval] ?? 60);
+    fetchChartPage(tokenId, RES_SECONDS[interval] ?? 60);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token.id, token.symbol]);
+  }, [token.id]);
 
   useEffect(() => { addressRef.current = address; }, [address]);
   useEffect(() => { devAddressRef.current = devAddress; }, [devAddress]);
@@ -625,7 +624,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
   }, [data]);
 
   useEffect(() => {
-    if (token.symbol == 'TKN') return;
+    if (!token.id) return;
     localAdapterRef.current = new LocalStorageSaveLoadAdapter();
     widgetRef.current = new (window as any).TradingView.widget({
       container: chartRef.current,
@@ -1262,7 +1261,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
     // deliberately NOT keyed on the denomination toggles. recreating the widget
     // replayed interval events that upstream reacts to by refetching the whole
     // token payload; toggles re-symbol the living widget below instead
-  }, [token.symbol != 'TKN']);
+  }, [!!token.id]);
 
   useEffect(() => {
     try {
