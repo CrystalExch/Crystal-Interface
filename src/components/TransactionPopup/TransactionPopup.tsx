@@ -1,4 +1,5 @@
 import React, {useMemo} from 'react';
+import { tokenImageUrl } from '../../utils/tokenImage';
 
 import popupclose from '../../assets/close_button.png';
 import './TransactionPopup.css';
@@ -139,7 +140,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
             <div className="txpopup-title">{t('swapComplete')}</div>
             <div className="txpopup-swap-details">
               <div className="txpopup-token-group">
-                <img src={tokenIn.image} className="txpopup-token-icon" />
+                <img src={tokenImageUrl(tokenIn.image, 100)} className="txpopup-token-icon" />
                 <span className="txpopup-amount">
                   {formatBalance(
                     amountIn,
@@ -149,7 +150,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
                     tokenIn.ticker}
                 </span>
                 <span className="txpopup-arrow">→</span>
-                <img src={tokenOut.image} className="txpopup-token-icon" />
+                <img src={tokenImageUrl(tokenOut.image, 100)} className="txpopup-token-icon" />
                 <span className="txpopup-amount">
                   {formatBalance(
                     amountOut,
@@ -180,7 +181,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
             <div className="txpopup-title">{t('limitComplete')}</div>
             <div className="txpopup-swap-details">
               <div className="txpopup-token-group">
-                <img src={tokenIn.image} className="txpopup-token-icon" />
+                <img src={tokenImageUrl(tokenIn.image, 100)} className="txpopup-token-icon" />
                 <span className="txpopup-amount">
                   {formatBalance(
                     amountIn,
@@ -190,7 +191,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
                     tokenIn.ticker}
                 </span>
                 <span className="txpopup-arrow">→</span>
-                <img src={tokenOut.image} className="txpopup-token-icon" />
+                <img src={tokenImageUrl(tokenOut.image, 100)} className="txpopup-token-icon" />
                 <span className="txpopup-amount">
                   {formatBalance(
                     amountOut,
@@ -224,7 +225,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
           <div className="txpopup-main-content">
             <div className="txpopup-title">{t('sendComplete')}</div>
             <div className="txpopup-token-details">
-              <img src={tokenIn.image} className="txpopup-token-icon" />
+              <img src={tokenImageUrl(tokenIn.image, 100)} className="txpopup-token-icon" />
               <div className="txpopup-token-group">
                 <span className="txpopup-amount">
                   {formatBalance(
@@ -258,7 +259,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
             <div className="txpopup-title">{t('limitCancelled')}</div>
             <div className="txpopup-swap-details">
               <div className="txpopup-token-group">
-                <img src={tokenIn.image} className="txpopup-token-icon" />
+                <img src={tokenImageUrl(tokenIn.image, 100)} className="txpopup-token-icon" />
                 <span className="txpopup-amount">
                   {formatBalance(
                     amountIn,
@@ -268,7 +269,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
                     tokenIn.ticker}
                 </span>
                 <span className="txpopup-arrow">→</span>
-                <img src={tokenOut.image} className="txpopup-token-icon" />
+                <img src={tokenImageUrl(tokenOut.image, 100)} className="txpopup-token-icon" />
                 <span className="txpopup-amount">
                   {formatBalance(
                     amountOut,
@@ -303,7 +304,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
             <div className="txpopup-title">{t('fillComplete')}</div>
             <div className="txpopup-swap-details">
               <div className="txpopup-token-group">
-                <img src={tokenIn.image} className="txpopup-token-icon" />
+                <img src={tokenImageUrl(tokenIn.image, 100)} className="txpopup-token-icon" />
                 <span className="txpopup-amount">
                   {formatBalance(
                     amountIn,
@@ -313,7 +314,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
                     tokenIn.ticker}
                 </span>
                 <span className="txpopup-arrow">→</span>
-                <img src={tokenOut.image} className="txpopup-token-icon" />
+                <img src={tokenImageUrl(tokenOut.image, 100)} className="txpopup-token-icon" />
                 <span className="txpopup-amount">
                   {formatBalance(
                     amountOut,
@@ -348,7 +349,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
             <div className="txpopup-title">{t('wrapComplete')}</div>
             <div className="txpopup-swap-details">
               <div className="txpopup-token-group">
-                <img src={tokenIn.image} className="txpopup-token-icon" />
+                <img src={tokenImageUrl(tokenIn.image, 100)} className="txpopup-token-icon" />
                 <span className="txpopup-amount">
                   {formatBalance(
                     amountIn,
@@ -358,7 +359,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
                     tokenIn.ticker}
                 </span>
                 <span className="txpopup-arrow">→</span>
-                <img src={tokenOut.image} className="txpopup-token-icon" />
+                <img src={tokenImageUrl(tokenOut.image, 100)} className="txpopup-token-icon" />
                 <span className="txpopup-amount">
                   {formatBalance(
                     amountOut,
@@ -389,7 +390,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
             <div className="txpopup-title">{t('stakeComplete')}</div>
             <div className="txpopup-swap-details">
               <div className="txpopup-token-group">
-                <img src={tokenIn.image} className="txpopup-token-icon" />
+                <img src={tokenImageUrl(tokenIn.image, 100)} className="txpopup-token-icon" />
                 <span className="txpopup-amount">
                   {formatBalance(
                     amountIn,
@@ -399,7 +400,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
                     tokenIn.ticker}
                 </span>
                 <span className="txpopup-arrow">→</span>
-                <img src={tokenOut.image} className="txpopup-token-icon" />
+                <img src={tokenImageUrl(tokenOut.image, 100)} className="txpopup-token-icon" />
                 <span className="txpopup-amount">
                   {formatBalance(
                     amountOut,
@@ -430,7 +431,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
             <div className="txpopup-title">{t('unwrapComplete')}</div>
             <div className="txpopup-swap-details">
               <div className="txpopup-token-group">
-                <img src={tokenIn.image} className="txpopup-token-icon" />
+                <img src={tokenImageUrl(tokenIn.image, 100)} className="txpopup-token-icon" />
                 <span className="txpopup-amount">
                   {formatBalance(
                     amountIn,
@@ -440,7 +441,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
                     tokenIn.ticker}
                 </span>
                 <span className="txpopup-arrow">→</span>
-                <img src={tokenOut.image} className="txpopup-token-icon" />
+                <img src={tokenImageUrl(tokenOut.image, 100)} className="txpopup-token-icon" />
                 <span className="txpopup-amount">
                   {formatBalance(
                     amountOut,
@@ -470,7 +471,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
           <div className="txpopup-main-content">
             <div className="txpopup-title">{t('approveComplete')}</div>
             <div className="txpopup-token-details">
-              <img src={tokenIn.image} className="txpopup-token-icon" />
+              <img src={tokenImageUrl(tokenIn.image, 100)} className="txpopup-token-icon" />
               <div className="txpopup-token-group">
                 <span className="txpopup-amount">
                   {formatBalance(

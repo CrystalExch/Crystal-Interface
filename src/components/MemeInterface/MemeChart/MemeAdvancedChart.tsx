@@ -121,6 +121,9 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
   const widgetRef = useRef<any>();
   const localAdapterRef = useRef<LocalStorageSaveLoadAdapter>();
   const subsRef = useRef<Record<string, string>>({});
+  // getBars parks here until the series for its key arrives, instead of polling
+  // a ref every 50ms and paying up to that much latency on the first candle
+  const barWaitersRef = useRef<Array<{ key: string; resolve: () => void }>>([]);
   // range-keyed ttl cache + abort so live trading doesn't refetch 1000 rows per second
   const marksTradesCacheRef = useRef<Map<string, { at: number; rows: any[] }>>(new Map());
   const marksAbortRef = useRef<AbortController | null>(null);
@@ -140,6 +143,14 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
       return true;
     }
   });
+  // the datafeed closes over these once at widget creation, and the widget must
+  // not be recreated on toggle: tearing it down replays interval events that
+  // upstream reacts to by refetching the whole token payload, trades list
+  // included. refs keep the living closures current instead
+  const showUSDRef = useRef(showUSD);
+  const showMarketCapRef = useRef(showMarketCap);
+  useEffect(() => { showUSDRef.current = showUSD; }, [showUSD]);
+  useEffect(() => { showMarketCapRef.current = showMarketCap; }, [showMarketCap]);
   // denominating a chart in usd has to use the mon/usd rate from each candle's
   // own moment. multiplying the whole series by today's rate rewrites history
   // every time mon moves, and leaves the usd chart the same shape as the mon
@@ -147,40 +158,110 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
   // rates come from indexed trades, kept sorted so a bar can binary search the
   // last rate at or before it
   const monRatesRef = useRef<{ ts: number[]; rate: number[]; before: number }>({ ts: [], rate: [], before: 0 });
-  const monRatesLoadedRef = useRef<Set<string>>(new Set());
+  // what has actually been loaded, as one contiguous span per resolution. the
+  // points all merge into monRatesRef above, so once a span is loaded any range
+  // inside it is already answerable and must not refetch. one covered span:
+  // rates are fetched at a resolution chosen from the span being filled, so a
+  // wide historical gap arrives coarse and the live edge arrives fine. mon
+  // moves under a percent an hour, so a coarse point standing in for a fine
+  // one is within a tick — a deliberate trade against the request storm that
+  // per-resolution coverage produced while scrolling
+  const monRatesCoverRef = useRef<{ from: number; to: number } | null>(null);
+  // tv paginates concurrently, so two calls can want the same gap at once
+  const monRatesInflightRef = useRef<Map<string, Promise<void>>>(new Map());
   // the last close the series was actually handed, per chart key, and the open
   // assigned to the bar still forming. live bars arrive with an open matched to
   // the previous close in mon, which is the wrong anchor once converted
   const lastUsdCloseRef = useRef<Record<string, number>>({});
+  // the bar time that close came from. getBars runs for every page tv asks for,
+  // including old ones while scrolling back, so without this an ancient page
+  // would overwrite the anchor and the next live bucket would open at a price
+  // from hours ago: a candle stretching from old history to spot
+  const lastUsdCloseAtRef = useRef<Record<string, number>>({});
+  // pages of older history already requested, so a scroll that lingers over the
+  // same boundary does not refetch it on every getBars call
+  const olderPagesRef = useRef<Set<string>>(new Set());
   const liveUsdBarRef = useRef<Record<string, { time: number; open: number }>>({});
 
-  const ensureMonRates = async (fromSec: number, toSec: number, resolutionSec: number) => {
-    const res = Math.max(60, Math.min(resolutionSec, 86400));
-    // a single candle in view makes from and to identical, which is not a range
-    // worth asking for. widen it to one bucket rather than sending a degenerate
-    // request per pagination step
-    if (!(toSec > fromSec)) toSec = fromSec + res;
-    // one fetch per (range, resolution) bucket; tv paginates the same ranges
-    const tag = `${Math.floor(fromSec / res)}-${Math.ceil(toSec / res)}-${res}`;
-    if (monRatesLoadedRef.current.has(tag)) return;
-    monRatesLoadedRef.current.add(tag);
+  // `extendsOldest` says this window starts earlier than anything loaded so far.
+  // the api's `before` is the rate preceding the window it was asked for, so it
+  // is only a valid pre-series fallback when the window is the earliest one;
+  // taking it from a newer window would install a later rate as the fallback
+  const mergeRatePoints = (body: any, extendsOldest: boolean) => {
+    const merged = new Map<number, number>();
+    const cur = monRatesRef.current;
+    cur.ts.forEach((t, i) => merged.set(t, cur.rate[i]));
+    (body?.points ?? []).forEach((p: any) => merged.set(Number(p.t), Number(p.rate)));
+    const ts = Array.from(merged.keys()).sort((a, b) => a - b);
+    monRatesRef.current = {
+      ts,
+      rate: ts.map((t) => merged.get(t) as number),
+      before: extendsOldest ? (Number(body?.before ?? 0) || cur.before) : cur.before,
+    };
+  };
+
+  // rate windows that arrived embedded in a chart page extend the covered span
+  // exactly like a direct fetch, so ensureMonRates stops asking for them
+  const markRateCover = (from: number, to: number) => {
+    const c = monRatesCoverRef.current;
+    monRatesCoverRef.current = {
+      from: c ? Math.min(c.from, from) : from,
+      to: c ? Math.max(c.to, to) : to,
+    };
+  };
+
+  const fetchMonRates = async (fromSec: number, toSec: number, res: number, extendsOldest: boolean) => {
+    const url = `${settings.backend}/mon-usd/series?from_ts=${Math.floor(fromSec)}&to_ts=${Math.ceil(toSec)}&resolution=${res}`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`mon-usd/series ${r.status}`);
+    mergeRatePoints(await r.json(), extendsOldest);
+  };
+
+  // resolution follows the span being filled, not the chart resolution. the api
+  // caps a request at 5000 buckets, and at 60s that is three and a half days —
+  // the exact horizon where scrolling used to push the request into a 400 and
+  // the usd chart fell apart onto fallback rates
+  const RATE_RES_LADDER = [60, 300, 900, 3600, 14400, 86400];
+  const rateResForSpan = (spanSec: number): number =>
+    RATE_RES_LADDER.find((r) => spanSec / r <= 4500) ?? 86400;
+
+  const ensureMonRates = async (fromSec: number, toSec: number, _resolutionSec: number) => {
+    if (!(toSec > fromSec)) toSec = fromSec + 60;
+    const from = Math.floor(fromSec);
+    const to = Math.ceil(toSec);
+
+    const cover = monRatesCoverRef.current;
+    if (cover && from >= cover.from && to <= cover.to) return;
+
+    // ask only for what is missing. scrolling back extends the old edge, the
+    // live chart extends the new one, so this is normally a single small gap
+    const gaps: Array<{ from: number; to: number; extendsOldest: boolean }> = [];
+    if (!cover) {
+      gaps.push({ from, to, extendsOldest: true });
+    } else {
+      if (from < cover.from) gaps.push({ from, to: cover.from, extendsOldest: true });
+      if (to > cover.to) gaps.push({ from: cover.to, to, extendsOldest: false });
+    }
+    if (!gaps.length) return;
+
+    // claim the widened span up front so concurrent pagination doesn't refetch
+    // the same gap; put it back on failure so a later pass can retry
+    const previous = cover ? { ...cover } : null;
+    markRateCover(from, to);
+
     try {
-      const url = `${settings.backend}/mon-usd/series?from_ts=${Math.floor(fromSec)}&to_ts=${Math.ceil(toSec)}&resolution=${res}`;
-      const r = await fetch(url);
-      if (!r.ok) return;
-      const body = await r.json();
-      const merged = new Map<number, number>();
-      const cur = monRatesRef.current;
-      cur.ts.forEach((t, i) => merged.set(t, cur.rate[i]));
-      (body.points ?? []).forEach((p: any) => merged.set(Number(p.t), Number(p.rate)));
-      const ts = Array.from(merged.keys()).sort((a, b) => a - b);
-      monRatesRef.current = {
-        ts,
-        rate: ts.map((t) => merged.get(t) as number),
-        before: Number(body.before ?? 0) || cur.before,
-      };
+      await Promise.all(gaps.map((gap) => {
+        const res = rateResForSpan(gap.to - gap.from);
+        const key = `${res}:${gap.from}-${gap.to}`;
+        const existing = monRatesInflightRef.current.get(key);
+        if (existing) return existing;
+        const p = fetchMonRates(gap.from, gap.to, res, gap.extendsOldest)
+          .finally(() => { monRatesInflightRef.current.delete(key); });
+        monRatesInflightRef.current.set(key, p);
+        return p;
+      }));
     } catch {
-      monRatesLoadedRef.current.delete(tag);
+      monRatesCoverRef.current = previous;
     }
   };
 
@@ -199,21 +280,29 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
     return before || monUsdPrice || 0;
   };
 
-  // volume is denominated in mon too, so it converts with the same rate
+  // volume is denominated in mon too, so it converts with the same rate.
+  // a bar with no known rate must never pass through unconverted: one raw mon
+  // bar inside a usd series lands ~35x off scale and reads as a spike into
+  // nowhere. bars ahead of the first known rate borrow it, later holes carry
+  // the last rate forward, and if no rate is known at all the whole series
+  // stays coherently in mon rather than mixing spaces
   const toUsdBars = (bars: any[]): any[] => {
-    if (!showUSD || !Array.isArray(bars)) return bars;
-    return bars.map((b: any) => {
-      const r = monRateAt(Math.floor(Number(b.time) / 1000));
-      if (!r) return b;
-      return {
-        ...b,
-        open: Number(b.open) * r,
-        high: Number(b.high) * r,
-        low: Number(b.low) * r,
-        close: Number(b.close) * r,
-        volume: Number(b.volume ?? 0) * r,
-      };
-    });
+    if (!showUSDRef.current || !Array.isArray(bars) || bars.length === 0) return bars;
+    const rates = bars.map((b: any) => monRateAt(Math.floor(Number(b.time) / 1000)));
+    const firstKnown = rates.findIndex((r) => r > 0);
+    if (firstKnown === -1) return bars;
+    for (let i = firstKnown - 1; i >= 0; i--) rates[i] = rates[firstKnown];
+    for (let i = firstKnown + 1; i < rates.length; i++) {
+      if (!(rates[i] > 0)) rates[i] = rates[i - 1];
+    }
+    return bars.map((b: any, i: number) => ({
+      ...b,
+      open: Number(b.open) * rates[i],
+      high: Number(b.high) * rates[i],
+      low: Number(b.low) * rates[i],
+      close: Number(b.close) * rates[i],
+      volume: Number(b.volume ?? 0) * rates[i],
+    }));
   };
 
   const subWalletAddressesRef = useRef<string[]>(
@@ -262,6 +351,57 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
     }
     return out;
   }
+
+  const chartPageCacheRef = useRef<Map<string, Promise<any>>>(new Map());
+
+  const fetchChartPage = (tokenId: string, resSec: number): Promise<any> => {
+    const cacheKey = `${tokenId}|${resSec}`;
+    const existing = chartPageCacheRef.current.get(cacheKey);
+    if (existing) return existing;
+    const p = fetch(
+      `${settings.backend}/chart/${tokenId}/${resSec}?limit=500` +
+      (showUSDRef.current ? '&rates=1' : ''),
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body) => {
+        if (body?.monUsd) {
+          const c = monRatesCoverRef.current;
+          mergeRatePoints(body.monUsd, !c || Number(body.monUsd.from) < c.from);
+          markRateCover(Number(body.monUsd.from), Number(body.monUsd.to));
+        }
+        return body;
+      })
+      .catch(() => null);
+    chartPageCacheRef.current.set(cacheKey, p);
+    return p;
+  };
+
+  const prefetchChartPage = (key: string, tokenId: string, resSec: number) => {
+    if (!tokenId || dataRef.current[key]) return;
+    fetchChartPage(tokenId, resSec).then((body) => {
+      if (!body?.klines?.length || dataRef.current[key]) return;
+      dataRef.current[key] = body.klines.map((k: any) => ({
+        time: Number(k.time) * 1000,
+        open: Number(k.open) / 1e9,
+        high: Number(k.high) / 1e9,
+        low: Number(k.low) / 1e9,
+        close: Number(k.close) / 1e9,
+        volume: Number(k.quoteVolume ?? 0) / 1e18,
+      }));
+      barWaitersRef.current
+        .filter((w) => w.key === key)
+        .forEach((w) => w.resolve());
+      barWaitersRef.current = barWaitersRef.current.filter((w) => w.key !== key);
+    });
+  };
+
+  useEffect(() => {
+    const tokenId = String(token?.id ?? '').toLowerCase();
+    if (!tokenId) return;
+    const interval = selectedIntervalRef.current || selectedInterval;
+    fetchChartPage(tokenId, RES_SECONDS[interval] ?? 60);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token.id]);
 
   useEffect(() => { addressRef.current = address; }, [address]);
   useEffect(() => { devAddressRef.current = devAddress; }, [devAddress]);
@@ -475,16 +615,22 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
 
   useEffect(() => {
     dataRef.current[data[1]] = enforceOpenEqualsPrevClose(data[0]);
+    // wake whoever was waiting on this key rather than letting them poll for it
+    barWaitersRef.current = barWaitersRef.current.filter((w) => {
+      if (!dataRef.current[w.key]) return true;
+      w.resolve();
+      return false;
+    });
   }, [data]);
 
   useEffect(() => {
-    if (token.symbol == 'TKN') return;
+    if (!token.id) return;
     localAdapterRef.current = new LocalStorageSaveLoadAdapter();
     widgetRef.current = new (window as any).TradingView.widget({
       container: chartRef.current,
       library_path: `/charting_library/`,
       autosize: true,
-      symbol: `${token.symbol}/${showUSD ? 'USD' : 'MON'}`,
+      symbol: `${token.symbol}/${showUSD ? 'USD' : 'MON'}${showMarketCap ? '|MC' : ''}`,
       interval:
         selectedInterval === '1d'
           ? '1D'
@@ -530,7 +676,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             format: (price: number) => {
               // bars are already converted to usd when the toggle is on, so the
               // only scaling left here is supply for market cap mode
-              const adjusted = showMarketCap ? price * 1_000_000_000 : price;
+              const adjusted = showMarketCapRef.current ? price * 1_000_000_000 : price;
               return formatMemePrice(adjusted);
             },
           };
@@ -627,7 +773,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
           const { from, to } = periodParams || {};
 
           try {
-            setSelectedInterval(
+            const intervalKey =
               resolution.endsWith('S')
                 ? `${resolution.slice(0, -1)}s`
                 : resolution === '1D'
@@ -636,38 +782,118 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
                     ? '4h'
                     : resolution === '60'
                       ? '1h'
-                      : resolution + 'm',
-            );
+                      : resolution + 'm';
+            // deliberately NOT setSelectedInterval here. tv calls getBars once per
+            // page while scrolling, and the interval effect upstream reacts to that
+            // state by refetching the entire token payload, so a scroll turned into
+            // a series refetch. the user's interval control and onIntervalChanged
+            // already own this state
 
             const key =
               symbolInfo.name.split('/')[0] +
               'MON' +
               resolution;
 
-            // wait for the prop-fed cache, but with a deadline so a missing key
-            // can't spin this interval (and the loading overlay) forever
-            await new Promise<void>((resolve) => {
-              const deadline = Date.now() + 15000;
-              const check = () => {
-                if (dataRef.current[key] || Date.now() > deadline) {
-                  clearInterval(intervalCheck);
-                  resolve();
-                }
-              };
+            // the rate series resolution follows the chart resolution, which is
+            // known before any bars are: deriving it from the gap between the
+            // first two bars instead would overstate it whenever the series is
+            // sparse, and would also land on a different cache key than the
+            // prefetch below
+            const spacing = Math.max(60, RES_SECONDS[intervalKey] ?? 3600);
+            // the token payload this chart waits on takes ~1s, so the rates for
+            // the requested window are fetched alongside that wait rather than
+            // after it. the series-span call below is then normally covered
+            // already, or needs only a small edge
+            const ratesPrefetch = showUSDRef.current
+              ? ensureMonRates(from, to, spacing).catch(() => { })
+              : null;
 
-              const intervalCheck = setInterval(check, 50);
-              check();
+            // the prop-fed cache comes from the token overview, which also
+            // assembles holders, top traders, snipers, dev tokens and 50 trades —
+            // roughly 1.3s of work for a chart that needs one field of it. race
+            // the dedicated candles endpoint against that wait: it answers in
+            // about half the time, and whichever lands first paints
+            if (!dataRef.current[key]) {
+              prefetchChartPage(key, String(token?.id ?? '').toLowerCase(), RES_SECONDS[intervalKey] ?? 60);
+            }
+
+            // park until the series for this key lands, with a deadline so a
+            // token whose data never arrives can't hang the loading overlay
+            await new Promise<void>((resolve) => {
+              if (dataRef.current[key]) { resolve(); return; }
+              const entry = {
+                key,
+                resolve: () => { clearTimeout(timer); resolve(); },
+              };
+              const timer = setTimeout(() => {
+                barWaitersRef.current = barWaitersRef.current.filter((w) => w !== entry);
+                resolve();
+              }, 15000);
+              barWaitersRef.current.push(entry);
             });
             let bars = [...(dataRef.current[key] || [])].sort(
               (a: any, b: any) => a.time - b.time,
             );
-            if (showUSD && bars.length) {
-              // resolution of the rate series follows the candle spacing, so a
-              // long range does not ask for a bucket per second
-              const spacing = bars.length > 1
-                ? Math.max(60, Math.round((bars[1].time - bars[0].time) / 1000))
-                : 3600;
-              await ensureMonRates(from, to, spacing);
+
+            // the prop-fed cache is one window of history. scrolling past its
+            // oldest bar used to hand tv nothing, which is what stopped the chart
+            // dead at that point; fetch the page before it instead and keep the
+            // result so the same range is never asked for twice.
+            //
+            // only when the whole requested window sits older than everything we
+            // hold. tv's first call asks for a generous range that starts before
+            // the cache does, and paging on `from` alone made first paint wait on
+            // a thousand extra bars it was not going to draw. if any part of the
+            // window is covered, answer from cache — tv comes back for the rest
+            const oldestMs = bars.length ? Number(bars[0].time) : null;
+            if (oldestMs !== null && to * 1000 <= oldestMs) {
+              const tokenId = String(token?.id ?? '').toLowerCase();
+              const resSec = RES_SECONDS[intervalKey] ?? 60;
+              const pageKey = `${key}|${Math.floor(oldestMs / 1000)}`;
+              if (tokenId && !olderPagesRef.current.has(pageKey)) {
+                olderPagesRef.current.add(pageKey);
+                try {
+                  const r = await fetch(
+                    `${settings.backend}/chart/${tokenId}/${resSec}` +
+                    `?before_ts=${Math.floor(oldestMs / 1000)}&limit=1000` +
+                    (showUSDRef.current ? '&rates=1' : ''),
+                  );
+                  if (r.ok) {
+                    const body = await r.json();
+                    if (body?.monUsd) {
+                      const c = monRatesCoverRef.current;
+                      mergeRatePoints(body.monUsd, !c || Number(body.monUsd.from) < c.from);
+                      markRateCover(Number(body.monUsd.from), Number(body.monUsd.to));
+                    }
+                    const older = (body?.klines ?? []).map((k: any) => ({
+                      time: Number(k.time) * 1000,
+                      open: Number(k.open) / 1e9,
+                      high: Number(k.high) / 1e9,
+                      low: Number(k.low) / 1e9,
+                      close: Number(k.close) / 1e9,
+                      volume: Number(k.quoteVolume ?? 0) / 1e18,
+                    }));
+                    if (older.length) {
+                      const merged = new Map<number, any>();
+                      for (const b of [...older, ...bars]) merged.set(b.time, b);
+                      bars = Array.from(merged.values()).sort((a, b) => a.time - b.time);
+                      dataRef.current[key] = bars;
+                    }
+                  }
+                } catch { }
+              }
+            }
+            if (showUSDRef.current && bars.length) {
+              // these bars are the whole locally cached series and toUsdBars
+              // converts all of them, so the rates have to span the data, not
+              // the page tv happens to be asking for. asking per page both left
+              // every out-of-window bar converting on a fallback rate and made
+              // pagination refetch rates for data already in hand; spanning the
+              // series covers it once and every later page needs no request
+              const firstSec = Math.floor(bars[0].time / 1000);
+              const lastSec = Math.ceil(bars[bars.length - 1].time / 1000);
+              if (ratesPrefetch) await ratesPrefetch;
+              await ensureMonRates(Math.min(firstSec, from), Math.max(lastSec, to), spacing);
               bars = toUsdBars(bars);
             }
             // continuity has to be enforced in the space the chart actually
@@ -687,7 +913,14 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               (bar: any) => bar.time >= from * 1000 && bar.time <= to * 1000,
             );
             if (bars.length) {
-              lastUsdCloseRef.current[key] = Number(bars[bars.length - 1].close);
+              // only the newest page may set the anchor; an older page carries an
+              // older close and must not drag the live bar's open back with it
+              const newest = bars[bars.length - 1];
+              const anchoredAt = lastUsdCloseAtRef.current[key] ?? -Infinity;
+              if (Number(newest.time) >= anchoredAt) {
+                lastUsdCloseAtRef.current[key] = Number(newest.time);
+                lastUsdCloseRef.current[key] = Number(newest.close);
+              }
             }
             setTimeout(() => {
               if (bars && bars.length) {
@@ -860,7 +1093,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
           // live bars arrive denominated in mon like the history does, so they
           // go through the same conversion before the series sees them
           realtimeCallbackRef.current[key] = (bar: any) => {
-            if (!showUSD) {
+            if (!showUSDRef.current) {
               onRealtimeCallback(bar);
               return;
             }
@@ -878,6 +1111,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             if (conv.high < conv.open) conv.high = conv.open;
             if (conv.low > conv.open) conv.low = conv.open;
             lastUsdCloseRef.current[key] = Number(conv.close);
+            lastUsdCloseAtRef.current[key] = Number(conv.time);
             onRealtimeCallback(conv);
           };
           subsRef.current[subscriberUID] = key;
@@ -885,8 +1119,14 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
 
         unsubscribeBars: (subscriberUID: string) => {
           const key = subsRef.current[subscriberUID];
-          if (key && realtimeCallbackRef.current[key]) delete realtimeCallbackRef.current[key];
           delete subsRef.current[subscriberUID];
+          if (!key) return;
+          // tv subscribes the replacement stream before dropping the old one, and
+          // both map to the same key, so dropping the callback on any unsubscribe
+          // killed the live feed that had just been registered. only clear it once
+          // no subscriber is left holding the key
+          const stillSubscribed = Object.values(subsRef.current).includes(key);
+          if (!stillSubscribed) delete realtimeCallbackRef.current[key];
         },
       },
     });
@@ -1018,14 +1258,17 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
       subsRef.current = {};
       widgetRef.current.remove();
     };
-  }, [token.symbol != 'TKN', showUSD, showMarketCap]);
+    // deliberately NOT keyed on the denomination toggles. recreating the widget
+    // replayed interval events that upstream reacts to by refetching the whole
+    // token payload; toggles re-symbol the living widget below instead
+  }, [!!token.id]);
 
   useEffect(() => {
     try {
       if (chartReady) {
         setOverlayVisible(true);
         widgetRef.current.setSymbol(
-          `${token.symbol}/${showUSD ? 'USD' : 'MON'}`,
+          `${token.symbol}/${showUSD ? 'USD' : 'MON'}${showMarketCap ? '|MC' : ''}`,
           selectedInterval === '1d'
             ? '1D'
             : selectedInterval === '4h'
@@ -1045,6 +1288,33 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
       setOverlayVisible(false);
     }
   }, [token.symbol]);
+
+  // denomination toggles re-symbol the live widget instead of recreating it.
+  // the |MC suffix never renders — resolveSymbol strips past '|' — but makes
+  // the symbol distinct, so tv re-requests bars (served from the local cache)
+  // and repaints the price axis through the formatter, which reads the refs
+  useEffect(() => {
+    if (!chartReady) return;
+    try {
+      setOverlayVisible(true);
+      widgetRef.current.setSymbol(
+        `${token.symbol}/${showUSD ? 'USD' : 'MON'}${showMarketCap ? '|MC' : ''}`,
+        selectedInterval === '1d'
+          ? '1D'
+          : selectedInterval === '4h'
+            ? '240'
+            : selectedInterval === '1h'
+              ? '60'
+              : selectedInterval.endsWith('s')
+                ? selectedInterval.slice(0, -1).toUpperCase() + 'S'
+                : selectedInterval.slice(0, -1),
+        () => setOverlayVisible(false),
+      );
+    } catch {
+      setOverlayVisible(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showUSD, showMarketCap]);
 
   return (
     <div className="advanced-chart-container">

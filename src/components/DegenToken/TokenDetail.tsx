@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { tokenImageUrl } from '../../utils/tokenImage';
 import { useParams, useNavigate } from 'react-router-dom';
 import { encodeFunctionData, http } from 'viem';
 
@@ -1205,7 +1206,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
           <div className="detail-token-header">
             {token.image && !imageError ? (
               <img
-                src={token.image}
+                src={tokenImageUrl(token.image, 200)}
                 className="detail-token-image"
                 onError={() => setImageError(true)}
                 alt={token.symbol}

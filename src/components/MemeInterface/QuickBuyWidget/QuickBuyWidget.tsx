@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { tokenImageUrl } from '../../../utils/tokenImage';
 import { createPortal } from 'react-dom';
 import { encodeFunctionData } from 'viem';
 
@@ -2700,7 +2701,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
                                     >
                                       {token.image && (
                                         <img
-                                          src={token.image}
+                                          src={tokenImageUrl(token.image, 100)}
                                           className="quickbuy-wallet-token-icon"
                                           onError={(e) => {
                                             e.currentTarget.style.display =

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState, useRef } from 'react';
+import { tokenImageUrl } from '../../utils/tokenImage';
 import { createPortal } from 'react-dom';
 import { Search, X, Edit2, Settings2 } from 'lucide-react';
 import '../WalletTrackerWidget/WalletTrackerWidget.css';
@@ -1450,7 +1451,7 @@ const handleTradeQuickBuy = useCallback(
                           }}
                           onMouseLeave={handleImageLeave}
                         >
-                          <img src={trade.tokenIcon} className="wtw-asset-icon" alt={trade.tokenName || trade.token} />
+                          <img src={tokenImageUrl(trade.tokenIcon, 100)} className="wtw-asset-icon" alt={trade.tokenName || trade.token} />
                           <img src={crystal} className="wtw-launchpad-logo crystal" />
                         </div>
                       )}
@@ -1541,7 +1542,7 @@ const handleTradeQuickBuy = useCallback(
               }}
             >
               <img
-                src={trade.tokenIcon}
+                src={tokenImageUrl(trade.tokenIcon, 100)}
                 alt={trade.tokenName || trade.token}
                 className="wtw-preview-image"
               />

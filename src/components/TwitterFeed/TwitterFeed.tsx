@@ -1,5 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 
+import { settings } from '../../settings';
+
+const tweetsUrl = () => `${settings.backend.replace(/\/+$/, '')}/x/tweets`;
+const tweetsSocketUrl = () =>
+  `${settings.backend.replace(/^http/, 'ws').replace(/\/+$/, '')}/x/ws`;
+
 interface TweetData {
   type: 'tweet' | 'retweet' | 'reply' | 'quote';
   username: string;
@@ -216,7 +222,7 @@ const TwitterFeed: React.FC<TwitterFeedProps> = ({ trackedUsers }) => {
     const fetchTweets = async () => {
       setLoading(true);
       try {
-        const response = await fetch('http://localhost:3001/tweets', {
+        const response = await fetch(tweetsUrl(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ usernames: trackedUsers }),
@@ -237,12 +243,17 @@ const TwitterFeed: React.FC<TwitterFeedProps> = ({ trackedUsers }) => {
 
     // Setup WebSocket for real-time updates
     if (!wsRef.current) {
-      const ws = new WebSocket('ws://localhost:3001');
+      const ws = new WebSocket(tweetsSocketUrl());
       ws.onopen = () => console.log('Connected to tweet stream');
       ws.onmessage = (event) => {
         const newTweet: TweetData = JSON.parse(event.data);
-        if (trackedUsers.includes(newTweet.username)) {
-          setTweets((prev) => [newTweet, ...prev].slice(0, 100));
+        const handle = String(newTweet.username || '').toLowerCase();
+        if (trackedUsers.some((u) => String(u).toLowerCase() === handle)) {
+          setTweets((prev) =>
+            prev.some((t) => t.tweet.id === newTweet.tweet.id)
+              ? prev
+              : [newTweet, ...prev].slice(0, 100),
+          );
         }
       };
       wsRef.current = ws;

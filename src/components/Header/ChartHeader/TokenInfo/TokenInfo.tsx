@@ -1,4 +1,5 @@
 import { Search, SearchIcon } from 'lucide-react';
+import { tokenImageUrl } from '../../../../utils/tokenImage';
 import React, { useEffect, useRef, useState, useMemo, useCallback, memo } from 'react';
 import camera from '../../../../assets/camera.svg'
 import CopyButton from '../../../CopyButton/CopyButton';
@@ -1571,7 +1572,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                   {memeTokenData.image && !memeImageError ? (
                     <img
                       key={memeTokenData.id}
-                      src={memeTokenData.image}
+                      src={tokenImageUrl(memeTokenData.image, 100)}
                       className="meme-interface-token-icon"
                       onError={() => setMemeImageError(true)}
                       alt={memeTokenData.symbol}
@@ -1675,7 +1676,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                       <div className="explorer-preview-content">
                         {memeTokenData?.image && !memeImageError ? (
                           <img
-                            src={memeTokenData.image}
+                            src={tokenImageUrl(memeTokenData.image, 100)}
                             style={{
                               width: '220px',
                               height: '220px',
