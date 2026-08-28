@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../contexts/LanguageContext';
 import React, { useState } from 'react';
 import closebutton from '../../../assets/close_button.png';
 import './LiveTradesFiltersPopup.css';
@@ -32,6 +33,8 @@ export interface FilterState {
 }
 
 const LiveTradesFiltersPopup: React.FC<LiveTradesFiltersPopupProps> = ({ onClose, onApply, initialFilters }) => {
+  const { t } = useLanguage();
+
   const [filters, setFilters] = useState<FilterState>(initialFilters || {
     transactionTypes: {
       buyMore: true,
@@ -113,16 +116,16 @@ const LiveTradesFiltersPopup: React.FC<LiveTradesFiltersPopupProps> = ({ onClose
     <div className="live-trades-filters-backdrop" onClick={onClose}>
       <div className="live-trades-filters-container" onClick={(e) => e.stopPropagation()}>
         <div className="live-trades-filters-header">
-          <h3 className="live-trades-filters-title">Live Trades Filters</h3>
+          <h3 className="live-trades-filters-title">{t('liveTradesFilters')}</h3>
           <button className="live-trades-filters-close" onClick={onClose}>
-            <img src={closebutton} className="close-button-icon" alt="Close" />
+            <img src={closebutton} className="close-button-icon" alt={t('close')} />
           </button>
         </div>
 
         <div className="live-trades-filters-content">
           {/* Transaction Types */}
           <div className="live-trades-filters-section">
-            <h4 className="live-trades-filters-section-title">Transaction Types</h4>
+            <h4 className="live-trades-filters-section-title">{t('transactionTypes')}</h4>
             
             <div className="live-trades-filters-checkboxes">
               <label className="live-trades-filters-checkbox-label">
@@ -132,7 +135,7 @@ const LiveTradesFiltersPopup: React.FC<LiveTradesFiltersPopupProps> = ({ onClose
                   onChange={() => handleTransactionTypeToggle('buyMore')}
                   className="live-trades-filters-checkbox"
                 />
-                <span className="live-trades-filters-checkbox-text">Buy More</span>
+                <span className="live-trades-filters-checkbox-text">{t('buyMore')}</span>
               </label>
 
               <label className="live-trades-filters-checkbox-label">
@@ -142,7 +145,7 @@ const LiveTradesFiltersPopup: React.FC<LiveTradesFiltersPopupProps> = ({ onClose
                   onChange={() => handleTransactionTypeToggle('firstBuy')}
                   className="live-trades-filters-checkbox"
                 />
-                <span className="live-trades-filters-checkbox-text">First Buy</span>
+                <span className="live-trades-filters-checkbox-text">{t('firstBuy')}</span>
               </label>
 
               <label className="live-trades-filters-checkbox-label">
@@ -152,7 +155,7 @@ const LiveTradesFiltersPopup: React.FC<LiveTradesFiltersPopupProps> = ({ onClose
                   onChange={() => handleTransactionTypeToggle('sellPartial')}
                   className="live-trades-filters-checkbox"
                 />
-                <span className="live-trades-filters-checkbox-text">Sell Partial</span>
+                <span className="live-trades-filters-checkbox-text">{t('sellPartial')}</span>
               </label>
 
               <label className="live-trades-filters-checkbox-label">
@@ -162,7 +165,7 @@ const LiveTradesFiltersPopup: React.FC<LiveTradesFiltersPopupProps> = ({ onClose
                   onChange={() => handleTransactionTypeToggle('sellAll')}
                   className="live-trades-filters-checkbox"
                 />
-                <span className="live-trades-filters-checkbox-text">Sell All</span>
+                <span className="live-trades-filters-checkbox-text">{t('sellAll')}</span>
               </label>
 
               <label className="live-trades-filters-checkbox-label">
@@ -172,7 +175,7 @@ const LiveTradesFiltersPopup: React.FC<LiveTradesFiltersPopupProps> = ({ onClose
                   onChange={() => handleTransactionTypeToggle('addLiquidity')}
                   className="live-trades-filters-checkbox"
                 />
-                <span className="live-trades-filters-checkbox-text">Add Liquidity</span>
+                <span className="live-trades-filters-checkbox-text">{t('addLiquidity')}</span>
               </label>
 
               <label className="live-trades-filters-checkbox-label">
@@ -182,19 +185,19 @@ const LiveTradesFiltersPopup: React.FC<LiveTradesFiltersPopupProps> = ({ onClose
                   onChange={() => handleTransactionTypeToggle('removeLiquidity')}
                   className="live-trades-filters-checkbox"
                 />
-                <span className="live-trades-filters-checkbox-text">Remove Liquidity</span>
+                <span className="live-trades-filters-checkbox-text">{t('removeLiquidity')}</span>
               </label>
             </div>
           </div>
 
           {/* Market Cap */}
           <div className="live-trades-filters-section">
-            <h4 className="live-trades-filters-section-title">Market Cap (USD)</h4>
+            <h4 className="live-trades-filters-section-title">{t('marketCapUsd')}</h4>
             <div className="live-trades-filters-range">
               <div className="live-trades-filters-input-wrapper">
                 <input
                   type="text"
-                  placeholder="Min"
+                  placeholder={t('min3')}
                   value={filters.marketCap.min}
                   onChange={(e) => handleRangeChange('marketCap', 'min', e.target.value)}
                   className="live-trades-filters-input"
@@ -204,7 +207,7 @@ const LiveTradesFiltersPopup: React.FC<LiveTradesFiltersPopupProps> = ({ onClose
               <div className="live-trades-filters-input-wrapper">
                 <input
                   type="text"
-                  placeholder="Max"
+                  placeholder={t('boardMax')}
                   value={filters.marketCap.max}
                   onChange={(e) => handleRangeChange('marketCap', 'max', e.target.value)}
                   className="live-trades-filters-input"
@@ -216,12 +219,12 @@ const LiveTradesFiltersPopup: React.FC<LiveTradesFiltersPopupProps> = ({ onClose
 
           {/* Transaction Amount */}
           <div className="live-trades-filters-section">
-            <h4 className="live-trades-filters-section-title">Transaction Amount (MON)</h4>
+            <h4 className="live-trades-filters-section-title">{t('transactionAmountMon')}</h4>
             <div className="live-trades-filters-range">
               <div className="live-trades-filters-input-wrapper">
                 <input
                   type="text"
-                  placeholder="Min"
+                  placeholder={t('min3')}
                   value={filters.transactionAmount.min}
                   onChange={(e) => handleRangeChange('transactionAmount', 'min', e.target.value)}
                   className="live-trades-filters-input"
@@ -231,7 +234,7 @@ const LiveTradesFiltersPopup: React.FC<LiveTradesFiltersPopupProps> = ({ onClose
               <div className="live-trades-filters-input-wrapper">
                 <input
                   type="text"
-                  placeholder="Max"
+                  placeholder={t('boardMax')}
                   value={filters.transactionAmount.max}
                   onChange={(e) => handleRangeChange('transactionAmount', 'max', e.target.value)}
                   className="live-trades-filters-input"
@@ -243,27 +246,27 @@ const LiveTradesFiltersPopup: React.FC<LiveTradesFiltersPopupProps> = ({ onClose
 
           {/* Token Age */}
           <div className="live-trades-filters-section">
-            <h4 className="live-trades-filters-section-title">Token Age (Minutes)</h4>
+            <h4 className="live-trades-filters-section-title">{t('tokenAgeMinutes')}</h4>
             <div className="live-trades-filters-range">
               <div className="live-trades-filters-input-wrapper">
                 <input
                   type="text"
-                  placeholder="Min"
+                  placeholder={t('min3')}
                   value={filters.tokenAge.min}
                   onChange={(e) => handleRangeChange('tokenAge', 'min', e.target.value)}
                   className="live-trades-filters-input"
                 />
-                <span className="live-trades-filters-input-suffix">min</span>
+                <span className="live-trades-filters-input-suffix">{t('min')}</span>
               </div>
               <div className="live-trades-filters-input-wrapper">
                 <input
                   type="text"
-                  placeholder="Max"
+                  placeholder={t('boardMax')}
                   value={filters.tokenAge.max}
                   onChange={(e) => handleRangeChange('tokenAge', 'max', e.target.value)}
                   className="live-trades-filters-input"
                 />
-                <span className="live-trades-filters-input-suffix">min</span>
+                <span className="live-trades-filters-input-suffix">{t('min')}</span>
               </div>
             </div>
           </div>
@@ -279,7 +282,7 @@ const LiveTradesFiltersPopup: React.FC<LiveTradesFiltersPopupProps> = ({ onClose
             </svg>
           </button>
           <button className="live-trades-filters-apply-button" onClick={handleApply}>
-            Apply Filters
+            {t('applyFilters')}
           </button>
         </div>
       </div>

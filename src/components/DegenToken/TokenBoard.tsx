@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -248,6 +249,8 @@ const TokenBoard: React.FC<TokenBoardProps> = ({
   monUsdPrice,
   tokens,
 }) => {
+  const { t } = useLanguage();
+
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -378,7 +381,7 @@ const TokenBoard: React.FC<TokenBoardProps> = ({
   return (
     <div className="board-container">
       <button className="launch-token-btn" onClick={() => navigate('/launchpad/create')}>
-        Launch a Token
+        {t('launchAToken')}
       </button>
       
       <div className="board-header">
@@ -389,19 +392,19 @@ const TokenBoard: React.FC<TokenBoardProps> = ({
                 className={`board-sort-btn ${sortBy === 'newest' ? 'active' : ''}`}
                 onClick={() => handleSortChange('newest')}
               >
-                Newest
+                {t('newest')}
               </button>
               <button
                 className={`board-sort-btn ${sortBy === 'marketCap' ? 'active' : ''}`}
                 onClick={() => handleSortChange('marketCap')}
               >
-                Market Cap
+                {t('boardMarketCap')}
               </button>
               <button
                 className={`board-sort-btn ${sortBy === 'volume' ? 'active' : ''}`}
                 onClick={() => handleSortChange('volume')}
               >
-                Volume
+                {t('volume')}
               </button>
             </div>
           </div>
@@ -411,7 +414,7 @@ const TokenBoard: React.FC<TokenBoardProps> = ({
               className={`board-animation-toggle ${animationsEnabled ? 'active' : ''}`}
               onClick={toggleAnimations}
             >
-              <span>Animations</span>
+              <span>{t('animations')}</span>
             </div>
           </div>
         </div>
@@ -434,7 +437,7 @@ const TokenBoard: React.FC<TokenBoardProps> = ({
           ))
         ) : (
           <div className="board-no-tokens">
-            <div className="board-no-tokens-text">No tokens found</div>
+            <div className="board-no-tokens-text">{t('noTokens')}</div>
             <div className="board-no-tokens-subtitle">
               {searchTerm ? 'Try adjusting your search terms' : 'No tokens available at the moment'}
             </div>

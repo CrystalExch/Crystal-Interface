@@ -36,7 +36,7 @@ const ReferralLandingPage: React.FC<ReferralLandingPageProps> = ({
       <div className="referral-hero-section">
         <div className="referral-hero-content">
           <h1 className="referral-hero-title">
-            REFER TRADERS NOW AND START EARNING LIFETIME COMMISSION
+            {t('referTradersNowAndStartEarningLifetimeCommission')}
           </h1>
           <p className="referral-hero-subtitle">
             Join Crystal's affiliate program and earn competitive commissions on every trade your referrals make.
@@ -61,7 +61,7 @@ const ReferralLandingPage: React.FC<ReferralLandingPageProps> = ({
                 // }
               }}
             >
-              View Dashboard
+              {t('viewDashboard')}
             </button>
           </div>
         </div>
@@ -81,8 +81,8 @@ const ReferralLandingPage: React.FC<ReferralLandingPageProps> = ({
 
       {/* Final CTA Section */}
       <div className="referral-final-cta">
-        <h2>Ready to Start Earning?</h2>
-        <p>Join thousands of affiliates already earning with Crystal Exchange</p>
+        <h2>{t('readyToStartEarning')}</h2>
+        <p>{t('joinThousandsOfAffiliatesAlreadyEarningWithCryst')}</p>
         <button
           className="referral-cta-button primary large"
           onClick={handleGetStarted}

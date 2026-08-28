@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { Wallet, Bell } from 'lucide-react';
 import './Footer.css';
@@ -222,6 +223,8 @@ const Footer: React.FC<FooterProps> = ({
   activeWalletPrivateKey,
   setOneCTDepositAddress
 }) => {
+  const { t } = useLanguage();
+
   const isWalletActive = (privateKey: string) => {
     return activeWalletPrivateKey === privateKey;
   };
@@ -418,7 +421,7 @@ const Footer: React.FC<FooterProps> = ({
                 onClick={() => setpopup(37)}
                 style={{ cursor: 'pointer' }}
               >
-                PRESET 1
+                {t('preset1')}
               </div>
             </Tooltip>
             <div ref={dropdownRef} style={{ position: 'relative' }}>
@@ -447,7 +450,7 @@ const Footer: React.FC<FooterProps> = ({
                       height: '14px',
                       opacity: 0.5
                     }}
-                    alt="Wallet"
+                    alt={t('wallet')}
                   />
                   {selectedWallets.size == 0 || !activeWalletPrivateKey ?
                     <Tooltip content="Primary Wallet">
@@ -544,7 +547,7 @@ const Footer: React.FC<FooterProps> = ({
                         className="wallet-action-btn"
                         onClick={selectAllWithBalance}
                       >
-                        Select All with Balance
+                        {t('selectAllWithBalance')}
                       </button>
                     </div>
                   </div>
@@ -691,7 +694,7 @@ const Footer: React.FC<FooterProps> = ({
                   style={{ cursor: 'pointer' }}
                 >
                   <img src={walleticon} className="footer-widget-icon" />
-                  Wallet
+                  {t('wallet')}
                 </div>
               </Tooltip>
               <Tooltip content="Twitter Tracker">
@@ -711,7 +714,7 @@ const Footer: React.FC<FooterProps> = ({
                   style={{ cursor: 'pointer' }}
                 >
                   <img src={prismicon} className="footer-widget-icon" />
-                  Spectra
+                  {t('spectra')}
                 </div>
               </Tooltip>
               <Tooltip content="Coming Soon!">
@@ -720,7 +723,7 @@ const Footer: React.FC<FooterProps> = ({
                   style={{ cursor: 'pointer' }}
                 >
                   <img src={discovericon} className="footer-widget-icon" />
-                  Discover
+                  {t('discover')}
                 </div>
               </Tooltip>
               <Tooltip content="Coming Soon!">
@@ -775,7 +778,7 @@ const Footer: React.FC<FooterProps> = ({
               className="footer-docs-icon"
             >
               <img className="footer-icon" src={docs} />
-              Docs
+              {t('docs2')}
             </a>
           </Tooltip>
         </div>

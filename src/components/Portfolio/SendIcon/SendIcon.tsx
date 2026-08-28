@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../contexts/LanguageContext';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './SendIcon.css';
 import sendicon from '../../../assets/send.svg';
@@ -164,6 +165,8 @@ const SendIcon: React.FC<SendIconProps> = ({
   setSendTokenIn,
   setpopup,
 }) => {
+  const { t } = useLanguage();
+
   
   return (
     <div
@@ -174,7 +177,7 @@ const SendIcon: React.FC<SendIconProps> = ({
       }}
     >
       <Tooltip content="Send" >
-        <img src={sendicon} alt="Send" className="port-send-icon" />
+        <img src={sendicon} alt={t('send')} className="port-send-icon" />
       </Tooltip>
     </div>
   );

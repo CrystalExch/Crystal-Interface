@@ -39,9 +39,9 @@ const BenefitsGrid: React.FC = () => {
 
   return (
     <div className="benefits-grid-section">
-      <h2 className="benefits-grid-title">Why Join Crystal Affiliates?</h2>
+      <h2 className="benefits-grid-title">{t('whyJoinCrystalAffiliates')}</h2>
       <p className="benefits-grid-subtitle">
-        Industry-leading features designed to maximize your earning potential
+        {t('industryLeadingFeaturesDesignedToMaximizeYourEar')}
       </p>
       <div className="benefits-grid">
         {benefits.map((benefit, index) => (

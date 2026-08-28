@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { tokenImageUrl } from '../../utils/tokenImage';
 import ReactDOM, { createPortal } from 'react-dom';
@@ -724,6 +725,8 @@ const TokenCardBase: React.FC<{
   onBlacklistToken,
   onTokenClick,
 }) => {
+  const { t } = useLanguage();
+
     const imageContainerRef = useRef<HTMLDivElement>(null);
     const tokenRowRef = useRef<HTMLDivElement>(null);
     const [previewPosition, setPreviewPosition] = useState({ top: 0, left: 0 });
@@ -965,7 +968,7 @@ const TokenCardBase: React.FC<{
                 onMouseEnter={() => onImageHover(tokenId)}
                 onMouseLeave={onImageLeave}
               >
-                <img className="spectra-camera-icon" src={camera} alt="Preview" />
+                <img className="spectra-camera-icon" src={camera} alt={t('preview')} />
               </div>
               <div className="spectra-launchpad-logo-container">
                 {token.source === 'nadfun' ? (
@@ -1248,7 +1251,7 @@ const TokenCardBase: React.FC<{
                           onClick={(e) => e.stopPropagation()}
                         >
                           <Tooltip content="Telegram">
-                            <img src={telegram} alt="Telegram" />
+                            <img src={telegram} alt={t('telegram')} />
                           </Tooltip>
                         </a>
                       )}
@@ -1262,7 +1265,7 @@ const TokenCardBase: React.FC<{
                           onClick={(e) => e.stopPropagation()}
                         >
                           <Tooltip content="Discord">
-                            <img src={discord} alt="Discord" />
+                            <img src={discord} alt={t('discord')} />
                           </Tooltip>
                         </a>
                       )}
@@ -1525,7 +1528,7 @@ const TokenCardBase: React.FC<{
                         <img
                           className="spectra-quick-buy-icon"
                           src={lightning}
-                          alt="Quick Buy"
+                          alt={t('quickBuy')}
                         />
                         {quickbuyAmountSecond} MON
                       </>
@@ -1534,6 +1537,7 @@ const TokenCardBase: React.FC<{
                 )}
 
               {(() => {
+
                 const sizeClass = `size-${displaySettings.quickBuySize}`;
                 const modeClass =
                   displaySettings.quickBuySize !== 'ultra'
@@ -1557,7 +1561,7 @@ const TokenCardBase: React.FC<{
                         <img
                           className="spectra-quick-buy-icon"
                           src={lightning}
-                          alt="Quick Buy"
+                          alt={t('quickBuy')}
                         />
                         {quickbuyAmount} MON
                       </>
@@ -1582,7 +1586,7 @@ const TokenCardBase: React.FC<{
                 pointerEvents: 'none',
               }}
             >
-              BONDING: {bondingPercentage.toFixed(1)}%
+              {t('bonding')} {bondingPercentage.toFixed(1)}%
             </div>,
             document.body,
           )}
@@ -1626,6 +1630,8 @@ const DisplayDropdown: React.FC<{
   activePresetsSecond,
   setActivePresetSecond,
 }) => {
+  const { t } = useLanguage();
+
     const [showSecondButtonColorPicker, setShowSecondButtonColorPicker] =
       useState(false);
     const [pickerPosition, setPickerPosition] = useState({ top: 0, left: 0 });
@@ -1889,29 +1895,29 @@ const DisplayDropdown: React.FC<{
             className={`display-dropdown-content ${isVisible ? 'visible' : ''}`}
           >
             <div className="display-section">
-              <h4 className="display-section-title">Metrics</h4>
+              <h4 className="display-section-title">{t('metrics')}</h4>
               <div className="metrics-size-options">
                 <button
                   className={`small-size-option ${settings.metricSize === 'small' ? 'active' : ''}`}
                   onClick={() => updateSetting('metricSize', 'small')}
                 >
-                  MC 123K
+                  {t('mc123k')}
                   <br />
-                  <span className="size-label">Small</span>
+                  <span className="size-label">{t('small')}</span>
                 </button>
                 <button
                   className={`large-size-option ${settings.metricSize === 'large' ? 'active' : ''}`}
                   onClick={() => updateSetting('metricSize', 'large')}
                 >
-                  MC 123K
+                  {t('mc123k')}
                   <br />
-                  <span className="size-label">Large</span>
+                  <span className="size-label">{t('large')}</span>
                 </button>
               </div>
             </div>
 
             <div className="display-section">
-              <h4 className="display-section-title">Quick Buy</h4>
+              <h4 className="display-section-title">{t('quickBuy')}</h4>
               <div className="quickbuy-size-options">
                 <button
                   className={`quickbuy-option ${settings.quickBuySize === 'small' ? 'active' : ''}`}
@@ -1927,7 +1933,7 @@ const DisplayDropdown: React.FC<{
                     />
                     7
                   </div>
-                  Small
+                  {t('small')}
                 </button>
                 <button
                   className={`quickbuy-option ${settings.quickBuySize === 'large' ? 'active' : ''}`}
@@ -1943,7 +1949,7 @@ const DisplayDropdown: React.FC<{
                     />
                     7
                   </div>
-                  Large
+                  {t('large')}
                 </button>
                 <button
                   className={`quickbuy-option ${settings.quickBuySize === 'mega' ? 'active' : ''}`}
@@ -1959,7 +1965,7 @@ const DisplayDropdown: React.FC<{
                     />
                     7
                   </div>
-                  Mega
+                  {t('mega')}
                 </button>
                 <button
                   className={`quickbuy-option ${settings.quickBuySize === 'ultra' ? 'active' : ''}`}
@@ -1975,7 +1981,7 @@ const DisplayDropdown: React.FC<{
                     />
                     7
                   </div>
-                  Ultra
+                  {t('ultra')}
                 </button>
               </div>
 
@@ -1984,19 +1990,19 @@ const DisplayDropdown: React.FC<{
                 settings.quickBuySize === 'mega') && (
                   <div className="quickbuy-style-toggles">
                     <div className="style-toggle-row">
-                      <span className="style-toggle-label">Style</span>
+                      <span className="style-toggle-label">{t('style')}</span>
                       <div className="style-toggle-buttons">
                         <button
                           className={`style-toggle-btn ${settings.quickBuyStyle === 'color' ? 'active' : ''}`}
                           onClick={() => updateSetting('quickBuyStyle', 'color')}
                         >
-                          Color
+                          {t('color')}
                         </button>
                         <button
                           className={`style-toggle-btn ${settings.quickBuyStyle === 'grey' ? 'active' : ''}`}
                           onClick={() => updateSetting('quickBuyStyle', 'grey')}
                         >
-                          Grey
+                          {t('grey')}
                         </button>
                       </div>
                     </div>
@@ -2006,42 +2012,42 @@ const DisplayDropdown: React.FC<{
               {settings.quickBuySize === 'ultra' && (
                 <div className="ultra-style-controls">
                   <div className="style-toggle-row">
-                    <span className="style-toggle-label">Ultra Style:</span>
+                    <span className="style-toggle-label">{t('ultraStyle')}</span>
                     <div className="style-toggle-buttons">
                       <button
                         className={`style-toggle-btn ${settings.ultraStyle === 'default' ? 'active' : ''}`}
                         onClick={() => updateSetting('ultraStyle', 'default')}
                       >
-                        Default
+                        {t('default')}
                       </button>
                       <button
                         className={`style-toggle-btn ${settings.ultraStyle === 'glowing' ? 'active' : ''}`}
                         onClick={() => updateSetting('ultraStyle', 'glowing')}
                       >
-                        Glowing
+                        {t('glowing')}
                       </button>
                       <button
                         className={`style-toggle-btn ${settings.ultraStyle === 'border' ? 'active' : ''}`}
                         onClick={() => updateSetting('ultraStyle', 'border')}
                       >
-                        Border
+                        {t('border')}
                       </button>
                     </div>
                   </div>
                   <div className="style-toggle-row">
-                    <span className="style-toggle-label">Text Color:</span>
+                    <span className="style-toggle-label">{t('textColor')}</span>
                     <div className="style-toggle-buttons">
                       <button
                         className={`style-toggle-btn ${settings.ultraColor === 'color' ? 'active' : ''}`}
                         onClick={() => updateSetting('ultraColor', 'color')}
                       >
-                        Color
+                        {t('color')}
                       </button>
                       <button
                         className={`style-toggle-btn ${settings.ultraColor === 'grey' ? 'active' : ''}`}
                         onClick={() => updateSetting('ultraColor', 'grey')}
                       >
-                        Grey
+                        {t('grey')}
                       </button>
                     </div>
                   </div>
@@ -2054,19 +2060,19 @@ const DisplayDropdown: React.FC<{
                 className={`display-tab ${activeTab === 'layout' ? 'active' : ''}`}
                 onClick={() => setActiveTab('layout')}
               >
-                Layout
+                {t('layout')}
               </button>
               <button
                 className={`display-tab ${activeTab === 'metrics' ? 'active' : ''}`}
                 onClick={() => setActiveTab('metrics')}
               >
-                Metrics
+                {t('metrics')}
               </button>
               <button
                 className={`display-tab ${activeTab === 'extras' ? 'active' : ''}`}
                 onClick={() => setActiveTab('extras')}
               >
-                Extras
+                {t('extras')}
               </button>
             </div>
 
@@ -2077,7 +2083,7 @@ const DisplayDropdown: React.FC<{
                     <div className="toggle-item">
                       <label className="toggle-label">
                         <Hash size={16} />
-                        No Decimals
+                        {t('noDecimals')}
                       </label>
                       <div
                         className={`toggle-switch ${settings.noDecimals ? 'active' : ''}`}
@@ -2092,7 +2098,7 @@ const DisplayDropdown: React.FC<{
                     <div className="toggle-item">
                       <label className="toggle-label">
                         <EyeOff size={16} />
-                        Hide Hidden Tokens
+                        {t('hideHiddenTokens')}
                       </label>
                       <div
                         className={`toggle-switch ${settings.hideHiddenTokens ? 'active' : ''}`}
@@ -2110,7 +2116,7 @@ const DisplayDropdown: React.FC<{
                     <div className="toggle-item">
                       <label className="toggle-label">
                         <Image size={16} />
-                        Square Images
+                        {t('squareImages')}
                       </label>
                       <div
                         className={`toggle-switch ${settings.squareImages ? 'active' : ''}`}
@@ -2125,7 +2131,7 @@ const DisplayDropdown: React.FC<{
                     <div className="toggle-item">
                       <label className="toggle-label">
                         <BarChart3 size={16} />
-                        Progress Ring
+                        {t('progressRing')}
                       </label>
                       <div
                         className={`toggle-switch ${settings.progressBar ? 'active' : ''}`}
@@ -2139,7 +2145,7 @@ const DisplayDropdown: React.FC<{
                   </div>
 
                   <div className="customize-section">
-                    <h4 className="display-section-title">Customize rows</h4>
+                    <h4 className="display-section-title">{t('customizeRows')}</h4>
                     <div className="row-toggles">
                       {(
                         [
@@ -2241,7 +2247,7 @@ const DisplayDropdown: React.FC<{
                                   >
                                     <img
                                       src={reset}
-                                      alt="Reset"
+                                      alt={t('boardReset')}
                                       className="reset-icon"
                                     />
                                   </button>
@@ -2280,7 +2286,7 @@ const DisplayDropdown: React.FC<{
 
                   <div className="extras-display-section">
                     <h4 className="display-section-title">
-                      Click Quick Buy Behavior
+                      {t('clickQuickBuyBehavior')}
                     </h4>
                     <div className="quickbuy-behavior-options">
                       {(['nothing', 'openPage', 'openNewTab'] as const).map(
@@ -2308,7 +2314,7 @@ const DisplayDropdown: React.FC<{
                   <div className="extras-display-section">
                     <div className="toggle-item">
                       <label className="toggle-label">
-                        Second Quick Buy Button
+                        {t('secondQuickBuyButton')}
                       </label>
                       <div
                         className={`toggle-switch ${settings.secondQuickBuyEnabled ? 'active' : ''}`}
@@ -2327,7 +2333,7 @@ const DisplayDropdown: React.FC<{
                       <div className="second-quickbuy-controls">
                         <div className="explorer-quickbuy-container-second">
                           <span className="explorer-second-quickbuy-label">
-                            Quick Buy
+                            {t('quickBuy')}
                           </span>
                           <input
                             type="text"
@@ -2624,6 +2630,8 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
   pausedTokenQueueRef,
   pausedColumnRef,
 }) => {
+  const { t } = useLanguage();
+
   const navigate = useNavigate();
   const location = useLocation();
   const hiddenTokens = hidden;
@@ -3610,7 +3618,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
                   setSearchQuery('');
                 }}
               >
-                New
+                {t('new')}
               </button>
               <button
                 className={`spectra-status-tab ${activeTab === 'graduating' ? 'active' : ''}`}
@@ -3620,7 +3628,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
                   setSearchQuery('');
                 }}
               >
-                Final Stretch
+                {t('finalStretch')}
               </button>
               <button
                 className={`spectra-status-tab ${activeTab === 'graduated' ? 'active' : ''}`}
@@ -3630,7 +3638,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
                   setSearchQuery('');
                 }}
               >
-                Graduated
+                {t('boardGraduated')}
               </button>
             </div>
 
@@ -3732,7 +3740,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
                               width: '14px',
                               height: '14px',
                             }}
-                            alt="Slippage"
+                            alt={t('slippage2')}
                           />
                           <span>
                             {buyPresets[p]?.slippage || '0'}%
@@ -3786,7 +3794,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
               <input
                 type="text"
                 className="spectra-token-search"
-                placeholder="Search by ticker or name"
+                placeholder={t('searchByTickerOrName')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />

@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { tokenImageUrl } from '../../utils/tokenImage';
 import VolumeTierBadge from '../VolumeTier/VolumeTierBadge';
@@ -306,6 +307,8 @@ const Header: React.FC<HeaderProps> = ({
   selectedWallets,
   nonces
 }) => {
+  const { t } = useLanguage();
+
   const getMaxSpendableWei = useCallback(
     (addr: string): bigint => {
       const balances = walletTokenBalances[addr];
@@ -1203,7 +1206,7 @@ const Header: React.FC<HeaderProps> = ({
                         e.stopPropagation();
                         setIsEditingCopiedAmount(true);
                       }}
-                      title="Edit amount"
+                      title={t('editAmount')}
                     >
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
@@ -1219,7 +1222,7 @@ const Header: React.FC<HeaderProps> = ({
                     e.stopPropagation();
                     handleQuickBuy(copiedToken, copiedTokenBuyAmount);
                   }}
-                  title="Quick buy"
+                  title={t('quickBuy2')}
                 >
                   <svg width="25" height="25" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M13 10h5l-6 8v-6H7l6-8z" />
@@ -1239,7 +1242,7 @@ const Header: React.FC<HeaderProps> = ({
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="meme-button-search-icon"><path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" /></svg>
               <span className="meme-search-placeholder">
-                Search by token or CA...
+                {t('searchByTokenOrCa')}
               </span>
               <span className="meme-search-keybind">/</span>
 
@@ -1308,7 +1311,7 @@ const Header: React.FC<HeaderProps> = ({
             >
               <div className="connect-content">
                 {!account.connected ? (
-                  'Connect Wallet'
+                  t('connectWallet')
                 ) : (
                   <span className="transparent-button-container">
                     <span className="wallet-total-balance-header">
@@ -1349,7 +1352,7 @@ const Header: React.FC<HeaderProps> = ({
               <div className={`wallet-dropdown-panel ${isWalletDropdownOpen ? 'visible' : ''}`}>
                 <div className="wallet-dropdown-header">
                   <div className="wallet-dropdown-header-left-side">
-                    <span className="wallet-dropdown-title">Total Value</span>
+                    <span className="wallet-dropdown-title">{t('totalValue2')}</span>
                     <span className="wallet-dropdown-value">
                       ${formatNumberWithCommas(
                         subWallets.reduce((total, wallet) =>
@@ -1387,7 +1390,7 @@ const Header: React.FC<HeaderProps> = ({
                         rel="noreferrer"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        View on Explorer
+                        {t('viewOnExplorer')}
                       </a>
                     )}
                   </div>
@@ -1401,7 +1404,7 @@ const Header: React.FC<HeaderProps> = ({
                         setpopup(12);
                       }}>
                       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="header-action-icon"><path d="M12 17V3" /><path d="m6 11 6 6 6-6" /><path d="M19 21H5" /></svg>
-                      Deposit
+                      {t('deposit')}
                     </button>
                     <button className="header-action-item"
                       onClick={() => {
@@ -1409,14 +1412,14 @@ const Header: React.FC<HeaderProps> = ({
                       }}>
 
                       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="header-action-icon"><path d="m18 9-6-6-6 6" /><path d="M12 3v14" /><path d="M5 21h14" /></svg>
-                      Withdraw
+                      {t('withdraw')}
                     </button>
                     <button className="header-action-item" onClick={() => {
                       navigate('/swap');
                       setIsWalletDropdownOpen(false);
                     }}>
                       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="header-action-icon"><path d="M8 3 4 7l4 4" /><path d="M4 7h16" /><path d="m16 21 4-4-4-4" /><path d="M20 17H4" /></svg>
-                      Swap
+                      {t('swap')}
                     </button>
                   </div>
                   <div className="header-action-row">
@@ -1425,20 +1428,20 @@ const Header: React.FC<HeaderProps> = ({
                       setIsWalletDropdownOpen(false);
                     }}>
                       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="header-action-icon"><path d="m8 6 4-4 4 4" /><path d="M12 2v10.3a4 4 0 0 1-1.172 2.872L4 22" /><path d="m20 22-5-5" /></svg>
-                      Consolidate
+                      {t('consolidate')}
                     </button>
                     <button className="header-action-item" onClick={() => {
                       navigate('/portfolio?tab=wallets');
                       setIsWalletDropdownOpen(false);
                     }}>
                       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="header-action-icon"><path d="M16 3h5v5" /><path d="M8 3H3v5" /><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3" /><path d="m15 9 6-6" /></svg>
-                      Distribute
+                      {t('distribute')}
                     </button>
                     <button className="header-action-item"
                       onClick={() => {
                         setpopup(3);
                       }}>
-                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="header-action-icon"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" /><path d="m21.854 2.147-10.94 10.939" /></svg>                      Transfer
+                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="header-action-icon"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" /><path d="m21.854 2.147-10.94 10.939" /></svg>                      {t('transfer')}
                     </button>
                   </div>
                 </div>
@@ -1469,7 +1472,7 @@ const Header: React.FC<HeaderProps> = ({
                             }}
                           >
                             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="wallet-dropdown-action-icon"><path d="M10.513 4.856 13.12 2.17a.5.5 0 0 1 .86.46l-1.377 4.317" /><path d="M15.656 10H20a1 1 0 0 1 .78 1.63l-1.72 1.773" /><path d="M16.273 16.273 10.88 21.83a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14H4a1 1 0 0 1-.78-1.63l4.507-4.643" /><path d="m2 2 20 20" /></svg>
-                            Disable 1CT
+                            {t('disable1ct')}
                           </button>
                           <Tooltip content="Show/Hide Subwallets" position="left">
                             <button
@@ -1596,7 +1599,7 @@ const Header: React.FC<HeaderProps> = ({
                         }}
                       >
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="wallet-dropdown-action-icon"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" /></svg>
-                        Enable 1CT
+                        {t('enable1ct')}
                       </button>
                     )}
                   </div>
@@ -1605,7 +1608,7 @@ const Header: React.FC<HeaderProps> = ({
                     onClick={handleOpenPortfolio}
                   >
                     <img className="wallet-dropdown-action-icon" src={walleticon} />
-                    Portfolio
+                    {t('portfolio')}
                   </button>
                   <button
                     className="wallet-dropdown-action-btn logout-btn"
@@ -1616,7 +1619,7 @@ const Header: React.FC<HeaderProps> = ({
                       <polyline points="16 17 21 12 16 7"></polyline>
                       <line x1="21" y1="12" x2="9" y2="12"></line>
                     </svg>
-                    Logout
+                    {t('logout')}
                   </button>
                 </div>
               </div>

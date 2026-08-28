@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import type { Placement } from '@floating-ui/react';
 import {
   arrow,
@@ -515,6 +516,8 @@ function UserCard(props: {
   url: string;
   location?: string;
 }) {
+  const { t } = useLanguage();
+
   const profileUrl = `https://x.com/${props.username}`;
   const isBusiness = props.verified_type === 'business';
 
@@ -594,7 +597,7 @@ function UserCard(props: {
             >
               <path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c-1.1 0-2-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z" />
             </svg>
-            Joined{' '}
+            {t('joined')}{' '}
             {new Date(props.created_at).toLocaleDateString('en-US', {
               month: 'long',
               year: 'numeric',
@@ -611,7 +614,7 @@ function UserCard(props: {
                   maximumFractionDigits: 1,
                 }).format(props.following)}
               </b>{' '}
-              Following
+              {t('following')}
             </span>
           )}
           {props.followers != null && (
@@ -622,7 +625,7 @@ function UserCard(props: {
                   maximumFractionDigits: 1,
                 }).format(props.followers)}
               </b>{' '}
-              Followers
+              {t('followers')}
             </span>
           )}
         </div>
@@ -633,7 +636,7 @@ function UserCard(props: {
             rel="noreferrer"
             className="twitter-link"
           >
-            See Profile on X
+            {t('seeProfileOnX')}
           </a>
         </div>
       </div>
@@ -674,6 +677,8 @@ function CommunityCard({
 
   url: string;
 }) {
+  const { t } = useLanguage();
+
   return (
     <div className="twitter-hover-communitycard">
       {community.banner_url && (
@@ -736,7 +741,7 @@ function CommunityCard({
                 <b className="twitter-hover-metrics-number">
                   {community.member_count}
                 </b>{' '}
-                members
+                {t('members')}
               </span>
             </div>
           </div>
@@ -784,7 +789,7 @@ function CommunityCard({
                 fontWeight: 500,
               }}
             >
-              Created by
+              {t('boardCreatedBy')}
             </span>
 
             <div
@@ -835,7 +840,7 @@ function CommunityCard({
                     community.creator.following,
                   )}
                 </b>{' '}
-                Following
+                {t('following')}
               </span>
               <span>
                 <b className="twitter-hover-metrics-number">
@@ -843,7 +848,7 @@ function CommunityCard({
                     community.creator.followers,
                   )}
                 </b>{' '}
-                Followers
+                {t('followers')}
               </span>
             </div>
           </div>
@@ -857,7 +862,7 @@ function CommunityCard({
             rel="noreferrer"
             className="twitter-link"
           >
-            View community on X
+            {t('viewCommunityOnX')}
           </a>
         </div>
       </div>
@@ -890,6 +895,8 @@ function TweetCard(payload: {
   } | null;
   url: string;
 }) {
+  const { t } = useLanguage();
+
   const a = payload.author;
   const allMedia = payload.tweet.media ?? [];
   const photos = allMedia.filter((m) => m.type === 'photo');
@@ -950,7 +957,7 @@ function TweetCard(payload: {
           <div className="twitter-hover-author-info">
             {a.created_at && (
               <span className="twitter-hover-join-date">
-                Joined{' '}
+                {t('joined')}{' '}
                 {new Date(a.created_at).toLocaleDateString('en-US', {
                   month: 'short',
                   year: 'numeric',
@@ -964,7 +971,7 @@ function TweetCard(payload: {
                     a.followers,
                   )}
                 </b>{' '}
-                Followers
+                {t('followers')}
               </span>
             )}
           </div>
@@ -975,7 +982,7 @@ function TweetCard(payload: {
             <div className="twitter-reply-indicator">
               <div className="twitter-reply-line"></div>
               <div className="twitter-reply-text">
-                Replying to{' '}
+                {t('replyingTo')}{' '}
                 <a
                   href={`https://x.com/${payload.tweet.in_reply_to_username}`}
                   target="_blank"
@@ -1128,7 +1135,7 @@ function TweetCard(payload: {
             rel="noreferrer"
             className="twitter-link"
           >
-            Read More on X
+            {t('readMoreOnX')}
           </a>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../contexts/LanguageContext';
 import React, {
   useCallback,
   useEffect,
@@ -285,6 +286,8 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
   volume,
   formatNumberWithCommas
 }) => {
+  const { t } = useLanguage();
+
   if (!isOpen || window.innerWidth < 1020 || !activeWalletPrivateKey) return null;
   const [buyPresets, setBuyPresets] = useState(() => loadBuyPresets());
 
@@ -2085,7 +2088,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
                               width: '14px',
                               height: '14px',
                             }}
-                            alt="Slippage"
+                            alt={t('slippage2')}
                           />
                           <span>{buyPresets[p]?.slippage || '0'}%</span>
                         </div>
@@ -2102,7 +2105,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
                               width: '14px',
                               height: '14px',
                             }}
-                            alt="Priority"
+                            alt={t('priority')}
                           />
                           <span>{buyPresets[p]?.priority || '0'}</span>
                         </div>
@@ -2121,7 +2124,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
               <Tooltip content="Edit Mode">
                 <img
                   src={editicon}
-                  alt="Edit"
+                  alt={t('edit')}
                   className={`quickbuy-edit-icon ${isEditMode ? 'active' : ''}`}
                   onClick={handleEditToggle}
                 />
@@ -2139,7 +2142,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
                 >
                   <img
                     src={walleticon}
-                    alt="Wallet"
+                    alt={t('wallet')}
                     className="quickbuy-wallets-icon"
                   />
                   <span
@@ -2154,7 +2157,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
                 <img
                   className="quickbuy-close-icon"
                   src={closebutton}
-                  alt="Close"
+                  alt={t('close')}
                 />
               </button>
             </div>
@@ -2169,12 +2172,12 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
         <div className="quickbuy-content">
           <div className="buy-section">
             <div className="section-header">
-              <span>Buy</span>
+              <span>{t('boardBuy')}</span>
               <div className="quickbuy-order-indicator">
                 <img
                   className="quickbuy-monad-icon"
                   src={monadicon}
-                  alt="Order Indicator"
+                  alt={t('orderIndicator')}
                 />
                 {formatNumberWithCommas(
                   Array.from(selectedWallets).reduce(
@@ -2226,7 +2229,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
                 <div className="quickbuy-settings-item">
                   <img
                     src={slippage}
-                    alt="Slippage"
+                    alt={t('slippage2')}
                     className="quickbuy-settings-icon-slippage"
                   />
                   <span className="quickbuy-settings-value">
@@ -2238,7 +2241,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
                 <div className="quickbuy-settings-item">
                   <img
                     src={gas}
-                    alt="Priority Fee"
+                    alt={t('priorityFee')}
                     className="quickbuy-settings-icon-priority"
                   />
                   <span className="quickbuy-settings-value">
@@ -2252,7 +2255,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
           <div className="sell-section">
             <div className="section-header">
               <div className="sell-header-left">
-                <span>Sell </span>
+                <span>{t('boardSell')} </span>
                 <span className="quickbuy-percent">
                   {sellMode === 'percent' ? '%' : 'MON'}
                 </span>
@@ -2349,7 +2352,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
                 <div className="quickbuy-settings-item">
                   <img
                     src={slippage}
-                    alt="Slippage"
+                    alt={t('slippage2')}
                     className="quickbuy-settings-icon"
                   />
                   <span className="quickbuy-settings-value">
@@ -2361,7 +2364,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
                 <div className="quickbuy-settings-item">
                   <img
                     src={gas}
-                    alt="Priority Fee"
+                    alt={t('priorityFee')}
                     className="quickbuy-settings-icon"
                   />
                   <span className="quickbuy-settings-value">
@@ -2485,6 +2488,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
           }}
         >
           {(() => {
+
             const walletsWithToken = subWallets.filter(
               (w) => getWalletTokenBalance(w.address) > 0,
             );
@@ -2551,7 +2555,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
                               }
                             >
                               <img src={merge} className="merge-icon" />
-                              Consolidate
+                              {t('consolidate')}
                             </button>
                           </Tooltip>
                           <Tooltip content="Split tokens across selected wallets with 20% variance">
@@ -2561,7 +2565,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
                               disabled={selectedWallets.size < 2 || isSplitting}
                             >
                               <img src={merge} className="merge-icon" />
-                              Split Tokens
+                              {t('splitTokens')}
                             </button>
                           </Tooltip>
                         </div>
@@ -2592,7 +2596,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
                             className="quickbuy-wallet-action-btn select-all"
                             onClick={selectAllWithBalance}
                           >
-                            Select All With Balance
+                            {t('selectAllWithBalance2')}
                           </button>
                         </Tooltip>
                       </>
@@ -2767,7 +2771,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
                             className="quickbuy-wallet-action-btn select-all"
                             onClick={selectAllWithBalanceWithoutToken}
                           >
-                            Select All With Balance
+                            {t('selectAllWithBalance2')}
                           </button>
                         </Tooltip>
                       </div>
@@ -2933,7 +2937,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
                         <line x1="12" y1="5" x2="12" y2="19"></line>
                         <line x1="5" y1="12" x2="19" y2="12"></line>
                       </svg>
-                      <span>Add Wallet</span>
+                      <span>{t('addWallet')}</span>
                     </div>
                   )}
                 </div>

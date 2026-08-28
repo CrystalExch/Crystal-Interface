@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState } from 'react';
 import './Leaderboard.css';
 import defaultPfp from '../../assets/leaderboard_default.png';
@@ -17,6 +18,8 @@ interface LeaderboardEntry {
 }
 
 const Leaderboard: React.FC<LeaderboardProps> = ({ address, displayName, isLoading }) => {
+  const { t } = useLanguage();
+
   const [activePage, setActivePage] = useState(1);
 
   // Mock data - will be replaced with real API data later
@@ -94,7 +97,7 @@ const Leaderboard: React.FC<LeaderboardProps> = ({ address, displayName, isLoadi
       {/* Leaderboard Table */}
       <div className="leaderboard-table-section">
         <div className="leaderboard-coming-soon">
-          <h2 className="leaderboard-coming-soon-title">Coming Soon...</h2>
+          <h2 className="leaderboard-coming-soon-title">{t('comingSoon')}</h2>
         </div>
       </div>
     </div>

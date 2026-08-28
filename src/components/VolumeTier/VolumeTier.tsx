@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React from 'react';
 import { compactUsd, exactUsd, useVolumeTier } from './useVolumeTier';
 import './VolumeTier.css';
@@ -7,6 +8,8 @@ interface VolumeTierProps {
 }
 
 const VolumeTier: React.FC<VolumeTierProps> = ({ address }) => {
+  const { t } = useLanguage();
+
   const data = useVolumeTier(address);
   if (!data || !data.tiers?.length) return null;
 
@@ -19,7 +22,7 @@ const VolumeTier: React.FC<VolumeTierProps> = ({ address }) => {
     <div className="volume-tier-strip">
       <div className="volume-tier-summary">
         <div className="volume-tier-labels">
-          <span className="volume-tier-title">Trading Tier</span>
+          <span className="volume-tier-title">{t('tradingTier')}</span>
           <span className="volume-tier-window">{windowLabel}</span>
         </div>
         {address ? (
@@ -30,7 +33,7 @@ const VolumeTier: React.FC<VolumeTierProps> = ({ address }) => {
             )}
           </div>
         ) : (
-          <span className="volume-tier-window">Connect a wallet to see your tier</span>
+          <span className="volume-tier-window">{t('connectAWalletToSeeYourTier')}</span>
         )}
       </div>
 

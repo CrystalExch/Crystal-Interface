@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, ChevronLeft, Star } from 'lucide-react';
 import { useReadContracts } from 'wagmi';
@@ -140,6 +141,8 @@ const Lending: React.FC<LendingProps> = ({
   refetch,
 
 }) => {
+  const { t } = useLanguage();
+
   const [userHasPositions, setUserHasPositions] = useState(false);
   const checkUserHasPositions = (vault: LendingVault) => {
     return parseFloat(vault.userBalance) > 0;
@@ -1291,12 +1294,12 @@ const Lending: React.FC<LendingProps> = ({
             <>
               <div className="earn-vaults-grid">
                 <div className="earn-vaults-list-header">
-                  <div className="earn-col earn-asset-col">Asset</div>
-                  <div className="earn-col earn-supply-col">Total Supply</div>
-                  <div className="earn-col earn-borrowed-col">Total Borrowed</div>
-                  <div className="earn-col earn-borrowed-col">Borrow LTV</div>
-                  <div className="earn-col earn-supply-apy-col">Supply APY</div>
-                  <div className="earn-col earn-borrow-apy-col">Borrow APY</div>
+                  <div className="earn-col earn-asset-col">{t('asset')}</div>
+                  <div className="earn-col earn-supply-col">{t('totalSupply')}</div>
+                  <div className="earn-col earn-borrowed-col">{t('totalBorrowed')}</div>
+                  <div className="earn-col earn-borrowed-col">{t('borrowLtv')}</div>
+                  <div className="earn-col earn-supply-apy-col">{t('supplyApy')}</div>
+                  <div className="earn-col earn-borrow-apy-col">{t('borrowApy')}</div>
                   <div className="earn-col earn-actions-col"></div>
                 </div>
 
@@ -1332,7 +1335,7 @@ const Lending: React.FC<LendingProps> = ({
                           <span className="earn-apy-value-text"> $2.8M </span>
                           <div className="earn-supply-tooltip">
                             <div className="earn-supply-tooltip-header">
-                              <span className="earn-supply-tooltip-sub">UTILIZATION</span>
+                              <span className="earn-supply-tooltip-sub">{t('utilization')}</span>
                               <span>88.04%</span>
                             </div>
 
@@ -1347,30 +1350,30 @@ const Lending: React.FC<LendingProps> = ({
                               <div className="earn-supply-tooltip-metrics">
                                 <div className="earn-supply-tooltip-top-row">
                                   <div className="earn-supply-tooltip-top-row-left">
-                                    <span className="earn-supply-tooltip-title-top">Total Supplied</span>
+                                    <span className="earn-supply-tooltip-title-top">{t('totalSupplied')}</span>
                                     <span>2.64M / 3.00M</span>
                                   </div>
                                   <div className="earn-supply-tooltip-top-row-right">
-                                    <span className="earn-supply-tooltip-title-top">Supply APY</span>
+                                    <span className="earn-supply-tooltip-title-top">{t('supplyApy')}</span>
                                     <span>1.67%</span>
                                   </div>
                                 </div>
                               </div>
                             </div>
                             <div className="earn-supply-tooltip-body-bottom">
-                              <span className="earn-risk-text">RISK PARAMETERS</span>
+                              <span className="earn-risk-text">{t('riskParameters')}</span>
                               <div className="earn-supply-tooltip-body-bottom-line"> </div>
                             </div>
                             <div className="earn-supply-tooltip-row">
-                              <span className="earn-supply-row-detail">Max LTV</span>
+                              <span className="earn-supply-row-detail">{t('maxLtv')}</span>
                               <span className="earn-supply-row-value">80.50%</span>
                             </div>
                             <div className="earn-supply-tooltip-row">
-                              <span className="earn-supply-row-detail">Liquidation Threshold</span>
+                              <span className="earn-supply-row-detail">{t('liquidationThreshold')}</span>
                               <span className="earn-supply-row-value">83.00%</span>
                             </div>
                             <div className="earn-supply-tooltip-row">
-                              <span className="earn-supply-row-detail">Liquidation Penalty</span>
+                              <span className="earn-supply-row-detail">{t('liquidationPenalty')}</span>
                               <span className="earn-supply-row-value">5.00%</span>
                             </div>
                           </div>
@@ -1398,7 +1401,7 @@ const Lending: React.FC<LendingProps> = ({
                               showEarnVaultDetailWithMode(vault.id, 'supply');
                             }}
                           >
-                            Supply
+                            {t('supply')}
                           </button>
                           <button
                             className="earn-borrow-button"
@@ -1407,7 +1410,7 @@ const Lending: React.FC<LendingProps> = ({
                               showEarnVaultDetailWithMode(vault.id, 'borrow');
                             }}
                           >
-                            Borrow
+                            {t('borrow')}
                           </button>
                         </div>
                       </div>
@@ -1421,7 +1424,7 @@ const Lending: React.FC<LendingProps> = ({
               <div className="earn-detail-header">
                 <div className="earn-breadcrumb">
                   <button className="earn-breadcrumb-back" onClick={backToEarnList}>
-                    <span>Vaults</span>
+                    <span>{t('vaults')}</span>
                   </button>
                   <ChevronLeft size={16} className="earn-breadcrumb-arrow" />
                   <span className="earn-breadcrumb-current">{earnSelectedVaultData?.name}</span>
@@ -1448,10 +1451,10 @@ const Lending: React.FC<LendingProps> = ({
                   <div className="earn-detail-content">
                     <div className="earn-detail-summary">
                       <div className="earn-detail-description">
-                        <h4>About {earnSelectedVaultData.name}</h4>
+                        <h4>{t('about')} {earnSelectedVaultData.name}</h4>
                         <p>{earnSelectedVaultData.description}
                           <a href="#" className="earn-learn-more">
-                            Learn more
+                            {t('learnMore3')}
                           </a></p>
                       </div>
                       <div className="earn-detail-stats">
@@ -1460,19 +1463,19 @@ const Lending: React.FC<LendingProps> = ({
                           <span className="earn-stat-value">{earnSelectedVaultData.apy}%</span>
                         </div>
                         <div className="earn-detail-stat">
-                          <span className="earn-stat-label">Liquidity</span>
+                          <span className="earn-stat-label">{t('liquidity')}</span>
                           <span className="earn-stat-value">{earnSelectedVaultData.tvl}</span>
                         </div>
                         <div className="earn-detail-stat">
-                          <span className="earn-stat-label">Daily Yield</span>
+                          <span className="earn-stat-label">{t('dailyYield')}</span>
                           <span className="earn-stat-value">{earnSelectedVaultData.dailyYield}</span>
                         </div>
                         <div className="earn-detail-stat">
-                          <span className="earn-stat-label">Supply APY</span>
+                          <span className="earn-stat-label">{t('supplyApy')}</span>
                           <span className="earn-stat-value">{earnSelectedVaultData.supplyApy}%</span>
                         </div>
                         <div className="earn-detail-stat">
-                          <span className="earn-stat-label">Borrow APY</span>
+                          <span className="earn-stat-label">{t('borrowApy')}</span>
                           <span className="earn-stat-value">{earnSelectedVaultData.borrowApy}%</span>
                         </div>
                       </div>
@@ -1485,7 +1488,7 @@ const Lending: React.FC<LendingProps> = ({
                             setEarnActiveMode('supply');
                           }}
                         >
-                          Overview
+                          {t('overview')}
                         </button>
                         <button
                           className={`earn-chart-toggle-btn ${earnChartView === 'positions' ? 'active' : ''}`}
@@ -1498,7 +1501,7 @@ const Lending: React.FC<LendingProps> = ({
                             }
                           }}
                         >
-                          Your Positions
+                          {t('yourPositions')}
                         </button>
                       </div>
                       {earnChartView === 'overview' ? (
@@ -1507,7 +1510,7 @@ const Lending: React.FC<LendingProps> = ({
                             <div className="earn-chart-header">
                               <div className="earn-chart-left">
                                 <h4 className="earn-chart-title">
-                                  Total Deposits ({chartCurrency})
+                                  {t('totalDeposits')}{chartCurrency})
                                 </h4>
                                 <div className="earn-chart-value">$275.51M</div>
                               </div>
@@ -1588,7 +1591,7 @@ const Lending: React.FC<LendingProps> = ({
                             <div className="earn-chart-header">
                               <div className="earn-chart-left">
                                 <h4 className="earn-chart-title">
-                                  APY Performance
+                                  {t('apyPerformance')}
                                 </h4>
                                 <div className="earn-chart-value">{earnSelectedVaultData.apy}%</div>
                               </div>
@@ -1657,7 +1660,7 @@ const Lending: React.FC<LendingProps> = ({
                           <div className="earn-chart-container">
                             <div className="earn-chart-header">
                               <div className="earn-chart-left">
-                                <h4 className="earn-chart-title">Your Positions</h4>
+                                <h4 className="earn-chart-title">{t('yourPositions')}</h4>
                                 <div className="earn-chart-value">$12,345.67</div>
                               </div>
                             </div>
@@ -1709,11 +1712,11 @@ const Lending: React.FC<LendingProps> = ({
                         {earnActiveMode === 'supply' && (
                           <div className={`earn-collateral-input-card ${supplyExceedsBalance ? 'exceed-balance' : ''}`}>
                             <div className="earn-collateral-header">
-                              <span className="earn-collateral-label">Deposit {earnSelectedVaultData.tokens.first.symbol}</span>
+                              <span className="earn-collateral-label">{t('deposit')} {earnSelectedVaultData.tokens.first.symbol}</span>
                               <div className="earn-token-balance">
                                 <img
                                   src={walleticon}
-                                  alt="wallet"
+                                  alt={t('wallet2')}
                                   className="earn-wallet-icon"
                                 />
                                 <span className="earn-balance-text">
@@ -1796,10 +1799,10 @@ const Lending: React.FC<LendingProps> = ({
                         {earnActiveMode === 'withdraw' && (
                           <div className={`earn-collateral-input-card ${supplyExceedsBalance ? 'exceed-balance' : ''}`}>
                             <div className="earn-collateral-header">
-                              <span className="earn-collateral-label">Withdraw {earnSelectedVaultData.tokens.first.symbol}</span>
+                              <span className="earn-collateral-label">{t('withdraw')} {earnSelectedVaultData.tokens.first.symbol}</span>
                               <div className="earn-token-balance">
                                 <span className="earn-balance-text">
-                                  Deposited: {earnSelectedVaultData.userBalance}
+                                  {t('deposited2')} {earnSelectedVaultData.userBalance}
                                 </span>
                               </div>
                             </div>
@@ -1849,7 +1852,7 @@ const Lending: React.FC<LendingProps> = ({
                             {supplyExceedsBalance && (
                               <div className="earn-exceeded-balance-warning">
                                 <div className="earn-exceeded-balance-warning-text">
-                                  Cannot withdraw more than deposited amount. You have {earnSelectedVaultData.userBalance} {earnSelectedVaultData.tokens.first.symbol} deposited.
+                                  {t('cannotWithdrawMoreThanDepositedAmountYouHave')} {earnSelectedVaultData.userBalance} {earnSelectedVaultData.tokens.first.symbol} {t('deposited3')}
                                 </div>
                               </div>
                             )}
@@ -1859,11 +1862,11 @@ const Lending: React.FC<LendingProps> = ({
                         {earnActiveMode === 'borrow' && (
                           <div className={`earn-collateral-input-card ${collateralExceedsBalance ? 'exceed-balance' : ''}`}>
                             <div className="earn-collateral-header">
-                              <span className="earn-collateral-label">Supply Collateral</span>
+                              <span className="earn-collateral-label">{t('supplyCollateral')}</span>
                               <div className="earn-wallet-balance">
                                 <img
                                   src={walleticon}
-                                  alt="wallet"
+                                  alt={t('wallet2')}
                                   className="earn-wallet-icon"
                                   style={{ width: '16px', height: '16px' }}
                                 />
@@ -1973,11 +1976,11 @@ const Lending: React.FC<LendingProps> = ({
                         {earnActiveMode === 'borrow' && (
                           <div className="earn-collateral-input-card">
                             <div className="earn-collateral-header">
-                              <span className="earn-collateral-label">Borrow {earnSelectedVaultData.tokens.first.symbol}</span>
+                              <span className="earn-collateral-label">{t('borrow')} {earnSelectedVaultData.tokens.first.symbol}</span>
                               <div className="earn-token-balance">
                                 <img
                                   src={walleticon}
-                                  alt="wallet"
+                                  alt={t('wallet2')}
                                   className="earn-wallet-icon"
                                 />
                                 <span className="earn-balance-text">
@@ -2013,15 +2016,15 @@ const Lending: React.FC<LendingProps> = ({
                           <div className="earn-ltv-container">
                             <div className="earn-ltv-header">
                               <div className="earn-ltv-content">
-                                <span className="earn-ltv-title">Loan to Value (LTV)</span>
+                                <span className="earn-ltv-title">{t('loanToValueLtv')}</span>
                                 <div className="earn-ltv-description">
-                                  Ratio of the collateral value to the borrowed value
+                                  {t('ratioOfTheCollateralValueToTheBorrowed')}
                                 </div>
                               </div>
 
                               <div className="earn-ltv-values">
                                 <div className="earn-ltv-current">{Math.min(earnLtvValue, 90).toFixed(2)}%</div>
-                                <div className="earn-ltv-max">max. 90.00%</div>
+                                <div className="earn-ltv-max">{t('max9000')}</div>
                               </div>
                             </div>
 
@@ -2059,10 +2062,10 @@ const Lending: React.FC<LendingProps> = ({
                             </div>
 
                             <div className="earn-risk-labels">
-                              <span>Conservative</span>
-                              <span>Moderate</span>
-                              <span>Aggressive</span>
-                              <span className="earn-liquidation-label">Liquidation</span>
+                              <span>{t('conservative')}</span>
+                              <span>{t('moderate')}</span>
+                              <span>{t('aggressive')}</span>
+                              <span className="earn-liquidation-label">{t('liquidation')}</span>
                             </div>
                             {attemptedExceedLimit && (
                               <div className="earn-warning-box">
@@ -2079,11 +2082,11 @@ const Lending: React.FC<LendingProps> = ({
                             <div className="earn-repay-section">
                               <div className="earn-repay-amount-section">
                                 <div className="earn-collateral-header">
-                                  <span className="earn-collateral-label">Amount</span>
+                                  <span className="earn-collateral-label">{t('boardAmount')}</span>
                                   <div className="earn-token-balance">
                                     <img
                                       src={walleticon}
-                                      alt="wallet"
+                                      alt={t('wallet2')}
                                       className="earn-wallet-icon"
                                     />
                                     <span className="earn-balance-text">
@@ -2139,7 +2142,7 @@ const Lending: React.FC<LendingProps> = ({
 
                                   return repayAmount > borrowedAmount && repayAmount > 0 ? (
                                     <div className="earn-repay-error">
-                                      Cannot repay more than borrowed amount. Maximum repayable: {borrowedAmount} {earnSelectedVaultData.tokens.first.symbol}
+                                      {t('cannotRepayMoreThanBorrowedAmountMaximumRepayabl')} {borrowedAmount} {earnSelectedVaultData.tokens.first.symbol}
                                     </div>
                                   ) : null;
                                 })()}
@@ -2148,7 +2151,7 @@ const Lending: React.FC<LendingProps> = ({
 
                                 <div className="earn-repay-overview-item">
                                   <div className="earn-repay-overview-row">
-                                    <span className="earn-repay-overview-label">Remaining debt</span>
+                                    <span className="earn-repay-overview-label">{t('remainingDebt')}</span>
                                     <div className="earn-repay-overview-values">
                                       <div className="earn-repay-overview-main">
                                         {(() => {
@@ -2184,7 +2187,7 @@ const Lending: React.FC<LendingProps> = ({
 
                                 <div className="earn-repay-overview-item">
                                   <div className="earn-repay-overview-row">
-                                    <span className="earn-repay-overview-label">Health factor</span>
+                                    <span className="earn-repay-overview-label">{t('healthFactor')}</span>
                                     <div className="earn-repay-overview-values">
                                       <div className="earn-repay-overview-main">
                                         {(() => {
@@ -2205,7 +2208,7 @@ const Lending: React.FC<LendingProps> = ({
                                           );
                                         })()}
                                       </div>
-                                      <div className="earn-repay-overview-sub">Liquidation at &lt;1.0</div>
+                                      <div className="earn-repay-overview-sub">{t('liquidationAt10')}</div>
                                     </div>
                                   </div>
                                 </div>
@@ -2217,7 +2220,7 @@ const Lending: React.FC<LendingProps> = ({
                         {earnActiveMode === 'supply' && (
                           <div className="earn-token-details-item">
                             <div className="earn-deposit-total-row">
-                              <div className="earn-deposit-total-label">Total Amount</div>
+                              <div className="earn-deposit-total-label">{t('totalAmount')}</div>
                               <div className="earn-deposit-total-value">
                                 {getInputUSDValue(
                                   earnSelectedVaultData.tokens.first.symbol,
@@ -2234,7 +2237,7 @@ const Lending: React.FC<LendingProps> = ({
                               </span>
                             </div>
                             <div className="earn-deposit-total-row">
-                              <span className="earn-deposit-total-label">Projected Earnings / Month (USD)</span>
+                              <span className="earn-deposit-total-label">{t('projectedEarningsMonthUsd')}</span>
                               <span className="earn-deposit-total-value">
                                 ${(() => {
                                   const tokenAmount = earnCollateralAmount;
@@ -2269,7 +2272,7 @@ const Lending: React.FC<LendingProps> = ({
                             </div>
 
                             <div className="earn-deposit-total-row">
-                              <span className="earn-deposit-total-label">Projected Earnings / Year (USD)</span>
+                              <span className="earn-deposit-total-label">{t('projectedEarningsYearUsd')}</span>
                               <span className="earn-deposit-total-value">
                                 ${(() => {
                                   const tokenAmount = earnCollateralAmount;
@@ -2307,7 +2310,7 @@ const Lending: React.FC<LendingProps> = ({
                         {earnActiveMode === 'withdraw' && (
                           <div className="earn-token-details-item">
                             <div className="earn-deposit-total-row">
-                              <div className="earn-deposit-total-label">Withdrawal Amount</div>
+                              <div className="earn-deposit-total-label">{t('withdrawalAmount')}</div>
                               <div className="earn-deposit-total-value">
                                 {getInputUSDValue(
                                   earnSelectedVaultData.tokens.first.symbol,
@@ -2318,13 +2321,13 @@ const Lending: React.FC<LendingProps> = ({
                               </div>
                             </div>
                             <div className="earn-deposit-total-row">
-                              <span className="earn-deposit-total-label">Current Position</span>
+                              <span className="earn-deposit-total-label">{t('currentPosition')}</span>
                               <span className="earn-deposit-total-value">
                                 {earnSelectedVaultData.userBalance} {earnSelectedVaultData.tokens.first.symbol}
                               </span>
                             </div>
                             <div className="earn-deposit-total-row">
-                              <span className="earn-deposit-total-label">Remaining After Withdrawal</span>
+                              <span className="earn-deposit-total-label">{t('remainingAfterWithdrawal')}</span>
                               <span className="earn-deposit-total-value">
                                 {(() => {
                                   const currentBalance = parseFloat(earnSelectedVaultData.userBalance);
@@ -2396,7 +2399,7 @@ const Lending: React.FC<LendingProps> = ({
                           {isSigning ? (
                             <>
                               <div className="loading-spinner"></div>
-                              Signing...
+                              {t('signing')}
                             </>
                           ) : (
                             getActionButtonText()

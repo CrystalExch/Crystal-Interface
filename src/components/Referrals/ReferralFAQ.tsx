@@ -51,9 +51,9 @@ const ReferralFAQ: React.FC = () => {
 
   return (
     <div className="referral-faq-section">
-      <h2 className="referral-faq-title">Frequently Asked Questions</h2>
+      <h2 className="referral-faq-title">{t('frequentlyAskedQuestions')}</h2>
       <p className="referral-faq-subtitle">
-        Everything you need to know about our affiliate program
+        {t('everythingYouNeedToKnowAboutOurAffiliate')}
       </p>
       <div className="referral-faq-list">
         {faqItems.map((item, index) => (

@@ -27,9 +27,9 @@ const HowItWorks: React.FC = () => {
 
   return (
     <div className="how-it-works-section">
-      <h2 className="how-it-works-title">How to Get Started</h2>
+      <h2 className="how-it-works-title">{t('howToGetStarted')}</h2>
       <p className="how-it-works-subtitle">
-        Three simple steps to start earning passive income
+        {t('threeSimpleStepsToStartEarningPassiveIncome')}
       </p>
       <div className="how-it-works-steps">
         {steps.map((step) => (

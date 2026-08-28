@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../../contexts/LanguageContext';
 import { Search, SearchIcon } from 'lucide-react';
 import { tokenImageUrl } from '../../../../utils/tokenImage';
 import React, { useEffect, useRef, useState, useMemo, useCallback, memo } from 'react';
@@ -540,6 +541,8 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
   setperpsActiveMarketKey,
   onSharePNL,
 }) => {
+  const { t } = useLanguage();
+
   const imageContainerRef = useRef<HTMLDivElement>(null);
   const [hoveredMemeImage, setHoveredMemeImage] = useState(false);
   const [previewPosition, setPreviewPosition] = useState({ top: 0, left: 0 });
@@ -1375,14 +1378,14 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
               </span>
 
               <div className="perps-interface-token-metric">
-                <span className="perps-interface-metric-label">Oracle</span>
+                <span className="perps-interface-metric-label">{t('oracle')}</span>
                 <span className="perps-interface-metric-value perps-price-small">
                   {formatCommas(Number(perpsTokenInfo.oraclePrice).toFixed((perpsTokenInfo.lastPrice.toString().split(".")[1] || "").length))}
                 </span>
               </div>
 
               <div className="perps-interface-token-metric">
-                <span className="perps-interface-metric-label">24h Change</span>
+                <span className="perps-interface-metric-label">{t('n24hChange')}</span>
                 <span
                   className={`perps-interface-metric-value ${Number(perpsTokenInfo.priceChangePercent) >= 0 ? 'positive' : 'negative'}`}
                 >
@@ -1391,21 +1394,21 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
               </div>
 
               <div className="perps-interface-token-metric">
-                <span className="perps-interface-metric-label">24h Volume</span>
+                <span className="perps-interface-metric-label">{t('n24hVolume')}</span>
                 <span className="perps-interface-metric-value perps-price-small">
                   ${formatCommas(Number(perpsTokenInfo.value).toFixed(2))}
                 </span>
               </div>
 
               <div className="perps-interface-token-metric">
-                <span className="perps-interface-metric-label">Open Interest</span>
+                <span className="perps-interface-metric-label">{t('openInterest')}</span>
                 <span className="perps-interface-metric-value perps-price-small">
                   ${formatCommas((Number(perpsTokenInfo.openInterest) * Number(perpsTokenInfo.lastPrice)).toFixed(2))}
                 </span>
               </div>
 
               <div className="perps-interface-token-metric">
-                <span className="perps-interface-metric-label">Funding / Countdown</span>
+                <span className="perps-interface-metric-label">{t('fundingCountdown')}</span>
                 <div className="perps-interface-funding-container">
                   <span
                     className={`perps-interface-metric-value ${perpsTokenInfo.fundingRate >= 0 ? 'positive' : 'negative'}`}
@@ -1434,7 +1437,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                     <input
                       ref={perpsSearchInputRef}
                       type="text"
-                      placeholder="Search perps markets"
+                      placeholder={t('searchPerpsMarkets')}
                       className="search-input"
                       value={perpsSearchQuery}
                       onChange={(e) => setPerpsSearchQuery(e.target.value)}
@@ -1446,7 +1449,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                         className="cancel-search"
                         onClick={() => setPerpsSearchQuery('')}
                       >
-                        Clear
+                        {t('clear')}
                       </button>
                     )}
                   </div>
@@ -1462,7 +1465,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                   <div className="perps-markets-list-header">
                     <div className="favorites-header"></div>
                     <div onClick={() => handlePerpsSort('volume')}>
-                      Market / Volume
+                      {t('marketVolume')}
                       <SortArrow
                         sortDirection={perpsSortField === 'volume' ? perpsSortDirection === 'asc' ? 'desc' : 'asc' : undefined}
                         onClick={(e) => {
@@ -1472,7 +1475,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                       />
                     </div>
                     <div className="markets-dropdown-chart-container" onClick={() => handlePerpsSort('price')}>
-                      Last Price
+                      {t('lastPrice')}
                       <SortArrow
                         sortDirection={perpsSortField === 'price' ? perpsSortDirection === 'asc' ? 'desc' : 'asc' : undefined}
                         onClick={(e) => {
@@ -1482,7 +1485,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                       />
                     </div>
                     <div className="perps-oi-header" onClick={() => handlePerpsSort('change')}>
-                      24hr Change
+                      {t('dayChange')}
                       <SortArrow
                         sortDirection={perpsSortField === 'change' ? perpsSortDirection === 'asc' ? 'desc' : 'asc' : undefined}
                         onClick={(e) => {
@@ -1492,7 +1495,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                       />
                     </div>
                     <div className="perps-funding-header" onClick={() => handlePerpsSort('funding')}>
-                      8hr Funding
+                      {t('n8hrFunding')}
                       <SortArrow
                         sortDirection={perpsSortField === 'funding' ? perpsSortDirection === 'asc' ? 'desc' : 'asc' : undefined}
                         onClick={(e) => {
@@ -1502,7 +1505,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                       />
                     </div>
                     <div className="markets-dropdown-price-container" onClick={() => handlePerpsSort('openInterest')}>
-                      Open Interest
+                      {t('openInterest')}
                       <SortArrow
                         sortDirection={perpsSortField === 'openInterest' ? perpsSortDirection === 'asc' ? 'desc' : 'asc' : undefined}
                         onClick={(e) => {
@@ -1601,7 +1604,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                     </div>
                   )}
                   <div className="meme-interface-image-overlay">
-                    <img className="token-info-camera-icon" src={camera} alt="inspect" />
+                    <img className="token-info-camera-icon" src={camera} alt={t('inspect')} />
                   </div>
                 </div>
               </div>
@@ -1859,14 +1862,14 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                 {formatPrice((memeTokenData.marketCap || 1000) * monUsdPrice)}
               </span>
               <div className="meme-interface-token-metric">
-                <span className="meme-interface-metric-label">Price</span>
+                <span className="meme-interface-metric-label">{t('boardPrice')}</span>
                 <span className="meme-interface-metric-value meme-price-large">
                   ${formatMemePrice((Number(price) * monUsdPrice))}
                 </span>
               </div>
 
               <div className="meme-interface-token-metric">
-                <span className="meme-interface-metric-label">Liquidity</span>
+                <span className="meme-interface-metric-label">{t('liquidity')}</span>
                 {(() => {
                   const nativeReserve = Number(memeTokenData?.reserveQuote || 0);
                   const tokenReserve = Number(memeTokenData?.reserveBase || 0);
@@ -1911,7 +1914,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                 })()}
               </div>
               <div className="meme-interface-token-metric">
-                <span className="meme-interface-metric-label">24h Change</span>
+                <span className="meme-interface-metric-label">{t('n24hChange')}</span>
                 <span
                   className={`meme-interface-metric-value ${memeTokenData.change24h >= 0 ? 'positive' : 'negative'}`}
                 >
@@ -1920,17 +1923,17 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
               </div>
               {memeTokenData.status == 'graduated' ? (
                 <div className="meme-interface-token-metric">
-                  <span className="meme-interface-metric-label">B. Curve</span>
+                  <span className="meme-interface-metric-label">{t('bCurve')}</span>
                   <span
                     className="meme-interface-metric-value"
                     style={{ color: '#43e17d' }}
                   >
-                    Graduated
+                    {t('boardGraduated')}
                   </span>
                 </div>
               ) : (
                 <div className="meme-interface-token-metric">
-                  <span className="meme-interface-metric-label">B. Curve</span>
+                  <span className="meme-interface-metric-label">{t('bCurve')}</span>
                   <span
                     className="meme-interface-metric-value"
                     style={{ color: '#AD5FFB', fontWeight: '500' }}
@@ -1995,7 +1998,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                       <svg fill="#d8dcff" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="16" height="16">
                         <path d="M31.965 2.008a2 2 0 0 0-1.375.582L20.35 12.82a2.57 2.57 0 0 0-.44.65 2 2 0 0 0 1.85 2.77H30v23.54a2 2 0 0 0 4 0V16.24h8.25a2 2 0 0 0 1.41-3.42L33.41 2.59a2 2 0 0 0-1.446-.582zM12 22a2 2 0 0 0-2 2v32a2 2 0 0 0 2 2h40a2 2 0 0 0 2-2V24a2 2 0 0 0-2-2H42a2 2 0 0 0 0 4h8v28H14V26h8a2 2 0 0 0 0-4H12z" />
                       </svg>
-                      Share PNL
+                      {t('sharePnl')}
                     </button>
                   </div>
                 </div>
@@ -2064,14 +2067,14 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
               </span>
 
               <div className="perps-interface-token-metric">
-                <span className="perps-interface-metric-label">Oracle</span>
+                <span className="perps-interface-metric-label">{t('oracle')}</span>
                 <span className="perps-interface-metric-value perps-price-small">
                   {formatCommas(Number(perpsTokenInfo.oraclePrice).toFixed((perpsTokenInfo.lastPrice.toString().split(".")[1] || "").length))}
                 </span>
               </div>
 
               <div className="perps-interface-token-metric">
-                <span className="perps-interface-metric-label">24h Change</span>
+                <span className="perps-interface-metric-label">{t('n24hChange')}</span>
                 <span
                   className={`perps-interface-metric-value ${Number(perpsTokenInfo.priceChangePercent) >= 0 ? 'positive' : 'negative'}`}
                 >
@@ -2080,21 +2083,21 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
               </div>
 
               <div className="perps-interface-token-metric">
-                <span className="perps-interface-metric-label">24h Volume</span>
+                <span className="perps-interface-metric-label">{t('n24hVolume')}</span>
                 <span className="perps-interface-metric-value perps-price-small">
                   ${formatCommas(Number(perpsTokenInfo.value).toFixed(0))}
                 </span>
               </div>
 
               <div className="perps-interface-token-metric">
-                <span className="perps-interface-metric-label">Open Interest</span>
+                <span className="perps-interface-metric-label">{t('openInterest')}</span>
                 <span className="perps-interface-metric-value perps-price-small">
                   ${formatCommas((Number(perpsTokenInfo.openInterest) * Number(perpsTokenInfo.lastPrice)).toFixed(0))}
                 </span>
               </div>
 
               <div className="perps-interface-token-metric">
-                <span className="perps-interface-metric-label">Funding / Countdown</span>
+                <span className="perps-interface-metric-label">{t('fundingCountdown')}</span>
                 <div className="perps-interface-funding-container">
                   <span
                     className={`perps-interface-metric-value ${perpsTokenInfo.fundingRate >= 0 ? 'positive' : 'negative'}`}
@@ -2123,7 +2126,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                     <input
                       ref={perpsSearchInputRef}
                       type="text"
-                      placeholder="Search perps markets"
+                      placeholder={t('searchPerpsMarkets')}
                       className="search-input"
                       value={perpsSearchQuery}
                       onChange={(e) => setPerpsSearchQuery(e.target.value)}
@@ -2135,7 +2138,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                         className="cancel-search"
                         onClick={() => setPerpsSearchQuery('')}
                       >
-                        Clear
+                        {t('clear')}
                       </button>
                     )}
                   </div>
@@ -2151,7 +2154,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                   <div className="perps-markets-list-header">
                     <div className="favorites-header"></div>
                     <div onClick={() => handlePerpsSort('volume')}>
-                      Market / Volume
+                      {t('marketVolume')}
                       <SortArrow
                         sortDirection={perpsSortField === 'volume' ? perpsSortDirection === 'asc' ? 'desc' : 'asc' : undefined}
                         onClick={(e) => {
@@ -2161,7 +2164,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                       />
                     </div>
                     <div className="markets-dropdown-chart-container" onClick={() => handlePerpsSort('price')}>
-                      Last Price
+                      {t('lastPrice')}
                       <SortArrow
                         sortDirection={perpsSortField === 'price' ? perpsSortDirection === 'asc' ? 'desc' : 'asc' : undefined}
                         onClick={(e) => {
@@ -2171,7 +2174,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                       />
                     </div>
                     <div className="perps-oi-header" onClick={() => handlePerpsSort('change')}>
-                      24hr Change
+                      {t('dayChange')}
                       <SortArrow
                         sortDirection={perpsSortField === 'change' ? perpsSortDirection === 'asc' ? 'desc' : 'asc' : undefined}
                         onClick={(e) => {
@@ -2181,7 +2184,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                       />
                     </div>
                     <div className="perps-funding-header" onClick={() => handlePerpsSort('funding')}>
-                      8hr Funding
+                      {t('n8hrFunding')}
                       <SortArrow
                         sortDirection={perpsSortField === 'funding' ? perpsSortDirection === 'asc' ? 'desc' : 'asc' : undefined}
                         onClick={(e) => {
@@ -2191,7 +2194,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                       />
                     </div>
                     <div className="markets-dropdown-price-container" onClick={() => handlePerpsSort('openInterest')}>
-                      Open Interest
+                      {t('openInterest')}
                       <SortArrow
                         sortDirection={perpsSortField === 'openInterest' ? perpsSortDirection === 'asc' ? 'desc' : 'asc' : undefined}
                         onClick={(e) => {

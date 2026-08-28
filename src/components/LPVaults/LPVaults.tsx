@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import {
   ChevronDown,
   ChevronLeft,
@@ -415,6 +416,8 @@ const LPVaults: React.FC<LPVaultsProps> = ({
   setVaultStrategyChartType,
   chartData,
 }) => {
+  const { t } = useLanguage();
+
   const [activeVaultTab, setActiveVaultTab] = useState<'all' | 'deposited' | 'my-vaults'>(
     'all',
   );
@@ -783,7 +786,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
             {deepLinkMissAddr && (
               <div className="no-vaults-message">
                 <p>
-                  Vault {String(deepLinkMissAddr).slice(0, 6)}...{String(deepLinkMissAddr).slice(-4)} was not found.
+                  {t('vault')} {String(deepLinkMissAddr).slice(0, 6)}...{String(deepLinkMissAddr).slice(-4)} {t('wasNotFound')}
                 </p>
               </div>
             )}
@@ -793,13 +796,13 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                   className={`vault-tab ${activeVaultTab === 'all' ? 'active' : ''}`}
                   onClick={() => setActiveVaultTab('all')}
                 >
-                  All Vaults
+                  {t('allVaults')}
                 </button>
                 <button
                   className={`vault-tab ${activeVaultTab === 'deposited' ? 'active' : ''}`}
                   onClick={() => setActiveVaultTab('deposited')}
                 >
-                  Deposited (
+                  {t('deposited')}
                   {
                     (vaultList || []).filter(
                       (vault: any) =>
@@ -813,7 +816,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                   className={`vault-tab ${activeVaultTab === 'my-vaults' ? 'active' : ''}`}
                   onClick={() => setActiveVaultTab('my-vaults')}
                 >
-                  My Vaults (
+                  {t('myVaults')}
                   {
                     (vaultList || []).filter(
                       (vault: any) =>
@@ -842,7 +845,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                   <Search size={16} className="lp-search-icon" />
                   <input
                     type="text"
-                    placeholder="Search"
+                    placeholder={t('search')}
                     value={vaultListSearchQuery}
                     onChange={(e) => setVaultListSearchQuery(e.target.value)}
                     className="vaults-search-input"
@@ -853,9 +856,9 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
             <div className="vaults-list">
               <div className="vaults-list-header">
-                <div className="col vault-name-col">Vault</div>
-                <div className="col vault-leader-col">Leader</div>
-                <div className="col vault-tokens-col">Assets</div>
+                <div className="col vault-name-col">{t('vault')}</div>
+                <div className="col vault-leader-col">{t('leader')}</div>
+                <div className="col vault-tokens-col">{t('assets')}</div>
                 <div
                   className="col vault-apy-col"
                   role="button"
@@ -867,7 +870,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       toggleServerSort('tvl');
                     }
                   }}
-                  title="Sort by TVL"
+                  title={t('sortByTvl')}
                 >
                   <span style={{ display: 'inline-flex', alignItems: 'center' }}>
                     TVL
@@ -877,7 +880,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     />
                   </span>
                 </div>
-                <div className="col vault-deposits-col">Deposit Cap</div>
+                <div className="col vault-deposits-col">{t('depositCap')}</div>
                 <div
                   className="col vault-your-deposits-col"
                   role="button"
@@ -889,18 +892,18 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       toggleServerSort('user_position');
                     }
                   }}
-                  title="Sort by your position value"
+                  title={t('sortByYourPositionValue')}
                 >
                   <span style={{ display: 'inline-flex', alignItems: 'center' }}>
-                    Your Position
+                    {t('yourPosition')}
                     <SortArrow
                       sortDirection={sortArrowDirection('user_position')}
                       onClick={() => toggleServerSort('user_position')}
                     />
                   </span>
                 </div>
-                <div className="col vault-age-col">Status</div>
-                <div className="col vault-actions-col">Snapshot</div>
+                <div className="col vault-age-col">{t('status')}</div>
+                <div className="col vault-actions-col">{t('snapshot')}</div>
               </div>
 
               {isLoading ? (
@@ -951,7 +954,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       <div className="vault-name-container">
                         <h3 className="vault-name">{vault.name}</h3>
                         {vault.isCreator && (
-                          <span className="creator-badge">Creator</span>
+                          <span className="creator-badge">{t('creator')}</span>
                         )}
                       </div>
                     </div>
@@ -997,7 +1000,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     <div className="col vault-deposits-col" data-label="Deposit Cap">
                       <span className="deposits-value">
                         {BigInt(vault.maxShares) === 0n ? (
-                          <span>None</span>
+                          <span>{t('none')}</span>
                         ) : (
                           `${formatDisplayValue(BigInt(vault.maxShares), 0)} shares`
                         )}
@@ -1046,7 +1049,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                 ))
               ) : (
                 <div className="no-vaults-message">
-                  <p>No vaults found matching your criteria.</p>
+                  <p>{t('noVaultsFoundMatchingYourCriteria')}</p>
                 </div>
               )}
             </div>
@@ -1059,7 +1062,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
               <div className="vault-strategy-breadcrumb-container">
                 <div className="add-liquidity-breadcrumb">
                   <button onClick={backToList} className="breadcrumb-link">
-                    Vaults
+                    {t('vaults')}
                   </button>
                   <ChevronLeft size={16} className="earn-breadcrumb-arrow" />
                   <span className="breadcrumb-current">
@@ -1079,7 +1082,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     }}
                     disabled={!connected || stableSelectedVault.closed}
                   >
-                    Deposit
+                    {t('deposit')}
                   </button>
 
                   <div
@@ -1104,11 +1107,11 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                         stableSelectedVaultWithdrawLocked
                       }
                     >
-                      Withdraw
+                      {t('withdraw')}
                     </button>
                     {stableSelectedVaultWithdrawLocked && (
                       <div className="vault-withdraw-lock-countdown">
-                        Unlocks in {formatLockupCountdown(stableSelectedVaultWithdrawLockRemaining)}
+                        {t('unlocksIn')} {formatLockupCountdown(stableSelectedVaultWithdrawLockRemaining)}
                       </div>
                     )}
                   </div>
@@ -1127,7 +1130,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                           disabled={!!stableSelectedVault?.closed}
                           title={stableSelectedVault?.closed ? 'Vault is closed' : undefined}
                         >
-                          Vault Actions
+                          {t('vaultActions')}
                           <ChevronDown size={14} className={showManagementMenu ? 'open' : ''} />
                         </button>
 
@@ -1157,11 +1160,11 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                               disabled={!stableSelectedVaultCanClose}
                               title={stableSelectedVaultCloseDisabledReason || undefined}
                             >
-                              Close Vault
+                              {t('closeVault')}
                             </button>
                             {stableSelectedVaultCloseLockedByTimer && (
                               <div className="vault-close-lock-countdown">
-                                Unlocks in {formatLockupCountdown(stableSelectedVaultWithdrawLockRemaining)}
+                                {t('unlocksIn')} {formatLockupCountdown(stableSelectedVaultWithdrawLockRemaining)}
                               </div>
                             )}
                           </div>
@@ -1177,7 +1180,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     {stableSelectedVault.name}
                   </div>
                   <div className="vault-strategy-contract">
-                    <span className="contract-label">Vault Address:</span>
+                    <span className="contract-label">{t('vaultAddress')}</span>
                     <span className="contract-address">
                       {getAddress(stableSelectedVault.address).slice(0, 6)}...
                       {getAddress(stableSelectedVault.address).slice(-4)}
@@ -1196,17 +1199,17 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                 <div className="vault-strategy-metrics">
                   <div className="vault-metric">
                     <span className="vault-metric-label">
-                      Total Value Locked
+                      {t('totalValueLocked')}
                     </span>
                     <span className="vault-metric-value">
                       {formatUSDDisplay(calculateTVL(stableSelectedVault))}
                     </span>
                   </div>
                   <div className="vault-metric">
-                    <span className="vault-metric-label">Deposit Cap</span>
+                    <span className="vault-metric-label">{t('depositCap')}</span>
                     <span className="vault-metric-value">
                       {BigInt(stableSelectedVault.maxShares) === 0n ? (
-                        <span>None</span>
+                        <span>{t('none')}</span>
                       ) : (
                         `${formatDisplayValue(BigInt(stableSelectedVault.maxShares), 0)} shares`
                       )}
@@ -1224,7 +1227,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                   </div>
                   <div className="vault-metric">
                     <span className="vault-metric-label">
-                      Your Position Value
+                      {t('yourPositionValue')}
                     </span>
                     <span className="vault-metric-value">
                       {formatUSDDisplay(
@@ -1253,7 +1256,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     </span>
                   </div>
                   <div className="vault-metric">
-                    <span className="vault-metric-label">Status</span>
+                    <span className="vault-metric-label">{t('status')}</span>
                     <span
                       className={`vault-metric-value ${stableSelectedVault.closed ? 'metric-negative' : stableSelectedVault.locked ? 'metric-warning' : 'metric-positive'}`}
                     >
@@ -1272,17 +1275,17 @@ const LPVaults: React.FC<LPVaultsProps> = ({
               <div className="vault-strategy-overview">
                 <div className="vault-strategy-description">
                   <div className="description-header">
-                    <span className="leader-label">Vault Leader</span>
+                    <span className="leader-label">{t('vaultLeader')}</span>
                     <span className="leader-address">
                       {getAddress(stableSelectedVault.owner).slice(0, 6)}...
                       {getAddress(stableSelectedVault.owner).slice(-4)}
                     </span>
                   </div>
-                  <span className="vault-description">Description</span>
+                  <span className="vault-description">{t('description')}</span>
                   <p className="description-text">{stableSelectedVault.desc}</p>
                   {Number(stableSelectedVault?.lockup ?? 0) > 0 && (
                     <>
-                      <span className="vault-description">Lockup</span>
+                      <span className="vault-description">{t('lockup')}</span>
                       <p className="description-text vault-lockup-description-text">
                         {formatLockupDuration(Number(stableSelectedVault?.lockup ?? 0))}
                       </p>
@@ -1290,7 +1293,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                   )}
                   {stableSelectedVaultOwnerIsViewer && (
                     <>
-                      <span className="vault-description">Decrease on Withdraw</span>
+                      <span className="vault-description">{t('decreaseOnWithdraw')}</span>
                       <p className="description-text vault-lockup-description-text">
                         {stableSelectedVault?.decreaseOnWithdraw ? 'On' : 'Off'}
                       </p>
@@ -1298,7 +1301,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                   )}
                   <div className="vault-socials">
                     {(stableSelectedVault.social1 || stableSelectedVault.social2) && (
-                      <span className="vault-description">Socials</span>
+                      <span className="vault-description">{t('socials')}</span>
                     )}
                     {stableSelectedVault.social1 && (
                       <a
@@ -1331,13 +1334,13 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                           className={`chart-type-btn ${vaultStrategyChartType === 'value' ? 'active' : ''}`}
                           onClick={() => setVaultStrategyChartType('value')}
                         >
-                          Account Value
+                          {t('accountValue')}
                         </button>
                         <button
                           className={`chart-type-btn ${vaultStrategyChartType === 'pnl' ? 'active' : ''}`}
                           onClick={() => setVaultStrategyChartType('pnl')}
                         >
-                          Change
+                          {t('change')}
                         </button>
                       </div>
                       <div
@@ -1395,7 +1398,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                               setShowTimeRangeDropdown(false);
                             }}
                           >
-                            All
+                            {t('all')}
                           </button>
                         </div>
 
@@ -1405,10 +1408,11 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
                   <div className="performance-chart">
                     {(() => {
+
                       if (seriesLoading) {
                         return (
                           <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#e0e8fd90', fontSize: 13 }}>
-                            Loading chart...
+                            {t('loadingChart')}
                           </div>
                         );
                       }
@@ -1416,7 +1420,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       if (seriesError) {
                         return (
                           <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgb(235, 112, 112)', fontSize: 13 }}>
-                            Failed to load chart
+                            {t('failedToLoadChart')}
                           </div>
                         );
                       }
@@ -1425,7 +1429,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       if (!hasPoints) {
                         return (
                           <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#e0e8fd90', fontSize: 13 }}>
-                            Waiting for first balance sample...
+                            {t('waitingForFirstBalanceSample')}
                           </div>
                         );
                       }
@@ -1609,16 +1613,16 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                         <div className="vault-holdings-table">
                           <div className="vault-holdings-header">
                             <div className="vault-holdings-col-header">
-                              Asset
+                              {t('asset')}
                             </div>
                             <div className="vault-holdings-col-header">
-                              Symbol
+                              {t('symbol')}
                             </div>
                             <div className="vault-holdings-col-header">
-                              Vault Balance
+                              {t('vaultBalance')}
                             </div>
                             <div className="vault-holdings-col-header">
-                              Your Balance
+                              {t('yourBalance')}
                             </div>
                           </div>
                           <div className="vault-holdings-row">
@@ -1710,27 +1714,27 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     <div className="balances-tab">
                       <div className="vault-depositors">
                         {depositors.length === 0 ? (
-                          <p>No depositors yet.</p>
+                          <p>{t('noDepositorsYet')}</p>
                         ) : (
                           <div className="vault-depositors-table">
                             <div className="vault-depositors-header">
                               <div className="vault-depositors-col-header">
-                                Account
+                                {t('boardAccount')}
                               </div>
                               <div className="vault-depositors-col-header">
-                                Vault Share
+                                {t('vaultShare')}
                               </div>
                               <div className="vault-depositors-col-header">
-                                Deposits
+                                {t('deposits')}
                               </div>
                               <div className="vault-depositors-col-header">
-                                Withdrawals
+                                {t('withdrawals')}
                               </div>
                               <div className="vault-depositors-col-header">
-                                Last Deposit
+                                {t('lastDeposit')}
                               </div>
                               <div className="vault-depositors-col-header">
-                                Last Withdrawal
+                                {t('lastWithdrawal')}
                               </div>
                             </div>
                             {depositors.map((d: any) => (
@@ -1793,15 +1797,15 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     <div className="balances-tab">
                       <div className="vault-dh">
                         {depositHistory.length === 0 ? (
-                          <p>No deposits yet.</p>
+                          <p>{t('noDepositsYet')}</p>
                         ) : (
                           <div className="vault-dh-table">
                             <div className="vault-dh-header">
-                              <div className="vault-dh-col-header">Time</div>
-                              <div className="vault-dh-col-header">Account</div>
-                              <div className="vault-dh-col-header">Quote</div>
-                              <div className="vault-dh-col-header">Base</div>
-                              <div className="vault-dh-col-header">Tx</div>
+                              <div className="vault-dh-col-header">{t('boardTime')}</div>
+                              <div className="vault-dh-col-header">{t('boardAccount')}</div>
+                              <div className="vault-dh-col-header">{t('quote')}</div>
+                              <div className="vault-dh-col-header">{t('base')}</div>
+                              <div className="vault-dh-col-header">{t('tx')}</div>
                             </div>
                             {depositHistory.map((e: any) => (
                               <div key={e.id} className="vault-dh-row">
@@ -1874,15 +1878,15 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     <div className="balances-tab">
                       <div className="vault-dh">
                         {withdrawHistory.length === 0 ? (
-                          <p>No withdrawals yet.</p>
+                          <p>{t('noWithdrawalsYet')}</p>
                         ) : (
                           <div className="vault-dh-table">
                             <div className="vault-dh-header">
-                              <div className="vault-dh-col-header">Time</div>
-                              <div className="vault-dh-col-header">Account</div>
-                              <div className="vault-dh-col-header">Quote</div>
-                              <div className="vault-dh-col-header">Base</div>
-                              <div className="vault-dh-col-header">Tx</div>
+                              <div className="vault-dh-col-header">{t('boardTime')}</div>
+                              <div className="vault-dh-col-header">{t('boardAccount')}</div>
+                              <div className="vault-dh-col-header">{t('quote')}</div>
+                              <div className="vault-dh-col-header">{t('base')}</div>
+                              <div className="vault-dh-col-header">{t('tx')}</div>
                             </div>
                             {withdrawHistory.map((e: any) => (
                               <div key={e.id} className="vault-dh-row">

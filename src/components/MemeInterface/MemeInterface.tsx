@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -386,6 +387,8 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
   sellToken,
   setSellToken
 }) => {
+  const { t } = useLanguage();
+
   const playTradeSound = useCallback((isBuy: boolean) => {
     if (!transactionSounds) return;
 
@@ -3854,19 +3857,19 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           className={`meme-mobile-toggle-btn ${mobileActiveView === 'chart' ? 'active' : ''}`}
           onClick={() => setMobileActiveView('chart')}
         >
-          Chart
+          {t('chart')}
         </button>
         <button
           className={`meme-mobile-toggle-btn ${mobileActiveView === 'trades' ? 'active' : ''}`}
           onClick={() => setMobileActiveView('trades')}
         >
-          Trades
+          {t('boardTrades')}
         </button>
         <button
           className={`meme-mobile-toggle-btn ${mobileActiveView === 'ordercenter' ? 'active' : ''}`}
           onClick={() => setMobileActiveView('ordercenter')}
         >
-          Tables
+          {t('tables')}
         </button>
       </div>
 
@@ -4005,14 +4008,14 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
         >
           <div className="top-stats-grid">
             <div className="stat-group-vol">
-              <span className="stat-label">{selectedStatsTimeframe} Vol</span>
+              <span className="stat-label">{selectedStatsTimeframe} {t('vol')}</span>
               <span className="stat-value">
                 ${formatNumberWithCommas(currentStats.volume, 1)}
               </span>
             </div>
 
             <div className="stat-group buys">
-              <span className="stat-label">Buys</span>
+              <span className="stat-label">{t('buys')}</span>
               <span className="stat-value green">
                 {formatNumberWithCommas(currentStats.buyTransactions, 0)} / $
                 {formatNumberWithCommas(currentStats.buyVolume, 1)}
@@ -4020,7 +4023,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             </div>
 
             <div className="stat-group sells">
-              <span className="stat-label">Sells</span>
+              <span className="stat-label">{t('sells')}</span>
               <span className="stat-value red">
                 {formatNumberWithCommas(currentStats.sellTransactions, 0)} / $
                 {formatNumberWithCommas(currentStats.sellVolume, 1)}
@@ -4028,7 +4031,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             </div>
 
             <div className="stat-group-net-vol">
-              <span className="stat-label">Net Vol.</span>
+              <span className="stat-label">{t('netVol')}</span>
               <span
                 className="stat-value"
                 style={{
@@ -4120,20 +4123,20 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             className={`meme-buy-button ${activeTradeType === 'buy' ? 'active' : 'inactive'}`}
             onClick={() => setActiveTradeType('buy')}
           >
-            Buy
+            {t('boardBuy')}
           </button>
           <button
             className={`meme-sell-button ${activeTradeType === 'sell' ? 'active' : 'inactive'}`}
             onClick={() => setActiveTradeType('sell')}
           >
-            Sell
+            {t('boardSell')}
           </button>
         </div>
         <div className="meme-trade-inputs-row">
           <div className="meme-order-type-container">
-            <span>Market</span>
+            <span>{t('market')}</span>
             <Tooltip content="Limit orders are only available on graduated markets">
-              <span style={{ color: '#e0e8fd73', cursor: 'not-allowed', marginTop: '0.5px' }}>Limit</span>
+              <span style={{ color: '#e0e8fd73', cursor: 'not-allowed', marginTop: '0.5px' }}>{t('limit')}</span>
             </Tooltip>
           </div>
           <div className="meme-wallet-dropdown-container" ref={walletDropdownRef}>
@@ -4147,7 +4150,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 }
               }}
             >
-              <img src={walleticon} className="meme-wallet-icon" alt="Wallets" />
+              <img src={walleticon} className="meme-wallet-icon" alt={t('wallets')} />
               {selectedWallets.size == 0 || !activeWalletPrivateKey ?
                 <Tooltip content="Primary Wallet">
                   {(
@@ -4183,6 +4186,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
         {(
           <div className={`meme-wallet-dropdown-panel ${isWalletDropdownOpen && account.connected ? 'visible' : ''}`} ref={walletDropdownPanelRef}>
             {(() => {
+
               const walletsWithToken = !activeWalletPrivateKey ? [] : subWallets.filter(
                 (w) => getWalletTokenBalance(w.address) > 0,
               );
@@ -4249,8 +4253,8 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                     isConsolidating
                                   }
                                 >
-                                  <img src={merge} className="merge-icon" alt="Consolidate" />
-                                  Consolidate
+                                  <img src={merge} className="merge-icon" alt={t('consolidate')} />
+                                  {t('consolidate')}
                                 </button>
                               </Tooltip>
                               <Tooltip content="Split tokens across selected wallets with 20% variance">
@@ -4259,8 +4263,8 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                   onClick={handleSplitTokens}
                                   disabled={selectedWallets.size < 2 || isSplitting}
                                 >
-                                  <img src={merge} className="merge-icon" alt="Split" />
-                                  Split Tokens
+                                  <img src={merge} className="merge-icon" alt={t('split')} />
+                                  {t('splitTokens')}
                                 </button>
                               </Tooltip>
                             </div>
@@ -4291,7 +4295,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                 className="meme-wallet-action-btn select-all"
                                 onClick={selectAllWithBalance}
                               >
-                                Select All With Balance
+                                {t('selectAllWithBalance2')}
                               </button>
                             </Tooltip>
                           </>
@@ -4304,7 +4308,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                         <img
                           src={closebutton}
                           className="meme-wallet-dropdown-close-icon"
-                          alt="Close"
+                          alt={t('close')}
                         />
                       </button>
                     </div>
@@ -4451,7 +4455,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                             className="meme-wallet-action-btn"
                             onClick={selectAllWithBalanceWithoutToken}
                           >
-                            Select All With Balance
+                            {t('selectAllWithBalance2')}
                           </button>
                         </div>
                       )}
@@ -4676,7 +4680,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 onChange={(e) => setLimitPrice(e.target.value)}
                 className="meme-trade-input"
               />
-              <div className="meme-trade-currency">Market Cap</div>
+              <div className="meme-trade-currency">{t('boardMarketCap')}</div>
             </div>
           )}
           <div className="meme-balance-slider-wrapper">
@@ -4894,7 +4898,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 <div className="meme-advanced-trading-header">
                   <div className="meme-advanced-trading-icon-label">
                     <span className="meme-advanced-trading-label">
-                      Advanced Trading Strategy
+                      {t('advancedTradingStrategy')}
                     </span>
                   </div>
                   <ToggleSwitch checked={false} onChange={() => { }} />
@@ -4953,7 +4957,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                 </div>
                                 <div className="meme-advanced-order-input-group">
                                   <span className="meme-advanced-order-input-label">
-                                    Amount
+                                    {t('boardAmount')}
                                   </span>
                                   <input
                                     type="number"
@@ -4981,7 +4985,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                   <img
                                     src={trash}
                                     className="meme-advanced-order-remove-icon"
-                                    alt="Remove"
+                                    alt={t('remove')}
                                     width="14"
                                     height="14"
                                   />
@@ -5006,7 +5010,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                   <path d="M19 21H5" />
                                 </svg>
                                 <span className="meme-advanced-order-input-label">
-                                  Sell Amount on Dev Sell
+                                  {t('sellAmountOnDevSell')}
                                 </span>
                                 <input
                                   type="number"
@@ -5034,7 +5038,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                 <img
                                   src={trash}
                                   className="meme-advanced-order-remove-icon"
-                                  alt="Remove"
+                                  alt={t('remove')}
                                   width="14"
                                   height="14"
                                 />
@@ -5058,7 +5062,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                   <path d="m13 17 5-5-5-5" />
                                 </svg>
                                 <span className="meme-advanced-order-input-label">
-                                  Sell Amount on Migration
+                                  {t('sellAmountOnMigration')}
                                 </span>
                                 <input
                                   type="number"
@@ -5086,7 +5090,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                 <img
                                   src={trash}
                                   className="meme-advanced-order-remove-icon"
-                                  alt="Remove"
+                                  alt={t('remove')}
                                   width="14"
                                   height="14"
                                 />
@@ -5106,7 +5110,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                           //   setShowAdvancedDropdown(!showAdvancedDropdown)
                           // }
                           >
-                            <span>Add</span>
+                            <span>{t('add')}</span>
                             <svg
                               className="meme-advanced-add-icon"
                               width="16"
@@ -5145,7 +5149,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                 <path d="m5 12 7-7 7 7" />
                                 <path d="M12 19V5" />
                               </svg>
-                              Take Profit
+                              {t('takeProfit')}
                             </button>
                             <button
                               className="meme-advanced-dropdown-item"
@@ -5165,7 +5169,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                 <path d="M12 5v14" />
                                 <path d="m19 12-7 7-7-7" />
                               </svg>
-                              Stop Loss
+                              {t('stopLoss')}
                             </button>
                             <button
                               className="meme-advanced-dropdown-item"
@@ -5186,7 +5190,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                 <path d="m6 11 6 6 6-6" />
                                 <path d="M19 21H5" />
                               </svg>
-                              Sell on Dev Sell
+                              {t('sellOnDevSell')}
                             </button>
                             <button
                               className="meme-advanced-dropdown-item"
@@ -5208,7 +5212,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                 <path d="m6 17 5-5-5-5" />
                                 <path d="m13 17 5-5-5-5" />
                               </svg>
-                              Migration
+                              {t('migration')}
                             </button>
                           </div>
                         )}
@@ -5252,7 +5256,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             style={{ cursor: 'pointer' }}
           >
             <div className="meme-portfolio-stat">
-              <div className="meme-portfolio-label">Bought</div>
+              <div className="meme-portfolio-label">{t('boardBought')}</div>
               <div className="meme-portfolio-value bought">
                 {showUSD ? (
                   <>
@@ -5271,7 +5275,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               </div>
             </div>
             <div className="meme-portfolio-stat">
-              <div className="meme-portfolio-label">Sold</div>
+              <div className="meme-portfolio-label">{t('boardSold')}</div>
               <div className="meme-portfolio-value sold">
                 {showUSD ? (
                   <>
@@ -5290,7 +5294,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               </div>
             </div>
             <div className="meme-portfolio-stat">
-              <div className="meme-portfolio-label">Holding</div>
+              <div className="meme-portfolio-label">{t('holding')}</div>
               <div className="meme-portfolio-value holding">
                 {showUSD ? (
                   <>
@@ -5312,7 +5316,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               </div>
             </div>
             <div className="meme-portfolio-stat pnl">
-              <div className="meme-portfolio-label">PnL</div>
+              <div className="meme-portfolio-label">{t('pnl')}</div>
               <div
                 className={`meme-portfolio-value pnl ${userStats.valueNet >= 0 ? 'positive' : 'negative'}`}
               >
@@ -5349,7 +5353,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                   }
                 }}
               >
-                PRESET 1
+                {t('preset1')}
               </button>
               <button
                 className={`meme-settings-preset ${(settingsMode === 'buy' ? selectedBuyPreset : selectedSellPreset) === 2 ? 'active' : ''}`}
@@ -5367,7 +5371,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                   }
                 }}
               >
-                PRESET 2
+                {t('preset2')}
               </button>
               <button
                 className={`meme-settings-preset ${(settingsMode === 'buy' ? selectedBuyPreset : selectedSellPreset) === 3 ? 'active' : ''}`}
@@ -5385,7 +5389,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                   }
                 }}
               >
-                PRESET 3
+                {t('preset3')}
               </button>
             </div>
 
@@ -5396,13 +5400,13 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                     className={`meme-settings-mode-btn ${settingsMode === 'buy' ? 'active' : ''}`}
                     onClick={() => setSettingsMode('buy')}
                   >
-                    Buy Settings
+                    {t('buySettings')}
                   </button>
                   <button
                     className={`meme-settings-mode-btn ${settingsMode === 'sell' ? 'active' : ''}`}
                     onClick={() => setSettingsMode('sell')}
                   >
-                    Sell Settings
+                    {t('sellSettings')}
                   </button>
                 </div>
                 <div className="meme-settings-grid">
@@ -5430,10 +5434,10 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                     <label className="meme-setting-label">
                       <img
                         src={slippage}
-                        alt="Slippage"
+                        alt={t('slippage2')}
                         className="meme-setting-label-icon-slippage"
                       />
-                      SLIPPAGE
+                      {t('slippage3')}
                     </label>
                   </div>
 
@@ -5460,10 +5464,10 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                     <label className="meme-setting-label">
                       <img
                         src={gas}
-                        alt="Priority Fee"
+                        alt={t('priorityFee')}
                         className="meme-setting-label-icon"
                       />
-                      PRIORITY
+                      {t('priority2')}
                     </label>
                   </div>
                 </div>
@@ -5474,7 +5478,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
 
         <div className="meme-token-info-container">
           <div className="meme-token-info-header" onClick={() => setTokenInfoExpanded(!tokenInfoExpanded)}>
-            <h3 className="meme-token-info-title">Token Info</h3>
+            <h3 className="meme-token-info-title">{t('tokenInfo2')}</h3>
             <button
               className="meme-token-info-collapse-button"
             >
@@ -5529,7 +5533,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       {top10HoldingPercentage.toFixed(2)}%
                     </span>
                   </div>
-                  <span className="meme-token-info-label">Top 10 H.</span>
+                  <span className="meme-token-info-label">{t('top10H')}</span>
                 </div>
                 <div className="meme-token-info-item">
                   <div className="meme-token-info-icon-container">
@@ -5563,7 +5567,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       {(liveDevHolding * 100).toFixed(2)}%
                     </span>
                   </div>
-                  <span className="meme-token-info-label">Dev H.</span>
+                  <span className="meme-token-info-label">{t('devH')}</span>
                 </div>
                 <div className="meme-token-info-item">
                   <div className="meme-token-info-icon-container">
@@ -5595,9 +5599,9 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       {token.sniperHolding.toFixed(2)}%
                     </span>
                   </div>
-                  <span className="meme-token-info-label">Sniper H.</span>
+                  <span className="meme-token-info-label">{t('sniperH')}</span>
                 </div>
-                <div className="meme-token-info-item" title="Coming Soon!" style={{ opacity: 0.4, cursor: 'not-allowed' }}>
+                <div className="meme-token-info-item" title={t('comingSoon2')} style={{ opacity: 0.4, cursor: 'not-allowed' }}>
                   <div className="meme-token-info-icon-container">
                     <svg
                       className="meme-token-info-icon"
@@ -5629,7 +5633,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       —
                     </span>
                   </div>
-                  <span className="meme-token-info-label">Insiders</span>
+                  <span className="meme-token-info-label">{t('insiders')}</span>
                 </div>
                 <div className="meme-token-info-item">
                   <div className="meme-token-info-icon-container">
@@ -5652,9 +5656,9 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       {holders.length}
                     </span>
                   </div>
-                  <span className="meme-token-info-label">Holders</span>
+                  <span className="meme-token-info-label">{t('boardHolders')}</span>
                 </div>
-                <div className="meme-token-info-item" title="Coming Soon!" style={{ opacity: 0.4, cursor: 'not-allowed' }}>
+                <div className="meme-token-info-item" title={t('comingSoon2')} style={{ opacity: 0.4, cursor: 'not-allowed' }}>
                   <div className="meme-token-info-icon-container">
                     <svg
                       width="16"
@@ -5675,7 +5679,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       —
                     </span>
                   </div>
-                  <span className="meme-token-info-label">Pro Traders</span>
+                  <span className="meme-token-info-label">{t('proTraders')}</span>
                 </div>
               </div>
               <div className="meme-token-info-footer">
@@ -5689,7 +5693,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                     >
                       <Tooltip content="Copy Contract Address">
                         <img className="meme-contract-icon" src={contract} />
-                        <span className="meme-address-title">CA:</span>{' '}
+                        <span className="meme-address-title">{t('ca')}</span>{' '}
                         <span className="meme-explorer-link">
                           {token.id.slice(0, 15)}...{token.id.slice(-4)}
                         </span>
@@ -5721,7 +5725,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                     >
                       <Tooltip content="Copy Developer Address">
                         <img className="meme-contract-icon" src={contract} />
-                        <span className="meme-address-title">DA:</span>{' '}
+                        <span className="meme-address-title">{t('da')}</span>{' '}
                         <span className="meme-explorer-link">
                           {token.dev.slice(0, 15)}...{token.dev.slice(-4)}
                         </span>
@@ -5964,13 +5968,13 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               className={`meme-mobile-trade-btn ${mobileTradeType === 'buy' ? 'active buy' : ''}`}
               onClick={() => setMobileTradeType('buy')}
             >
-              Buy
+              {t('boardBuy')}
             </button>
             <button
               className={`meme-mobile-trade-btn ${mobileTradeType === 'sell' ? 'active sell' : ''}`}
               onClick={() => setMobileTradeType('sell')}
             >
-              Sell
+              {t('boardSell')}
             </button>
           </div>
 
@@ -5987,7 +5991,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             >
               <img
                 src={walleticon}
-                alt="Wallet"
+                alt={t('wallet')}
                 className="meme-mobile-wallets-icon"
               />
               <span className="meme-mobile-wallets-count">
@@ -6104,7 +6108,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           <div className="meme-mobile-settings-item">
             <img
               src={slippage}
-              alt="Slippage"
+              alt={t('slippage2')}
               className="meme-mobile-settings-icon"
             />
             <span className="meme-mobile-settings-value">
@@ -6115,7 +6119,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           <div className="meme-mobile-settings-item">
             <img
               src={gas}
-              alt="Priority Fee"
+              alt={t('priorityFee')}
               className="meme-mobile-settings-icon"
             />
             <span className="meme-mobile-settings-value">
@@ -6127,6 +6131,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
         {isWalletDropdownOpen && window.innerWidth < 1020 && (
           <div className="meme-mobile-wallets-panel" ref={walletDropdownPanelRef}>
             {(() => {
+
               const walletsWithToken = subWallets.filter(
                 (w) => getWalletTokenBalance(w.address) > 0,
               );
@@ -6192,8 +6197,8 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                   isConsolidating
                                 }
                               >
-                                <img src={merge} className="merge-icon" alt="Consolidate" />
-                                Consolidate
+                                <img src={merge} className="merge-icon" alt={t('consolidate')} />
+                                {t('consolidate')}
                               </button>
                             </Tooltip>
                             <Tooltip content="Split tokens across selected wallets with 20% variance">
@@ -6202,8 +6207,8 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                                 onClick={handleSplitTokens}
                                 disabled={selectedWallets.size < 2 || isSplitting}
                               >
-                                <img src={merge} className="merge-icon" alt="Split" />
-                                Split Tokens
+                                <img src={merge} className="merge-icon" alt={t('split')} />
+                                {t('splitTokens')}
                               </button>
                             </Tooltip>
                           </div>
@@ -6234,7 +6239,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                               className="meme-wallet-action-btn select-all"
                               onClick={selectAllWithBalance}
                             >
-                              Select All With Balance
+                              {t('selectAllWithBalance2')}
                             </button>
                           </Tooltip>
                         </>
@@ -6247,7 +6252,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                       <img
                         src={closebutton}
                         className="meme-wallet-dropdown-close-icon"
-                        alt="Close"
+                        alt={t('close')}
                       />
                     </button>
                   </div>
@@ -6394,7 +6399,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                             className="meme-wallet-action-btn"
                             onClick={selectAllWithBalanceWithoutToken}
                           >
-                            Select All With Balance
+                            {t('selectAllWithBalance2')}
                           </button>
                         </div>
                       )}
@@ -6530,7 +6535,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                             <line x1="12" y1="5" x2="12" y2="19"></line>
                             <line x1="5" y1="12" x2="19" y2="12"></line>
                           </svg>
-                          <span>Add Wallet</span>
+                          <span>{t('addWallet')}</span>
                         </div>
                       )}
                     </>
@@ -6604,6 +6609,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           >
             <div className="explorer-preview-content">
               {(() => {
+
                 const token = similarTokens.find(
                   (t: any) => String(t.id) === hoveredSimilarTokenImage,
                 );
@@ -6613,7 +6619,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 return imageUrl && !hasError ? (
                   <img
                     src={imageUrl}
-                    alt="Token preview"
+                    alt={t('tokenPreview')}
                     style={{
                       width: '220px',
                       height: '220px',

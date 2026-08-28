@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../contexts/LanguageContext';
 import React, { useEffect, useState } from 'react';
 
 import Overlay from '../../Loading/LoadingComponent';
@@ -99,6 +100,8 @@ const MemeChart: React.FC<MemeChartProps> = ({
   selectedIntervalRef,
   trackedWallets
 }) => {
+  const { t } = useLanguage();
+
   const [memeOverlayVisible, setMemeOverlayVisible] = useState(true);
   const useAdvancedChart = settings.useAdv !== false;
 
@@ -132,7 +135,7 @@ const MemeChart: React.FC<MemeChartProps> = ({
           </div>
           <div className="meme-basic-chart-container">
             <div className="meme-chart-placeholder">
-              <span>Basic Chart View (Not Implemented)</span>
+              <span>{t('basicChartViewNotImplemented')}</span>
             </div>
           </div>
         </>

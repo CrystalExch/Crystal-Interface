@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState } from 'react';
 import { Share2 } from 'lucide-react';
 import EnterCode from './EnterACode';
@@ -58,6 +59,8 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
   isSigning,
   monUsdPrice
 }) => {
+  const { t } = useLanguage();
+
   const [activeTab, setActiveTab] = useState<'rewards' | 'leaderboard'>('rewards');
 
   return (
@@ -68,13 +71,13 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
             className={`referral-nav-tab ${activeTab === 'rewards' ? 'active' : ''}`}
             onClick={() => setActiveTab('rewards')}
           >
-            Rewards
+            {t('rewards')}
           </button>
           <button
             className={`referral-nav-tab ${activeTab === 'leaderboard' ? 'active' : ''}`}
             onClick={() => setActiveTab('leaderboard')}
           >
-            Leaderboard
+            {t('leaderboard')}
           </button>
         </div>
 
@@ -90,8 +93,8 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
             <div className="earnings-section">
               
               <div className="earnings-dashboard">
-                <h2 className="earnings-title">Earnings Dashboard</h2>
-                <p className="earnings-subtitle">Track your referral earnings</p>
+                <h2 className="earnings-title">{t('earningsDashboard')}</h2>
+                <p className="earnings-subtitle">{t('trackYourReferralEarnings')}</p>
               </div>
               <div className="referred-count">
                 <div className="referral-user-right-side">
@@ -107,7 +110,7 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
                       : usedRefLink
                       ? 1.1
                       : 1}
-                    x Crystals
+                    {t('xCrystals')}
                   </div>
                 </div>
               </div>
@@ -116,7 +119,7 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
 
               <div className="total-earnings-box">
                 <div className="total-earnings-header">
-                  <span className="total-earnings-label">Total Claimable</span>
+                  <span className="total-earnings-label">{t('totalClaim')}</span>
                 </div>
                 <div className="total-earnings-amount">
                   ${totalClaimableFees.toFixed(2)}
@@ -130,7 +133,7 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
                 {isSigning ? 'Claiming...' : totalClaimableFees > 0 ? 'Claim Fees' : 'Nothing to Claim'}
               </button>
               <div className="help-text">
-                Claim your referral earnings from trading fees
+                {t('claimYourReferralEarningsFromTradingFees')}
               </div>
             </div>
             <div className="referral-background-wrapper">
@@ -138,11 +141,11 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
                               <div className="referrals-stats-section">
                 <div className="referrals-stat-item">
                   <span className="referrals-stat-value">{referredCount}</span>
-                  <span className="referrals-stat-label">Users Referred</span>
+                  <span className="referrals-stat-label">{t('usersReferred')}</span>
                 </div>
                 <div className="referrals-stat-item">
                   <span className="referrals-stat-value">${totalEarnedUsd.toFixed(2)}</span>
-                  <span className="referrals-stat-label">Total Earned</span>
+                  <span className="referrals-stat-label">{t('totalEarned')}</span>
                 </div>
               </div>
               </div>
@@ -155,9 +158,9 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
             <div className="refer-section">
               <div className="refer-header">
                 <div className="refer-header-content">
-                  <h2 className="earnings-title">Share & Earn</h2>
+                  <h2 className="earnings-title">{t('shareEarn')}</h2>
                   <p className="earnings-subtitle">
-                    Invite friends and earn rewards
+                    {t('inviteFriendsAndEarnRewards')}
                   </p>
                 </div>
                 <button
@@ -235,7 +238,7 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
                   </>
                 ) : (
                   <span className="link-text">
-                    No referral link created yet
+                    {t('noReferralLinkCreatedYet')}
                   </span>
                 )}
               </div>

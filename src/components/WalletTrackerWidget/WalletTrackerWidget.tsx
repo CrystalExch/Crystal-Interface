@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { tokenImageUrl } from '../../utils/tokenImage';
 import { createPortal } from 'react-dom';
@@ -373,6 +374,8 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
   positions = [],
   trackedWalletsRef,
 }) => {
+  const { t } = useLanguage();
+
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [emojiPickerPosition, setEmojiPickerPosition] = useState<{
     top: number;
@@ -1765,16 +1768,16 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                 </div>
               )}
             </div>
-            <div className="wtw-detail-trades-header-cell wtw-detail-trades-account">Name</div>
-            <div className="wtw-detail-trades-header-cell">Token</div>
+            <div className="wtw-detail-trades-header-cell wtw-detail-trades-account">{t('name')}</div>
+            <div className="wtw-detail-trades-header-cell">{t('token')}</div>
             <div
               className="wtw-detail-trades-header-cell"
               style={{ cursor: 'pointer' }}
               onClick={() => setTradeAmountCurrency(prev => prev === 'USD' ? 'MON' : 'USD')}
             >
-              Amount ({tradeAmountCurrency})
+              {t('amount2')}{tradeAmountCurrency})
             </div>
-            <div className="wtw-detail-trades-header-cell">Market Cap</div>
+            <div className="wtw-detail-trades-header-cell">{t('boardMarketCap')}</div>
           </div>
           <div
             className="wtw-detail-trades-body"
@@ -1784,7 +1787,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
             {filteredTrades.length === 0 ? (
               <div className="wtw-empty-state">
                 <div className="wtw-empty-content">
-                  <h4>No Trades Found</h4>
+                  <h4>{t('noTradesFound')}</h4>
                 </div>
               </div>
             ) : (
@@ -1883,7 +1886,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                           <div className="wtw-quickbuy-spinner" />
                         ) : (
                           <>
-                            <img src={lightning} className="wtw-quickbuy-icon" alt="Buy" />
+                            <img src={lightning} className="wtw-quickbuy-icon" alt={t('boardBuy')} />
                             {getQuickbuyAmount()}
                           </>
                         )}
@@ -1976,13 +1979,13 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
               className={`wtw-tab ${activeTab === 'wallets' ? 'active' : ''}`}
               onClick={() => setActiveTab('wallets')}
             >
-              Manager
+              {t('manager')}
             </button>
             <button
               className={`wtw-tab ${activeTab === 'trades' ? 'active' : ''}`}
               onClick={() => setActiveTab('trades')}
             >
-              Trades
+              {t('boardTrades')}
             </button>
           </div>
           {activeTab === 'wallets' && (
@@ -2015,7 +2018,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
               <div className="wtw-header-actions">
                 <Tooltip content="Live Trade Settings">
                   <button className="wtw-header-button" onClick={() => setpopup?.(33)}>
-                    <img className="wtw-settings-image" src={settingsicon} alt="Settings" />
+                    <img className="wtw-settings-image" src={settingsicon} alt={t('settings')} />
                   </button>
                 </Tooltip>
                 <Tooltip content="Filters">
@@ -2074,7 +2077,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                                   width: '14px',
                                   height: '14px',
                                 }}
-                                alt="Slippage"
+                                alt={t('slippage2')}
                               />
                               <span>
                                 {buyPresets[p]?.slippage || '0'}%
@@ -2152,7 +2155,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                   <input
                     type="text"
                     className="wtw-search-input"
-                    placeholder="Search by name or addr..."
+                    placeholder={t('searchByNameOrAddr')}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                   />
@@ -2162,19 +2165,19 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                 className="wtw-import-button"
                 onClick={() => setShowImportPopup(true)}
               >
-                Import
+                {t('import')}
               </button>
               <button
                 className="wtw-export-button"
                 onClick={handleExport}
               >
-                Export
+                {t('export')}
               </button>
               <button
                 className="wtw-add-button"
                 onClick={() => setShowAddWalletModal(true)}
               >
-                Add Wallet
+                {t('addWallet')}
               </button>
             </div>
           </div>
@@ -2188,35 +2191,35 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                   className={`wtw-wallet-header-cell wtw-wallet-created sortable ${sortBy === 'created' ? 'active' : ''}`}
                   onClick={() => handleSort('created')}
                 >
-                  Created
+                  {t('created')}
                   <SortArrow sortDirection={sortBy === 'created' ? sortDirection : undefined} />
                 </div>
                 <div
                   className={`wtw-wallet-header-cell wtw-wallet-profile sortable ${sortBy === 'name' ? 'active' : ''}`}
                   onClick={() => handleSort('name')}
                 >
-                  Name
+                  {t('name')}
                   <SortArrow sortDirection={sortBy === 'name' ? sortDirection : undefined} />
                 </div>
                 <div
                   className={`wtw-wallet-header-cell wtw-wallet-balance sortable ${sortBy === 'balance' ? 'active' : ''}`}
                   onClick={() => handleSort('balance')}
                 >
-                  Balance
+                  {t('bal')}
                   <SortArrow sortDirection={sortBy === 'balance' ? sortDirection : undefined} />
                 </div>
                 <div
                   className={`wtw-wallet-header-cell wtw-wallet-last-active sortable ${sortBy === 'lastActive' ? 'active' : ''}`}
                   onClick={() => handleSort('lastActive')}
                 >
-                  Last Active
+                  {t('lastActive')}
                   <SortArrow sortDirection={sortBy === 'lastActive' ? sortDirection : undefined} />
                 </div>
                 <div
                   className="wtw-wallet-header-cell wtw-wallet-remove sortable"
                   onClick={handleRemoveAll}
                 >
-                  Remove All
+                  {t('removeAll')}
                 </div>
               </div>
 
@@ -2224,8 +2227,8 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                 {filteredWallets.length === 0 ? (
                   <div className="wtw-empty-state">
                     <div className="wtw-empty-content">
-                      <h4>No Wallets Found</h4>
-                      <p>Add a wallet to start tracking</p>
+                      <h4>{t('noWalletsFound')}</h4>
+                      <p>{t('addAWalletToStartTracking')}</p>
                     </div>
                   </div>
                 ) : (
@@ -2301,7 +2304,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                                 className="wtw-copy-address"
                                 onClick={() => handleCopyAddress(wallet.address)}
                               >
-                                <img src={copy} alt="copy" />
+                                <img src={copy} alt={t('copy2')} />
                               </button>
                             </div>
                           </div>
@@ -2393,7 +2396,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                               confirmDeleteWallet(wallet.id);
                             }}
                           >
-                            <img src={trash} className="wtw-action-icon" alt="Delete" />
+                            <img src={trash} className="wtw-action-icon" alt={t('delete')} />
                           </button>
                         </Tooltip>
                       </div>
@@ -2410,15 +2413,15 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
           <div className="tracker-modal-backdrop" onClick={() => setShowDeleteAllConfirm(false)}>
             <div className="tracker-modal-container" onClick={(e) => e.stopPropagation()}>
               <div className="tracker-modal-header">
-                <h3 className="tracker-modal-title">Delete All Wallets</h3>
+                <h3 className="tracker-modal-title">{t('deleteAllWallets')}</h3>
                 <button className="tracker-modal-close" onClick={() => setShowDeleteAllConfirm(false)}>
                   <img src={closebutton} className="close-button-icon" />
                 </button>
               </div>
               <div className="tracker-modal-content">
                 <div className="tracker-delete-warning">
-                  <p>Are you sure you want to remove all wallets from tracking?</p>
-                  <p>This action cannot be undone.</p>
+                  <p>{t('areYouSureYouWantToRemoveAll')}</p>
+                  <p>{t('thisActionCannotBeUndone')}</p>
                 </div>
 
                 <div className="tracker-modal-actions">
@@ -2426,7 +2429,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                     className="tracker-delete-confirm-button"
                     onClick={confirmDeleteAll}
                   >
-                    Delete All Wallets
+                    {t('deleteAllWallets')}
                   </button>
                 </div>
               </div>
@@ -2440,7 +2443,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
           }}>
             <div className="tracker-modal-container" onClick={(e) => e.stopPropagation()}>
               <div className="tracker-modal-header">
-                <h3 className="tracker-modal-title">Delete Wallet</h3>
+                <h3 className="tracker-modal-title">{t('deleteWallet')}</h3>
                 <button className="tracker-modal-close" onClick={() => {
                   setShowDeleteConfirm(null);
                   setDontShowDeleteAgain(false);
@@ -2450,8 +2453,8 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
               </div>
               <div className="tracker-modal-content">
                 <div className="tracker-delete-warning">
-                  <p>Are you sure you want to remove this wallet from tracking?</p>
-                  <p>This action cannot be undone.</p>
+                  <p>{t('areYouSureYouWantToRemoveThis')}</p>
+                  <p>{t('thisActionCannotBeUndone')}</p>
                 </div>
 
                 <div className="checkbox-row">
@@ -2463,7 +2466,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                     onChange={(e) => setDontShowDeleteAgain(e.target.checked)}
                   />
                   <label className="checkbox-label" htmlFor="dontShowDeleteAgain">
-                    Don't show this confirmation again
+                    {t('donTShowThisConfirmationAgain')}
                   </label>
                 </div>
 
@@ -2472,7 +2475,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                     className="tracker-delete-confirm-button"
                     onClick={() => handleDeleteWallet(showDeleteConfirm)}
                   >
-                    Delete Wallet
+                    {t('deleteWallet')}
                   </button>
                 </div>
               </div>

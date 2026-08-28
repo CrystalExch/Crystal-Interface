@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 
 import OrderbookView from './OrderbookView/OrderbookView';
@@ -54,6 +55,8 @@ const OrderBook: React.FC<OrderBookProps> = ({
   perps,
   tradesloading
 }) => {
+  const { t } = useLanguage();
+
   const containerRef = useRef<HTMLDivElement>(null);
   const indicatorRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
@@ -215,7 +218,7 @@ const OrderBook: React.FC<OrderBookProps> = ({
       <div className="ob-stacked-section">
         <div className="ob-section-header">
           <div className="ob-section-header-content">
-            <div>Order Book</div>
+            <div>{t('orderbook')}</div>
             <div>{LayoutDropdown}</div>
           </div>
         </div>
@@ -245,7 +248,7 @@ const OrderBook: React.FC<OrderBookProps> = ({
       </div>
       <div className="ob-stacked-section">
         <div className="ob-trades-header">
-          <div>Trades</div>
+          <div>{t('boardTrades')}</div>
         </div>
         <TradesView
           trades={trades}
@@ -262,7 +265,7 @@ const OrderBook: React.FC<OrderBookProps> = ({
       <div className="ob-large-section-orderbook">
         <div className="ob-section-header">
           <div className="ob-section-header-content">
-            <div>Order Book</div>
+            <div>{t('orderbook')}</div>
           </div>
         </div>
         <OrderbookView
@@ -291,7 +294,7 @@ const OrderBook: React.FC<OrderBookProps> = ({
       </div>
       <div className="ob-large-section-trades">
         <div className="ob-section-header">
-          <div>Trades</div>
+          <div>{t('boardTrades')}</div>
           <div>{LayoutDropdown}</div>
         </div>
         <TradesView

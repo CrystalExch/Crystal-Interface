@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState } from 'react';
 import EmojiPicker from 'emoji-picker-react';
 import closebutton from '../../assets/close_button.png';
@@ -28,6 +29,8 @@ const AddWalletModal: React.FC<AddWalletModalProps> = ({
   onAdd,
   existingWallets,
 }) => {
+  const { t } = useLanguage();
+
   const [newWalletAddress, setNewWalletAddress] = useState('');
   const [newWalletName, setNewWalletName] = useState('');
   const [newWalletEmoji, setNewWalletEmoji] = useState('😀');
@@ -86,9 +89,9 @@ const AddWalletModal: React.FC<AddWalletModalProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
           <div className="add-wallet-modal-header">
-            <h3 className="add-wallet-modal-title">Add Wallet</h3>
+            <h3 className="add-wallet-modal-title">{t('addWallet')}</h3>
             <button className="add-wallet-modal-close" onClick={onClose}>
-              <img src={closebutton} className="add-wallet-close-button-icon" alt="Close" />
+              <img src={closebutton} className="add-wallet-close-button-icon" alt={t('close')} />
             </button>
           </div>
           <div className="add-wallet-modal-content">
@@ -101,7 +104,7 @@ const AddWalletModal: React.FC<AddWalletModalProps> = ({
                   setNewWalletAddress(e.target.value);
                   setAddWalletError('');
                 }}
-                placeholder="Wallet Address"
+                placeholder={t('walletAddress')}
               />
             </div>
 
@@ -131,7 +134,7 @@ const AddWalletModal: React.FC<AddWalletModalProps> = ({
                     setNewWalletName(e.target.value);
                     setAddWalletError('');
                   }}
-                  placeholder="Wallet Name"
+                  placeholder={t('walletName')}
                   maxLength={20}
                 />
               </div>
@@ -147,7 +150,7 @@ const AddWalletModal: React.FC<AddWalletModalProps> = ({
                 onClick={handleAddWallet}
                 disabled={!newWalletAddress.trim()}
               >
-                Add Wallet
+                {t('addWallet')}
               </button>
             </div>
           </div>

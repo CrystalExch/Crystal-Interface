@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import { Eye, Search, Eye as EyeIcon, Edit2, Plus, ExternalLink } from 'lucide-react';
 import VolumeTierBadge from '../VolumeTier/VolumeTierBadge';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -383,6 +384,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
   onPnlShare
 
 }) => {
+  const { t } = useLanguage();
+
   const formatBalanceCompact = (value: number): string => {
     if (value >= 1_000_000_000) {
       return (value / 1_000_000_000).toFixed(2) + 'B';
@@ -2400,7 +2403,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 openExportModal(wallet);
               }}
             >
-              <img src={key} className="wallet-action-icon" alt="Export Key" />
+              <img src={key} className="wallet-action-icon" alt={t('exportKey')} />
             </button>
           </Tooltip>
 
@@ -2434,7 +2437,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 confirmDeleteWallet(wallet.address);
               }}
             >
-              <img src={trash} className="wallet-action-icon" alt="Delete Wallet" />
+              <img src={trash} className="wallet-action-icon" alt={t('deleteWallet')} />
             </button>
           </Tooltip>
         </div>
@@ -2747,9 +2750,9 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 background: 'rgba(35, 34, 41, 0.55)', border: '1px solid rgba(179, 184, 249, 0.08)'
               }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <span style={{ color: '#d8dcff', fontSize: '0.9rem' }}>No trades on Crystal yet</span>
+                  <span style={{ color: '#d8dcff', fontSize: '0.9rem' }}>{t('noTradesOnCrystalYet')}</span>
                   <span style={{ color: '#e0e3f473', fontSize: '0.8rem' }}>
-                    Make your first trade to have a portfolio
+                    {t('makeYourFirstTradeToHaveAPortfolio')}
                   </span>
                 </div>
                 <button
@@ -2757,7 +2760,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   style={{ padding: '6px 14px' }}
                   onClick={() => navigate('/market')}
                 >
-                  Start trading
+                  {t('startTrading')}
                 </button>
               </div>
             )}
@@ -2800,7 +2803,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       <Eye className="control-icon" size={12} />
                       <div className={`port-eye-slash ${isBlurred ? '' : 'hidden'}`} />
                     </div>
-                    Hide Balances
+                    {t('hideBalances')}
                   </button>
 
                   {getActiveAddress() && (
@@ -2828,7 +2831,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         <path d="M10 14 21 3" />
                         <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
                       </svg>
-                    View on Explorer
+                    {t('viewOnExplorer')}
                   </button>
                   )}
 
@@ -2847,7 +2850,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       <path d="M2 12H14.88" />
                       <path d="M12.65 8.6499L16 11.9999L12.65 15.3499" />
                     </svg>
-                    Disconnect
+                    {t('disconnect')}
                   </button>}
                 </div>
                 <div
@@ -2857,7 +2860,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     {isSpectating ? (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <EyeIcon size={16} style={{ color: '#ff6b6b' }} />
-                        <span>SPECTATING</span>
+                        <span>{t('spectating')}</span>
                       </div>
                     ) : (
                       t("account")
@@ -2889,7 +2892,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         )}
                       </span>
                       <span className="time-range">
-                        (past {getTimeRangeText(timeRange)})
+                        {t('past2')} {getTimeRangeText(timeRange)})
                       </span>
                     </div>
                   </div>
@@ -2902,7 +2905,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   </div>
                   <div className="stats-list">
                     <div className="stat-row">
-                      Total Volume
+                      {t('totalVol')}
                       <span className={`account-stat-value ${isBlurred ? 'blurred' : ''}`}>
                         {portChartLoading ? (
                           <div className="port-loading" style={{ width: 80 }} />
@@ -2912,7 +2915,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       </span>
                     </div>
                     <div className="stat-row">
-                      24h High
+                      {t('n24hHigh')}
                       <span className={`account-stat-value ${isBlurred ? 'blurred' : ''}`}>
                         {portChartLoading ? (
                           <div className="port-loading" style={{ width: 80 }} />
@@ -2922,7 +2925,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       </span>
                     </div>
                     <div className="stat-row">
-                      24h Low
+                      {t('n24hLow')}
                       <span className={`account-stat-value ${isBlurred ? 'blurred' : ''}`}>
                         {portChartLoading ? (
                           <div className="port-loading" style={{ width: 80 }} />
@@ -2932,7 +2935,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       </span>
                     </div>
                     <div className="stat-row">
-                      Active Orders
+                      {t('activeOrders')}
                       <span className={`account-stat-value`}>
                         {portChartLoading ? (
                           <div className="port-loading" style={{ width: 80 }} />
@@ -2945,11 +2948,11 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   {lpPositions.length > 0 && (
                     <>
                       <div className="trading-stats-header" style={{ marginTop: 14 }}>
-                        <span className="trading-stats-title">LP Positions</span>
+                        <span className="trading-stats-title">{t('lpPositions')}</span>
                       </div>
                       <div className="stat-row" style={{ fontSize: '0.75rem', color: '#e0e3f473' }}>
-                        Pool
-                        <span style={{ fontSize: '0.75rem', color: '#e0e3f473' }}>Share % · Earned</span>
+                        {t('pool')}
+                        <span style={{ fontSize: '0.75rem', color: '#e0e3f473' }}>{t('shareEarned')}</span>
                       </div>
                       <div className="stats-list">
                         {lpPositions.map((p: any) => {
@@ -3017,7 +3020,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 marketsData={marketsData}
               />
               <div className="portfolio-balance-wrapper" style={{ height: orderCenterHeight }}>
-                <div className="portfolio-balance-header"><span className="portfolio-balance-header-title">Balances</span></div>
+                <div className="portfolio-balance-header"><span className="portfolio-balance-header-title">{t('balances')}</span></div>
                 <PortfolioBalance
                   tokenList={tokenList}
                   onMarketSelect={onMarketSelect}
@@ -3058,7 +3061,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     <Search size={16} className="search-icon" />
                     <input
                       type="text"
-                      placeholder="Search wallets by name..."
+                      placeholder={t('searchWalletsByName')}
                       className="portfolio-wallet-search-input"
                       value={walletSearchQuery}
                       onChange={(e) => setWalletSearchQuery(e.target.value)}
@@ -3068,39 +3071,39 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 <div className="wallets-summary-right">
 
                   {selectedWalletsPerContainer.main.size > 0 && (
-                    <span className="drop-zone-selected"> {selectedWalletsPerContainer.main.size} selected</span>
+                    <span className="drop-zone-selected"> {selectedWalletsPerContainer.main.size} {t('selected')}</span>
                   )}
                   <button
                     className="import-wallet-button"
                     onClick={openImportModal}
                   >
-                    Import
+                    {t('import')}
                   </button>
                   <button
                     className="create-wallet-button"
                     onClick={createSubWallet}
                   >
-                    Create Subwallet
+                    {t('createSubwallet')}
                   </button>
                 </div>
               </div>
               {subWallets.length === 0 ? (
                 <div className="no-wallets-container">
                   <div className="no-wallets-message">
-                    <h4>No Sub Wallets Found</h4>
-                    <p>Create sub wallets to manage multiple wallets from one interface and trade with 1CT.</p>
+                    <h4>{t('noSubWalletsFound')}</h4>
+                    <p>{t('createSubWalletsToManageMultipleWalletsFrom')}</p>
                     <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', marginTop: '16px' }}>
                       <button
                         className="create-wallet-cta-button"
                         onClick={createSubWallet}
                       >
-                        Create Subwallet
+                        {t('createSubwallet')}
                       </button>
                       <button
                         className="import-wallet-cta-button"
                         onClick={openImportModal}
                       >
-                        Import Wallet
+                        {t('importWallet')}
                       </button>
                     </div>
                   </div>
@@ -3108,18 +3111,18 @@ const Portfolio: React.FC<PortfolioProps> = ({
               ) : filteredWallets.length === 0 && walletSearchQuery.trim() ? (
                 <div className="no-wallets-container">
                   <div className="no-wallets-message">
-                    <h4>No Wallets Found</h4>
-                    <p>Try adjusting your search term</p>
+                    <h4>{t('noWalletsFound')}</h4>
+                    <p>{t('tryAdjustingYourSearchTerm')}</p>
                   </div>
                 </div>
               ) : (
                 <div className="drag-wallets-container">
                   <div className="wallets-table-header">
                     <div className="wallet-header-checkbox"></div>
-                    <div className="wallet-header-name">Wallet</div>
-                    <div className="wallet-header-balance">Balance</div>
-                    <div className="wallet-header-holdings">Holdings</div>
-                    <div className="wallet-header-actions">Actions</div>
+                    <div className="wallet-header-name">{t('wallet')}</div>
+                    <div className="wallet-header-balance">{t('bal')}</div>
+                    <div className="wallet-header-holdings">{t('holdings')}</div>
+                    <div className="wallet-header-actions">{t('actions')}</div>
                   </div>
 
                   {renderWalletContainer(
@@ -3143,28 +3146,28 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 onDragLeave={handleDragLeave}
                 onDrop={(e) => handleUniversalDrop(e, 'source')}              >
                 <div className="drop-zone-header">
-                  <span className="drop-zone-title">Source Wallets</span>
+                  <span className="drop-zone-title">{t('sourceWallets')}</span>
                   <span className="drop-zone-count">{sourceWallets.length}</span>
                   <div className="drop-zone-right-section">
                     {selectedWalletsPerContainer.source.size > 0 && (
-                      <span className="drop-zone-selected">{selectedWalletsPerContainer.source.size} selected</span>
+                      <span className="drop-zone-selected">{selectedWalletsPerContainer.source.size} {t('selected')}</span>
                     )}
                     {sourceWallets.length > 0 && (
                       <button
                         className="clear-zone-button"
                         onClick={() => setSourceWallets([])}
                       >
-                        Clear
+                        {t('clear')}
                       </button>
                     )}
                   </div>
                 </div>
                 <div className="wallets-table-header">
                   <div className="wallet-header-checkbox"></div>
-                  <div className="wallet-header-name">Wallet</div>
-                  <div className="wallet-header-balance">Balance</div>
-                  <div className="wallet-header-holdings">Holdings</div>
-                  <div className="wallet-header-actions">Actions</div>
+                  <div className="wallet-header-name">{t('wallet')}</div>
+                  <div className="wallet-header-balance">{t('bal')}</div>
+                  <div className="wallet-header-holdings">{t('holdings')}</div>
+                  <div className="wallet-header-actions">{t('actions')}</div>
                 </div>
 
                 {renderWalletContainer(
@@ -3183,7 +3186,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 onDrop={(e) => handleUniversalDrop(e, 'destination')}              >
                 <div className="drop-zone-header2">
                   <div className="destination-wallets-container">
-                    <span className="drop-zone-title">Destination Wallets</span>
+                    <span className="drop-zone-title">{t('destinationWallets')}</span>
                     <span className="drop-zone-count">{destinationWallets.length}</span>
                     {!client && (
                       <button
@@ -3203,7 +3206,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   </div>
                   <div className="drop-zone-right-section">
                     {selectedWalletsPerContainer.destination.size > 0 && (
-                      <span className="drop-zone-selected">{selectedWalletsPerContainer.destination.size} selected</span>
+                      <span className="drop-zone-selected">{selectedWalletsPerContainer.destination.size} {t('selected')}</span>
                     )}
                     {destinationWallets.length > 0 && (
                       <>
@@ -3211,7 +3214,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                           className="clear-zone-button"
                           onClick={() => setDestinationWallets([])}
                         >
-                          Clear
+                          {t('clear')}
                         </button>
                       </>
                     )}
@@ -3220,17 +3223,17 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         className="distribution-popup-button"
                         onClick={() => setShowDistributionModal(true)}
                       >
-                        Distribute
+                        {t('distribute')}
                       </button>
                     )}
                   </div>
                 </div>
                 <div className="wallets-table-header">
                   <div className="wallet-header-checkbox"></div>
-                  <div className="wallet-header-name">Wallet</div>
-                  <div className="wallet-header-balance">Balance</div>
-                  <div className="wallet-header-holdings">Holdings</div>
-                  <div className="wallet-header-actions">Actions</div>
+                  <div className="wallet-header-name">{t('wallet')}</div>
+                  <div className="wallet-header-balance">{t('bal')}</div>
+                  <div className="wallet-header-holdings">{t('holdings')}</div>
+                  <div className="wallet-header-actions">{t('actions')}</div>
                 </div>
 
                 {renderWalletContainer(
@@ -3247,7 +3250,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
               <div className="pk-modal-backdrop" onClick={() => !isVaultDepositSigning && setShowDistributionModal(false)}>
                 <div className="pk-modal-container" onClick={(e) => e.stopPropagation()}>
                   <div className="pk-modal-header">
-                    <h3 className="pk-modal-title">Distribute MON</h3>
+                    <h3 className="pk-modal-title">{t('distributeMon')}</h3>
                     <button className="pk-modal-close" onClick={() => setShowDistributionModal(false)}>
                       <img src={closebutton} className="close-button-icon" />
                     </button>
@@ -3255,7 +3258,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   <div className="pk-modal-content">
                     <div className="distribution-settings" style={{ padding: 0 }}>
                       <div className="distribution-amount-section">
-                        <label className="distribution-label">Amount to Distribute (MON):</label>
+                        <label className="distribution-label">{t('amountToDistributeMon')}</label>
                         <div className="distribution-amount-input-container">
                           <input
                             type="text"
@@ -3280,14 +3283,14 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                 }
                               }
                             }}
-                            placeholder="Enter amount"
+                            placeholder={t('enterAmount2')}
                           />
                           <button
                             className="deposit-max-button"
                             onClick={handleMaxAmount}
                             disabled={sourceWallets.length === 0}
                           >
-                            Max
+                            {t('boardMax')}
                           </button>
                         </div>
                       </div>
@@ -3340,7 +3343,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
                       <div className="main-wallet-balance-section">
                         <div className="main-wallet-balance-container">
-                          <span className="main-wallet-balance-label">Available Balance:</span>
+                          <span className="main-wallet-balance-label">{t('availableBalance')}</span>
                           <div className="main-wallet-balance-value">
                             <img src={monadicon} className="main-wallet-balance-icon" alt="MON" />
                             <span className={`main-wallet-balance-amount ${isBlurred ? 'blurred' : ''}`}>
@@ -3390,14 +3393,14 @@ const Portfolio: React.FC<PortfolioProps> = ({
               <div className="pk-modal-backdrop" onClick={closeImportModal}>
                 <div className="pk-modal-container" onClick={(e) => e.stopPropagation()}>
                   <div className="pk-modal-header">
-                    <h3 className="pk-modal-title">Import Wallet</h3>
+                    <h3 className="pk-modal-title">{t('importWallet')}</h3>
                     <button className="pk-modal-close" onClick={closeImportModal}>
                       <img src={closebutton} className="close-button-icon" />
                     </button>
                   </div>
                   <div className="pk-modal-content">
                     <div className="pk-input-section">
-                      <span className="pk-label">Private Key:</span>
+                      <span className="pk-label">{t('privateKey')}</span>
                       <div className="pk-input-container">
                         <input
                           type="text"
@@ -3436,7 +3439,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
               <div className="export-private-key-modal-backdrop" onClick={closeExportModal}>
                 <div className="export-private-key-modal-container" onClick={(e) => e.stopPropagation()}>
                   <div className="export-private-key-modal-header">
-                    <h3 className="export-private-key-modal-title">Export Private Key</h3>
+                    <h3 className="export-private-key-modal-title">{t('exportPrivateKey')}</h3>
                     <button className="export-private-key-modal-close" onClick={closeExportModal}>
                       <img src={closebutton} className="close-button-icon" />
                     </button>
@@ -3450,11 +3453,11 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
                     <div className="export-private-key-wallet-info">
                       <div className="export-private-key-info-row">
-                        <span className="export-private-key-label">Address:</span>
+                        <span className="export-private-key-label">{t('address2')}</span>
                         <span className="export-private-key-value">{exportingWallet.address.slice(0, 6)}...{exportingWallet.address.slice(-4)}</span>
                       </div>
                       <div className="export-private-key-info-row">
-                        <span className="export-private-key-label">Name:</span>
+                        <span className="export-private-key-label">{t('name3')}</span>
                         <span className="export-private-key-value">
                           {getWalletName(exportingWallet.address, subWallets.findIndex(w => w.address === exportingWallet.address))}
                         </span>
@@ -3462,14 +3465,14 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     </div>
 
                     <div className="export-private-key-section">
-                      <span className="export-private-key-pk-label">Private Key:</span>
+                      <span className="export-private-key-pk-label">{t('privateKey')}</span>
                       <div className="export-private-key-container">
                         {!privateKeyRevealed ? (
                           <div
                             className="export-private-key-reveal-button"
                             onClick={revealPrivateKey}
                           >
-                            <span>Click to reveal private key</span>
+                            <span>{t('clickToRevealPrivateKey')}</span>
                           </div>
                         ) : (
                           <>
@@ -3490,7 +3493,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
               <div className="delete-confirmation-modal-backdrop" onClick={() => setShowDeleteConfirmation(false)}>
                 <div className="delete-confirmation-modal-container" onClick={(e) => e.stopPropagation()}>
                   <div className="delete-confirmation-modal-header">
-                    <h3 className="delete-confirmation-modal-title">Delete Wallet</h3>
+                    <h3 className="delete-confirmation-modal-title">{t('deleteWallet')}</h3>
                     <button className="delete-confirmation-modal-close" onClick={() => setShowDeleteConfirmation(false)}>
                       <img src={closebutton} className="close-button-icon" />
                     </button>
@@ -3498,8 +3501,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   <div className="delete-confirmation-modal-content">
                     <div className="delete-confirmation-warning">
                       <div className="delete-confirmation-warning-text">
-                        <h4>Are you sure you want to delete this wallet?</h4>
-                        <p>This action cannot be undone. The private key will not be recoverable unless you have it saved elsewhere.</p>
+                        <h4>{t('areYouSureYouWantToDeleteThis')}</h4>
+                        <p>{t('thisActionCannotBeUndoneThePrivateKey')}</p>
                       </div>
                     </div>
                     <div className="delete-confirmation-actions">
@@ -3507,7 +3510,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         className="delete-confirmation-confirm-button"
                         onClick={() => deleteWallet(walletToDelete)}
                       >
-                        Delete Wallet
+                        {t('deleteWallet')}
                       </button>
                     </div>
                   </div>
@@ -3574,7 +3577,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                           className="wallet-action-btn"
                           onClick={selectAllTrenchesWithBalance}
                         >
-                          Select All with Balance
+                          {t('selectAllWithBalance')}
                         </button>
                       </div>
                     </div>)}
@@ -3731,19 +3734,19 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 <div className="trenches-time-button">1d</div>
                 <div className="trenches-time-button">7d</div>
                 <div className="trenches-time-button">30d</div>
-                <div className="trenches-time-button-active">Max</div>
+                <div className="trenches-time-button-active">{t('boardMax')}</div>
               </div>
             </div>
             <div className="trenches-top-section">
 
               <div className="trenches-balance-section">
                 <div className="trenches-balance-title-row">
-                  <h3 className="trenches-balance-title">BALANCE</h3>
+                  <h3 className="trenches-balance-title">{t('balance3')}</h3>
                   <VolumeTierBadge address={isSpectating ? spectatedAddress : address} showProgress />
                 </div>
                 <div>
                   <div className="trenches-balance-item">
-                    <div className="trenches-balance-label">Total Value</div>
+                    <div className="trenches-balance-label">{t('totalValue2')}</div>
                     <div className={`trenches-balance-value ${isBlurred ? 'blurred' : ''}`}>
                       <span className="wallet-dropdown-value">
                         {isSpectating ? (
@@ -3763,7 +3766,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     </div>
                   </div>
                   <div className="trenches-balance-item">
-                    <div className="trenches-balance-label">Unrealized PNL</div>
+                    <div className="trenches-balance-label">{t('unrealizedPnl')}</div>
                     <div
                       className={`trenches-balance-value-small ${unrealizedClass} ${isBlurred ? 'blurred' : ''}`}
                     >
@@ -3775,7 +3778,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
 
                   <div className="trenches-balance-item">
-                    <div className="trenches-balance-label">Realized PNL</div>
+                    <div className="trenches-balance-label">{t('realizedPnl')}</div>
                     <div className={`trenches-balance-value-small ${realizedClass} ${isBlurred ? 'blurred' : ''}`}>
                       {realizedSign}${formatNumberWithCommas(Math.abs(totalRealizedPnlUsd), 2)}
                     </div>
@@ -3785,7 +3788,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
               <div className="trenches-pnl-section">
                 <div className="trenches-pnl-header">
-                  <h3 className="trenches-pnl-title">REALIZED PNL</h3>
+                  <h3 className="trenches-pnl-title">{t('realizedPnl2')}</h3>
                   <button
                     className="trenches-pnl-calendar-button"
                     onClick={() => {
@@ -3807,7 +3810,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
               <div className="trenches-performance-section">
                 <div className="trenches-performance-header">
-                  <h3 className="trenches-performance-title">PERFORMANCE</h3>
+                  <h3 className="trenches-performance-title">{t('performance')}</h3>
                   <button
                     className="trenches-pnl-button"
                     onClick={() => setpopup(27)}
@@ -3822,19 +3825,19 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   return (
                     <div className="trenches-performance-stats">
                       <div className="trenches-performance-stat-row">
-                        <span className="trenches-performance-stat-label">Total Unrealized PNL</span>
+                        <span className="trenches-performance-stat-label">{t('totalUnrealizedPnl')}</span>
                         <span className={`trenches-performance-stat-value ${unrealizedClass} ${isBlurred ? 'blurred' : ''}`}>
                           {unrealizedSign}${formatNumberWithCommas(Math.abs(totalUnrealizedPnlUsd), 2)}
                         </span>
                       </div>
                       <div className="trenches-performance-stat-row">
-                        <span className="trenches-performance-stat-label">Total Realized PNL</span>
+                        <span className="trenches-performance-stat-label">{t('totalRealizedPnl')}</span>
                         <span className={`trenches-performance-stat-value ${realizedClass} ${isBlurred ? 'blurred' : ''}`}>
                           {realizedSign}${formatNumberWithCommas(Math.abs(totalRealizedPnlUsd), 2)}
                         </span>
                       </div>
                       <div className="trenches-performance-stat-row">
-                        <span className="trenches-performance-stat-label">Positions</span>
+                        <span className="trenches-performance-stat-label">{t('positions')}</span>
                         <span className={`trenches-performance-stat-value ${isBlurred ? 'blurred' : ''}`}>
                           {activePositionsCount}/{totalPositions}
                         </span>
@@ -3911,7 +3914,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                             <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                             <circle cx="12" cy="12" r="3" />
                           </svg>
-                          Hide Hidden
+                          {t('hideHidden')}
                         </>
                       ) : (
                         <>
@@ -3919,13 +3922,13 @@ const Portfolio: React.FC<PortfolioProps> = ({
                             <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
                             <line x1="1" y1="1" x2="23" y2="23" />
                           </svg>
-                          Show Hidden
+                          {t('showHidden')}
                         </>
                       )}
                     </button>
                     <input
                       type="text"
-                      placeholder="Search by name or address"
+                      placeholder={t('searchByNameOrAddress')}
                       className="trenches-search-input"
                       value={trenchesSearchQuery}
                       onChange={(e) => setTrenchesSearchQuery(e.target.value)}
@@ -3936,7 +3939,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
                   <div className="meme-oc-section-content" data-section="positions">
                     <div className="meme-oc-header">
-                      <div className="meme-oc-header-cell">Token</div>
+                      <div className="meme-oc-header-cell">{t('token')}</div>
                       <div
                         className="meme-oc-header-cell clickable"
                         style={{
@@ -3946,17 +3949,17 @@ const Portfolio: React.FC<PortfolioProps> = ({
                           gap: '4px',
                         }}
                       >
-                        Bought
+                        {t('boardBought')}
                       </div>
-                      <div className="meme-oc-header-cell">Sold</div>
-                      <div className="meme-oc-header-cell">Remaining</div>
+                      <div className="meme-oc-header-cell">{t('boardSold')}</div>
+                      <div className="meme-oc-header-cell">{t('remaining')}</div>
                       <div className="meme-oc-header-cell">PnL</div>
-                      <div className="meme-oc-header-cell">Actions</div>
+                      <div className="meme-oc-header-cell">{t('actions')}</div>
                     </div>
                     <div className="portfolio-meme-oc-items">
                       {activePositions.filter(p => p.remainingTokens > 0).length === 0 ? (
                         <div className="meme-oc-empty">
-                          No active positions
+                          {t('noActivePositions')}
                         </div>
                       ) : (
                         (() => {
@@ -3979,7 +3982,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                           if (filteredPositions.length === 0) {
                             return (
                               <div className="meme-oc-empty">
-                                No positions found matching "{trenchesSearchQuery}"
+                                {t('noPositionsFoundMatching')}{trenchesSearchQuery}"
                               </div>
                             );
                           }
@@ -4257,11 +4260,11 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 {activeHistoryTab === 'trades' && (
                   <div className="meme-oc-section-content" data-section="trades">
                     <div className="meme-oc-header meme-oc-header-5-col">
-                      <div className="meme-oc-header-cell">Token</div>
-                      <div className="meme-oc-header-cell">Side</div>
-                      <div className="meme-oc-header-cell">Amount</div>
-                      <div className="meme-oc-header-cell">Value</div>
-                      <div className="meme-oc-header-cell">Time</div>
+                      <div className="meme-oc-header-cell">{t('token')}</div>
+                      <div className="meme-oc-header-cell">{t('side')}</div>
+                      <div className="meme-oc-header-cell">{t('boardAmount')}</div>
+                      <div className="meme-oc-header-cell">{t('value')}</div>
+                      <div className="meme-oc-header-cell">{t('boardTime')}</div>
                     </div>
                     <div className="portfolio-meme-oc-items">
                       {tradesRows.length === 0 ? (
@@ -4335,16 +4338,16 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 {activeHistoryTab === 'history' && (
                   <div className="meme-oc-section-content" data-section="history">
                     <div className="meme-oc-header meme-oc-header-5-col">
-                      <div className="meme-oc-header-cell">Token</div>
-                      <div className="meme-oc-header-cell">Bought</div>
-                      <div className="meme-oc-header-cell">Sold</div>
+                      <div className="meme-oc-header-cell">{t('token')}</div>
+                      <div className="meme-oc-header-cell">{t('boardBought')}</div>
+                      <div className="meme-oc-header-cell">{t('boardSold')}</div>
                       <div className="meme-oc-header-cell">PnL</div>
-                      <div className="meme-oc-header-cell">Actions</div>
+                      <div className="meme-oc-header-cell">{t('actions')}</div>
                     </div>
                     <div className="portfolio-meme-oc-items">
                       {activePositions.filter(p => p.remainingTokens == 0).length === 0 ? (
                         <div className="meme-oc-empty">
-                          No trading history
+                          {t('noTradingHistory')}
                         </div>
                       ) : (
                         (() => {
@@ -4367,7 +4370,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                           if (filteredHistory.length === 0) {
                             return (
                               <div className="meme-oc-empty">
-                                No history found matching "{trenchesSearchQuery}"
+                                {t('noHistoryFoundMatching')}{trenchesSearchQuery}"
                               </div>
                             );
                           }
@@ -4568,11 +4571,11 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 {activeHistoryTab === 'top100' && (
                   <div className="meme-oc-section-content" data-section="top100">
                     <div className="meme-oc-header meme-oc-header-5-col">
-                      <div className="meme-oc-header-cell">Token</div>
-                      <div className="meme-oc-header-cell">Bought</div>
-                      <div className="meme-oc-header-cell">Sold</div>
+                      <div className="meme-oc-header-cell">{t('token')}</div>
+                      <div className="meme-oc-header-cell">{t('boardBought')}</div>
+                      <div className="meme-oc-header-cell">{t('boardSold')}</div>
                       <div className="meme-oc-header-cell">PnL</div>
-                      <div className="meme-oc-header-cell">Actions</div>
+                      <div className="meme-oc-header-cell">{t('actions')}</div>
                     </div>
                     <div className="portfolio-meme-oc-items">
                       {(() => {
@@ -4798,25 +4801,25 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 <div className="trenches-activity-header">
                   <div className="trenches-activity-tabs">
                     <button className="trenches-activity-tab active">
-                      Activity
+                      {t('activity')}
                     </button>
                   </div>
                 </div>
 
                 <div className="meme-oc-section-content" data-section="activity">
                   <div className="meme-oc-header">
-                    <div className="meme-oc-header-cell">Type</div>
-                    <div className="meme-oc-header-cell">Token</div>
-                    <div className="meme-oc-header-cell">Amount</div>
-                    <div className="meme-oc-header-cell">Market Cap</div>
-                    <div className="meme-oc-header-cell">Age</div>
-                    <div className="meme-oc-header-cell">Explorer</div>
+                    <div className="meme-oc-header-cell">{t('boardType')}</div>
+                    <div className="meme-oc-header-cell">{t('token')}</div>
+                    <div className="meme-oc-header-cell">{t('boardAmount')}</div>
+                    <div className="meme-oc-header-cell">{t('boardMarketCap')}</div>
+                    <div className="meme-oc-header-cell">{t('age')}</div>
+                    <div className="meme-oc-header-cell">{t('explorer')}</div>
                   </div>
                   <div className="portfolio-meme-oc-items">
                     {activityLoading && activityRows.length === 0 ? (
-                      <div className="meme-oc-empty">Loading activity…</div>
+                      <div className="meme-oc-empty">{t('loadingActivity')}</div>
                     ) : activityRows.length === 0 ? (
-                      <div className="meme-oc-empty">No recent activity</div>
+                      <div className="meme-oc-empty">{t('noRecentActivity')}</div>
                     ) : (
                       activityRows.map((a: any, i: number) => {
                         const label = a.type === 'buy' ? 'Buy'
@@ -4905,7 +4908,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 <div className="pnl-calendar-container" onClick={(e) => e.stopPropagation()}>
                   <div className="pnl-calendar-header">
                     <div className="pnl-calendar-title-section">
-                      <h3 className="pnl-calendar-title">PNL Calendar</h3>
+                      <h3 className="pnl-calendar-title">{t('pnlCalendar')}</h3>
                       <div className="pnl-calendar-nav">
                         <button
                           className="pnl-calendar-nav-button"
@@ -5073,8 +5076,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
                       return (
                         <div className="pnl-calendar-stats">
-                          <span>Current Positive Streak: <strong>{currentStreak}d</strong></span>
-                          <span>Best Positive Streak in {currentCalendarDate.toLocaleDateString('en-US', { month: 'short' })}: <strong>{bestStreak}d</strong></span>
+                          <span>{t('currentPositiveStreak')} <strong>{currentStreak}d</strong></span>
+                          <span>{t('bestPositiveStreakIn')} {currentCalendarDate.toLocaleDateString('en-US', { month: 'short' })}: <strong>{bestStreak}d</strong></span>
                         </div>
                       );
                     })()}
@@ -5096,19 +5099,19 @@ const Portfolio: React.FC<PortfolioProps> = ({
               className={`portfolio-tab-title ${activeTab === 'spot' ? 'active' : 'nonactive'}`}
               onClick={() => setActiveTab('spot')}
             >
-              Spot
+              {t('spot')}
             </span>
             <span
               className={`portfolio-tab-title ${activeTab === 'trenches' ? 'active' : 'nonactive'}`}
               onClick={() => setActiveTab('trenches')}
             >
-              Trenches
+              {t('trenches')}
             </span>
             <span
               className={`portfolio-tab-title ${activeTab === 'wallets' ? 'active' : 'nonactive'}`}
               onClick={() => setActiveTab('wallets')}
             >
-              Wallets
+              {t('wallets')}
             </span>
             {/* <span
               className={`portfolio-tab-title ${activeTab === 'predict' ? 'active' : 'nonactive'}`}
@@ -5127,7 +5130,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
               <Search size={16} className="search-icon" />
               <input
                 type="text"
-                placeholder="View read-only address"
+                placeholder={t('viewReadOnlyAddress')}
                 className="portfolio-wallet-search-input"
                 value={searchInput}
                 onChange={handleSearchInputChange}
@@ -5151,19 +5154,19 @@ const Portfolio: React.FC<PortfolioProps> = ({
               className={`portfolio-tab-title ${activeTab === 'spot' ? 'active' : 'nonactive'}`}
               onClick={() => setActiveTab('spot')}
             >
-              Spot
+              {t('spot')}
             </span>
             <span
               className={`portfolio-tab-title ${activeTab === 'trenches' ? 'active' : 'nonactive'}`}
               onClick={() => setActiveTab('trenches')}
             >
-              Trenches
+              {t('trenches')}
             </span>
             <span
               className={`portfolio-tab-title ${activeTab === 'wallets' ? 'active' : 'nonactive'}`}
               onClick={() => setActiveTab('wallets')}
             >
-              Wallets
+              {t('wallets')}
             </span>
             {/* <span
               className={`portfolio-tab-title ${activeTab === 'predict' ? 'active' : 'nonactive'}`}
@@ -5182,7 +5185,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
               <Search size={16} className="search-icon" />
               <input
                 type="text"
-                placeholder="View read-only address"
+                placeholder={t('viewReadOnlyAddress')}
                 className="portfolio-wallet-search-input"
                 value={searchInput}
                 onChange={handleSearchInputChange}

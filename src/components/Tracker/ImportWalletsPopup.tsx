@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState } from 'react';
 import closebutton from '../../assets/close_button.png';
 
@@ -7,6 +8,8 @@ interface ImportWalletsPopupProps {
 }
 
 const ImportWalletsPopup: React.FC<ImportWalletsPopupProps> = ({ onClose, onImport }) => {
+  const { t } = useLanguage();
+
   const [importText, setImportText] = useState('');
   const [addToSingleGroup, setAddToSingleGroup] = useState(false);
 
@@ -21,16 +24,16 @@ const ImportWalletsPopup: React.FC<ImportWalletsPopupProps> = ({ onClose, onImpo
     <div className="import-wallets-backdrop" onClick={onClose}>
       <div className="import-wallets-container" onClick={(e) => e.stopPropagation()}>
         <div className="import-wallets-header">
-          <h3 className="import-wallets-title">Import Wallets</h3>
+          <h3 className="import-wallets-title">{t('importWallets')}</h3>
           <button className="import-wallets-close" onClick={onClose}>
-            <img src={closebutton} className="close-button-icon" alt="Close" />
+            <img src={closebutton} className="close-button-icon" alt={t('close')} />
           </button>
         </div>
 
         <div className="import-wallets-content">
           <textarea
             className="import-wallets-textarea"
-            placeholder="Paste your exported wallets here..."
+            placeholder={t('pasteYourExportedWalletsHere')}
             value={importText}
             onChange={(e) => setImportText(e.target.value)}
           />
@@ -40,7 +43,7 @@ const ImportWalletsPopup: React.FC<ImportWalletsPopupProps> = ({ onClose, onImpo
                 onClick={handleImport}
                 disabled={!importText.trim()}
             >
-                Import
+                {t('import')}
             </button>
           </div>
         </div>

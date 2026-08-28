@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState, useEffect } from 'react';
 import { TrendingDown, Info, ChevronLeft, ChevronRight } from 'lucide-react';
 import monadicon from '../../assets/monadlogo.svg';
@@ -30,6 +31,8 @@ interface TierInfo {
 }
 
 const FeeTier: React.FC<FeeTierProps> = ({ tradingVolume, commissionBonus, onViewFeeSchedule, tokenList, monUsdPrice }) => {
+  const { t } = useLanguage();
+
   const [testTierLevel, setTestTierLevel] = useState<number | null>(null);
   const [showUSD, setShowUSD] = useState<boolean>(true);
   const getTierInfo = (volume: number): TierInfo => {
@@ -197,14 +200,14 @@ const FeeTier: React.FC<FeeTierProps> = ({ tradingVolume, commissionBonus, onVie
       >
         <div className="fee-tier-header">
           <div className="fee-tier-header-left">
-            <h3 className="referrals-fee-tier-title">Fee Tier:</h3>
+            <h3 className="referrals-fee-tier-title">{t('feeTier2')}</h3>
             <div className="fee-tier-badge" style={{ color: tier.color }}>
               {tier.name}
             </div>
           </div>
           <button className="view-schedule-button" onClick={onViewFeeSchedule}>
             <Info size={14} />
-            Fee Schedule
+            {t('feeSchedule')}
           </button>
         </div>
         {tier.next && (
@@ -212,13 +215,13 @@ const FeeTier: React.FC<FeeTierProps> = ({ tradingVolume, commissionBonus, onVie
 
             <div className="fee-tier-benefits">
               <div className="fee-tier-benefit-card">
-                <span className="fee-tier-benefit-label">Cashback</span>
+                <span className="fee-tier-benefit-label">{t('cashback2')}</span>
                 <span className="fee-tier-benefit-value">
                   {tier.cashback}
                 </span>
               </div>
               <div className="fee-tier-benefit-card">
-                <span className="fee-tier-benefit-label">Referral Commission</span>
+                <span className="fee-tier-benefit-label">{t('referralCommission2')}</span>
                 <span className="fee-tier-benefit-value">
                   {tier.referralCommission}
                 </span>
@@ -228,7 +231,7 @@ const FeeTier: React.FC<FeeTierProps> = ({ tradingVolume, commissionBonus, onVie
            <p className="fee-tier-progress-text" onClick={toggleDisplay}>
               {formatDisplay(tradingVolume)} / {formatDisplay(tier.next.minVolume)}
             </p>
-              <span className="fee-tier-next-label">Next Tier:</span>
+              <span className="fee-tier-next-label">{t('nextTier')}</span>
               <span className={`fee-tier-next-name tier-${tier.next.name.toLowerCase().replace(' ', '-')}`}>{tier.next.name}</span>
             </div>
           </div>
@@ -252,12 +255,12 @@ const FeeTier: React.FC<FeeTierProps> = ({ tradingVolume, commissionBonus, onVie
           <>
             <div className="fee-tier-progress">
               <p className="fee-tier-progress-text" onClick={toggleDisplay}>
-                Trading Volume: {formatDisplay(tradingVolume)}
+                {t('tradingVolume')} {formatDisplay(tradingVolume)}
               </p>
             </div>
             <div className="fee-tier-max-message">
               <p className="fee-tier-max-text">
-                You've reached the highest fee tier! Enjoy maximum benefits.
+                {t('youVeReachedTheHighestFeeTierEnjoy')}
               </p>
             </div>
           </>

@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../../contexts/LanguageContext';
 import { X, Edit2 } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -284,6 +285,8 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
   walletNames = {},
   logout,
 }) => {
+  const { t } = useLanguage();
+
   const getWalletDisplayName = useCallback(() => {
     const tracked = trackedWallets?.find(
       (w: any) => w.address.toLowerCase() === traderAddress.toLowerCase()
@@ -783,7 +786,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                   className="rename-track-button"
                   onClick={() => setIsEditingName(true)}
                 >
-                  <span>Rename to track</span>
+                  <span>{t('renameToTrack')}</span>
                   <Edit2
                     size={12}
                     className="rename-track-edit-icon"
@@ -837,7 +840,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
             )}
 
             <button className="trader-popup-close" onClick={onClose}>
-              <img src={closebutton} className="close-button-icon" alt="Close" />
+              <img src={closebutton} className="close-button-icon" alt={t('close')} />
             </button>
           </div>
         </div>
@@ -845,10 +848,10 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
         <div className="trader-popup-content">
           <div className="trenches-top-section">
             <div className="trenches-balance-section">
-              <h3 className="trenches-balance-title">BALANCE</h3>
+              <h3 className="trenches-balance-title">{t('balance3')}</h3>
               <div>
                 <div className="trenches-balance-item">
-                  <div className="trenches-balance-label">Total Value</div>
+                  <div className="trenches-balance-label">{t('totalValue2')}</div>
                   <div className={`trenches-balance-value ${isBlurred ? 'blurred' : ''}`}>
                     <span className="wallet-dropdown-value">
                       ${formatNumberWithCommas(totalAccountValue || 0, 2)}
@@ -856,13 +859,13 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                   </div>
                 </div>
                 <div className="trenches-balance-item">
-                  <div className="trenches-balance-label">Unrealized PNL</div>
+                  <div className="trenches-balance-label">{t('unrealizedPnl')}</div>
                   <div className={`trenches-balance-value-small ${unrealizedClass} ${isBlurred ? 'blurred' : ''}`}>
                     {unrealizedSign}${formatNumberWithCommas(Math.abs(totalUnrealizedPnlUsd), 2)}
                   </div>
                 </div>
                 <div className="trenches-balance-item">
-                  <div className="trenches-balance-label">Realized PNL</div>
+                  <div className="trenches-balance-label">{t('realizedPnl')}</div>
                   <div className={`trenches-balance-value-small ${realizedClass} ${isBlurred ? 'blurred' : ''}`}>
                     {realizedSign}${formatNumberWithCommas(Math.abs(totalRealizedPnlUsd), 2)}
                   </div>
@@ -872,7 +875,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
 
             <div className="trenches-pnl-section">
               <div className="trenches-pnl-header">
-                <h3 className="trenches-pnl-title">REALIZED PNL</h3>
+                <h3 className="trenches-pnl-title">{t('realizedPnl2')}</h3>
                 <button
                   className="trenches-pnl-calendar-button"
                   onClick={() => setShowPNLCalendar(true)}
@@ -889,23 +892,23 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
 
             <div className="trenches-performance-section">
               <div className="trenches-performance-header">
-                <h3 className="trenches-performance-title">PERFORMANCE</h3>
+                <h3 className="trenches-performance-title">{t('performance')}</h3>
               </div>
               <div className="trenches-performance-stats">
                 <div className="trenches-performance-stat-row">
-                  <span className="trenches-performance-stat-label">1d Unrealized PNL</span>
+                  <span className="trenches-performance-stat-label">{t('n1dUnrealizedPnl')}</span>
                   <span className={`trenches-performance-stat-value ${isBlurred ? 'blurred' : ''}`}>
                     $0.00
                   </span>
                 </div>
                 <div className="trenches-performance-stat-row">
-                  <span className="trenches-performance-stat-label">1d Realized PNL</span>
+                  <span className="trenches-performance-stat-label">{t('n1dRealizedPnl')}</span>
                   <span className={`trenches-performance-stat-value ${todayRealizedUsd === 0 ? '' : todayRealizedUsd > 0 ? 'positive' : 'negative'} ${isBlurred ? 'blurred' : ''}`}>
                     {`${todayRealizedUsd >= 0 ? '+' : '-'}$${formatNumberWithCommas(Math.abs(todayRealizedUsd), 2)}`}
                   </span>
                 </div>
                 <div className="trenches-performance-stat-row">
-                  <span className="trenches-performance-stat-label">1d TXNS</span>
+                  <span className="trenches-performance-stat-label">{t('n1dTxns')}</span>
                   <span className={`trenches-performance-stat-value ${isBlurred ? 'blurred' : ''}`}>
                     {`${today?.buyCount ?? 0}/${today?.sellCount ?? 0}`}
                   </span>
@@ -957,25 +960,25 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                   className={`trenches-activity-tab ${activeTab === 'active' ? 'active' : ''}`}
                   onClick={() => setActiveTab('active')}
                 >
-                  Active Positions
+                  {t('activePositions')}
                 </button>
                 <button
                   className={`trenches-activity-tab ${activeTab === 'history' ? 'active' : ''}`}
                   onClick={() => setActiveTab('history')}
                 >
-                  History
+                  {t('history')}
                 </button>
                 <button
                   className={`trenches-activity-tab ${activeTab === 'top100' ? 'active' : ''}`}
                   onClick={() => setActiveTab('top100')}
                 >
-                  Top 100
+                  {t('top100')}
                 </button>
               </div>
               <div className="trenches-activity-filters">
                 <input
                   type="text"
-                  placeholder="Search by name or address"
+                  placeholder={t('searchByNameOrAddress')}
                   className="trenches-search-input"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -984,12 +987,12 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
             </div>
             <div className="meme-oc-section-content" data-section="positions">
               <div className={`meme-oc-header ${activeTab === 'active' ? '' : 'meme-oc-header-5-col'}`}>
-                <div className="meme-oc-header-cell">Token</div>
-                <div className="meme-oc-header-cell clickable">Bought</div>
-                <div className="meme-oc-header-cell">Sold</div>
-                {activeTab === 'active' && <div className="meme-oc-header-cell">Remaining</div>}
+                <div className="meme-oc-header-cell">{t('token')}</div>
+                <div className="meme-oc-header-cell clickable">{t('boardBought')}</div>
+                <div className="meme-oc-header-cell">{t('boardSold')}</div>
+                {activeTab === 'active' && <div className="meme-oc-header-cell">{t('remaining')}</div>}
                 <div className="meme-oc-header-cell">PnL</div>
-                <div className="meme-oc-header-cell">Actions</div>
+                <div className="meme-oc-header-cell">{t('actions')}</div>
               </div>
               <div className="meme-oc-items">
                 {isLoadingPositions ? (
@@ -1248,7 +1251,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
               <div className="pnl-calendar-container" onClick={(e) => e.stopPropagation()}>
                 <div className="pnl-calendar-header">
                   <div className="pnl-calendar-title-section">
-                    <h3 className="pnl-calendar-title">PNL Calendar</h3>
+                    <h3 className="pnl-calendar-title">{t('pnlCalendar')}</h3>
                     <div className="pnl-calendar-nav">
                       <button
                         className="pnl-calendar-nav-button"
@@ -1285,7 +1288,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                   <div className="pnl-calendar-controls">
                     <div className="pnl-calendar-total"></div>
                     <button className="pnl-calendar-close" onClick={() => setShowPNLCalendar(false)}>
-                      <img src={closebutton} className="close-button-icon" alt="Close" />
+                      <img src={closebutton} className="close-button-icon" alt={t('close')} />
                     </button>
                   </div>
                 </div>
@@ -1413,8 +1416,8 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
 
                     return (
                       <div className="pnl-calendar-stats">
-                        <span>Current Positive Streak: <strong>{currentStreak}d</strong></span>
-                        <span>Best Positive Streak in {currentCalendarDate.toLocaleDateString('en-US', { month: 'short' })}: <strong>{bestStreak}d</strong></span>
+                        <span>{t('currentPositiveStreak')} <strong>{currentStreak}d</strong></span>
+                        <span>{t('bestPositiveStreakIn')} {currentCalendarDate.toLocaleDateString('en-US', { month: 'short' })}: <strong>{bestStreak}d</strong></span>
                       </div>
                     );
                   })()}

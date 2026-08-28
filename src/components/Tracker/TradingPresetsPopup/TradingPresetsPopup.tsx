@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../contexts/LanguageContext';
 import React, { useState, useEffect } from 'react';
 import closebutton from '../../../assets/close_button.png';
 import './TradingPresetsPopup.css';
@@ -19,6 +20,8 @@ interface TradingPresetsPopupProps {
 }
 
 const TradingPresetsPopup: React.FC<TradingPresetsPopupProps> = ({ onClose, buyPresets, onSavePresets }) => {
+  const { t } = useLanguage();
+
   const [activePreset, setActivePreset] = useState(1);
   const [activeSettings, setActiveSettings] = useState<'buy' | 'sell'>('buy');
   const [localPresets, setLocalPresets] = useState<Record<number, PresetValues>>(buyPresets);
@@ -106,9 +109,9 @@ const TradingPresetsPopup: React.FC<TradingPresetsPopupProps> = ({ onClose, buyP
     <div className="trading-presets-backdrop" onClick={onClose}>
       <div className="trading-presets-container" onClick={(e) => e.stopPropagation()}>
         <div className="trading-presets-header">
-          <h3 className="trading-presets-title">Trading Settings</h3>
+          <h3 className="trading-presets-title">{t('tradingSettings')}</h3>
           <button className="trading-presets-close" onClick={onClose}>
-            <img src={closebutton} className="close-button-icon" alt="Close" />
+            <img src={closebutton} className="close-button-icon" alt={t('close')} />
           </button>
         </div>
 
@@ -130,13 +133,13 @@ const TradingPresetsPopup: React.FC<TradingPresetsPopupProps> = ({ onClose, buyP
               className={`trading-setting-tab buy ${activeSettings === 'buy' ? 'active' : ''}`}
               onClick={() => setActiveSettings('buy')}
             >
-              Buy Settings
+              {t('buySettings')}
             </button>
             <button
               className={`trading-setting-tab sell ${activeSettings === 'sell' ? 'active' : ''}`}
               onClick={() => setActiveSettings('sell')}
             >
-              Sell Settings
+              {t('sellSettings')}
             </button>
           </div>
 
@@ -153,7 +156,7 @@ const TradingPresetsPopup: React.FC<TradingPresetsPopupProps> = ({ onClose, buyP
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
                 </svg>
-                SLIPPAGE
+                {t('slippage3')}
               </div>
             </div>
 
@@ -170,7 +173,7 @@ const TradingPresetsPopup: React.FC<TradingPresetsPopupProps> = ({ onClose, buyP
                   <rect x="3" y="4" width="18" height="4"/>
                   <rect x="3" y="10" width="18" height="10"/>
                 </svg>
-                PRIORITY
+                {t('priority2')}
               </div>
             </div>
 
@@ -200,13 +203,13 @@ const TradingPresetsPopup: React.FC<TradingPresetsPopupProps> = ({ onClose, buyP
                 onChange={(e) => setAutoFee(e.target.checked)}
               />
               <span className="trading-auto-fee-checkmark"></span>
-              <span className="trading-auto-fee-label">Auto Fee</span>
+              <span className="trading-auto-fee-label">{t('autoFee')}</span>
             </label>
             <input
               type="text"
               value={maxFee}
               onChange={(e) => setMaxFee(e.target.value)}
-              placeholder="Max Fee"
+              placeholder={t('maxFee')}
               className="trading-max-fee-input"
               disabled={!autoFee}
             />
@@ -214,7 +217,7 @@ const TradingPresetsPopup: React.FC<TradingPresetsPopupProps> = ({ onClose, buyP
 
           <div className="trading-mev-section">
             <div className="trading-mev-label">
-              <span>MEV Mode</span>
+              <span>{t('mevMode')}</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="12" cy="12" r="10"/>
                 <line x1="12" y1="16" x2="12" y2="12"/>
@@ -230,7 +233,7 @@ const TradingPresetsPopup: React.FC<TradingPresetsPopupProps> = ({ onClose, buyP
                   <circle cx="12" cy="12" r="10"/>
                   <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
                 </svg>
-                Off
+                {t('boardOff')}
               </button>
               <button
                 className={`trading-mev-option ${mevMode === 'reduced' ? 'active' : ''}`}
@@ -239,7 +242,7 @@ const TradingPresetsPopup: React.FC<TradingPresetsPopupProps> = ({ onClose, buyP
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
                 </svg>
-                Reduced
+                {t('reduced')}
               </button>
               <button
                 className={`trading-mev-option ${mevMode === 'secure' ? 'active' : ''}`}
@@ -248,7 +251,7 @@ const TradingPresetsPopup: React.FC<TradingPresetsPopupProps> = ({ onClose, buyP
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                 </svg>
-                Secure
+                {t('secure')}
               </button>
             </div>
           </div>
@@ -260,7 +263,7 @@ const TradingPresetsPopup: React.FC<TradingPresetsPopupProps> = ({ onClose, buyP
               value={rpc}
               onChange={(e) => setRpc(e.target.value)}
               className="trading-rpc-input"
-              placeholder="Enter RPC URL"
+              placeholder={t('enterRpcUrl')}
             />
           </div>
         </div>
@@ -275,7 +278,7 @@ const TradingPresetsPopup: React.FC<TradingPresetsPopupProps> = ({ onClose, buyP
             </svg>
           </button>
           <button className="trading-presets-continue-button" onClick={handleApply}>
-            Apply Settings
+            {t('applySettings')}
           </button>
         </div>
       </div>

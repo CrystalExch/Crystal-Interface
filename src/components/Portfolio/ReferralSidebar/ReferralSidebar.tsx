@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../contexts/LanguageContext';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Share2, Eye, EyeOff } from 'lucide-react';
 import { readContracts } from '@wagmi/core';
@@ -55,6 +56,8 @@ const ReferralSidebar: React.FC<ReferralSidebarProps> = ({
   activechain,
   lastRefGroupFetch
 }) => {
+  const { t } = useLanguage();
+
   const [referredCount, setReferredCount] = useState(0);
   const [commissionBonus, setCommissionBonus] = useState(0);
   const [username, setUsername] = useState('');
@@ -303,7 +306,7 @@ const ReferralSidebar: React.FC<ReferralSidebarProps> = ({
   return (
     <div className="referral-sidebar">
       <div className="referral-sidebar-header">
-        <h3 className="sidebar-title">REFERRALS</h3>
+        <h3 className="sidebar-title">{t('referrals2')}</h3>
         <button
           className="blur-toggle"
           onClick={() => setIsBlurred(!isBlurred)}
@@ -323,7 +326,7 @@ const ReferralSidebar: React.FC<ReferralSidebarProps> = ({
             <span className="username">{displayName}</span>
           )}
           <div className="multiplier-badge">
-            {client && usedRefLink ? 1.375 : client ? 1.25 : usedRefLink ? 1.1 : 1}x Points
+            {client && usedRefLink ? 1.375 : client ? 1.25 : usedRefLink ? 1.1 : 1}{t('xPoints')}
           </div>
         </div>
       </div>
@@ -334,7 +337,7 @@ const ReferralSidebar: React.FC<ReferralSidebarProps> = ({
             <div className={`referrals-side-stat-value ${isBlurred ? 'blurred' : ''}`}>
               {isLoading ? <div className="skeleton skeleton-referred"></div> : 6}
             </div>
-            <div className="referrals-side-stat-label">Referred</div>
+            <div className="referrals-side-stat-label">{t('referred')}</div>
           </div>
         </div>
 
@@ -343,7 +346,7 @@ const ReferralSidebar: React.FC<ReferralSidebarProps> = ({
             <div className={`referrals-side-stat-value ${isBlurred ? 'blurred' : ''}`}>
               {isLoading ? <div className="skeleton skeleton-referred"></div> : 7.41}
             </div>
-            <div className="referrals-side-stat-label">Crystals</div>
+            <div className="referrals-side-stat-label">{t('crystals')}</div>
           </div>
         </div>
       </div>
@@ -357,7 +360,7 @@ const ReferralSidebar: React.FC<ReferralSidebarProps> = ({
               ) : (
                 `${totalClaimableFees ? '$' + formatSubscript(customRound(totalClaimableFees, 2)) : '$0.00'}`
               )}            </div>
-            <div className="ref-stat-label">Claimable</div>
+            <div className="ref-stat-label">{t('claimable')}</div>
           </div>
         </div>
 
@@ -411,13 +414,13 @@ const ReferralSidebar: React.FC<ReferralSidebarProps> = ({
 
       <div className="my-link-section">
         <div className="ref-section-header">
-          <span className="section-title">My Link</span>
+          <span className="section-title">{t('myLink')}</span>
           {refLink && (
             <button
               className="customize-link-btn"
               onClick={() => setShowCreateModal(true)}
             >
-              Customize
+              {t('customize')}
             </button>
           )}
         </div>
@@ -473,13 +476,13 @@ const ReferralSidebar: React.FC<ReferralSidebarProps> = ({
             className="create-link-btn"
             onClick={() => setShowCreateModal(true)}
           >
-            Create Link
+            {t('createLink')}
           </button>
         )}
       </div>
 
       <div className="using-code-section">
-        <div className="section-title">Using Code</div>
+        <div className="section-title">{t('usingCode2')}</div>
         {usedRefLink ? (
           <div className="code-display">
             <span className="current-code">{usedRefLink}</span>
@@ -487,7 +490,7 @@ const ReferralSidebar: React.FC<ReferralSidebarProps> = ({
               className="change-btn"
               onClick={handleOpenEditCode}
             >
-              Change
+              {t('change')}
             </button>
           </div>
         ) : (
@@ -495,7 +498,7 @@ const ReferralSidebar: React.FC<ReferralSidebarProps> = ({
             className="enter-code-btn"
             onClick={handleOpenEnterCode}
           >
-            Enter Code
+            {t('enterCode')}
           </button>
         )}
       </div>
@@ -512,9 +515,9 @@ const ReferralSidebar: React.FC<ReferralSidebarProps> = ({
               </button>
             </div>
             {refLink ? (
-              <div className="ref-popup-subtitle">This will replace your current referral code</div>
+              <div className="ref-popup-subtitle">{t('thisWillReplaceYourCurrentReferralCode')}</div>
             ) : (
-              <h3 className="ref-popup-subtitle">Create your personalized referral code</h3>
+              <h3 className="ref-popup-subtitle">{t('createYourPersonalizedReferralCode')}</h3>
             )}
 
             <div className="input-wrapper">
@@ -544,14 +547,14 @@ const ReferralSidebar: React.FC<ReferralSidebarProps> = ({
               {isSigning ? (
                 <>
                   <div className="spinner"></div>
-                  Sign Transaction
+                  {t('signTransaction')}
                 </>
               ) : account.connected && account.chainId === activechain ? (
-                <>{refLink ? 'Customize' : 'Create'}</>
+                <>{refLink ? t('customize') : t('create')}</>
               ) : account.connected ? (
-                `Switch to ${settings.chainConfig[activechain]?.name || 'Network'}`
+                `${t('switchTo')} ${settings.chainConfig[activechain]?.name || 'Network'}`
               ) : (
-                'Connect Wallet'
+                t('connectWallet')
               )}
             </button>
             </div>
@@ -599,11 +602,11 @@ const ReferralSidebar: React.FC<ReferralSidebarProps> = ({
                     <div className="spinner"></div>
                   </>
                 ) : account.connected && account.chainId === activechain ? (
-                  isEditingCode ? 'Update Code' : 'Set Code'
+                  isEditingCode ? t('updateCode') : t('setCode')
                 ) : account.connected ? (
-                  `Switch to ${settings.chainConfig[activechain]?.name || 'Network'}`
+                  `${t('switchTo')} ${settings.chainConfig[activechain]?.name || 'Network'}`
                 ) : (
-                  'Connect Wallet'
+                  t('connectWallet')
                 )}
               </button>
               {usedRefLink && (

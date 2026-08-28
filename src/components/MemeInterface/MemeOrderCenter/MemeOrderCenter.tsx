@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../contexts/LanguageContext';
 import React, {
   useCallback,
   useEffect,
@@ -362,6 +363,8 @@ const SellPopup: React.FC<SellPopupProps> = ({
   walletTokenBalances,
   tokendict,
 }) => {
+  const { t } = useLanguage();
+
   const [sliderDragging, setSliderDragging] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -428,7 +431,7 @@ const SellPopup: React.FC<SellPopupProps> = ({
       <div className="alerts-popup" onClick={(e) => e.stopPropagation()}>
         <div className="alerts-popup-header">
           <h3 className="alerts-popup-title">
-            Sell {sellToken.name} coin
+            {t('boardSell')} {sellToken.name} {t('coin')}
           </h3>
           <button className="alerts-close-button" onClick={onClose}>
             <img src={closebutton} className="explorer-close-button" />
@@ -439,7 +442,7 @@ const SellPopup: React.FC<SellPopupProps> = ({
           <div className="alerts-section">
             <div className="meme-amount-header">
               <div className="meme-amount-header-left">
-                <span className="meme-amount-label">Amount</span>
+                <span className="meme-amount-label">{t('boardAmount')}</span>
               </div>
               <div className="meme-balance-right">
                 <div className="meme-balance-display">
@@ -591,6 +594,8 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
   sellToken,
   setSellToken
 }) => {
+  const { t } = useLanguage();
+
   const [showFiltersPopup, setShowFiltersPopup] = useState(false);
   const [popupAddr, setPopupAddr] = useState<string | null>(null);
   const [selectedShareData, setSelectedShareData] = useState<any>(null);
@@ -783,12 +788,12 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
   );
 
   const availableTabs = [
-    ...(isTradesTabVisible ? [{ key: 'trades', label: `Trades` }] : []),
-    { key: 'positions', label: `Positions (${positions.filter(p => p.remainingTokens > 0n).length})` },
+    ...(isTradesTabVisible ? [{ key: 'trades', label: t('trades') }] : []),
+    { key: 'positions', label: `${t('positions')} (${positions.filter(p => p.remainingTokens > 0n).length})` },
     // { key: 'orders', label: `Orders (${mockOrders.length})` },
-    { key: 'holders', label: `Holders (${token.holders})` },
-    { key: 'topTraders', label: `Top Traders (${topTraderRows.length})` },
-    { key: 'devTokens', label: `Dev Tokens (${devTokensToShow.length})` },
+    { key: 'holders', label: `${t('holders')} (${token.holders})` },
+    { key: 'topTraders', label: `${t('topTraders')} (${topTraderRows.length})` },
+    { key: 'devTokens', label: `${t('devTokens')} (${devTokensToShow.length})` },
   ];
 
   useEffect(() => {
@@ -970,12 +975,13 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
   };
 
   const renderContent = () => {
+
     switch (activeSection) {
       case 'positions':
         return (
           <div className="meme-oc-section-content" data-section="positions">
             <div className="meme-oc-header">
-              <div className="meme-oc-header-cell">Token</div>
+              <div className="meme-oc-header-cell">{t('token')}</div>
               <div
                 className="meme-oc-header-cell clickable"
                 style={{
@@ -985,16 +991,17 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                   gap: '4px',
                 }}
               >
-                Bought
+                {t('boardBought')}
               </div>
-              <div className="meme-oc-header-cell">Sold</div>
-              <div className="meme-oc-header-cell">Remaining</div>
-              <div className="meme-oc-header-cell">PnL</div>
-              <div className="meme-oc-header-cell">Actions</div>
+              <div className="meme-oc-header-cell">{t('boardSold')}</div>
+              <div className="meme-oc-header-cell">{t('remaining')}</div>
+              <div className="meme-oc-header-cell">{t('pnl')}</div>
+              <div className="meme-oc-header-cell">{t('actions')}</div>
             </div>
             <div className="meme-oc-items">
               {sortedPositions
                 .map((p: any, _: any) => {
+
                   const tokenShort =
                     p.symbol ||
                     `${p.tokenId.slice(0, 6)}…${p.tokenId.slice(-4)}`;
@@ -1155,7 +1162,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                           className="meme-action-btn"
                           onClick={() => handleSellClick(p)}
                         >
-                          Sell
+                          {t('boardSell')}
                         </button>
                       </div>
                     </div>
@@ -1168,11 +1175,11 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
         return (
           <div className="meme-oc-section-content" data-section="orders">
             <div className="meme-oc-header">
-              <div className="meme-oc-header-cell">Token</div>
-              <div className="meme-oc-header-cell">Type</div>
-              <div className="meme-oc-header-cell">Amount</div>
-              <div className="meme-oc-header-cell">Current MC</div>
-              <div className="meme-oc-header-cell">Target MC</div>
+              <div className="meme-oc-header-cell">{t('token')}</div>
+              <div className="meme-oc-header-cell">{t('boardType')}</div>
+              <div className="meme-oc-header-cell">{t('boardAmount')}</div>
+              <div className="meme-oc-header-cell">{t('currentMc')}</div>
+              <div className="meme-oc-header-cell">{t('targetMc')}</div>
             </div>
             <div className="meme-oc-items">
               {mockOrders.map((order) => (
@@ -1201,7 +1208,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
         return (
           <div className="meme-oc-section-content" data-section="holders">
             <div className="meme-oc-header">
-              <div className="meme-oc-header-cell">Wallet</div>
+              <div className="meme-oc-header-cell">{t('wallet')}</div>
               <div
                 className="meme-oc-header-cell clickable"
                 onClick={() => setShowTokenBalance((v) => !v)}
@@ -1220,16 +1227,17 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                   gap: '4px',
                 }}
               >
-                Bought (Avg Buy)
+                {t('boughtAvgBuy')}
               </div>
-              <div className="meme-oc-header-cell">Sold (Avg Sell)</div>
-              <div className="meme-oc-header-cell">PnL</div>
-              <div className="meme-oc-header-cell">Remaining</div>
-              <div className="meme-oc-header-cell">Filter</div>
+              <div className="meme-oc-header-cell">{t('soldAvgSell')}</div>
+              <div className="meme-oc-header-cell">{t('pnl')}</div>
+              <div className="meme-oc-header-cell">{t('remaining')}</div>
+              <div className="meme-oc-header-cell">{t('filter')}</div>
             </div>
             <div className="meme-oc-items">
               {sortedHolderRows
                 .map((row: any) => {
+
                   const walletDisplay = formatWalletDisplay(row.wallet);
 
                   return (
@@ -1437,7 +1445,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                                 ? filledcup
                                 : filtercup
                             }
-                            alt="Filter"
+                            alt={t('filter')}
                             className="oc-filter-cup"
                           />
                         </button>
@@ -1453,7 +1461,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
         return (
           <div className="meme-oc-section-content" data-section="topTraders">
             <div className="meme-oc-header">
-              <div className="meme-oc-header-cell">Wallet</div>
+              <div className="meme-oc-header-cell">{t('wallet')}</div>
               <div
                 className="meme-oc-header-cell clickable"
                 onClick={() => setShowTokenBalance((v) => !v)}
@@ -1463,16 +1471,17 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                   ? `Balance (${token.symbol})`
                   : 'Balance (MON)'}
               </div>
-              <div className="meme-oc-header-cell">Bought (Avg Buy)</div>
-              <div className="meme-oc-header-cell">Sold (Avg Sell)</div>
-              <div className="meme-oc-header-cell">PnL</div>
-              <div className="meme-oc-header-cell">Remaining</div>
-              <div className="meme-oc-header-cell">Filter</div>
+              <div className="meme-oc-header-cell">{t('boughtAvgBuy')}</div>
+              <div className="meme-oc-header-cell">{t('soldAvgSell')}</div>
+              <div className="meme-oc-header-cell">{t('pnl')}</div>
+              <div className="meme-oc-header-cell">{t('remaining')}</div>
+              <div className="meme-oc-header-cell">{t('filter')}</div>
             </div>
 
             <div className="meme-oc-items">
               {sortedTopTraderRows
                 .map((row: any, index: number) => {
+
                   const remainingPct =
                     row.amountBought === 0
                       ? 100
@@ -1687,7 +1696,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                                 ? filledcup
                                 : filtercup
                             }
-                            alt="Filter"
+                            alt={t('filter')}
                             className="oc-filter-cup"
                           />
                         </button>
@@ -1703,16 +1712,16 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
           <div className="meme-oc-section-content meme-oc-dev-tokens-layout" data-section="devTokens">
             <div className="meme-oc-dev-tokens-table">
               <div className="meme-oc-header">
-                <div className="meme-oc-header-cell">Token</div>
-                <div className="meme-oc-header-cell">Market Cap {amountMode === 'MON' ? '(MON)' : ''}</div>
-                <div className="meme-oc-header-cell">Migrated</div>
-                <div className="meme-oc-header-cell">1h Volume</div>
-                <div className="meme-oc-header-cell">Holders</div>
+                <div className="meme-oc-header-cell">{t('token')}</div>
+                <div className="meme-oc-header-cell">{t('boardMarketCap')} {amountMode === 'MON' ? '(MON)' : ''}</div>
+                <div className="meme-oc-header-cell">{t('migrated')}</div>
+                <div className="meme-oc-header-cell">{t('n1hVolume')}</div>
+                <div className="meme-oc-header-cell">{t('boardHolders')}</div>
               </div>
 
               <div className="meme-oc-items">
                 {devTokensToShow.length === 0 ? (
-                  <div className="meme-oc-empty">No tokens</div>
+                  <div className="meme-oc-empty">{t('noTokens2')}</div>
                 ) : (
                   devTokensToShow.map((t) => {
                     const mc = Number(t.marketCap || 0);
@@ -1871,24 +1880,24 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                 </div>
 
                 <div className="meme-oc-dev-stats-row">
-                  <span className="meme-oc-dev-stats-label">Total Pairs:</span>
+                  <span className="meme-oc-dev-stats-label">{t('totalPairs')}</span>
                   <span className="meme-oc-dev-stats-value">{devTokensToShow.length}</span>
                 </div>
 
                 <div className="meme-oc-dev-stats-migration">
                   <div className="meme-oc-migration-item migrated">
                     <span className="meme-oc-migration-indicator"></span>
-                    <span>Migrated: {token.graduatedTokens || devTokensToShow.filter(t => t.status).length}</span>
+                    <span>{t('migrated2')} {token.graduatedTokens || devTokensToShow.filter(t => t.status).length}</span>
                   </div>
                   <div className="meme-oc-migration-item non-migrated">
                     <span className="meme-oc-migration-indicator"></span>
-                    <span>Not Migrated: {devTokensToShow.length - (token.graduatedTokens || 0)}</span>
+                    <span>{t('notMigrated')} {devTokensToShow.length - (token.graduatedTokens || 0)}</span>
                   </div>
                 </div>
                 <div className="meme-oc-dev-stats-highlights">
-                  <h4>Highlights</h4>
+                  <h4>{t('highlights')}</h4>
                   <div className="meme-oc-highlight-item">
-                    <span>Top MCAP</span>
+                    <span>{t('topMcap')}</span>
                     <div className="meme-ordercenter-info">
                       {amountMode === 'MON' ? <>
                         <img
@@ -1911,7 +1920,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                     </div>
                   </div>
                   <div className="meme-oc-highlight-item">
-                    <span>Last Token Launched:</span>
+                    <span>{t('lastTokenLaunched')}</span>
                     <span>
                       {devTokensToShow.length > 0
                         ? timeAgo(devTokensToShow[devTokensToShow.length - 1].timestamp)
@@ -1949,7 +1958,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                         ? Math.round(((token.graduatedTokens || 0) / devTokensToShow.length) * 100)
                         : 0}%
                     </div>
-                    <div className="meme-oc-chart-sublabel">Migrated</div>
+                    <div className="meme-oc-chart-sublabel">{t('migrated')}</div>
                   </div>
                 </div>
               </div>
@@ -1967,12 +1976,12 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                 onTradesHoverChange?.(false);
               }}
             >
-              <div className="meme-oc-header-cell">Age</div>
-              <div className="meme-oc-header-cell">Type</div>
+              <div className="meme-oc-header-cell">{t('age')}</div>
+              <div className="meme-oc-header-cell">{t('boardType')}</div>
               <div className="meme-oc-header-cell">MC</div>
-              <div className="meme-oc-header-cell">Amount</div>
-              <div className="meme-oc-header-cell">Total {amountMode}</div>
-              <div className="meme-oc-header-cell">Trader</div>
+              <div className="meme-oc-header-cell">{t('boardAmount')}</div>
+              <div className="meme-oc-header-cell">{t('total')} {amountMode}</div>
+              <div className="meme-oc-header-cell">{t('trader')}</div>
             </div>
             <div
               className="meme-oc-items"
@@ -2185,7 +2194,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
 
               {windowWidth > 768 && (
                 <span>
-                  {'Instant Trade'}
+                  {t('instantTrade')}
                 </span>
               )}
             </button>
@@ -2206,7 +2215,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                   <path d="M3 15h18" />
                 </svg>
               )}
-              {windowWidth > 768 && <span>{isTradesTabVisible ? 'Trades Panel' : 'Trades Table'}</span>}
+              {windowWidth > 768 && <span>{isTradesTabVisible ? t('tradesPanel') : t('tradesTable')}</span>}
             </button>
             {isTradesTabVisible && (
               <div className="meme-oc-trades-filters">
@@ -2216,7 +2225,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                 >
                   <img
                     src={devActive ? filledcup : filtercup}
-                    alt="Filter"
+                    alt={t('filter')}
                     className="oc-filter-cup"
                   />
                   DEV
@@ -2227,10 +2236,10 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                 >
                   <img
                     src={trackedActive ? filledcup : filtercup}
-                    alt="Filter"
+                    alt={t('filter')}
                     className="oc-filter-cup"
                   />
-                  TRACKED
+                  {t('tracked')}
                 </button>
                 <button
                   className={`meme-oc-trade-filter-btn ${youActive ? 'active' : ''}`}
@@ -2238,7 +2247,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                 >
                   <img
                     src={youActive ? filledcup : filtercup}
-                    alt="Filter"
+                    alt={t('filter')}
                     className="oc-filter-cup"
                   />
                   YOU
@@ -2265,7 +2274,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                 <img
                   className="filter-icon"
                   src={filter}
-                  alt="Advanced Filters"
+                  alt={t('advancedFilters')}
                   style={{
                     filter: hasActiveFilters
                       ? 'brightness(0) saturate(100%) invert(83%) sepia(11%) saturate(527%) hue-rotate(194deg) brightness(95%) contrast(92%)'
@@ -2327,7 +2336,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                 <path d="M7 19h2V5H7v14zm8-14v14h2V5h-2z" />
               </svg>
             </div>
-            <span className="meme-oc-pause-text">Paused</span>
+            <span className="meme-oc-pause-text">{t('paused')}</span>
           </div>
         </div>
       )}

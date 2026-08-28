@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState } from 'react';
 import { encodeFunctionData } from 'viem';
 
@@ -53,6 +54,8 @@ const Launchpad: React.FC<LaunchpadProps> = ({
   setpopup,
   activechain
 }) => {
+  const { t } = useLanguage();
+
   const navigate = useNavigate()
   const [formData, setFormData] = useState<LaunchpadFormData>({
     name: '',
@@ -212,59 +215,59 @@ const handleLaunch = async () => {
   return (
     <div className="launchpad-container">
       <div className="launchpad-content">
-        <h1 className="launchpad-title">Create a new coin</h1>
-        <h2 className="launchpad-subtitle">Choose carefully, these can't be changed once the coin is created</h2>
+        <h1 className="launchpad-title">{t('createANewCoin')}</h1>
+        <h2 className="launchpad-subtitle">{t('chooseCarefullyTheseCanTBeChangedOnce')}</h2>
         <div className="launchpad-form-wrapper">
 
           <div className="launchpad-form">
             <div className="launchpad-token-info">
               <div className="launchpad-form-group">
-                <label className="launchpad-label">Name *</label>
-                <input name="name" value={formData.name} onChange={handleInputChange} className="launchpad-input" placeholder="Name your coin" disabled={isLaunching} maxLength={32}
+                <label className="launchpad-label">{t('name2')}</label>
+                <input name="name" value={formData.name} onChange={handleInputChange} className="launchpad-input" placeholder={t('nameYourCoin')} disabled={isLaunching} maxLength={32}
                 />
               </div>
               <div className="launchpad-form-group">
-                <label className="launchpad-label">Ticker *</label>
+                <label className="launchpad-label">{t('ticker')}</label>
                 <input
                   name="ticker"
                   value={formData.ticker}
                   onChange={handleInputChange}
                   className="launchpad-input"
-                  placeholder="Add a coin ticker (e.g. BTC)"
+                  placeholder={t('addACoinTickerEGBtc')}
                   disabled={isLaunching}
                   maxLength={10}
                 />
               </div>
             </div>
             <div className="launchpad-form-group">
-              <label className="launchpad-label">Description <span className="optional-text">[Optional]</span></label>
-              <textarea name="description" value={formData.description} onChange={handleInputChange} className="launchpad-input" placeholder="Write a short description" rows={3} disabled={isLaunching} />
+              <label className="launchpad-label">{t('description')} <span className="optional-text">{t('optional2')}</span></label>
+              <textarea name="description" value={formData.description} onChange={handleInputChange} className="launchpad-input" placeholder={t('writeAShortDescription')} rows={3} disabled={isLaunching} />
             </div>
             <div className="launchpad-form-group">
-              <label className="launchpad-label">Upload a picture *</label>
+              <label className="launchpad-label">{t('uploadAPicture')}</label>
               <div className={`launchpad-upload-area ${dragActive ? 'drag-active' : ''}`} onDragEnter={(e) => { e.preventDefault(); setDragActive(true); }} onDragLeave={(e) => { e.preventDefault(); setDragActive(false); }} onDragOver={(e) => e.preventDefault()} onDrop={handleDrop} onClick={() => !isLaunching && document.getElementById('file-input')?.click()}>
                 <input id="file-input" type="file" accept="image/*,video/mp4" onChange={handleFileSelect} className="launchpad-file-input" disabled={isLaunching} />
                 {imagePreview ? (
                   <div className="launchpad-upload-content">
                     <div className="launchpad-image-container">
-                      <img src={imagePreview} alt="preview" className="launchpad-image-preview" />
+                      <img src={imagePreview} alt={t('preview2')} className="launchpad-image-preview" />
                       <button onClick={(e) => { e.stopPropagation(); clearImage(); }} className="launchpad-clear-button">×</button>
                     </div>
                     <p className="launchpad-upload-header">{formData.image?.name}</p>
-                    <p className="launchpad-upload-subtitle">Click to change</p>
+                    <p className="launchpad-upload-subtitle">{t('clickToChange')}</p>
                   </div>
                 ) : (
                   <div className="launchpad-upload-content">
                     <img src={upload} />
-                    <p className="launchpad-upload-header">Select a video or image to upload</p>
-                    <p className="launchpad-upload-subtitle">or drag and drop it here</p>
+                    <p className="launchpad-upload-header">{t('selectAVideoOrImageToUpload')}</p>
+                    <p className="launchpad-upload-subtitle">{t('orDragAndDropItHere')}</p>
                   </div>
 
                 )}
               </div>
             </div>
             <div className="launchpad-form-group">
-              <label className="launchpad-label">Socials <span className="optional-text">[Optional]</span></label>
+              <label className="launchpad-label">{t('socials')} <span className="optional-text">{t('optional2')}</span></label>
               <div className="launchpad-socials-grid">
                 {(['twitter', 'website', 'telegram', 'discord'] as const).map((field) => (
                   <div key={field} className="launchpad-social-field">
@@ -276,7 +279,7 @@ const handleLaunch = async () => {
             </div>
             <div className="launchpad-form-group">
               <label className="launchpad-label">
-                Pre-buy Amount <span className="optional-text">[Optional]</span>
+                {t('preBuyAmount')} <span className="optional-text">{t('optional2')}</span>
               </label>
               <div className="prebuy-input-container">
                 <div className="prebuy-input-wrapper">
@@ -318,14 +321,14 @@ const handleLaunch = async () => {
       <div className="preview-container">
 
         <div className="launchpad-preview-section">
-          <p className="launchpad-title">Preview</p>
+          <p className="launchpad-title">{t('preview')}</p>
           <div className="launchpad-preview-card">
             <div className="launchpad-preview-token-header">
               <div className="launchpad-preview-image">
                 {imagePreview ? (
                   <img
                     src={imagePreview}
-                    alt="Token preview"
+                    alt={t('tokenPreview')}
                     style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
                   />
                 ) : (
@@ -351,7 +354,7 @@ const handleLaunch = async () => {
 
           {!formData.name && !formData.ticker && !formData.description && (
             <p className="launchpad-preview-empty">
-              Fill out the form to see your token preview
+              {t('fillOutTheFormToSeeYourToken')}
             </p>
           )}
         </div>

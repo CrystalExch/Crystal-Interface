@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../contexts/LanguageContext';
 import React from 'react';
 import CopyButton from '../../CopyButton/CopyButton';
 import { formatBalance } from '../../../utils/numberDisplayFormat';
@@ -17,6 +18,8 @@ const PerpsOpenOrdersItem: React.FC<PerpsOpenOrdersItemProps> = ({
   isBlurred,
   handleCancel
 }) => {
+  const { t } = useLanguage();
+
   const isLong = order.direction === 'long' || order.side === 1;
   const fillPercentage = order.originalSize ? ((order.originalSize - order.size) / order.originalSize * 100) : 0;
 
@@ -61,7 +64,7 @@ const PerpsOpenOrdersItem: React.FC<PerpsOpenOrdersItemProps> = ({
           </span>
           {fillPercentage > 0 && (
             <span className="fill-percentage">
-              ({fillPercentage.toFixed(0)}% filled)
+              ({fillPercentage.toFixed(0)}{t('filled2')}
             </span>
           )}
         </div>
@@ -108,7 +111,7 @@ const PerpsOpenOrdersItem: React.FC<PerpsOpenOrdersItemProps> = ({
             handleCancel?.(order.id);
           }}
         >
-          Cancel
+          {t('cancel')}
         </button>
         <button 
           className="order-action-btn edit-btn"
@@ -117,7 +120,7 @@ const PerpsOpenOrdersItem: React.FC<PerpsOpenOrdersItemProps> = ({
             handleCancel?.(order.id);
           }}
         >
-          Edit
+          {t('edit')}
         </button>
       </div>
     </div>

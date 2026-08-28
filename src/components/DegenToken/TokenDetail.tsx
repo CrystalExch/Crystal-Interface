@@ -226,7 +226,7 @@ const CopyableAddress: React.FC<{
   const [copyTooltipVisible, setCopyTooltipVisible] = useState(false);
   const [showHoverTooltip, setShowHoverTooltip] = useState(false);
 
-  if (!address) return <span className={className}>{labelPrefix ?? ''}Unknown</span>;
+  if (!address) return <span className={className}>{labelPrefix ?? ''}{t('unknown')}</span>;
 
   const short = `${address.slice(0, truncate.start)}...${address.slice(-truncate.end)}`;
 
@@ -1412,7 +1412,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
                         <div key={trade.id} className={`detail-trades-row ${trade.isBuy ? 'buy' : 'sell'}`}>
                           <div className="detail-trades-col detail-trades-account">
                             <div className="detail-trades-avatar">
-                              <img src={defaultPfp} alt="Avatar" />
+                              <img src={defaultPfp} alt={t('avatar')} />
                             </div>
                             <span className="detail-trades-address">
                               {String(trade.caller ?? '').toLowerCase() === devAddress ? (
@@ -1538,10 +1538,10 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
         <div className="detail-trading-panel">
           <div className="detail-trade-header">
             <button className={`detail-trade-tab ${tradeType === 'buy' ? 'active' : ''}`} onClick={() => { setTradeType('buy'); setTradeAmount(''); }}>
-              Buy
+              {t('boardBuy')}
             </button>
             <button className={`detail-trade-tab ${tradeType === 'sell' ? 'active' : ''}`} onClick={() => { setTradeType('sell'); setTradeAmount(''); }}>
-              Sell
+              {t('boardSell')}
             </button>
           </div>
 
@@ -1703,8 +1703,8 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
             </button>
 
             <div className="detail-chat-modal-content">
-              <h3>token groupchat now available</h3>
-              <p>chat with friends, share coins, and discover alpha all in one place.</p>
+              <h3>{t('tokenGroupchatNowAvailable')}</h3>
+              <p>{t('chatWithFriendsShareCoinsAndDiscoverAlpha')}</p>
 
               <div className="detail-chat-qr-section">
                 <div className="detail-chat-qr-code">
@@ -1713,10 +1713,10 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
                     <div className="detail-qr-center">📱</div>
                   </div>
                 </div>
-                <span className="detail-chat-scan-text">scan to download</span>
+                <span className="detail-chat-scan-text">{t('scanToDownload')}</span>
               </div>
 
-              <button className="detail-chat-learn-more">learn more</button>
+              <button className="detail-chat-learn-more">{t('learnMore2')}</button>
             </div>
           </div>
         </div>

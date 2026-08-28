@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../contexts/LanguageContext';
 import './SwapIcon.css';
 import reset from '../../../assets/reset.svg';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -165,6 +166,8 @@ const SwapIcon: React.FC<SwapIconProps> = ({
   setpopup,
   onMarketSelect,
 }) => {
+  const { t } = useLanguage();
+
   
   return (
     <div
@@ -192,7 +195,7 @@ const SwapIcon: React.FC<SwapIconProps> = ({
       }}
     >
       <Tooltip content="Swap" >
-      <img src={reset} alt="Swap" className="port-swap-icon" />
+      <img src={reset} alt={t('swap')} className="port-swap-icon" />
       </Tooltip>
     </div>
 

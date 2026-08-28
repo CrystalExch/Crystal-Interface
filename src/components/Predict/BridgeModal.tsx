@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import './BridgeModal.css';
@@ -175,6 +176,8 @@ function StatusList({ transactions, emptyLabel }: { transactions: any[]; emptyLa
 }
 
 export default function BridgeModal({ proxyWallet, initialTab, onClose }: BridgeModalProps) {
+  const { t } = useLanguage();
+
   const [tab, setTab] = useState<'deposit' | 'withdraw'>(initialTab);
 
   // ---- supported assets (used by both tabs) ----
@@ -367,14 +370,14 @@ export default function BridgeModal({ proxyWallet, initialTab, onClose }: Bridge
               className={`predict-bridge-tab ${tab === 'deposit' ? 'active' : ''}`}
               onClick={() => setTab('deposit')}
             >
-              Deposit
+              {t('deposit')}
             </button>
             <button
               type="button"
               className={`predict-bridge-tab ${tab === 'withdraw' ? 'active' : ''}`}
               onClick={() => setTab('withdraw')}
             >
-              Withdraw
+              {t('withdraw')}
             </button>
           </div>
           <button type="button" className="predict-bridge-close" onClick={onClose}>
@@ -384,16 +387,15 @@ export default function BridgeModal({ proxyWallet, initialTab, onClose }: Bridge
 
         {!proxyWallet ? (
           <div className="predict-bridge-empty">
-            Connect your wallet and create a Polymarket account first.
+            {t('connectYourWalletAndCreateAPolymarketAccount')}
           </div>
         ) : tab === 'deposit' ? (
           <div className="predict-bridge-body">
             <p className="predict-bridge-hint">
-              Send supported tokens on any EVM chain to this address. Funds arrive as USDC.e in
-              your Polymarket wallet ({shortAddress(proxyWallet)}).
+              {t('sendSupportedTokensOnAnyEvmChainTo')}{shortAddress(proxyWallet)}).
             </p>
 
-            {depositLoading && <div className="predict-bridge-loading">Generating deposit address…</div>}
+            {depositLoading && <div className="predict-bridge-loading">{t('generatingDepositAddress')}</div>}
             {depositError && (
               <div className="predict-bridge-error">
                 {depositError}{' '}
@@ -402,7 +404,7 @@ export default function BridgeModal({ proxyWallet, initialTab, onClose }: Bridge
                   className="predict-bridge-link-btn"
                   onClick={() => void requestDepositAddress()}
                 >
-                  Retry
+                  {t('retry')}
                 </button>
               </div>
             )}
@@ -412,7 +414,7 @@ export default function BridgeModal({ proxyWallet, initialTab, onClose }: Bridge
               <div className="predict-bridge-chains">
                 {evmChains.map((chain) => (
                   <span key={chain.chainId} className="predict-bridge-chain-chip">
-                    {chain.name} · ${chain.minUsd} min
+                    {chain.name} · ${chain.minUsd} {t('min')}
                   </span>
                 ))}
               </div>
@@ -421,7 +423,7 @@ export default function BridgeModal({ proxyWallet, initialTab, onClose }: Bridge
 
             {depositAddress && (
               <div className="predict-bridge-status-section">
-                <span className="predict-bridge-section-title">Status</span>
+                <span className="predict-bridge-section-title">{t('status')}</span>
                 <StatusList
                   transactions={depositTransactions}
                   emptyLabel="Waiting for deposit… checks every 15s"
@@ -432,12 +434,11 @@ export default function BridgeModal({ proxyWallet, initialTab, onClose }: Bridge
         ) : withdrawAddress ? (
           <div className="predict-bridge-body">
             <p className="predict-bridge-hint">
-              Send {amountValid ? `${withdrawAmount} ` : ''}USDC.e on Polygon from your Polymarket
-              wallet ({shortAddress(proxyWallet)}) to this address to complete the withdrawal.
+              {t('send')} {amountValid ? `${withdrawAmount} ` : ''}{t('usdcEOnPolygonFromYourPolymarketWallet')}{shortAddress(proxyWallet)}{t('toThisAddressToCompleteTheWithdrawal')}
             </p>
             <AddressCard address={withdrawAddress} />
             <div className="predict-bridge-status-section">
-              <span className="predict-bridge-section-title">Status</span>
+              <span className="predict-bridge-section-title">{t('status')}</span>
               <StatusList
                 transactions={withdrawTransactions}
                 emptyLabel="Waiting for transfer… checks every 15s"
@@ -447,7 +448,7 @@ export default function BridgeModal({ proxyWallet, initialTab, onClose }: Bridge
         ) : (
           <div className="predict-bridge-body">
             <label className="predict-bridge-field">
-              <span className="predict-bridge-field-label">Destination chain</span>
+              <span className="predict-bridge-field-label">{t('destinationChain')}</span>
               <select
                 className="predict-bridge-select"
                 value={withdrawChainId}
@@ -465,7 +466,7 @@ export default function BridgeModal({ proxyWallet, initialTab, onClose }: Bridge
             </label>
 
             <label className="predict-bridge-field">
-              <span className="predict-bridge-field-label">Receive token</span>
+              <span className="predict-bridge-field-label">{t('receiveToken')}</span>
               <select
                 className="predict-bridge-select"
                 value={withdrawTokenAddress}
@@ -483,7 +484,7 @@ export default function BridgeModal({ proxyWallet, initialTab, onClose }: Bridge
             </label>
 
             <label className="predict-bridge-field">
-              <span className="predict-bridge-field-label">Recipient address</span>
+              <span className="predict-bridge-field-label">{t('recipientAddress')}</span>
               <input
                 className="predict-bridge-input"
                 type="text"
@@ -497,7 +498,7 @@ export default function BridgeModal({ proxyWallet, initialTab, onClose }: Bridge
             </label>
 
             <label className="predict-bridge-field">
-              <span className="predict-bridge-field-label">Amount (USDC.e)</span>
+              <span className="predict-bridge-field-label">{t('amountUsdcE')}</span>
               <input
                 className="predict-bridge-input"
                 type="number"
@@ -515,15 +516,15 @@ export default function BridgeModal({ proxyWallet, initialTab, onClose }: Bridge
             {feeBreakdown && (
               <div className="predict-bridge-quote">
                 <div className="predict-bridge-quote-row">
-                  <span>Est. gas</span>
+                  <span>{t('estGas')}</span>
                   <span>${Number(feeBreakdown.gasUsd ?? 0).toFixed(4)}</span>
                 </div>
                 <div className="predict-bridge-quote-row">
-                  <span>Min received</span>
+                  <span>{t('minReceived')}</span>
                   <span>{Number(feeBreakdown.minReceived ?? 0).toFixed(4)}</span>
                 </div>
                 <div className="predict-bridge-quote-row">
-                  <span>Est. time</span>
+                  <span>{t('estTime')}</span>
                   <span>{Math.round(Number(quote?.estCheckoutTimeMs ?? 0) / 1000)}s</span>
                 </div>
               </div>

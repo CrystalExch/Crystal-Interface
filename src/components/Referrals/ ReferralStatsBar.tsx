@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import customRound from '../../utils/customRound';
 import './ReferralStatsBar.css';
 
@@ -17,6 +18,8 @@ const ReferralStatsBar = ({
   claimableFees,
   totalClaimableFees,
 }: ReferralStatsBarProps) => {
+  const { t } = useLanguage();
+
   return (
     <div className="stats-bar-container">
       <div className="stats-bar-wrapper">
@@ -40,7 +43,7 @@ const ReferralStatsBar = ({
           <div className="stats-bar-item mobile-total">
             <div className="stats-token-info">
               <div className="stats-total-info">
-                <span className="stats-total-label">Total Claim</span>
+                <span className="stats-total-label">{t('totalClaim2')}</span>
                 <span className="stats-total-value">
                   ${totalClaimableFees ? totalClaimableFees.toFixed(2) : '0.00'}
                 </span>
@@ -50,7 +53,7 @@ const ReferralStatsBar = ({
         </div>
         <div className="stats-bar-total desktop-only">
           <div className="stats-total-info">
-            <span className="stats-total-label">Total Claim</span>
+            <span className="stats-total-label">{t('totalClaim2')}</span>
             <span className="stats-total-value">
               ${totalClaimableFees ? totalClaimableFees.toFixed(2) : '0.00'}
             </span>

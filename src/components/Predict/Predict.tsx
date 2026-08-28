@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { createChart, ColorType, IChartApi, ISeriesApi } from 'lightweight-charts';
@@ -622,6 +623,8 @@ const Predict: React.FC<PredictProps> = ({
   setpopup,
   signTypedDataAsync,
 }) => {
+  const { t } = useLanguage();
+
   const { marketSlug } = useParams<{ marketSlug?: string }>();
   const activeRequestRef = useRef<AbortController | null>(null);
   const selectedOutcomeRef = useRef<string | null>(null);
@@ -3460,12 +3463,12 @@ const Predict: React.FC<PredictProps> = ({
                 {statusLabel}
               </span>
             </div>
-            <span className="predict-event-header-volume">{formatVolume(volume24h)} Vol</span>
+            <span className="predict-event-header-volume">{formatVolume(volume24h)} {t('vol')}</span>
             {(filledOrdersCount > 0 || selectedOutcomePosition) && (
               <div className="predict-event-header-pills">
                 {filledOrdersCount > 0 && (
                   <span className="predict-event-header-pill">
-                    {filledOrdersCount} filled order{filledOrdersCount === 1 ? '' : 's'}
+                    {filledOrdersCount} {t('filledOrder')}{filledOrdersCount === 1 ? '' : 's'}
                   </span>
                 )}
                 {selectedOutcomePosition && (
@@ -3486,7 +3489,7 @@ const Predict: React.FC<PredictProps> = ({
               <span className="predict-event-stat-value">
                 ${usdcBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
-              <span className="predict-event-stat-label">Cash</span>
+              <span className="predict-event-stat-label">{t('cash')}</span>
             </div>
           )}
           {portfolioValue != null && (
@@ -3494,12 +3497,12 @@ const Predict: React.FC<PredictProps> = ({
               <span className="predict-event-stat-value">
                 ${portfolioValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
-              <span className="predict-event-stat-label">Positions</span>
+              <span className="predict-event-stat-label">{t('positions')}</span>
             </div>
           )}
           <div className="predict-event-stat">
             <span className="predict-event-stat-value">{formatDate(endDate)}</span>
-            <span className="predict-event-stat-label">End Date</span>
+            <span className="predict-event-stat-label">{t('endDate')}</span>
           </div>
           {countdown && (
             <div className="predict-event-stat predict-event-countdown-stat">
@@ -3560,7 +3563,7 @@ const Predict: React.FC<PredictProps> = ({
             className={`predict-event-panel-splitter ${isChartSplitResizing ? 'active' : ''}`}
             onMouseDown={handleChartSplitMouseDown}
             onTouchStart={handleChartSplitTouchStart}
-            aria-label="Resize chart and outcomes panels"
+            aria-label={t('resizeChartAndOutcomesPanels')}
             aria-orientation="horizontal"
           >
             <span className="predict-event-panel-splitter-grip" />
@@ -3577,7 +3580,7 @@ const Predict: React.FC<PredictProps> = ({
                 className="predict-event-outcome-col predict-event-outcome-name-col"
                 onClick={() => handleSort('name')}
               >
-                OUTCOME
+                {t('outcome')}
                 {sortConfig.column === 'name' && (
                   <span className="predict-event-sort-arrow">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
                 )}
@@ -3586,7 +3589,7 @@ const Predict: React.FC<PredictProps> = ({
                 className="predict-event-outcome-col predict-event-outcome-prob-col"
                 onClick={() => handleSort('probability')}
               >
-                % CHANCE
+                {t('chance2')}
                 {sortConfig.column === 'probability' && (
                   <span className="predict-event-sort-arrow">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
                 )}
@@ -3654,7 +3657,7 @@ const Predict: React.FC<PredictProps> = ({
                       ) : null}
                       <span className="predict-event-outcome-label">{outcome.name}</span>
                     </div>
-                    <span className="predict-event-outcome-volume">{formatVolume(outcome.volume)} Vol</span>
+                    <span className="predict-event-outcome-volume">{formatVolume(outcome.volume)} {t('vol')}</span>
                     {rowPositions.length > 0 && (
                       <span className="predict-event-outcome-position">
                         {rowPositions
@@ -3682,7 +3685,7 @@ const Predict: React.FC<PredictProps> = ({
                         setSelectedSide('Yes');
                       }}
                     >
-                      Buy Yes {cents.yes}c
+                      {t('buyYes')} {cents.yes}c
                     </button>
                     <button
                       type="button"
@@ -3694,7 +3697,7 @@ const Predict: React.FC<PredictProps> = ({
                         setSelectedSide('No');
                       }}
                     >
-                      Buy No {cents.no}c
+                      {t('buyNo')} {cents.no}c
                     </button>
                   </div>
                   {rowOrders.length > 0 && (
@@ -3758,13 +3761,13 @@ const Predict: React.FC<PredictProps> = ({
               className="predict-event-deposit-button"
               onClick={() => setBridgeModalTab('deposit')}
             >
-              Deposit
+              {t('deposit')}
             </button>
             <button
               className="predict-event-withdraw-button"
               onClick={() => setBridgeModalTab('withdraw')}
             >
-              Withdraw
+              {t('withdraw')}
             </button>
           </div>
           {bridgeModalTab && (
@@ -3802,7 +3805,7 @@ const Predict: React.FC<PredictProps> = ({
                 disabled={isTradingDisabled}
                 onClick={() => setTradeAction('Buy')}
               >
-                Buy
+                {t('boardBuy')}
               </button>
               <button
                 type="button"
@@ -3810,7 +3813,7 @@ const Predict: React.FC<PredictProps> = ({
                 disabled={isTradingDisabled}
                 onClick={() => setTradeAction('Sell')}
               >
-                Sell
+                {t('boardSell')}
               </button>
             </div>
             <div className="predict-event-order-type-dropdown">
@@ -3880,7 +3883,7 @@ const Predict: React.FC<PredictProps> = ({
                 disabled={isTradingDisabled}
                 onClick={() => setSelectedSide('Yes')}
               >
-                <span className="predict-event-outcome-btn-label">Yes</span>
+                <span className="predict-event-outcome-btn-label">{t('yes')}</span>
                 {selectedOutcomeData && (
                   <span className="predict-event-outcome-btn-price">{formatYesNoCents(selectedOutcomeData.yesPrice).yes}c</span>
                 )}
@@ -3890,7 +3893,7 @@ const Predict: React.FC<PredictProps> = ({
                 disabled={isTradingDisabled}
                 onClick={() => setSelectedSide('No')}
               >
-                <span className="predict-event-outcome-btn-label">No</span>
+                <span className="predict-event-outcome-btn-label">{t('no')}</span>
                 {selectedOutcomeData && (
                   <span className="predict-event-outcome-btn-price">{formatYesNoCents(selectedOutcomeData.yesPrice).no}c</span>
                 )}
@@ -3903,7 +3906,7 @@ const Predict: React.FC<PredictProps> = ({
             <>
               <div className="predict-event-amount-section">
                 <div className="predict-event-amount-header">
-                  <span className="predict-event-amount-label">Amount</span>
+                  <span className="predict-event-amount-label">{t('boardAmount')}</span>
                   <div className="predict-event-amount-input-wrapper">
                     <span className="predict-event-amount-currency">$</span>
                     <input
@@ -3920,14 +3923,14 @@ const Predict: React.FC<PredictProps> = ({
                   <button onClick={() => handlePreset(1)} disabled={isTradingDisabled}>+$1</button>
                   <button onClick={() => handlePreset(20)} disabled={isTradingDisabled}>+$20</button>
                   <button onClick={() => handlePreset(100)} disabled={isTradingDisabled}>+$100</button>
-                  <button onClick={() => setAmount('0')} disabled={isTradingDisabled}>Max</button>
+                  <button onClick={() => setAmount('0')} disabled={isTradingDisabled}>{t('boardMax')}</button>
                 </div>
               </div>
 
               {/* Market Order Summary */}
               <div className="predict-event-order-summary">
                 <div className="predict-event-summary-row">
-                  <span className="predict-event-summary-label">To win</span>
+                  <span className="predict-event-summary-label">{t('toWin')}</span>
                   <span className="predict-event-summary-value to-win">
                     ${(Number(toWin) + Number(amount || 0)).toFixed(2)}
                   </span>
@@ -3942,7 +3945,7 @@ const Predict: React.FC<PredictProps> = ({
               {/* Limit Price */}
               <div className="predict-event-limit-section">
                 <div className="predict-event-limit-row">
-                  <span className="predict-event-limit-label">Limit Price</span>
+                  <span className="predict-event-limit-label">{t('limitPrice')}</span>
                   <div className="predict-event-limit-control">
                     <button
                       className="predict-event-limit-btn"
@@ -3961,7 +3964,7 @@ const Predict: React.FC<PredictProps> = ({
                         onChange={(e) => handleLimitPriceInputChange(e.target.value)}
                         onBlur={handleLimitPriceInputBlur}
                         className="predict-event-limit-value-input"
-                        aria-label="Limit price in cents"
+                        aria-label={t('limitPriceInCents')}
                       />
                       <span className="predict-event-limit-value-suffix">¢</span>
                     </div>
@@ -3979,7 +3982,7 @@ const Predict: React.FC<PredictProps> = ({
               {/* Shares */}
               <div className="predict-event-amount-section">
                 <div className="predict-event-amount-header">
-                  <span className="predict-event-amount-label">Shares</span>
+                  <span className="predict-event-amount-label">{t('shares2')}</span>
                 </div>
                 <div className="predict-event-amount-input-wrapper">
                   <input
@@ -4001,7 +4004,7 @@ const Predict: React.FC<PredictProps> = ({
 
               {/* Set Expiration */}
               <div className="predict-event-expiration-row">
-                <span className="predict-event-expiration-label">Set Expiration</span>
+                <span className="predict-event-expiration-label">{t('setExpiration')}</span>
                 <button
                   className={`predict-event-toggle ${expirationEnabled ? 'active' : ''}`}
                   disabled={isTradingDisabled}
@@ -4047,13 +4050,13 @@ const Predict: React.FC<PredictProps> = ({
               {/* Total */}
               <div className="predict-event-order-summary">
                 <div className="predict-event-summary-row">
-                  <span className="predict-event-summary-label">Total Cost</span>
+                  <span className="predict-event-summary-label">{t('totalCost')}</span>
                   <span className="predict-event-summary-value">
                     ${((Number(shares) || 0) * (limitPrice / 100)).toFixed(2)}
                   </span>
                 </div>
                 <div className="predict-event-summary-row">
-                  <span className="predict-event-summary-label">To win</span>
+                  <span className="predict-event-summary-label">{t('toWin')}</span>
                   <span className="predict-event-summary-value to-win">
                     ${shares || '0'}
                   </span>
@@ -4067,7 +4070,7 @@ const Predict: React.FC<PredictProps> = ({
             <>
               <div className="predict-event-amount-section">
                 <div className="predict-event-amount-header">
-                  <span className="predict-event-amount-label">Pairs to merge</span>
+                  <span className="predict-event-amount-label">{t('pairsToMerge')}</span>
                   <div className="predict-event-amount-input-wrapper">
                     <input
                       type="text"
@@ -4084,19 +4087,19 @@ const Predict: React.FC<PredictProps> = ({
                     onClick={() => setPairActionAmount(maxMergePairs > 0 ? String(Math.floor(maxMergePairs * 1e6) / 1e6) : '')}
                     disabled={isTradingDisabled || isPairActionRunning || maxMergePairs <= 0}
                   >
-                    Max
+                    {t('boardMax')}
                   </button>
                 </div>
               </div>
               <div className="predict-event-order-summary">
                 <div className="predict-event-summary-row">
-                  <span className="predict-event-summary-label">You hold</span>
+                  <span className="predict-event-summary-label">{t('youHold')}</span>
                   <span className="predict-event-summary-value">
-                    {formatShares(yesPositionSize)} Yes / {formatShares(noPositionSize)} No
+                    {formatShares(yesPositionSize)} {t('yes2')} {formatShares(noPositionSize)} {t('no')}
                   </span>
                 </div>
                 <div className="predict-event-summary-row">
-                  <span className="predict-event-summary-label">You receive</span>
+                  <span className="predict-event-summary-label">{t('boardYouReceive')}</span>
                   <span className="predict-event-summary-value to-win">
                     ${(Number(pairActionAmount) || 0).toFixed(2)}
                   </span>
@@ -4107,7 +4110,7 @@ const Predict: React.FC<PredictProps> = ({
                   like a failure (and stays hidden while success shows). */}
               {maxMergePairs <= 0 && !orderSuccess && (
                 <div className="predict-event-order-hint">
-                  You need both Yes and No shares of this outcome to merge.
+                  {t('youNeedBothYesAndNoSharesOf')}
                 </div>
               )}
             </>
@@ -4118,7 +4121,7 @@ const Predict: React.FC<PredictProps> = ({
             <>
               <div className="predict-event-amount-section">
                 <div className="predict-event-amount-header">
-                  <span className="predict-event-amount-label">Amount</span>
+                  <span className="predict-event-amount-label">{t('boardAmount')}</span>
                   <div className="predict-event-amount-input-wrapper">
                     <span className="predict-event-amount-currency">$</span>
                     <input
@@ -4136,21 +4139,21 @@ const Predict: React.FC<PredictProps> = ({
                     onClick={() => setPairActionAmount(maxSplitUsdc > 0 ? String(Math.floor(maxSplitUsdc * 1e6) / 1e6) : '')}
                     disabled={isTradingDisabled || isPairActionRunning || maxSplitUsdc <= 0}
                   >
-                    Max
+                    {t('boardMax')}
                   </button>
                 </div>
               </div>
               <div className="predict-event-order-summary">
                 <div className="predict-event-summary-row">
-                  <span className="predict-event-summary-label">Balance</span>
+                  <span className="predict-event-summary-label">{t('bal')}</span>
                   <span className="predict-event-summary-value">
                     ${maxSplitUsdc.toFixed(2)}
                   </span>
                 </div>
                 <div className="predict-event-summary-row">
-                  <span className="predict-event-summary-label">You receive</span>
+                  <span className="predict-event-summary-label">{t('boardYouReceive')}</span>
                   <span className="predict-event-summary-value to-win">
-                    {formatShares(Number(pairActionAmount) || 0)} Yes + {formatShares(Number(pairActionAmount) || 0)} No
+                    {formatShares(Number(pairActionAmount) || 0)} {t('yes3')} {formatShares(Number(pairActionAmount) || 0)} {t('no')}
                   </span>
                 </div>
               </div>
@@ -4163,7 +4166,7 @@ const Predict: React.FC<PredictProps> = ({
               <button
                 className="predict-event-order-error-dismiss"
                 onClick={() => setOrderError(null)}
-                aria-label="Dismiss error"
+                aria-label={t('dismissError')}
               >
                 ✕
               </button>
@@ -4208,13 +4211,13 @@ const Predict: React.FC<PredictProps> = ({
           </button>
 
           <p className="predict-event-terms-text">
-            By trading, you agree to the{' '}
+            {t('byTradingYouAgreeToThe')}{' '}
             <a
               href="https://polymarket.com/tos"
               target="_blank"
               rel="noopener noreferrer"
             >
-              Terms of Use
+              {t('terms')}
             </a>
             .
           </p>
@@ -4222,7 +4225,7 @@ const Predict: React.FC<PredictProps> = ({
           {/* Recent Activity */}
           <div className="predict-event-recent-activity">
             <div className="predict-event-activity-header">
-              <span className="predict-event-activity-title">Recent Activity</span>
+              <span className="predict-event-activity-title">{t('recentActivity')}</span>
               <div className="predict-event-activity-controls">
                 {activityTab === 'all' && (
                   <span
@@ -4250,14 +4253,14 @@ const Predict: React.FC<PredictProps> = ({
                     className={`predict-event-activity-tab ${activityTab === 'all' ? 'active' : ''}`}
                     onClick={() => setActivityTab('all')}
                   >
-                    All
+                    {t('all')}
                   </button>
                   <button
                     type="button"
                     className={`predict-event-activity-tab ${activityTab === 'orderbook' ? 'active' : ''}`}
                     onClick={() => setActivityTab('orderbook')}
                   >
-                    Orderbook
+                    {t('orderbook2')}
                   </button>
                 </div>
                 <div className="predict-event-activity-list">
@@ -4315,7 +4318,7 @@ const Predict: React.FC<PredictProps> = ({
                   )}
                   {activityTab === 'orderbook' && !activityOrderbookHasData && (
                     <div className="predict-event-activity-empty">
-                      No orderbook available for this market yet
+                      {t('noOrderbookAvailableForThisMarketYet')}
                     </div>
                   )}
                   {activityTab === 'orderbook' && activityOrderbookHasData && (

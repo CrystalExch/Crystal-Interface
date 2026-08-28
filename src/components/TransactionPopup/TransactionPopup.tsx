@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, {useMemo} from 'react';
 import { tokenImageUrl } from '../../utils/tokenImage';
 
@@ -108,6 +109,8 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
   slideDirection = 'right',
   isTopPosition = false,
 }) => {
+  const { t } = useLanguage();
+
   const memoizedDelay = useMemo(() => delay || 0, []);
   
   const renderErrorX = () => (
@@ -126,8 +129,8 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
       return (
         <div className="txpopup-inner">
           <div className="txpopup-main-content">
-            <div className="txpopup-title">Your notifications will appear here</div>
-            <div className="txpopup-subtitle">Transaction confirmations and updates will be displayed in this location</div>
+            <div className="txpopup-title">{t('yourNotificationsWillAppearHere')}</div>
+            <div className="txpopup-subtitle">{t('transactionConfirmationsAndUpdatesWillBeDisplaye')}</div>
           </div>
         </div>
       );
@@ -202,7 +205,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
                 </span>
               </div>
               <div className="txpopup-price">
-                <span className="txpopup-price-label">at</span>
+                <span className="txpopup-price-label">{t('at')}</span>
                 <span className="txpopup-price-value">{price}</span>
               </div>
             </div>
@@ -280,7 +283,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
                 </span>
               </div>
               <div className="txpopup-price">
-                <span className="txpopup-price-label">at</span>
+                <span className="txpopup-price-label">{t('at')}</span>
                 <span className="txpopup-price-value">{price}</span>
               </div>
             </div>
@@ -325,7 +328,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
                 </span>
               </div>
               <div className="txpopup-price">
-                <span className="txpopup-price-label">filled at</span>
+                <span className="txpopup-price-label">{t('filledAt')}</span>
                 <span className="txpopup-price-value">{price}</span>
               </div>
             </div>

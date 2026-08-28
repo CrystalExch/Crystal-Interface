@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../contexts/LanguageContext';
 import React from 'react';
 import CancelButton from '../PerpsCancelButton/PerpsCancelButton';
 import { formatBalance } from '../../../utils/numberDisplayFormat';
@@ -17,6 +18,8 @@ const PerpsPositionItem: React.FC<PerpsPositionItemProps> = ({
   isBlurred,
   handleClose
 }) => {
+  const { t } = useLanguage();
+
   const pnlValue = position.pnl || 0;
   const pnlPercentage = position.direction === 'long' ? (position.entryPrice ? ((position.markPrice - position.entryPrice) * position.leverage / position.entryPrice * 100) : 0) : position.entryPrice ? ((position.entryPrice - position.markPrice) * position.leverage / position.entryPrice * 100) : 0;
   const isProfit = pnlValue >= 0;
@@ -121,7 +124,7 @@ const PerpsPositionItem: React.FC<PerpsPositionItemProps> = ({
             e.stopPropagation();
           }}
         >
-          Add
+          {t('add')}
         </button>
       </div>
       <div className="oc-cell perps-actions">

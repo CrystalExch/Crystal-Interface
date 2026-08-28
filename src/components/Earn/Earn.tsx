@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -64,6 +65,8 @@ interface EarnProps {
 }
 
 const Earn: React.FC<EarnProps> = (props) => {
+  const { t } = useLanguage();
+
   const location = useLocation();
   const navigate = useNavigate();
   const [showAddLiquidity, setShowAddLiquidity] = useState(false);
@@ -100,13 +103,13 @@ const Earn: React.FC<EarnProps> = (props) => {
               className={`earn-toggle-tab ${activeTab === 'liquidity' ? 'active' : ''}`}
               onClick={() => handleTabChange('liquidity')}
             >
-              Liquidity Pools
+              {t('liquidityPools')}
             </button>
             <button
               className={`earn-toggle-tab ${activeTab === 'vaults' ? 'active' : ''}`}
               onClick={() => handleTabChange('vaults')}
             >
-              Vaults
+              {t('vaults')}
             </button>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useRef, useState } from 'react';
 
 import './TrenchesPnlChart.css';
@@ -7,11 +8,13 @@ import './TrenchesPnlChart.css';
 const WINDOW_DAYS = 30;
 
 export const TrenchesPnlChart: React.FC<{ dailyPnl: Record<string, any>; monUsdPrice: number }> = ({ dailyPnl, monUsdPrice }) => {
+  const { t } = useLanguage();
+
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
 
   if (Object.keys(dailyPnl).length === 0) {
-    return <div className="trenches-pnl-placeholder">No trading data</div>;
+    return <div className="trenches-pnl-placeholder">{t('noTradingData')}</div>;
   }
 
   // every calendar day in the window, not only the days that have a row. the
@@ -96,7 +99,7 @@ export const TrenchesPnlChart: React.FC<{ dailyPnl: Record<string, any>; monUsdP
             </div>
             {hover.date && (
               <div className="trenches-pnl-tooltip-daily">
-                {fmtUsd(hover.daily)} on {hover.trades} trade{hover.trades === 1 ? '' : 's'}
+                {fmtUsd(hover.daily)} {t('on')} {hover.trades} {t('trade2')}{hover.trades === 1 ? '' : 's'}
               </div>
             )}
           </div>

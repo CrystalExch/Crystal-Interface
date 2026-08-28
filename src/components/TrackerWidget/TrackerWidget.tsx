@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './TrackerWidget.css';
 
@@ -48,11 +49,13 @@ const SNAP_HOVER_TIME = 300;
 
 // Verification badge component matching TwitterHover
 const VerifiedBadge: React.FC<{ type?: string | null }> = ({ type }) => {
+  const { t } = useLanguage();
+
   if (type === 'business' || type === 'Business') {
     return (
       <svg
         viewBox="0 0 22 22"
-        aria-label="Verified account"
+        aria-label={t('verifiedAccount')}
         role="img"
         className="twitter-hover-verified"
         style={{ fill: '#d4af37' }}
@@ -68,7 +71,7 @@ const VerifiedBadge: React.FC<{ type?: string | null }> = ({ type }) => {
     return (
       <svg
         viewBox="0 0 22 22"
-        aria-label="Verified account"
+        aria-label={t('verifiedAccount')}
         role="img"
         className="twitter-hover-verified"
         style={{ fill: '#829aab' }}
@@ -83,7 +86,7 @@ const VerifiedBadge: React.FC<{ type?: string | null }> = ({ type }) => {
   return (
     <svg
       viewBox="0 0 22 22"
-      aria-label="Verified account"
+      aria-label={t('verifiedAccount')}
       role="img"
       className="twitter-hover-verified"
     >
@@ -211,6 +214,8 @@ const getTimeAgoColor = (timestamp: string): string => {
 };
 
 const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapChange }) => {
+  const { t } = useLanguage();
+
   const widgetRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ x: 100, y: 100 });
   const [size, setSize] = useState({ width: 400, height: 600 });
@@ -612,7 +617,7 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
       >
         <div className="widget-tracker-header" onMouseDown={handleDragStart}>
           <h3 className="tracker-title">
-            Twitter Alerts
+            {t('twitterAlerts')}
           </h3>
         </div>
 
@@ -650,8 +655,8 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
           <div className="tweets-container">
             {tweets.length === 0 ? (
               <div className="empty-state">
-                <p>No tweets yet</p>
-                <p className="empty-subtext">Add users above to start tracking</p>
+                <p>{t('noTweetsYet')}</p>
+                <p className="empty-subtext">{t('addUsersAboveToStartTracking')}</p>
               </div>
             ) : (
               tweets.map((tweet, idx) => {

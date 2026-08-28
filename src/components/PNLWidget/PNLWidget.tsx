@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Settings, RotateCcw } from 'lucide-react';
 import './PNLWidget.css';
@@ -21,6 +22,8 @@ const PNLWidget: React.FC<PNLWidgetProps> = ({
   onClose,
   onSnapChange
 }) => {
+  const { t } = useLanguage();
+
   const widgetRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ x: 100, y: 100 });
   const [size, setSize] = useState({ width: 480, height: 380 });
@@ -163,7 +166,7 @@ const PNLWidget: React.FC<PNLWidgetProps> = ({
         <div className="pnl-settings-overlay" onClick={() => setShowSettings(false)}>
           <div className="pnl-settings-popup" onClick={(e) => e.stopPropagation()}>
             <div className="pnl-settings-header">
-              <h3 className="pnl-settings-title">PNL Settings</h3>
+              <h3 className="pnl-settings-title">{t('pnlSettings')}</h3>
               <button className="pnl-settings-close-btn" onClick={() => setShowSettings(false)}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -175,10 +178,10 @@ const PNLWidget: React.FC<PNLWidgetProps> = ({
             <div className="pnl-settings-content">
               {/* General Section */}
               <div className="pnl-settings-section">
-                <h4 className="pnl-settings-section-title">General</h4>
+                <h4 className="pnl-settings-section-title">{t('general')}</h4>
 
                 <div className="pnl-toggle-row">
-                  <span className="pnl-toggle-label">Swap USD and MON</span>
+                  <span className="pnl-toggle-label">{t('swapUsdAndMon')}</span>
                   <button
                     className={`pnl-toggle ${swapCurrency ? 'active' : ''}`}
                     onClick={() => setSwapCurrency(!swapCurrency)}
@@ -188,7 +191,7 @@ const PNLWidget: React.FC<PNLWidgetProps> = ({
                 </div>
 
                 <div className="pnl-toggle-row">
-                  <span className="pnl-toggle-label">Show alternate currency</span>
+                  <span className="pnl-toggle-label">{t('showAlternateCurrency')}</span>
                   <button
                     className={`pnl-toggle ${showAltCurrency ? 'active' : ''}`}
                     onClick={() => setShowAltCurrency(!showAltCurrency)}
@@ -200,10 +203,10 @@ const PNLWidget: React.FC<PNLWidgetProps> = ({
 
               {/* Appearance Section */}
               <div className="pnl-settings-section">
-                <h4 className="pnl-settings-section-title">Appearance</h4>
+                <h4 className="pnl-settings-section-title">{t('appearance')}</h4>
 
                 <div className="pnl-background-image-row">
-                  <span className="pnl-toggle-label">Background Image</span>
+                  <span className="pnl-toggle-label">{t('backgroundImage')}</span>
                   <button className="pnl-delete-bg-btn">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2">
                       <polyline points="3 6 5 6 21 6"></polyline>
@@ -251,7 +254,7 @@ const PNLWidget: React.FC<PNLWidgetProps> = ({
                             </span>
                           )}
                         </div>
-                        <span className="pnl-bg-label">Balance</span>
+                        <span className="pnl-bg-label">{t('bal')}</span>
                       </div>
                       <div className="pnl-bg-pnl">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2">
@@ -281,7 +284,7 @@ const PNLWidget: React.FC<PNLWidgetProps> = ({
                       </div>
                     </div>
                   </div>
-                  <div className="pnl-bg-recommendation">Recommended aspect ratio 4:1 and 0.2MB file size</div>
+                  <div className="pnl-bg-recommendation">{t('recommendedAspectRatio41And02mb')}</div>
                 </div>
 
                 <div className="pnl-appearance-tabs" data-tab={settingsTab}>
@@ -289,21 +292,21 @@ const PNLWidget: React.FC<PNLWidgetProps> = ({
                     className={`pnl-appearance-tab ${settingsTab === 'background' ? 'active' : ''}`}
                     onClick={() => setSettingsTab('background')}
                   >
-                    Background
+                    {t('background')}
                   </button>
                   <button
                     className={`pnl-appearance-tab ${settingsTab === 'text' ? 'active' : ''}`}
                     onClick={() => setSettingsTab('text')}
                   >
-                    Text
+                    {t('text')}
                   </button>
                 </div>
 
                 {settingsTab === 'background' && (
                   <>
                     <div className="pnl-slider-row">
-                      <span className="pnl-slider-label">Blur</span>
-                      <div className="pnl-slider-value-box">{blurAmount} px</div>
+                      <span className="pnl-slider-label">{t('blur')}</span>
+                      <div className="pnl-slider-value-box">{blurAmount} {t('px')}</div>
                     </div>
                     <div
                       className="pnl-slider-container"
@@ -339,7 +342,7 @@ const PNLWidget: React.FC<PNLWidgetProps> = ({
                     </div>
 
                     <div className="pnl-slider-row">
-                      <span className="pnl-slider-label">Opacity</span>
+                      <span className="pnl-slider-label">{t('opacity')}</span>
                       <div className="pnl-slider-value-box">{opacityAmount} %</div>
                     </div>
                     <div
@@ -380,7 +383,7 @@ const PNLWidget: React.FC<PNLWidgetProps> = ({
                 {settingsTab === 'text' && (
                   <>
                     <div className="pnl-toggle-row">
-                      <span className="pnl-toggle-label">Text shadows</span>
+                      <span className="pnl-toggle-label">{t('textShadows')}</span>
                       <button
                         className={`pnl-toggle ${textShadows ? 'active' : ''}`}
                         onClick={() => setTextShadows(!textShadows)}
@@ -390,7 +393,7 @@ const PNLWidget: React.FC<PNLWidgetProps> = ({
                     </div>
 
                     <div className="pnl-toggle-row">
-                      <span className="pnl-toggle-label">Bold text</span>
+                      <span className="pnl-toggle-label">{t('boldText')}</span>
                       <button
                         className={`pnl-toggle ${boldText ? 'active' : ''}`}
                         onClick={() => setBoldText(!boldText)}
@@ -400,7 +403,7 @@ const PNLWidget: React.FC<PNLWidgetProps> = ({
                     </div>
 
                     <div className="pnl-color-picker-row">
-                      <span className="pnl-color-picker-label">Primary Text</span>
+                      <span className="pnl-color-picker-label">{t('primaryText')}</span>
                       <div className="pnl-color-picker-input-wrapper">
                         <div className="pnl-color-swatch" style={{ background: `#${primaryTextColor}` }}></div>
                         <input
@@ -420,7 +423,7 @@ const PNLWidget: React.FC<PNLWidgetProps> = ({
                     </div>
 
                     <div className="pnl-color-picker-row">
-                      <span className="pnl-color-picker-label">Secondary Text</span>
+                      <span className="pnl-color-picker-label">{t('secondaryText')}</span>
                       <div className="pnl-color-picker-input-wrapper">
                         <div className="pnl-color-swatch" style={{ background: `#${secondaryTextColor}` }}></div>
                         <input
@@ -440,7 +443,7 @@ const PNLWidget: React.FC<PNLWidgetProps> = ({
                     </div>
 
                     <div className="pnl-color-picker-row">
-                      <span className="pnl-color-picker-label">Increase Color</span>
+                      <span className="pnl-color-picker-label">{t('increaseColor')}</span>
                       <div className="pnl-color-picker-input-wrapper">
                         <div className="pnl-color-swatch" style={{ background: `#${increaseColor}` }}></div>
                         <input
@@ -460,7 +463,7 @@ const PNLWidget: React.FC<PNLWidgetProps> = ({
                     </div>
 
                     <div className="pnl-color-picker-row">
-                      <span className="pnl-color-picker-label">Decrease Color</span>
+                      <span className="pnl-color-picker-label">{t('decreaseColor')}</span>
                       <div className="pnl-color-picker-input-wrapper">
                         <div className="pnl-color-swatch" style={{ background: `#${decreaseColor}` }}></div>
                         <input
@@ -492,7 +495,7 @@ const PNLWidget: React.FC<PNLWidgetProps> = ({
                 </svg>
               </button>
               <button className="pnl-done-btn" onClick={() => setShowSettings(false)}>
-                Done
+                {t('done')}
               </button>
             </div>
           </div>
@@ -594,7 +597,7 @@ const PNLWidget: React.FC<PNLWidgetProps> = ({
                     </div>
                   )}
                 </div>
-                                <div className="pnl-stat-label">Balance</div>
+                                <div className="pnl-stat-label">{t('bal')}</div>
               </div>
             </div>
 

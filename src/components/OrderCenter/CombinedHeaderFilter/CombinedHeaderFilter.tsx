@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../contexts/LanguageContext';
 import React, { useState, useRef, useEffect } from 'react';
 import './CombinedHeaderFilter.css';
 import arrow from '../../../assets/arrow.svg';
@@ -26,6 +27,8 @@ const CombinedHeaderFilter: React.FC<CombinedHeaderFilterProps> = ({
   onPageChange,
   showPageSize = true
 }) => {
+  const { t } = useLanguage();
+
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [pageInput, setPageInput] = useState<string>(currentPage.toString());
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -178,7 +181,7 @@ const CombinedHeaderFilter: React.FC<CombinedHeaderFilterProps> = ({
             onChange={handlePageInputChange}
             onBlur={handlePageInputBlur}
             onKeyDown={handlePageInputKeyDown}
-            aria-label="Current page"
+            aria-label={t('currentPage')}
           />
           <span className="header-page-total"> / {Math.max(totalPages, 1)}</span>
         </div>

@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useEffect, useRef, useState } from 'react';
 
 import OrderBook from '../Orderbook/Orderbook';
@@ -61,6 +62,8 @@ const ChartOrderbookPanel: React.FC<ChartOrderbookPanelProps> = ({
   activeTradingMode,
   tradesloading
 }) => {
+  const { t } = useLanguage();
+
   const [isDragging, setIsDragging] = useState(false);
   const [layoutMode, setLayoutMode] = useState<'tab' | 'stacked' | 'large'>(() => {
     const savedMode = localStorage.getItem('ob_layout_mode') as 'tab' | 'stacked' | 'large';
@@ -211,7 +214,7 @@ const ChartOrderbookPanel: React.FC<ChartOrderbookPanelProps> = ({
           className="drag-handle"
           onMouseDown={handleMouseDown}
           role="separator"
-          aria-label="Resize orderbook"
+          aria-label={t('resizeOrderbook')}
           tabIndex={0}
         />
       </div>

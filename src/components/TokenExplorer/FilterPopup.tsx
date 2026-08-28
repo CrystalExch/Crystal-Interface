@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import crystallogo from '../../assets/CrystalSVG.svg';
 import kaching from '../../assets/ka-ching.mp3';
@@ -54,6 +55,8 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
   handleExplorerFiltersApply,
   dropdown = false,
 }) => {
+  const { t } = useLanguage();
+
   const [isDragging, setIsDragging] = useState(false);
   const [openDropdowns, setOpenDropdowns] = useState<Record<string, boolean>>(
     {},
@@ -211,7 +214,7 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
   const popup = (
       <div className="explorer-filters-popup" onClick={(e) => e.stopPropagation()}>
         <div className="explorer-filters-header">
-          <h2 className="filters-title">Filters</h2>
+          <h2 className="filters-title">{t('filters')}</h2>
           <button className="filters-close-button" onClick={onClose}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -224,26 +227,26 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
             className={`status-tab ${explorerFiltersActiveTab === 'new' ? 'active' : ''}`}
             onClick={() => handleExplorerTabSwitch('new')}
           >
-            New Pairs
+            {t('newPairs')}
           </button>
           <button
             className={`status-tab ${explorerFiltersActiveTab === 'graduating' ? 'active' : ''}`}
             onClick={() => handleExplorerTabSwitch('graduating')}
           >
-            Graduating
+            {t('graduating')}
           </button>
           <button
             className={`status-tab ${explorerFiltersActiveTab === 'graduated' ? 'active' : ''}`}
             onClick={() => handleExplorerTabSwitch('graduated')}
           >
-            Graduated
+            {t('boardGraduated')}
           </button>
           <button className="explorer-revert-button" onClick={handleExplorerFiltersReset}>
             <img className="filters-reset-icon" src={reset} />
           </button>
         </div>
         <div className="protocols-section">
-          <span className="keyword-label">Protocols</span>
+          <span className="keyword-label">{t('protocols')}</span>
           <div className="protocols-content">
             <div
               className={`protocol-crystal-container ${explorerFilters[explorerFiltersActiveTab]?.sourceCrystal ? 'active' : ''}`}
@@ -285,16 +288,16 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
                 </defs>
                 <path fill="url(#nadfun)" d="m29.202 10.664-4.655-3.206-3.206-4.653A6.48 6.48 0 0 0 16.004 0a6.48 6.48 0 0 0-5.337 2.805L7.46 7.458l-4.654 3.206a6.474 6.474 0 0 0 0 10.672l4.654 3.206 3.207 4.653A6.48 6.48 0 0 0 16.004 32a6.5 6.5 0 0 0 5.337-2.805l3.177-4.616 4.684-3.236A6.49 6.49 0 0 0 32 16.007a6.47 6.47 0 0 0-2.806-5.335zm-6.377 5.47c-.467 1.009-1.655.838-2.605 1.06-2.264.528-2.502 6.813-3.05 8.35-.424 1.484-1.916 1.269-2.272 0-.631-1.53-.794-6.961-2.212-7.993-.743-.542-2.502-.267-3.177-.95-.668-.675-.698-1.729-.023-2.412l5.3-5.298a1.734 1.734 0 0 1 2.45 0l5.3 5.298c.505.505.586 1.306.297 1.937z" />
               </svg>
-              <span className="protocol-nadfun">Nad.fun</span>
+              <span className="protocol-nadfun">{t('nadFun')}</span>
             </div>
           </div>
         </div>
         <div className="keywords-section">
           <div className="keyword-group">
-            <div className="keyword-label">Search</div>
+            <div className="keyword-label">{t('search')}</div>
             <input
               type="text"
-              placeholder="Search..."
+              placeholder={t('search2')}
               value={explorerFilters[explorerFiltersActiveTab]?.searchKeywords || ''}
               onChange={(e) => handleExplorerFilterInputChange('searchKeywords', e.target.value)}
               className="keyword-input"
@@ -310,7 +313,7 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
               localStorage.setItem('crystal_explorer_active_section', 'audit');
             }}
           >
-            Audit
+            {t('audit')}
           </button>
           <button
             className={`section-tab ${explorerFiltersActiveSection === 'metrics' ? 'active' : ''}`}
@@ -319,7 +322,7 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
               localStorage.setItem('crystal_explorer_active_section', 'metrics');
             }}
           >
-            Metrics
+            {t('metrics')}
           </button>
           <button
             className={`section-tab ${explorerFiltersActiveSection === 'socials' ? 'active' : ''}`}
@@ -328,7 +331,7 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
               localStorage.setItem('crystal_explorer_active_section', 'socials');
             }}
           >
-            Socials
+            {t('socials')}
           </button>
         </div>
 
@@ -336,18 +339,18 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
           {explorerFiltersActiveSection === 'audit' && (
             <div className="audit-filters">
               <div className="filter-row">
-                <span className="filter-label">Age (hours)</span>
+                <span className="filter-label">{t('ageHours')}</span>
                 <div className="filter-inputs">
                   <input
                     type="text"
-                    placeholder="Min"
+                    placeholder={t('min3')}
                     value={explorerFilters[explorerFiltersActiveTab]?.ageMin || ''}
                     onChange={(e) => handleExplorerFilterInputChange('ageMin', e.target.value)}
                     className="filter-input"
                   />
                   <input
                     type="text"
-                    placeholder="Max"
+                    placeholder={t('boardMax')}
                     value={explorerFilters[explorerFiltersActiveTab]?.ageMax || ''}
                     onChange={(e) => handleExplorerFilterInputChange('ageMax', e.target.value)}
                     className="filter-input"
@@ -356,18 +359,18 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
               </div>
 
               <div className="filter-row">
-                <span className="filter-label">Holders</span>
+                <span className="filter-label">{t('boardHolders')}</span>
                 <div className="filter-inputs">
                   <input
                     type="text"
-                    placeholder="Min"
+                    placeholder={t('min3')}
                     value={explorerFilters[explorerFiltersActiveTab]?.holdersMin || ''}
                     onChange={(e) => handleExplorerFilterInputChange('holdersMin', e.target.value)}
                     className="filter-input"
                   />
                   <input
                     type="text"
-                    placeholder="Max"
+                    placeholder={t('boardMax')}
                     value={explorerFilters[explorerFiltersActiveTab]?.holdersMax || ''}
                     onChange={(e) => handleExplorerFilterInputChange('holdersMax', e.target.value)}
                     className="filter-input"
@@ -396,18 +399,18 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
               </div> */}
 
               <div className="filter-row">
-                <span className="filter-label">Top 10 Holders %</span>
+                <span className="filter-label">{t('top10Holders')}</span>
                 <div className="filter-inputs">
                   <input
                     type="text"
-                    placeholder="Min"
+                    placeholder={t('min3')}
                     value={explorerFilters[explorerFiltersActiveTab]?.top10HoldingMin || ''}
                     onChange={(e) => handleExplorerFilterInputChange('top10HoldingMin', e.target.value)}
                     className="filter-input"
                   />
                   <input
                     type="text"
-                    placeholder="Max"
+                    placeholder={t('boardMax')}
                     value={explorerFilters[explorerFiltersActiveTab]?.top10HoldingMax || ''}
                     onChange={(e) => handleExplorerFilterInputChange('top10HoldingMax', e.target.value)}
                     className="filter-input"
@@ -416,18 +419,18 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
               </div>
 
               <div className="filter-row">
-                <span className="filter-label">Dev Holding %</span>
+                <span className="filter-label">{t('devHolding')}</span>
                 <div className="filter-inputs">
                   <input
                     type="text"
-                    placeholder="Min"
+                    placeholder={t('min3')}
                     value={explorerFilters[explorerFiltersActiveTab]?.devHoldingMin || ''}
                     onChange={(e) => handleExplorerFilterInputChange('devHoldingMin', e.target.value)}
                     className="filter-input"
                   />
                   <input
                     type="text"
-                    placeholder="Max"
+                    placeholder={t('boardMax')}
                     value={explorerFilters[explorerFiltersActiveTab]?.devHoldingMax || ''}
                     onChange={(e) => handleExplorerFilterInputChange('devHoldingMax', e.target.value)}
                     className="filter-input"
@@ -436,18 +439,18 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
               </div>
 
               <div className="filter-row">
-                <span className="filter-label">Snipers %</span>
+                <span className="filter-label">{t('snipers')}</span>
                 <div className="filter-inputs">
                   <input
                     type="text"
-                    placeholder="Min"
+                    placeholder={t('min3')}
                     value={explorerFilters[explorerFiltersActiveTab]?.sniperHoldingMin || ''}
                     onChange={(e) => handleExplorerFilterInputChange('sniperHoldingMin', e.target.value)}
                     className="filter-input"
                   />
                   <input
                     type="text"
-                    placeholder="Max"
+                    placeholder={t('boardMax')}
                     value={explorerFilters[explorerFiltersActiveTab]?.sniperHoldingMax || ''}
                     onChange={(e) => handleExplorerFilterInputChange('sniperHoldingMax', e.target.value)}
                     className="filter-input"
@@ -480,18 +483,18 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
           {explorerFiltersActiveSection === 'metrics' && (
             <div className="metrics-filters">
               <div className="filter-row">
-                <span className="filter-label">Market Cap</span>
+                <span className="filter-label">{t('boardMarketCap')}</span>
                 <div className="filter-inputs">
                   <input
                     type="text"
-                    placeholder="Min"
+                    placeholder={t('min3')}
                     value={explorerFilters[explorerFiltersActiveTab]?.marketCapMin || ''}
                     onChange={(e) => handleExplorerFilterInputChange('marketCapMin', e.target.value)}
                     className="filter-input"
                   />
                   <input
                     type="text"
-                    placeholder="Max"
+                    placeholder={t('boardMax')}
                     value={explorerFilters[explorerFiltersActiveTab]?.marketCapMax || ''}
                     onChange={(e) => handleExplorerFilterInputChange('marketCapMax', e.target.value)}
                     className="filter-input"
@@ -500,18 +503,18 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
               </div>
 
               <div className="filter-row">
-                <span className="filter-label">Volume</span>
+                <span className="filter-label">{t('volume')}</span>
                 <div className="filter-inputs">
                   <input
                     type="text"
-                    placeholder="Min"
+                    placeholder={t('min3')}
                     value={explorerFilters[explorerFiltersActiveTab]?.volume24hMin || ''}
                     onChange={(e) => handleExplorerFilterInputChange('volume24hMin', e.target.value)}
                     className="filter-input"
                   />
                   <input
                     type="text"
-                    placeholder="Max"
+                    placeholder={t('boardMax')}
                     value={explorerFilters[explorerFiltersActiveTab]?.volume24hMax || ''}
                     onChange={(e) => handleExplorerFilterInputChange('volume24hMax', e.target.value)}
                     className="filter-input"
@@ -520,18 +523,18 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
               </div>
 
               <div className="filter-row">
-                <span className="filter-label">Buy Transactions</span>
+                <span className="filter-label">{t('buyTransactions')}</span>
                 <div className="filter-inputs">
                   <input
                     type="text"
-                    placeholder="Min"
+                    placeholder={t('min3')}
                     value={explorerFilters[explorerFiltersActiveTab]?.buyTransactionsMin || ''}
                     onChange={(e) => handleExplorerFilterInputChange('buyTransactionsMin', e.target.value)}
                     className="filter-input"
                   />
                   <input
                     type="text"
-                    placeholder="Max"
+                    placeholder={t('boardMax')}
                     value={explorerFilters[explorerFiltersActiveTab]?.buyTransactionsMax || ''}
                     onChange={(e) => handleExplorerFilterInputChange('buyTransactionsMax', e.target.value)}
                     className="filter-input"
@@ -540,18 +543,18 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
               </div>
 
               <div className="filter-row">
-                <span className="filter-label">Sell Transactions</span>
+                <span className="filter-label">{t('sellTransactions')}</span>
                 <div className="filter-inputs">
                   <input
                     type="text"
-                    placeholder="Min"
+                    placeholder={t('min3')}
                     value={explorerFilters[explorerFiltersActiveTab]?.sellTransactionsMin || ''}
                     onChange={(e) => handleExplorerFilterInputChange('sellTransactionsMin', e.target.value)}
                     className="filter-input"
                   />
                   <input
                     type="text"
-                    placeholder="Max"
+                    placeholder={t('boardMax')}
                     value={explorerFilters[explorerFiltersActiveTab]?.sellTransactionsMax || ''}
                     onChange={(e) => handleExplorerFilterInputChange('sellTransactionsMax', e.target.value)}
                     className="filter-input"
@@ -572,7 +575,7 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
                     onChange={(e) => handleExplorerFilterInputChange('hasWebsite', e.target.checked)}
                     className="filter-checkbox"
                   />
-                  <label htmlFor="hasWebsite" className="checkbox-label">Has Website</label>
+                  <label htmlFor="hasWebsite" className="checkbox-label">{t('hasWebsite')}</label>
                 </div>
 
                 <div className="checkbox-row">
@@ -583,7 +586,7 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
                     onChange={(e) => handleExplorerFilterInputChange('hasTwitter', e.target.checked)}
                     className="filter-checkbox"
                   />
-                  <label htmlFor="hasTwitter" className="checkbox-label">Has Twitter</label>
+                  <label htmlFor="hasTwitter" className="checkbox-label">{t('hasTwitter')}</label>
                 </div>
 
                 <div className="checkbox-row">
@@ -594,7 +597,7 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
                     onChange={(e) => handleExplorerFilterInputChange('hasTelegram', e.target.checked)}
                     className="filter-checkbox"
                   />
-                  <label htmlFor="hasTelegram" className="checkbox-label">Has Telegram</label>
+                  <label htmlFor="hasTelegram" className="checkbox-label">{t('hasTelegram')}</label>
                 </div>
               </div>
             </div>
@@ -607,7 +610,7 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
               handleExplorerFiltersApply();
               onClose();
             }}>
-              Apply All
+              {t('applyAll')}
             </button>
           </div>
         </div>

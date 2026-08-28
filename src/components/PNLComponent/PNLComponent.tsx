@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { HexColorPicker } from 'react-colorful';
 import closebutton from '../../assets/close_button.png';
@@ -283,6 +284,8 @@ const PNLComponent: React.FC<PNLComponentProps> = ({
   currentPrice = 0,
   refLink,
 }) => {
+  const { t } = useLanguage();
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [images, setImages] = useState<ImageCollection>({});
   const [imagesLoaded, setImagesLoaded] = useState<boolean>(false);
@@ -959,8 +962,8 @@ const loadImages = useCallback(async () => {
   if (error && !demoMode && !externalUserStats) {
     return (
       <div className="pnl-error">
-        <p>Error: {error}</p>
-        <button onClick={() => window.location.reload()}>Retry</button>
+        <p>{t('error')} {error}</p>
+        <button onClick={() => window.location.reload()}>{t('retry')}</button>
       </div>
     );
   }
@@ -1025,7 +1028,7 @@ const loadImages = useCallback(async () => {
 
             <div className="pnl-middle-right">
               <label className="pnl-upload-box">
-                Upload File
+                {t('uploadFile')}
                 <input
                   type="file"
                   accept="image/*"
@@ -1051,8 +1054,8 @@ const loadImages = useCallback(async () => {
               )}
             </div>
             <div className="pnl-footer-right">
-              <button className="pnl-footer-btn" onClick={handleDownload}>Download</button>
-              <button className="pnl-footer-btn" onClick={handleCopyImage}>Copy</button>
+              <button className="pnl-footer-btn" onClick={handleDownload}>{t('download')}</button>
+              <button className="pnl-footer-btn" onClick={handleCopyImage}>{t('copy')}</button>
             </div>
           </div>
         </div>
@@ -1060,19 +1063,19 @@ const loadImages = useCallback(async () => {
         <div className={`pnl-modal right-popup ${showRightPanel ? 'show' : ''}`}>
           <div className="right-panel-content">
             <div className="right-panel-header">
-              <h3>Customize PNL Colors</h3>
+              <h3>{t('customizePnlColors')}</h3>
               <button
                 className="close-right-panel"
                 onClick={() => setShowRightPanel(false)}
-                aria-label="Close panel"
+                aria-label={t('closePanel')}
               >
-                <img src={closebutton} className="close-button-icon" alt="Close" />
+                <img src={closebutton} className="close-button-icon" alt={t('close')} />
               </button>
             </div>
 
             <div className="customization-body">
               <div className="section">
-                <h3 className="pnl-section-title">Text Colors</h3>
+                <h3 className="pnl-section-title">{t('textColors')}</h3>
                 <ColorInput
                   color={tempCustomizationSettings.mainTextColor}
                   onChange={(color) => handleTempColorChange('mainTextColor', color)}
@@ -1083,7 +1086,7 @@ const loadImages = useCallback(async () => {
               </div>
 
               <div className="section">
-                <h3 className="pnl-section-title">PNL Colors</h3>
+                <h3 className="pnl-section-title">{t('pnlColors')}</h3>
                 <ColorInput
                   color={tempCustomizationSettings.positivePNLColor}
                   onChange={(color) => handleTempColorChange('positivePNLColor', color)}
@@ -1101,9 +1104,9 @@ const loadImages = useCallback(async () => {
               </div>
 
               <div className="section">
-                <h3 className="pnl-section-title">Layout Options</h3>
+                <h3 className="pnl-section-title">{t('layoutOptions')}</h3>
                 <div className="layout-toggle-row">
-                  <span className="layout-toggle-sublabel">Show PNL Rectangle</span>
+                  <span className="layout-toggle-sublabel">{t('showPnlRectangle')}</span>
                   <div className="toggle-switch-wrapper">
                     <ToggleSwitch
                       checked={tempCustomizationSettings.showPNLRectangle}
@@ -1112,7 +1115,7 @@ const loadImages = useCallback(async () => {
                   </div>
                 </div>
                 <div className="layout-toggle-row">
-                  <span className="layout-toggle-sublabel">Show Text Shadows</span>
+                  <span className="layout-toggle-sublabel">{t('showTextShadows')}</span>
                   <div className="toggle-switch-wrapper">
                     <ToggleSwitch
                       checked={tempCustomizationSettings.showShadows}
@@ -1132,7 +1135,7 @@ const loadImages = useCallback(async () => {
 
             <div className="customization-footer">
               <button className="apply-btn" onClick={handleApplySettings}>
-                Apply Changes
+                {t('applyChanges')}
               </button>
             </div>
           </div>

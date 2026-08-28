@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../contexts/LanguageContext';
 import React, { useEffect, useState } from 'react';
 import closebutton from '../../../assets/close_button.png';
 import reset from '../../../assets/reset.svg';
@@ -20,6 +21,8 @@ const TransactionFiltersPopup: React.FC<TransactionFiltersPopupProps> = ({
   onApplyFilters,
   currentFilters,
 }) => {
+  const { t } = useLanguage();
+
   const [filters, setFilters] = useState<TransactionFilters>(currentFilters);
 
   useEffect(() => {
@@ -59,24 +62,24 @@ const TransactionFiltersPopup: React.FC<TransactionFiltersPopupProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="explorer-filters-header">
-          <h3 className="filters-title">Transactions Filter</h3>
+          <h3 className="filters-title">{t('transactionsFilter')}</h3>
           <button className="filters-close-button" onClick={onClose}>
             <img
               src={closebutton}
               className="explorer-close-button"
-              alt="Close"
+              alt={t('close')}
             />
           </button>
         </div>
 
         <div className="trades-filters-content">
           <div className="filter-row">
-            <div className="filter-label">User Address</div>
+            <div className="filter-label">{t('userAddress')}</div>
             <div className="filter-inputs">
               <input
                 type="text"
                 className="filter-input"
-                placeholder="Enter User Address"
+                placeholder={t('enterUserAddress')}
                 value={filters.makerAddress}
                 onChange={(e) =>
                   handleInputChange('makerAddress', e.target.value)
@@ -86,12 +89,12 @@ const TransactionFiltersPopup: React.FC<TransactionFiltersPopupProps> = ({
           </div>
           <div className="trades-filter-group">
             <div className="filter-row">
-              <div className="filter-label">Min Value</div>
+              <div className="filter-label">{t('minValue')}</div>
               <div className="filter-inputs">
                 <input
                   type="number"
                   className="filter-input"
-                  placeholder="Enter min value"
+                  placeholder={t('enterMinValue')}
                   value={filters.minUSD}
                   onChange={(e) => handleInputChange('minUSD', e.target.value)}
                 />
@@ -99,12 +102,12 @@ const TransactionFiltersPopup: React.FC<TransactionFiltersPopupProps> = ({
             </div>
 
             <div className="filter-row">
-              <div className="filter-label">Max Value</div>
+              <div className="filter-label">{t('maxValue')}</div>
               <div className="filter-inputs">
                 <input
                   type="number"
                   className="filter-input"
-                  placeholder="Enter max value"
+                  placeholder={t('enterMaxValue')}
                   value={filters.maxUSD}
                   onChange={(e) => handleInputChange('maxUSD', e.target.value)}
                 />
@@ -116,13 +119,13 @@ const TransactionFiltersPopup: React.FC<TransactionFiltersPopupProps> = ({
         <div className="filters-actions">
           <div className="action-buttons-left">
             <button className="trades-reset-button" onClick={handleReset}>
-              <img src={reset} alt="Reset" className="trades-reset-icon" />
-              Reset
+              <img src={reset} alt={t('boardReset')} className="trades-reset-icon" />
+              {t('boardReset')}
             </button>
           </div>
           <div className="action-buttons-right">
             <button className="apply-button" onClick={handleApply}>
-              Apply
+              {t('boardApply')}
             </button>
           </div>
         </div>

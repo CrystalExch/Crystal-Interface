@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { createWalletClient, custom } from 'viem';
@@ -243,6 +244,8 @@ const ChartTooltip = ({ active, payload }: any) => {
 };
 
 const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWallet }) => {
+  const { t } = useLanguage();
+
   const [positionsValue, setPositionsValue] = useState<number | null>(null);
   const [positions, setPositions] = useState<PredictPosition[]>([]);
   const [activity, setActivity] = useState<PredictActivity[]>([]);
@@ -531,7 +534,7 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
   if (!address) {
     return (
       <div className="predict-portfolio">
-        <div className="predict-portfolio-empty">Connect your wallet to view your predictions portfolio.</div>
+        <div className="predict-portfolio-empty">{t('connectYourWalletToViewYourPredictionsPortfolio')}</div>
       </div>
     );
   }
@@ -551,11 +554,11 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
               <span className="predict-portfolio-stat-value">
                 {positionsValue != null ? formatUsd(positionsValue) : '—'}
               </span>
-              <span className="predict-portfolio-stat-label">Positions Value</span>
+              <span className="predict-portfolio-stat-label">{t('positionsValue')}</span>
             </div>
             <div className="predict-portfolio-stat">
               <span className="predict-portfolio-stat-value">{positions.length}</span>
-              <span className="predict-portfolio-stat-label">Predictions</span>
+              <span className="predict-portfolio-stat-label">{t('predictions')}</span>
             </div>
           </div>
           <div className="predict-portfolio-actions">
@@ -563,20 +566,20 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
               className="predict-portfolio-deposit-button"
               onClick={() => setBridgeModalTab('deposit')}
             >
-              Deposit
+              {t('deposit')}
             </button>
             <button
               className="predict-portfolio-withdraw-button"
               onClick={() => setBridgeModalTab('withdraw')}
             >
-              Withdraw
+              {t('withdraw')}
             </button>
           </div>
         </div>
         <div className="predict-portfolio-card predict-portfolio-chart-card">
           <div className="predict-portfolio-chart-header">
             <div className="predict-portfolio-chart-heading">
-              <span className="predict-portfolio-chart-title">Profit/Loss</span>
+              <span className="predict-portfolio-chart-title">{t('profitLoss')}</span>
               {visibleSeries.length >= 2 && (
                 <span className={`predict-portfolio-chart-pnl ${pnlPositive ? 'positive' : 'negative'}`}>
                   {pnlPositive ? '+' : '-'}{formatUsd(Math.abs(pnl))} ({pnlPct.toFixed(2)}%)
@@ -597,9 +600,9 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
           </div>
           <div className="predict-portfolio-chart-body">
             {chartLoading || (loading && !priceHistories) ? (
-              <div className="predict-portfolio-chart-placeholder">Loading chart…</div>
+              <div className="predict-portfolio-chart-placeholder">{t('loadingChart2')}</div>
             ) : visibleSeries.length < 2 ? (
-              <div className="predict-portfolio-chart-placeholder">No trade history yet.</div>
+              <div className="predict-portfolio-chart-placeholder">{t('noTradeHistoryYet')}</div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={visibleSeries} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
@@ -647,16 +650,16 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
       {openOrders.length > 0 && (
         <div className="predict-portfolio-positions">
           <div className="predict-portfolio-list-tabs">
-            <span className="predict-portfolio-list-tab active">Open Orders</span>
+            <span className="predict-portfolio-list-tab active">{t('openOrders')}</span>
           </div>
           {cancelError && (
             <div className="predict-portfolio-error">{cancelError}</div>
           )}
           <div className="predict-portfolio-table-header predict-portfolio-order-row">
-            <span>Market</span>
-            <span>Filled</span>
-            <span>Total</span>
-            <span>Expiration</span>
+            <span>{t('market')}</span>
+            <span>{t('filled')}</span>
+            <span>{t('total')}</span>
+            <span>{t('expiration')}</span>
             <span />
           </div>
           {openOrders.map((order) => {
@@ -714,20 +717,20 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
             className={`predict-portfolio-list-tab ${listTab === 'positions' ? 'active' : ''}`}
             onClick={() => setListTab('positions')}
           >
-            Positions
+            {t('positions')}
           </span>
           <span
             className={`predict-portfolio-list-tab ${listTab === 'activity' ? 'active' : ''}`}
             onClick={() => setListTab('activity')}
           >
-            Activity
+            {t('activity')}
           </span>
         </div>
         {listTab === 'activity' ? (
           loading && activity.length === 0 ? (
-            <div className="predict-portfolio-empty">Loading activity…</div>
+            <div className="predict-portfolio-empty">{t('loadingActivity')}</div>
           ) : activity.length === 0 ? (
-            <div className="predict-portfolio-empty">No activity yet.</div>
+            <div className="predict-portfolio-empty">{t('noActivityYet')}</div>
           ) : (
             activity.slice(0, 50).map((item, idx) => (
               <div className="predict-portfolio-row predict-portfolio-activity-row" key={`${item.transactionHash ?? idx}-${idx}`}>
@@ -745,7 +748,7 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
                       </span>
                       {Number(item.size) > 0 && (
                         <span className="predict-portfolio-shares">
-                          {formatShares(Number(item.size))} shares
+                          {formatShares(Number(item.size))} {t('shares')}
                         </span>
                       )}
                     </div>
@@ -763,15 +766,15 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
         ) : (
         <>
         <div className="predict-portfolio-table-header">
-          <span>Market</span>
-          <span>Avg</span>
-          <span>Current</span>
-          <span>Value</span>
+          <span>{t('market')}</span>
+          <span>{t('avg')}</span>
+          <span>{t('current')}</span>
+          <span>{t('value')}</span>
         </div>
         {loading && positions.length === 0 ? (
-          <div className="predict-portfolio-empty">Loading positions…</div>
+          <div className="predict-portfolio-empty">{t('loadingPositions')}</div>
         ) : positions.length === 0 ? (
-          <div className="predict-portfolio-empty">No open positions.</div>
+          <div className="predict-portfolio-empty">{t('noOpenPositions')}</div>
         ) : (
           positions.map((pos) => {
             const cashPnl = Number(pos.cashPnl);
@@ -793,7 +796,7 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
                         </span>
                       )}
                       <span className="predict-portfolio-shares">
-                        {formatShares(Number(pos.size))} shares
+                        {formatShares(Number(pos.size))} {t('shares')}
                       </span>
                     </div>
                   </div>
@@ -819,9 +822,9 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
       {builderTrades.length > 0 && (
         <div className="predict-portfolio-card predict-portfolio-builder-card">
           <div className="predict-portfolio-builder-header">
-            <span className="predict-portfolio-list-tab active">Builder Trades</span>
+            <span className="predict-portfolio-list-tab active">{t('builderTrades')}</span>
             <span className="predict-portfolio-builder-volume">
-              {formatUsd(builderTrades.reduce((sum, t) => sum + (Number(t.sizeUsdc) || 0), 0))} attributed volume
+              {formatUsd(builderTrades.reduce((sum, t) => sum + (Number(t.sizeUsdc) || 0), 0))} {t('attributedVolume')}
             </span>
           </div>
           {[...builderTrades]
@@ -836,11 +839,11 @@ const PredictPortfolio: React.FC<PredictPortfolioProps> = ({ address, proxyWalle
                     )}
                     <div className="predict-portfolio-market-meta">
                       <span className={`predict-portfolio-side-badge ${String(trade.side).toUpperCase() === 'SELL' ? 'sell' : 'buy'}`}>
-                        {String(trade.side).toUpperCase() === 'SELL' ? 'Sold' : 'Bought'} {trade.outcome ?? ''} at {formatCents(Number(trade.price) || 0)}
+                        {String(trade.side).toUpperCase() === 'SELL' ? 'Sold' : 'Bought'} {trade.outcome ?? ''} {t('at')} {formatCents(Number(trade.price) || 0)}
                       </span>
                       {Number(trade.size) > 0 && (
                         <span className="predict-portfolio-shares">
-                          {formatShares(Number(trade.size))} shares
+                          {formatShares(Number(trade.size))} {t('shares')}
                         </span>
                       )}
                     </div>

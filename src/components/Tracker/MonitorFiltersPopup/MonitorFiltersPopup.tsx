@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../contexts/LanguageContext';
 import React, { useState, useEffect } from 'react';
 import closebutton from '../../../assets/close_button.png';
 import './MonitorFiltersPopup.css';
@@ -39,6 +40,8 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
   onSimpleSort,
   initialFilters 
 }) => {
+  const { t } = useLanguage();
+
 
   const SIMPLE_PRESETS: Record<string, MonitorFilterState> = {
     latest: {
@@ -217,9 +220,9 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
     <div className="monitor-filters-backdrop" onClick={onClose}>
       <div className="monitor-filters-container" onClick={(e) => e.stopPropagation()}>
         <div className="monitor-filters-header">
-          <h3 className="monitor-filters-title">Monitor Filters</h3>
+          <h3 className="monitor-filters-title">{t('monitorFilters')}</h3>
           <button className="monitor-filters-close" onClick={onClose}>
-            <img src={closebutton} className="close-button-icon" alt="Close" />
+            <img src={closebutton} className="close-button-icon" alt={t('close')} />
           </button>
         </div>
 
@@ -229,13 +232,13 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
               className={`monitor-filter-view-tab ${viewMode === 'simple' ? 'active' : ''}`}
               onClick={() => setViewMode('simple')}
             >
-              Simple
+              {t('simple')}
             </button>
             <button
               className={`monitor-filter-view-tab ${viewMode === 'advanced' ? 'active' : ''}`}
               onClick={() => setViewMode('advanced')}
             >
-              Advanced
+              {t('advanced')}
             </button>
           </div>
 
@@ -249,7 +252,7 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                   <circle cx="12" cy="12" r="10"/>
                   <polyline points="12 6 12 12 16 14"/>
                 </svg>
-                Latest
+                {t('latest')}
               </button>
               <button 
                 className={`monitor-simple-sort-option ${selectedSimpleFilter === 'marketCap' ? 'active' : ''}`}
@@ -258,7 +261,7 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
                 </svg>
-                Market Cap
+                {t('boardMarketCap')}
               </button>
               <button
                 className={`monitor-simple-sort-option ${selectedSimpleFilter === 'liquidity' ? 'active' : ''}`}
@@ -267,7 +270,7 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
                 </svg>
-                Liquidity
+                {t('liquidity')}
               </button>
               <button
                 className={`monitor-simple-sort-option ${selectedSimpleFilter === 'txns' ? 'active' : ''}`}
@@ -277,7 +280,7 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                   <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
                   <circle cx="12" cy="12" r="3"/>
                 </svg>
-                Txns
+                {t('txns')}
               </button>
               <button
                 className={`monitor-simple-sort-option ${selectedSimpleFilter === 'holders' ? 'active' : ''}`}
@@ -289,7 +292,7 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                   <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
                   <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
                 </svg>
-                Num Holders
+                {t('numHolders')}
               </button>
               <button
                 className={`monitor-simple-sort-option ${selectedSimpleFilter === 'inflow' ? 'active' : ''}`}
@@ -298,7 +301,7 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <polyline points="18 15 12 9 6 15"/>
                 </svg>
-                Inflow
+                {t('inflow')}
               </button>
               <button
                 className={`monitor-simple-sort-option ${selectedSimpleFilter === 'outflow' ? 'active' : ''}`}
@@ -307,7 +310,7 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <polyline points="6 9 12 15 18 9"/>
                 </svg>
-                Outflow
+                {t('outflow')}
               </button>
               <button
                 className={`monitor-simple-sort-option ${selectedSimpleFilter === 'tokenAge' ? 'active' : ''}`}
@@ -317,7 +320,7 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                   <circle cx="12" cy="12" r="10"/>
                   <polyline points="12 6 12 12 16 14"/>
                 </svg>
-                Token Age
+                {t('tokenAge')}
               </button>
             </div>
           ) : (
@@ -325,11 +328,11 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
               <div className="monitor-filters-section">
 
                 <div className="monitor-filter-group">
-                  <label className="monitor-filter-label">Last Transaction</label>
+                  <label className="monitor-filter-label">{t('lastTransaction')}</label>
                   <div className="monitor-filter-input-wrapper">
                     <input
                       type="text"
-                      placeholder="Any time"
+                      placeholder={t('anyTime')}
                       value={filters.general.lastTransaction}
                       onChange={(e) =>
                         setFilters((prev) => ({
@@ -339,17 +342,17 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                       }
                       className="monitor-filter-input"
                     />
-                    <span className="monitor-filter-input-suffix">sec ago</span>
+                    <span className="monitor-filter-input-suffix">{t('secAgo')}</span>
                   </div>
                 </div>
 
                 <div className="monitor-filter-group">
-                  <label className="monitor-filter-label">Token Age</label>
+                  <label className="monitor-filter-label">{t('tokenAge')}</label>
                   <div className="monitor-filter-range">
                     <div className="monitor-filter-input-wrapper">
                       <input
                         type="text"
-                        placeholder="Min"
+                        placeholder={t('min3')}
                         value={filters.general.tokenAgeMin}
                         onChange={(e) =>
                           setFilters((prev) => ({
@@ -359,12 +362,12 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                         }
                         className="monitor-filter-input"
                       />
-                      <span className="monitor-filter-input-suffix">min ago</span>
+                      <span className="monitor-filter-input-suffix">{t('minAgo')}</span>
                     </div>
                     <div className="monitor-filter-input-wrapper">
                       <input
                         type="text"
-                        placeholder="Max"
+                        placeholder={t('boardMax')}
                         value={filters.general.tokenAgeMax}
                         onChange={(e) =>
                           setFilters((prev) => ({
@@ -374,7 +377,7 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                         }
                         className="monitor-filter-input"
                       />
-                      <span className="monitor-filter-input-suffix">hr ago</span>
+                      <span className="monitor-filter-input-suffix">{t('hrAgo')}</span>
                     </div>
                   </div>
                 </div>
@@ -385,25 +388,25 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                   className={`monitor-filter-tab ${activeTab === 'market' ? 'active' : ''}`}
                   onClick={() => setActiveTab('market')}
                 >
-                  Market
+                  {t('market')}
                 </button>
                 <button
                   className={`monitor-filter-tab ${activeTab === 'transactions' ? 'active' : ''}`}
                   onClick={() => setActiveTab('transactions')}
                 >
-                  Transactions
+                  {t('transactions')}
                 </button>
               </div>
 
               {activeTab === 'market' && (
                 <>
                   <div className="monitor-filter-group">
-                    <label className="monitor-filter-label">Market Cap</label>
+                    <label className="monitor-filter-label">{t('boardMarketCap')}</label>
                     <div className="monitor-filter-range">
                       <div className="monitor-filter-input-wrapper">
                         <input
                           type="text"
-                          placeholder="Min"
+                          placeholder={t('min3')}
                           value={filters.market.marketCapMin}
                           onChange={(e) =>
                             setFilters((prev) => ({
@@ -418,7 +421,7 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                       <div className="monitor-filter-input-wrapper">
                         <input
                           type="text"
-                          placeholder="Max"
+                          placeholder={t('boardMax')}
                           value={filters.market.marketCapMax}
                           onChange={(e) =>
                             setFilters((prev) => ({
@@ -434,12 +437,12 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                   </div>
 
                   <div className="monitor-filter-group">
-                    <label className="monitor-filter-label">Liquidity</label>
+                    <label className="monitor-filter-label">{t('liquidity')}</label>
                     <div className="monitor-filter-range">
                       <div className="monitor-filter-input-wrapper">
                         <input
                           type="text"
-                          placeholder="Min"
+                          placeholder={t('min3')}
                           value={filters.market.liquidityMin}
                           onChange={(e) =>
                             setFilters((prev) => ({
@@ -454,7 +457,7 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                       <div className="monitor-filter-input-wrapper">
                         <input
                           type="text"
-                          placeholder="Max"
+                          placeholder={t('boardMax')}
                           value={filters.market.liquidityMax}
                           onChange={(e) =>
                             setFilters((prev) => ({
@@ -470,12 +473,12 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                   </div>
 
                   <div className="monitor-filter-group">
-                    <label className="monitor-filter-label">Holders</label>
+                    <label className="monitor-filter-label">{t('boardHolders')}</label>
                     <div className="monitor-filter-range">
                       <div className="monitor-filter-input-wrapper">
                         <input
                           type="text"
-                          placeholder="Min"
+                          placeholder={t('min3')}
                           value={filters.market.holdersMin}
                           onChange={(e) =>
                             setFilters((prev) => ({
@@ -489,7 +492,7 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                       <div className="monitor-filter-input-wrapper">
                         <input
                           type="text"
-                          placeholder="Max"
+                          placeholder={t('boardMax')}
                           value={filters.market.holdersMax}
                           onChange={(e) =>
                             setFilters((prev) => ({
@@ -508,12 +511,12 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
               {activeTab === 'transactions' && (
                 <>
                   <div className="monitor-filter-group">
-                    <label className="monitor-filter-label">Transaction Count</label>
+                    <label className="monitor-filter-label">{t('transactionCount')}</label>
                     <div className="monitor-filter-range">
                       <div className="monitor-filter-input-wrapper">
                         <input
                           type="text"
-                          placeholder="Min"
+                          placeholder={t('min3')}
                           value={filters.transactions.transactionCountMin}
                           onChange={(e) =>
                             setFilters((prev) => ({
@@ -527,7 +530,7 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                       <div className="monitor-filter-input-wrapper">
                         <input
                           type="text"
-                          placeholder="Max"
+                          placeholder={t('boardMax')}
                           value={filters.transactions.transactionCountMax}
                           onChange={(e) =>
                             setFilters((prev) => ({
@@ -542,12 +545,12 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                   </div>
 
                   <div className="monitor-filter-group">
-                    <label className="monitor-filter-label">Inflow Volume</label>
+                    <label className="monitor-filter-label">{t('inflowVolume')}</label>
                     <div className="monitor-filter-range">
                       <div className="monitor-filter-input-wrapper">
                         <input
                           type="text"
-                          placeholder="Min"
+                          placeholder={t('min3')}
                           value={filters.transactions.inflowVolumeMin}
                           onChange={(e) =>
                             setFilters((prev) => ({
@@ -562,7 +565,7 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                       <div className="monitor-filter-input-wrapper">
                         <input
                           type="text"
-                          placeholder="Max"
+                          placeholder={t('boardMax')}
                           value={filters.transactions.inflowVolumeMax}
                           onChange={(e) =>
                             setFilters((prev) => ({
@@ -578,12 +581,12 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                   </div>
 
                   <div className="monitor-filter-group">
-                    <label className="monitor-filter-label">Outflow Volume</label>
+                    <label className="monitor-filter-label">{t('outflowVolume')}</label>
                     <div className="monitor-filter-range">
                       <div className="monitor-filter-input-wrapper">
                         <input
                           type="text"
-                          placeholder="Min"
+                          placeholder={t('min3')}
                           value={filters.transactions.outflowVolumeMin}
                           onChange={(e) =>
                             setFilters((prev) => ({
@@ -598,7 +601,7 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
                       <div className="monitor-filter-input-wrapper">
                         <input
                           type="text"
-                          placeholder="Max"
+                          placeholder={t('boardMax')}
                           value={filters.transactions.outflowVolumeMax}
                           onChange={(e) =>
                             setFilters((prev) => ({
@@ -630,7 +633,7 @@ const MonitorFiltersPopup: React.FC<MonitorFiltersPopupProps> = ({
             </svg>
           </button>
           <button className="monitor-filters-apply-button" onClick={handleApply}>
-            Apply Filters
+            {t('applyFilters')}
           </button>
         </div>
       </div>

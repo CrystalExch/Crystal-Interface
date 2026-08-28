@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import ChartOrderbookPanel from '../ChartOrderbookPanel/ChartOrderbookPanel';
 import OrderCenter from '../OrderCenter/OrderCenter';
@@ -139,6 +140,8 @@ const Perps: React.FC<PerpsProps> = ({
   scaAddress,
   setTempLeverage
 }) => {
+  const { t } = useLanguage();
+
   const [isMobileTradeModalOpen, setIsMobileTradeModalOpen] = useState(false);
   const [mobileTradeType, setMobileTradeType] = useState<"long" | "short">("long");
   const [exchangeConfig, setExchangeConfig] = useState<any>();
@@ -2477,14 +2480,14 @@ const Perps: React.FC<PerpsProps> = ({
               className={`perps-order-type-button ${activeOrderType === "Market" ? "active" : "inactive"}`}
               onClick={() => setActiveOrderType("Market")}
             >
-              Market
+              {t('market')}
             </button>
             <button
               ref={limitButtonRef}
               className={`perps-order-type-button ${activeOrderType === "Limit" ? "active" : "inactive"}`}
               onClick={() => setActiveOrderType("Limit")}
             >
-              Limit
+              {t('limit')}
             </button>
             <div
               className="perps-pro-button-wrapper"
@@ -2549,13 +2552,13 @@ const Perps: React.FC<PerpsProps> = ({
             className={`perps-long-button ${activeTradeType === "long" ? "active" : "inactive"}`}
             onClick={() => setActiveTradeType("long")}
           >
-            Long
+            {t('long')}
           </button>
           <button
             className={`perps-short-button ${activeTradeType === "short" ? "active" : "inactive"}`}
             onClick={() => setActiveTradeType("short")}
           >
-            Short
+            {t('short')}
           </button>
         </div>
         <div className="perps-amount-section">
@@ -2584,7 +2587,7 @@ const Perps: React.FC<PerpsProps> = ({
           </div>
           {activeOrderType === "Limit" && (
             <div className="perps-trade-input-wrapper">
-              Price
+              {t('boardPrice')}
               <input
                 type="text"
                 inputMode="decimal"
@@ -2611,14 +2614,14 @@ const Perps: React.FC<PerpsProps> = ({
                   setlimitPriceString((activeTradeType == 'long' ? Math.floor(mid / tick) * tick : Math.ceil(mid / tick) * tick).toFixed(precision))
                 }
               }}>
-                Mid
+                {t('mid')}
               </span>
             </div>
           )}
           {activeOrderType === "Stop" && (
             <>
               <div className="perps-trade-input-wrapper">
-                <span style={{ whiteSpace: 'nowrap' }}>Stop Price</span>
+                <span style={{ whiteSpace: 'nowrap' }}>{t('stopPrice')}</span>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -2645,13 +2648,13 @@ const Perps: React.FC<PerpsProps> = ({
                     setlimitPriceString((activeTradeType == 'long' ? Math.floor(mid / tick) * tick : Math.ceil(mid / tick) * tick).toFixed(precision))
                   }
                 }}>
-                  Mid
+                  {t('mid')}
                 </span>
               </div>
             </>
           )}
           <div className="perps-trade-input-wrapper">
-            <span style={{ whiteSpace: 'nowrap' }}>Size</span>
+            <span style={{ whiteSpace: 'nowrap' }}>{t('size')}</span>
             <input
               type="text"
               inputMode="decimal"
@@ -2852,7 +2855,7 @@ const Perps: React.FC<PerpsProps> = ({
                   onChange={(e) => setIsReduceOnly(e.target.checked)}
                   className="perps-tpsl-checkbox"
                 />
-                <span className="perps-tpsl-label">Reduce Only</span>
+                <span className="perps-tpsl-label">{t('reduceOnly')}</span>
               </label>
               <label className="perps-tpsl-checkbox-wrapper">
                 <input
@@ -2861,7 +2864,7 @@ const Perps: React.FC<PerpsProps> = ({
                   onChange={(e) => setIsTpSlEnabled(e.target.checked)}
                   className="perps-tpsl-checkbox"
                 />
-                <span className="perps-tpsl-label">TP/SL</span>
+                <span className="perps-tpsl-label">{t('tpSl')}</span>
               </label>
             </div>
             <div
@@ -2919,7 +2922,7 @@ const Perps: React.FC<PerpsProps> = ({
             <div className="perps-tpsl-content">
               <div className="perps-tpsl-row">
                 <div className="perps-tpsl-label-section">
-                  <span className="perps-tpsl-row-label">TP Price</span>
+                  <span className="perps-tpsl-row-label">{t('tpPrice')}</span>
                   <input
                     type="text"
                     placeholder="0"
@@ -2930,7 +2933,7 @@ const Perps: React.FC<PerpsProps> = ({
                 </div>
                 <div className="perps-tpsl-input-section">
                   <div className="perps-tpsl-percentage">
-                    <span className="perps-tpsl-row-label">Gain</span>
+                    <span className="perps-tpsl-row-label">{t('gain')}</span>
                     <input
                       type="text"
                       value={tpPercent}
@@ -2990,7 +2993,7 @@ const Perps: React.FC<PerpsProps> = ({
 
               <div className="perps-tpsl-row">
                 <div className="perps-tpsl-label-section">
-                  <span className="perps-tpsl-row-label">SL Price</span>
+                  <span className="perps-tpsl-row-label">{t('slPrice')}</span>
                   <input
                     type="text"
                     placeholder="0"
@@ -3001,7 +3004,7 @@ const Perps: React.FC<PerpsProps> = ({
                 </div>
                 <div className="perps-tpsl-input-section">
                   <div className="perps-tpsl-percentage">
-                    <span className="perps-tpsl-row-label">Loss</span>
+                    <span className="perps-tpsl-row-label">{t('loss')}</span>
                     <input
                       type="text"
                       value={slPercent}
@@ -3263,7 +3266,7 @@ const Perps: React.FC<PerpsProps> = ({
               }
             }}
           >
-            Deposit
+            {t('deposit')}
           </button>
           <button
             className="perps-withdraw-button"
@@ -3287,16 +3290,16 @@ const Perps: React.FC<PerpsProps> = ({
               }
             }}
           >
-            Withdraw
+            {t('withdraw')}
           </button>
         </div>
         <div
           className="perps-account-details"
         >
-          <span className="perps-account-section-title" >Account Overview</span>
+          <span className="perps-account-section-title" >{t('accountOverview')}</span>
           <div className="perps-account-row">
             <span className="perps-account-title">
-              Total Equity
+              {t('totalEquity')}
             </span>
             <span className="perps-account-subtitle">
               ${formatCommas((Number(balance) + Number(upnl)).toFixed(2))}
@@ -3304,7 +3307,7 @@ const Perps: React.FC<PerpsProps> = ({
           </div>
           <div className="perps-account-row">
             <span className="perps-account-title">
-              Balance
+              {t('bal')}
             </span>
             <span className="perps-account-subtitle">
               ${formatCommas(Number(balance).toFixed(2))}
@@ -3312,7 +3315,7 @@ const Perps: React.FC<PerpsProps> = ({
           </div>
           <div className="perps-account-row">
             <span className="perps-account-title">
-              Unrealized PNL
+              {t('unrealizedPnl')}
             </span>
             <span className={`perps-account-subtitle ${Number(upnl) > 0 ? 'green' : Number(upnl) < 0 ? 'red' : ''}`}>
               {Number(upnl) < 0 ? '-' : ''}${formatCommas(Math.abs(Number(upnl)).toFixed(2))}
@@ -3320,7 +3323,7 @@ const Perps: React.FC<PerpsProps> = ({
           </div>
           <div className="perps-account-row">
             <span className="perps-account-title">
-              Cross Margin Ratio
+              {t('crossMarginRatio')}
             </span>
             <span className="perps-account-subtitle">
               {(Number(balance) + Number(upnl)) == 0 ? '0.00' : (positions.reduce((t, p) => t + Number(p.maintenanceMargin || 0), 0) * 100 / (Number(balance) + Number(upnl))).toFixed(2)}%
@@ -3328,7 +3331,7 @@ const Perps: React.FC<PerpsProps> = ({
           </div>
           <div className="perps-account-row">
             <span className="perps-account-title">
-              Maintenance Margin
+              {t('maintenanceMargin')}
             </span>
             <span className="perps-account-subtitle">
               ${formatCommas(positions.reduce((t, p) => t + Number(p.maintenanceMargin || 0), 0).toFixed(2))}
@@ -3336,7 +3339,7 @@ const Perps: React.FC<PerpsProps> = ({
           </div>
           <div className="perps-account-row">
             <span className="perps-account-title">
-              Cross Account Leverage
+              {t('crossAccountLeverage')}
             </span>
             <span className="perps-account-subtitle">
               {(Number(balance) + Number(upnl)) == 0 ? '0.00' : (positions.reduce((t, p) => t + Number(p.positionValue || 0), 0) / (Number(balance) + Number(upnl))).toFixed(2)}x
@@ -3458,7 +3461,7 @@ const Perps: React.FC<PerpsProps> = ({
               setIsMobileTradeModalOpen(true);
             }}
           >
-            Long
+            {t('long')}
           </button>
           <button
             className="perps-mobile-trade-button short"
@@ -3468,7 +3471,7 @@ const Perps: React.FC<PerpsProps> = ({
               setIsMobileTradeModalOpen(true);
             }}
           >
-            Short
+            {t('short')}
           </button>
         </div>
       </div>
@@ -3488,13 +3491,13 @@ const Perps: React.FC<PerpsProps> = ({
                   className={`perps-long-button ${activeTradeType === "long" ? "active" : "inactive"}`}
                   onClick={() => setActiveTradeType("long")}
                 >
-                  Long
+                  {t('long')}
                 </button>
                 <button
                   className={`perps-short-button ${activeTradeType === "short" ? "active" : "inactive"}`}
                   onClick={() => setActiveTradeType("short")}
                 >
-                  Short
+                  {t('short')}
                 </button>
               </div>
               <div className="perps-order-types-wrapper">
@@ -3504,14 +3507,14 @@ const Perps: React.FC<PerpsProps> = ({
                     className={`perps-order-type-button ${activeOrderType === "Market" ? "active" : "inactive"}`}
                     onClick={() => setActiveOrderType("Market")}
                   >
-                    Market
+                    {t('market')}
                   </button>
                   <button
                     ref={limitButtonRef}
                     className={`perps-order-type-button ${activeOrderType === "Limit" ? "active" : "inactive"}`}
                     onClick={() => setActiveOrderType("Limit")}
                   >
-                    Limit
+                    {t('limit')}
                   </button>
                   <div
                     className="perps-pro-button-wrapper"
@@ -3597,7 +3600,7 @@ const Perps: React.FC<PerpsProps> = ({
                 </div>
                 {activeOrderType === "Limit" && (
                   <div className="perps-trade-input-wrapper">
-                    Price
+                    {t('boardPrice')}
                     <input
                       type="text"
                       inputMode="decimal"
@@ -3624,14 +3627,14 @@ const Perps: React.FC<PerpsProps> = ({
                         setlimitPriceString((activeTradeType == 'long' ? Math.floor(mid / tick) * tick : Math.ceil(mid / tick) * tick).toFixed(precision))
                       }
                     }}>
-                      Mid
+                      {t('mid')}
                     </span>
                   </div>
                 )}
                 {activeOrderType === "Stop" && (
                   <>
                     <div className="perps-trade-input-wrapper">
-                      <span style={{ whiteSpace: 'nowrap' }}>Stop Price</span>
+                      <span style={{ whiteSpace: 'nowrap' }}>{t('stopPrice')}</span>
                       <input
                         type="text"
                         inputMode="decimal"
@@ -3658,13 +3661,13 @@ const Perps: React.FC<PerpsProps> = ({
                           setlimitPriceString((activeTradeType == 'long' ? Math.floor(mid / tick) * tick : Math.ceil(mid / tick) * tick).toFixed(precision))
                         }
                       }}>
-                        Mid
+                        {t('mid')}
                       </span>
                     </div>
                   </>
                 )}
                 <div className="perps-trade-input-wrapper">
-                  <span style={{ whiteSpace: 'nowrap' }}>Size</span>
+                  <span style={{ whiteSpace: 'nowrap' }}>{t('size')}</span>
                   <input
                     type="text"
                     inputMode="decimal"
@@ -3863,7 +3866,7 @@ const Perps: React.FC<PerpsProps> = ({
                         onChange={(e) => setIsReduceOnly(e.target.checked)}
                         className="perps-tpsl-checkbox"
                       />
-                      <span className="perps-tpsl-label">Reduce Only</span>
+                      <span className="perps-tpsl-label">{t('reduceOnly')}</span>
                     </label>
                     <label className="perps-tpsl-checkbox-wrapper">
                       <input
@@ -3872,7 +3875,7 @@ const Perps: React.FC<PerpsProps> = ({
                         onChange={(e) => setIsTpSlEnabled(e.target.checked)}
                         className="perps-tpsl-checkbox"
                       />
-                      <span className="perps-tpsl-label">TP/SL</span>
+                      <span className="perps-tpsl-label">{t('tpSl')}</span>
                     </label>
                   </div>
                   <div
@@ -3930,7 +3933,7 @@ const Perps: React.FC<PerpsProps> = ({
                   <div className="perps-tpsl-content">
                     <div className="perps-tpsl-row">
                       <div className="perps-tpsl-label-section">
-                        <span className="perps-tpsl-row-label">TP Price</span>
+                        <span className="perps-tpsl-row-label">{t('tpPrice')}</span>
                         <input
                           type="text"
                           placeholder="0"
@@ -3941,7 +3944,7 @@ const Perps: React.FC<PerpsProps> = ({
                       </div>
                       <div className="perps-tpsl-input-section">
                         <div className="perps-tpsl-percentage">
-                          <span className="perps-tpsl-row-label">Gain</span>
+                          <span className="perps-tpsl-row-label">{t('gain')}</span>
                           <input
                             type="text"
                             value={tpPercent}
@@ -4001,7 +4004,7 @@ const Perps: React.FC<PerpsProps> = ({
 
                     <div className="perps-tpsl-row">
                       <div className="perps-tpsl-label-section">
-                        <span className="perps-tpsl-row-label">SL Price</span>
+                        <span className="perps-tpsl-row-label">{t('slPrice')}</span>
                         <input
                           type="text"
                           placeholder="0"
@@ -4012,7 +4015,7 @@ const Perps: React.FC<PerpsProps> = ({
                       </div>
                       <div className="perps-tpsl-input-section">
                         <div className="perps-tpsl-percentage">
-                          <span className="perps-tpsl-row-label">Loss</span>
+                          <span className="perps-tpsl-row-label">{t('loss')}</span>
                           <input
                             type="text"
                             value={slPercent}

@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React from 'react';
 import closebutton from '../../assets/close_button.png';
 import './FeeScheduleModal.css';
@@ -8,6 +9,8 @@ interface FeeScheduleModalProps {
 }
 
 const FeeScheduleModal: React.FC<FeeScheduleModalProps> = ({ isOpen, onClose }) => {
+  const { t } = useLanguage();
+
   if (!isOpen) return null;
 
   const feeTiers = [
@@ -45,9 +48,9 @@ const FeeScheduleModal: React.FC<FeeScheduleModalProps> = ({ isOpen, onClose }) 
     <div className="fee-schedule-overlay" onClick={onClose}>
       <div className="fee-schedule-container" onClick={(e) => e.stopPropagation()}>
         <div className="fee-schedule-header">
-          <h2 className="fee-schedule-title">Fee Tier</h2>
+          <h2 className="fee-schedule-title">{t('feeTier')}</h2>
           <button className="fee-schedule-close" onClick={onClose}>
-            <img src={closebutton} className="close-button-icon" alt="Close" />
+            <img src={closebutton} className="close-button-icon" alt={t('close')} />
           </button>
         </div>
 
@@ -68,9 +71,9 @@ const FeeScheduleModal: React.FC<FeeScheduleModalProps> = ({ isOpen, onClose }) 
                     {tier.name}
                   </div>
                   <div className="fee-tier-requirement-details">
-                    <span className="fee-tier-requirement-volume">{tier.volume} volume</span>
+                    <span className="fee-tier-requirement-volume">{tier.volume} {t('volume2')}</span>
                     <span className="fee-tier-requirement-benefits">
-                      Cashback: {tier.cashback} • Referral Commission: {tier.referralCommission}
+                      {t('cashback')} {tier.cashback} {t('referralCommission')} {tier.referralCommission}
                     </span>
                   </div>
                 </div>

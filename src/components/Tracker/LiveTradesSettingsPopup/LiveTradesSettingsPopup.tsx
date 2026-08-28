@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../contexts/LanguageContext';
 import React, { useState } from 'react';
 import closebutton from '../../../assets/close_button.png';
 import './LiveTradesSettingsPopup.css';
@@ -7,6 +8,8 @@ interface LiveTradesSettingsPopupProps {
 }
 
 const LiveTradesSettingsPopup: React.FC<LiveTradesSettingsPopupProps> = ({ onClose }) => {
+  const { t } = useLanguage();
+
   const [activeTab, setActiveTab] = useState<'general' | 'toasts'>('general');
   const [openToastInNewTab, setOpenToastInNewTab] = useState(false);
   const [pauseFeedOnHover, setPauseFeedOnHover] = useState(true);
@@ -17,16 +20,16 @@ const LiveTradesSettingsPopup: React.FC<LiveTradesSettingsPopupProps> = ({ onClo
     <div className="live-trades-settings-backdrop" onClick={onClose}>
       <div className="live-trades-settings-container" onClick={(e) => e.stopPropagation()}>
         <div className="live-trades-settings-header">
-          <h3 className="live-trades-settings-title">Live Trades Settings</h3>
+          <h3 className="live-trades-settings-title">{t('liveTradesSettings')}</h3>
           <button className="live-trades-settings-close" onClick={onClose}>
-            <img src={closebutton} className="close-button-icon" alt="Close" />
+            <img src={closebutton} className="close-button-icon" alt={t('close')} />
           </button>
         </div>
 
         <div className="live-trades-settings-content">
             <div className="live-trades-settings-section">
               <div className="live-trades-settings-row">
-                <span className="live-trades-settings-label">Open toast alerts in new tab</span>
+                <span className="live-trades-settings-label">{t('openToastAlertsInNewTab')}</span>
                 <div
                   className={`live-trades-settings-toggle ${openToastInNewTab ? 'active' : ''}`}
                   onClick={() => setOpenToastInNewTab(!openToastInNewTab)}
@@ -36,7 +39,7 @@ const LiveTradesSettingsPopup: React.FC<LiveTradesSettingsPopupProps> = ({ onClo
               </div>
 
               <div className="live-trades-settings-row">
-                <span className="live-trades-settings-label">Pause live feed on hover</span>
+                <span className="live-trades-settings-label">{t('pauseLiveFeedOnHover')}</span>
                 <div
                   className={`live-trades-settings-toggle ${pauseFeedOnHover ? 'active' : ''}`}
                   onClick={() => setPauseFeedOnHover(!pauseFeedOnHover)}
@@ -49,8 +52,8 @@ const LiveTradesSettingsPopup: React.FC<LiveTradesSettingsPopupProps> = ({ onClo
 
               <div className="live-trades-settings-row">
                 <div>
-                  <div className="live-trades-settings-label">Sound alerts</div>
-                  <div className="live-trades-settings-sublabel">Play sound alerts for alerted wallets</div>
+                  <div className="live-trades-settings-label">{t('soundAlerts2')}</div>
+                  <div className="live-trades-settings-sublabel">{t('playSoundAlertsForAlertedWallets')}</div>
                 </div>
                 <div
                   className={`live-trades-settings-toggle ${soundAlerts ? 'active' : ''}`}
@@ -62,7 +65,7 @@ const LiveTradesSettingsPopup: React.FC<LiveTradesSettingsPopupProps> = ({ onClo
 
               <div className="live-trades-settings-volume">
                 <div className="live-trades-settings-volume-header">
-                  <span className="live-trades-settings-label">Volume</span>
+                  <span className="live-trades-settings-label">{t('volume')}</span>
                   <span className="live-trades-settings-volume-value">{volume} %</span>
                 </div>
                 <input
@@ -87,7 +90,7 @@ const LiveTradesSettingsPopup: React.FC<LiveTradesSettingsPopupProps> = ({ onClo
 
         <div className="live-trades-settings-footer">
           <button className="live-trades-settings-done-button" onClick={onClose}>
-            Done
+            {t('done')}
           </button>
         </div>
       </div>

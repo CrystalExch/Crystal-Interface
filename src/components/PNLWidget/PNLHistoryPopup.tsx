@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React from 'react';
 import './PNLHistoryPopup.css';
 
@@ -14,6 +15,8 @@ interface PNLHistoryPopupProps {
 }
 
 const PNLHistoryPopup: React.FC<PNLHistoryPopupProps> = ({ onClose }) => {
+  const { t } = useLanguage();
+
   // Mock data - replace with actual data later
   const historyEntries: PNLHistoryEntry[] = [
     { id: '1', date: '9/16/2025, 12:59:11 AM', amount: -0.054, currency: 'MON', type: 'loss' },
@@ -35,7 +38,7 @@ const PNLHistoryPopup: React.FC<PNLHistoryPopupProps> = ({ onClose }) => {
     <div className="pnl-history-backdrop" onClick={onClose}>
       <div className="pnl-history-popup" onClick={(e) => e.stopPropagation()}>
         <div className="pnl-history-header">
-          <h2 className="pnl-history-title">PNL History</h2>
+          <h2 className="pnl-history-title">{t('pnlHistory')}</h2>
           <button className="pnl-history-close" onClick={onClose}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -71,7 +74,7 @@ const PNLHistoryPopup: React.FC<PNLHistoryPopupProps> = ({ onClose }) => {
           </div>
 
           <div className="pnl-history-footer">
-            <span className="pnl-history-footer-text">Last 21 entries</span>
+            <span className="pnl-history-footer-text">{t('last21Entries')}</span>
           </div>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import {
   Ban,
   BarChart3,
@@ -465,6 +466,8 @@ const BlacklistPopup: React.FC<{
     type?: 'dev' | 'ca' | 'website' | 'handle',
   ) => void;
 }> = ({ isOpen, onClose, settings, onSettingsChange, onCopyToClipboard }) => {
+  const { t } = useLanguage();
+
   const [activeTab, setActiveTab] = useState<BlacklistTab>('all');
   const [inputValue, setInputValue] = useState('');
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
@@ -599,7 +602,7 @@ const BlacklistPopup: React.FC<{
     <div className="alerts-popup-overlay" onClick={onClose}>
       <div className="blacklist-popup" onClick={(e) => e.stopPropagation()}>
         <div className="blacklist-popup-header">
-          <h3 className="blacklist-popup-title">Blacklist</h3>
+          <h3 className="blacklist-popup-title">{t('blacklist')}</h3>
           <button className="blacklist-close-button" onClick={onClose}>
             <img src={closebutton} className="explorer-close-button" />
           </button>
@@ -611,7 +614,7 @@ const BlacklistPopup: React.FC<{
               <input
                 type="text"
                 className="blacklist-input"
-                placeholder="Enter twitter handle, dev address, contract address or website"
+                placeholder={t('enterTwitterHandleDevAddressContractAddressOr')}
                 value={inputValue}
                 onChange={(e) => {
                   setInputValue(e.target.value);
@@ -651,7 +654,7 @@ const BlacklistPopup: React.FC<{
                     >
                       <path d="M 15 3 C 12.922572 3 11.153936 4.1031436 10.091797 5.7207031 A 1.0001 1.0001 0 0 0 9.7578125 6.0820312 C 9.7292571 6.1334113 9.7125605 6.1900515 9.6855469 6.2421875 C 9.296344 6.1397798 8.9219965 6 8.5 6 C 5.4744232 6 3 8.4744232 3 11.5 C 3 13.614307 4.2415721 15.393735 6 16.308594 L 6 21.832031 A 1.0001 1.0001 0 0 0 6 22.158203 L 6 26 A 1.0001 1.0001 0 0 0 7 27 L 23 27 A 1.0001 1.0001 0 0 0 24 26 L 24 22.167969 A 1.0001 1.0001 0 0 0 24 21.841797 L 24 16.396484 A 1.0001 1.0001 0 0 0 24.314453 16.119141 C 25.901001 15.162328 27 13.483121 27 11.5 C 27 8.4744232 24.525577 6 21.5 6 C 21.050286 6 20.655525 6.1608623 20.238281 6.2636719 C 19.238779 4.3510258 17.304452 3 15 3 z M 15 5 C 16.758645 5 18.218799 6.1321075 18.761719 7.703125 A 1.0001 1.0001 0 0 0 20.105469 8.2929688 C 20.537737 8.1051283 21.005156 8 21.5 8 C 23.444423 8 25 9.5555768 25 11.5 C 25 13.027915 24.025062 14.298882 22.666016 14.78125 A 1.0001 1.0001 0 0 0 22.537109 14.839844 C 22.083853 14.980889 21.600755 15.0333 21.113281 14.978516 A 1.0004637 1.0004637 0 0 0 20.888672 16.966797 C 21.262583 17.008819 21.633549 16.998485 22 16.964844 L 22 21 L 19 21 L 19 20 A 1.0001 1.0001 0 0 0 17.984375 18.986328 A 1.0001 1.0001 0 0 0 17 20 L 17 21 L 13 21 L 13 18 A 1.0001 1.0001 0 0 0 11.984375 16.986328 A 1.0001 1.0001 0 0 0 11 18 L 11 21 L 8 21 L 8 15.724609 A 1.0001 1.0001 0 0 0 7.3339844 14.78125 C 5.9749382 14.298882 5 13.027915 5 11.5 C 5 9.5555768 6.5555768 8 8.5 8 C 8.6977911 8 8.8876373 8.0283871 9.0761719 8.0605469 C 8.9619994 8.7749993 8.9739615 9.5132149 9.1289062 10.242188 A 1.0003803 1.0003803 0 1 0 11.085938 9.8261719 C 10.942494 9.151313 10.98902 8.4619936 11.1875 7.8203125 A 1.0001 1.0001 0 0 0 11.238281 7.703125 C 11.781201 6.1321075 13.241355 5 15 5 z M 8 23 L 11.832031 23 A 1.0001 1.0001 0 0 0 12.158203 23 L 17.832031 23 A 1.0001 1.0001 0 0 0 18.158203 23 L 22 23 L 22 25 L 8 25 L 8 23 z" />
                     </svg>
-                    Developer Address
+                    {t('developerAddress')}
                   </button>
                   <button
                     className={`blacklist-category-option ${selectedCategory === 'ca' ? 'active' : ''}`}
@@ -669,7 +672,7 @@ const BlacklistPopup: React.FC<{
                     >
                       <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zM6 20V4h7v5h5v11H6z" />
                     </svg>
-                    Contract Address
+                    {t('contractAddress')}
                   </button>
                   <button
                     className={`blacklist-category-option ${selectedCategory === 'website' ? 'active' : ''}`}
@@ -687,7 +690,7 @@ const BlacklistPopup: React.FC<{
                     >
                       <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.94-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
                     </svg>
-                    Website
+                    {t('website')}
                   </button>
                   <button
                     className={`blacklist-category-option ${selectedCategory === 'handle' ? 'active' : ''}`}
@@ -704,7 +707,7 @@ const BlacklistPopup: React.FC<{
                     >
                       <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z" />
                     </svg>
-                    Twitter Profile
+                    {t('twitterProfile')}
                   </button>
                 </div>
               )}
@@ -787,7 +790,7 @@ const BlacklistPopup: React.FC<{
           <div className="blacklist-list">
             {filteredItems.length === 0 ? (
               <div className="blacklist-empty">
-                <span>No blacklisted items</span>
+                <span>{t('noBlacklistedItems')}</span>
               </div>
             ) : (
               filteredItems.map((item) => (
@@ -838,7 +841,7 @@ const BlacklistPopup: React.FC<{
                       <img
                         src={trash}
                         className="blacklist-remove-icon"
-                        alt="Remove"
+                        alt={t('remove')}
                       />
                     </button>
                   </div>
@@ -849,11 +852,11 @@ const BlacklistPopup: React.FC<{
 
           <div className="blacklist-footer">
             <span className="blacklist-count">
-              {settings.items.length} / 1000 blacklisted items
+              {settings.items.length} {t('n1000BlacklistedItems')}
             </span>
             <div className="blacklist-actions">
               <button className="blacklist-delete-all-btn" onClick={deleteAll}>
-                Delete All
+                {t('deleteAll')}
               </button>
             </div>
           </div>
@@ -879,6 +882,8 @@ const AlertsPopup: React.FC<{
   settings: AlertSettings;
   onSettingsChange: (settings: AlertSettings) => void;
 }> = ({ isOpen, onClose, settings, onSettingsChange }) => {
+  const { t } = useLanguage();
+
   const [isDragging, setIsDragging] = useState(false);
   const [openDropdowns, setOpenDropdowns] = useState<Record<string, boolean>>(
     {},
@@ -1037,7 +1042,7 @@ const AlertsPopup: React.FC<{
     <div className="alerts-popup-overlay" onClick={onClose}>
       <div className="alerts-popup" onClick={(e) => e.stopPropagation()}>
         <div className="alerts-popup-header">
-          <h3 className="alerts-popup-title">Alerts</h3>
+          <h3 className="alerts-popup-title">{t('alerts')}</h3>
           <button className="alerts-close-button" onClick={onClose}>
             <img src={closebutton} className="explorer-close-button" />
           </button>
@@ -1047,9 +1052,9 @@ const AlertsPopup: React.FC<{
           <div className="alerts-section">
             <div className="alerts-main-toggle">
               <div>
-                <h4 className="alerts-main-label">Sound Alerts</h4>
+                <h4 className="alerts-main-label">{t('soundAlerts')}</h4>
                 <p className="alerts-description">
-                  Play sound alerts for Tokens in Spectra
+                  {t('playSoundAlertsForTokensInSpectra')}
                 </p>
               </div>
               <div
@@ -1070,7 +1075,7 @@ const AlertsPopup: React.FC<{
             <>
               <div className="alerts-volume-slider">
                 <div className="volume-label">
-                  <span className="volume-text">Volume</span>
+                  <span className="volume-text">{t('volume')}</span>
                   <span className="volume-value">{settings.volume}%</span>
                 </div>
 
@@ -1171,7 +1176,7 @@ const AlertsPopup: React.FC<{
                                       selectSound(key, stepaudio);
                                     }}
                                   >
-                                    Step Audio
+                                    {t('stepAudio')}
                                   </button>
                                   <button
                                     className={`sound-dropdown-item ${settings.sounds[key] === kaching ? 'active' : ''}`}
@@ -1180,10 +1185,10 @@ const AlertsPopup: React.FC<{
                                       selectSound(key, kaching);
                                     }}
                                   >
-                                    Ka-ching
+                                    {t('kaChing')}
                                   </button>
                                   <label className="sound-dropdown-item">
-                                    Upload Other
+                                    {t('uploadOther')}
                                     <input
                                       type="file"
                                       accept="audio/*"
@@ -1207,13 +1212,13 @@ const AlertsPopup: React.FC<{
                 </div>
 
                 <p className="alerts-file-info">
-                  Maximum 5 seconds and 0.2MB file size
+                  {t('maximum5SecondsAnd02mbFileSize')}
                 </p>
               </div>
             </>
           )}
           <button className="alerts-continue-btn" onClick={onClose}>
-            Continue
+            {t('continue')}
           </button>
         </div>
       </div>
@@ -1460,6 +1465,8 @@ const DisplayDropdown: React.FC<{
   setpopup,
   buyPresets
 }) => {
+  const { t } = useLanguage();
+
     const [showSecondButtonColorPicker, setShowSecondButtonColorPicker] =
       useState(false);
     const [pickerPosition, setPickerPosition] = useState({ top: 0, left: 0 });
@@ -1716,7 +1723,7 @@ const DisplayDropdown: React.FC<{
           className={`display-dropdown-trigger ${isOpen ? 'active' : ''}`}
           onClick={handleToggle}
         >
-          <span>Display</span>
+          <span>{t('display')}</span>
           <ChevronDown
             size={16}
             className={`display-dropdown-arrow ${isOpen ? 'open' : ''}`}
@@ -1729,29 +1736,29 @@ const DisplayDropdown: React.FC<{
             className={`display-dropdown-content ${isVisible ? 'visible' : ''}`}
           >
             <div className="display-section">
-              <h4 className="display-section-title">Metrics</h4>
+              <h4 className="display-section-title">{t('metrics')}</h4>
               <div className="metrics-size-options">
                 <button
                   className={`small-size-option ${settings.metricSize === 'small' ? 'active' : ''}`}
                   onClick={() => updateSetting('metricSize', 'small')}
                 >
-                  MC 123K
+                  {t('mc123k')}
                   <br />
-                  <span className="size-label">Small</span>
+                  <span className="size-label">{t('small')}</span>
                 </button>
                 <button
                   className={`large-size-option ${settings.metricSize === 'large' ? 'active' : ''}`}
                   onClick={() => updateSetting('metricSize', 'large')}
                 >
-                  MC 123K
+                  {t('mc123k')}
                   <br />
-                  <span className="size-label">Large</span>
+                  <span className="size-label">{t('large')}</span>
                 </button>
               </div>
             </div>
 
             <div className="display-section">
-              <h4 className="display-section-title">Quick Buy</h4>
+              <h4 className="display-section-title">{t('quickBuy')}</h4>
               <div className="quickbuy-size-options">
                 <button
                   className={`quickbuy-option ${settings.quickBuySize === 'small' ? 'active' : ''}`}
@@ -1767,7 +1774,7 @@ const DisplayDropdown: React.FC<{
                     />
                     7
                   </div>
-                  Small
+                  {t('small')}
                 </button>
                 <button
                   className={`quickbuy-option ${settings.quickBuySize === 'large' ? 'active' : ''}`}
@@ -1783,7 +1790,7 @@ const DisplayDropdown: React.FC<{
                     />
                     7
                   </div>
-                  Large
+                  {t('large')}
                 </button>
                 <button
                   className={`quickbuy-option ${settings.quickBuySize === 'mega' ? 'active' : ''}`}
@@ -1799,7 +1806,7 @@ const DisplayDropdown: React.FC<{
                     />
                     7
                   </div>
-                  Mega
+                  {t('mega')}
                 </button>
                 <button
                   className={`quickbuy-option ${settings.quickBuySize === 'ultra' ? 'active' : ''}`}
@@ -1815,7 +1822,7 @@ const DisplayDropdown: React.FC<{
                     />
                     7
                   </div>
-                  Ultra
+                  {t('ultra')}
                 </button>
               </div>
 
@@ -1824,19 +1831,19 @@ const DisplayDropdown: React.FC<{
                 settings.quickBuySize === 'mega') && (
                   <div className="quickbuy-style-toggles">
                     <div className="style-toggle-row">
-                      <span className="style-toggle-label">Style</span>
+                      <span className="style-toggle-label">{t('style')}</span>
                       <div className="style-toggle-buttons">
                         <button
                           className={`style-toggle-btn ${settings.quickBuyStyle === 'color' ? 'active' : ''}`}
                           onClick={() => updateSetting('quickBuyStyle', 'color')}
                         >
-                          Color
+                          {t('color')}
                         </button>
                         <button
                           className={`style-toggle-btn ${settings.quickBuyStyle === 'grey' ? 'active' : ''}`}
                           onClick={() => updateSetting('quickBuyStyle', 'grey')}
                         >
-                          Grey
+                          {t('grey')}
                         </button>
                       </div>
                     </div>
@@ -1846,42 +1853,42 @@ const DisplayDropdown: React.FC<{
               {settings.quickBuySize === 'ultra' && (
                 <div className="ultra-style-controls">
                   <div className="style-toggle-row">
-                    <span className="style-toggle-label">Ultra Style:</span>
+                    <span className="style-toggle-label">{t('ultraStyle')}</span>
                     <div className="style-toggle-buttons">
                       <button
                         className={`style-toggle-btn ${settings.ultraStyle === 'default' ? 'active' : ''}`}
                         onClick={() => updateSetting('ultraStyle', 'default')}
                       >
-                        Default
+                        {t('default')}
                       </button>
                       <button
                         className={`style-toggle-btn ${settings.ultraStyle === 'glowing' ? 'active' : ''}`}
                         onClick={() => updateSetting('ultraStyle', 'glowing')}
                       >
-                        Glowing
+                        {t('glowing')}
                       </button>
                       <button
                         className={`style-toggle-btn ${settings.ultraStyle === 'border' ? 'active' : ''}`}
                         onClick={() => updateSetting('ultraStyle', 'border')}
                       >
-                        Border
+                        {t('border')}
                       </button>
                     </div>
                   </div>
                   <div className="style-toggle-row">
-                    <span className="style-toggle-label">Text Color:</span>
+                    <span className="style-toggle-label">{t('textColor')}</span>
                     <div className="style-toggle-buttons">
                       <button
                         className={`style-toggle-btn ${settings.ultraColor === 'color' ? 'active' : ''}`}
                         onClick={() => updateSetting('ultraColor', 'color')}
                       >
-                        Color
+                        {t('color')}
                       </button>
                       <button
                         className={`style-toggle-btn ${settings.ultraColor === 'grey' ? 'active' : ''}`}
                         onClick={() => updateSetting('ultraColor', 'grey')}
                       >
-                        Grey
+                        {t('grey')}
                       </button>
                     </div>
                   </div>
@@ -1894,19 +1901,19 @@ const DisplayDropdown: React.FC<{
                 className={`display-tab ${activeTab === 'layout' ? 'active' : ''}`}
                 onClick={() => setActiveTab('layout')}
               >
-                Layout
+                {t('layout')}
               </button>
               <button
                 className={`display-tab ${activeTab === 'metrics' ? 'active' : ''}`}
                 onClick={() => setActiveTab('metrics')}
               >
-                Metrics
+                {t('metrics')}
               </button>
               <button
                 className={`display-tab ${activeTab === 'extras' ? 'active' : ''}`}
                 onClick={() => setActiveTab('extras')}
               >
-                Extras
+                {t('extras')}
               </button>
             </div>
 
@@ -1917,7 +1924,7 @@ const DisplayDropdown: React.FC<{
                     <div className="toggle-item">
                       <label className="toggle-label">
                         <Hash size={16} />
-                        No Decimals
+                        {t('noDecimals')}
                       </label>
                       <div
                         className={`toggle-switch ${settings.noDecimals ? 'active' : ''}`}
@@ -1932,7 +1939,7 @@ const DisplayDropdown: React.FC<{
                     <div className="toggle-item">
                       <label className="toggle-label">
                         <EyeOff size={16} />
-                        Hide Hidden Tokens
+                        {t('hideHiddenTokens')}
                       </label>
                       <div
                         className={`toggle-switch ${settings.hideHiddenTokens ? 'active' : ''}`}
@@ -1950,7 +1957,7 @@ const DisplayDropdown: React.FC<{
                     <div className="toggle-item">
                       <label className="toggle-label">
                         <Image size={16} />
-                        Square Images
+                        {t('squareImages')}
                       </label>
                       <div
                         className={`toggle-switch ${settings.squareImages ? 'active' : ''}`}
@@ -1965,7 +1972,7 @@ const DisplayDropdown: React.FC<{
                     <div className="toggle-item">
                       <label className="toggle-label">
                         <BarChart3 size={16} />
-                        Progress Ring
+                        {t('progressRing')}
                       </label>
                       <div
                         className={`toggle-switch ${settings.progressBar ? 'active' : ''}`}
@@ -1979,7 +1986,7 @@ const DisplayDropdown: React.FC<{
                   </div>
 
                   <div className="customize-section">
-                    <h4 className="display-section-title">Customize rows</h4>
+                    <h4 className="display-section-title">{t('customizeRows')}</h4>
                     <div className="row-toggles">
                       {(
                         [
@@ -2098,7 +2105,7 @@ const DisplayDropdown: React.FC<{
                                   >
                                     <img
                                       src={reset}
-                                      alt="Reset"
+                                      alt={t('boardReset')}
                                       className="reset-icon"
                                     />
                                   </button>
@@ -2137,7 +2144,7 @@ const DisplayDropdown: React.FC<{
               {activeTab === 'extras' && (
                 <div>
                   <div className="extras-display-section">
-                    <h4 className="display-section-title">Table Layout</h4>
+                    <h4 className="display-section-title">{t('tableLayout')}</h4>
                     <div className="column-drag-container">
                       {safeOrder.map((column, index) => (
                         <div
@@ -2162,7 +2169,7 @@ const DisplayDropdown: React.FC<{
 
                   <div className="extras-display-section">
                     <h4 className="display-section-title">
-                      Click Quick Buy Behavior
+                      {t('clickQuickBuyBehavior')}
                     </h4>
                     <div className="quickbuy-behavior-options">
                       {(['nothing', 'openPage', 'openNewTab'] as const).map(
@@ -2190,7 +2197,7 @@ const DisplayDropdown: React.FC<{
                   <div className="extras-display-section">
                     <div className="toggle-item">
                       <label className="toggle-label">
-                        Second Quick Buy Button
+                        {t('secondQuickBuyButton')}
                       </label>
                       <div
                         className={`toggle-switch ${settings.secondQuickBuyEnabled ? 'active' : ''}`}
@@ -2257,7 +2264,7 @@ const DisplayDropdown: React.FC<{
                                           width: '14px',
                                           height: '14px',
                                         }}
-                                        alt="Slippage"
+                                        alt={t('slippage2')}
                                       />
                                       <span>{buyPresets[p]?.slippage || '0'}%</span>
                                     </div>
@@ -2669,6 +2676,8 @@ export const TokenRow = React.memo<{
   blacklistSettings: any;
   formatTimeAgo: (timestamp: number) => string;
 }>((props) => {
+  const { t } = useLanguage();
+
   const {
     token,
     quickbuyAmount,
@@ -3163,9 +3172,9 @@ export const TokenRow = React.memo<{
                           onClick={(e) => e.stopPropagation()}
                         >
                           {token.twitterHandle.includes('/i/communities/') ? (
-                            <img src={communities} alt="Community" className="community-icon" />
+                            <img src={communities} alt={t('community')} className="community-icon" />
                           ) : token.twitterHandle.includes('/status/') ? (
-                            <img src={tweet} alt="Twitter" className="tweet-icon" />
+                            <img src={tweet} alt={t('twitter')} className="tweet-icon" />
                           ) : (
                             <svg
                               className="avatar-icon"
@@ -3361,7 +3370,7 @@ export const TokenRow = React.memo<{
                 content={
                   <div style={{ display: 'flex', flexDirection: 'column', padding: '2px', gap: '2px' }}>
                     <div style={{ fontSize: '.8rem', color: '#ffffff' }} onClick={(e) => e.stopPropagation()}>
-                      Developer Address
+                      {t('developerAddress')}
                     </div>
                     <Tooltip content="View Wallet on Explorer">
                       <div className="explorer-dev-holding-tooltip-address"
@@ -3795,7 +3804,7 @@ export const TokenRow = React.memo<{
               pointerEvents: 'none',
             }}
           >
-            Bonding: {bondingPercentage.toFixed(1)}%
+            {t('bonding2')} {bondingPercentage.toFixed(1)}%
           </div>,
           document.body,
         )}
@@ -3936,6 +3945,8 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
   createSubWallet,
   setOneCTDepositAddress
 }) => {
+  const { t } = useLanguage();
+
   const [isFilterPopupOpen, setIsFilterPopupOpen] = useState(false);
   const [isQuickBuying, setIsQuickBuying] = useState<Record<string, boolean>>({});
   const hasAppliedFilters = Object.values(appliedFilters ?? {}).some(Boolean);
@@ -5212,14 +5223,14 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
             onClick={() => setActiveView('trenches')}
             style={{ cursor: 'pointer' }}
           >
-            Trenches
+            {t('trenches')}
           </h1>
           <Tooltip content="Coming Soon!">
             <h1
               className="explorer-app-title inactive"
               style={{ cursor: 'not-allowed', opacity: 0.4 }}
             >
-              Trending
+              {t('trending')}
             </h1>
           </Tooltip>
         </div>
@@ -5285,7 +5296,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                               width: '14px',
                               height: '14px',
                             }}
-                            alt="Slippage"
+                            alt={t('slippage2')}
                           />
                           <span>{buyPresets[p]?.slippage || '0'}%</span>
                         </div>
@@ -5431,7 +5442,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                           onClick={selectAllWithBalance}
                           disabled={!activeWalletPrivateKey}
                         >
-                          Select All with Balance
+                          {t('selectAllWithBalance')}
                         </button>
                       </div>
                       <button
@@ -5604,7 +5615,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                       <>
                         <div className="explorer-column-header">
                           <div className="explorer-column-title-section">
-                            <h2 className="explorer-column-title">New Pairs</h2>
+                            <h2 className="explorer-column-title">{t('newPairs')}</h2>
                             <div className="explorer-mobile-display-settings-dropdown">
                               <DisplayDropdown
                                 settings={displaySettings}
@@ -5682,7 +5693,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                               width: '14px',
                                               height: '14px',
                                             }}
-                                            alt="Slippage"
+                                            alt={t('slippage2')}
                                           />
                                           <span>
                                             {buyPresets[p]?.slippage || '0'}%
@@ -5744,7 +5755,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                     </div>
                                   </div>
                                   <span className="explorer-contract-address">
-                                    Loading...
+                                    {t('loading')}
                                   </span>
                                 </div>
                                 <div className="explorer-token-details">
@@ -5755,7 +5766,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                           LOAD
                                         </h3>
                                         <p className="explorer-token-name">
-                                          Loading Token
+                                          {t('loadingToken')}
                                         </p>
                                       </div>
                                     </div>
@@ -5780,7 +5791,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                   </div>
                                   <div className="explorer-actions-section">
                                     <button className="explorer-quick-buy-btn">
-                                      Loading
+                                      {t('loading2')}
                                     </button>
                                   </div>
                                 </div>
@@ -5823,7 +5834,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                           ) : (
                             <div className="no-tokens-message">
                               <img src={empty} className="empty-icon" />
-                              No tokens match the current filters
+                              {t('noTokensMatchTheCurrentFilters')}
                             </div>
                           )}
                         </div>
@@ -5833,7 +5844,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                       <>
                         <div className="explorer-column-header">
                           <div className="explorer-column-title-section">
-                            <h2 className="explorer-column-title">Final Stretch</h2>
+                            <h2 className="explorer-column-title">{t('finalStretch')}</h2>
                             <div className="explorer-mobile-display-settings-dropdown">
                               <DisplayDropdown
                                 settings={displaySettings}
@@ -5911,7 +5922,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                               width: '14px',
                                               height: '14px',
                                             }}
-                                            alt="Slippage"
+                                            alt={t('slippage2')}
                                           />
                                           <span>
                                             {buyPresets[p]?.slippage || '0'}%
@@ -5930,7 +5941,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                               width: '14px',
                                               height: '14px',
                                             }}
-                                            alt="Priority"
+                                            alt={t('priority')}
                                           />
                                           <span>
                                             {buyPresets[p]?.priority || '0'}
@@ -5976,7 +5987,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                     </div>
                                   </div>
                                   <span className="explorer-contract-address">
-                                    Loading...
+                                    {t('loading')}
                                   </span>
                                 </div>
                                 <div className="explorer-token-details">
@@ -5987,7 +5998,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                           LOAD
                                         </h3>
                                         <p className="explorer-token-name">
-                                          Loading Token
+                                          {t('loadingToken')}
                                         </p>
                                       </div>
                                     </div>
@@ -6012,7 +6023,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                   </div>
                                   <div className="explorer-actions-section">
                                     <button className="explorer-quick-buy-btn">
-                                      Loading
+                                      {t('loading2')}
                                     </button>
                                   </div>
                                 </div>
@@ -6055,7 +6066,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                           ) : (
                             <div className="no-tokens-message">
                               <img src={empty} className="empty-icon" />
-                              No tokens match the current filters
+                              {t('noTokensMatchTheCurrentFilters')}
                             </div>
                           )}
                         </div>
@@ -6065,7 +6076,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                       <>
                         <div className="explorer-column-header">
                           <div className="explorer-column-title-section">
-                            <h2 className="explorer-column-title">Graduated</h2>
+                            <h2 className="explorer-column-title">{t('boardGraduated')}</h2>
                             <div className="explorer-mobile-display-settings-dropdown">
                               <DisplayDropdown
                                 settings={displaySettings}
@@ -6143,7 +6154,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                               width: '14px',
                                               height: '14px',
                                             }}
-                                            alt="Slippage"
+                                            alt={t('slippage2')}
                                           />
                                           <span>
                                             {buyPresets[p]?.slippage || '0'}%
@@ -6162,7 +6173,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                               width: '14px',
                                               height: '14px',
                                             }}
-                                            alt="Priority"
+                                            alt={t('priority')}
                                           />
                                           <span>
                                             {buyPresets[p]?.priority || '0'}{' '}
@@ -6208,7 +6219,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                     </div>
                                   </div>
                                   <span className="explorer-contract-address">
-                                    Loading...
+                                    {t('loading')}
                                   </span>
                                 </div>
                                 <div className="explorer-token-details">
@@ -6219,7 +6230,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                           LOAD
                                         </h3>
                                         <p className="explorer-token-name">
-                                          Loading Token
+                                          {t('loadingToken')}
                                         </p>
                                       </div>
                                     </div>
@@ -6244,7 +6255,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                   </div>
                                   <div className="explorer-actions-section">
                                     <button className="explorer-quick-buy-btn">
-                                      Loading
+                                      {t('loading2')}
                                     </button>
                                   </div>
                                 </div>
@@ -6287,7 +6298,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                           ) : (
                             <div className="no-tokens-message">
                               <img src={empty} className="empty-icon" />
-                              No tokens match the current filters
+                              {t('noTokensMatchTheCurrentFilters')}
                             </div>
                           )}
                         </div>
@@ -6300,13 +6311,13 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
         ) : (
           <div className="trending-container">
             <div className="trending-header">
-              <div className="trending-header-cell pair-info-header">Pair Info</div>
-              <div className="trending-header-cell">Market Cap</div>
-              <div className="trending-header-cell">Liquidity</div>
-              <div className="trending-header-cell">Volume</div>
-              <div className="trending-header-cell">Trades</div>
-              <div className="trending-header-cell">Token Info</div>
-              <div className="trending-header-cell action-cell">Action</div>
+              <div className="trending-header-cell pair-info-header">{t('pairInfo')}</div>
+              <div className="trending-header-cell">{t('boardMarketCap')}</div>
+              <div className="trending-header-cell">{t('liquidity')}</div>
+              <div className="trending-header-cell">{t('volume')}</div>
+              <div className="trending-header-cell">{t('boardTrades')}</div>
+              <div className="trending-header-cell">{t('tokenInfo2')}</div>
+              <div className="trending-header-cell action-cell">{t('action')}</div>
             </div>
 
             <div className="trending-list">
@@ -6465,9 +6476,9 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                     onClick={(e) => e.stopPropagation()}
                                   >
                                     {token.twitterHandle.includes('/i/communities/') ? (
-                                      <img src={communities} alt="Community" className="community-icon" />
+                                      <img src={communities} alt={t('community')} className="community-icon" />
                                     ) : token.twitterHandle.includes('/status/') ? (
-                                      <img src={tweet} alt="Twitter" className="tweet-icon" />
+                                      <img src={tweet} alt={t('twitter')} className="tweet-icon" />
                                     ) : (
                                       <svg
                                         className="avatar-icon"
@@ -6493,7 +6504,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                   className="token-social-link"
                                   onClick={(e) => e.stopPropagation()}
                                 >
-                                  <img src={telegram} alt="Telegram" />
+                                  <img src={telegram} alt={t('telegram')} />
                                 </a>
                               </Tooltip>
                             )}
@@ -6506,7 +6517,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                                   className="token-social-link"
                                   onClick={(e) => e.stopPropagation()}
                                 >
-                                  <img src={discord} alt="Discord" />
+                                  <img src={discord} alt={t('discord')} />
                                 </a>
                               </Tooltip>
                             )}
@@ -6660,7 +6671,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
               ) : (
                 <div className="no-tokens-message">
                   <img src={empty} className="empty-icon" />
-                  No trending tokens found
+                  {t('noTrendingTokensFound')}
                 </div>
               )}
             </div>

@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useEffect, useRef, useState } from 'react';
 import crystalxp from '../../assets/CrystalX.png';
 import arrow from '../../assets/arrow.svg';
@@ -188,6 +189,8 @@ const Leaderboard: React.FC<LeaderboardProps> = ({
   address,
   username,
 }) => {
+  const { t } = useLanguage();
+
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [currentPage, setCurrentPage] = useState(0);
   const [timeLeft, setTimeLeft] = useState({
@@ -602,14 +605,14 @@ const Leaderboard: React.FC<LeaderboardProps> = ({
                             >
                               {showOrdersTooltip && (
                                 <div className="custom-tooltip">
-                                  You have {orders.length} open orders earning points
+                                  {t('youHave')} {orders.length} {t('openOrdersEarningPoints')}
                                 </div>
                               )}
                             </div>
                           </div>
                         )}
                         {isCurrent && (
-                          <span className="current-user-tag">You</span>
+                          <span className="current-user-tag">{t('you')}</span>
                         )}
                       </div>
                     </div>

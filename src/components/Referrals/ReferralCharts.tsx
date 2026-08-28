@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useEffect, useState } from 'react';
 import {
   LineChart,
@@ -28,6 +29,8 @@ const ReferralCharts: React.FC<ReferralChartsProps> = ({
   commissionBonus,
   totalClaimableFees,
 }) => {
+  const { t } = useLanguage();
+
   const [historicalData, setHistoricalData] = useState<HistoricalDataPoint[]>(
     []
   );
@@ -97,24 +100,26 @@ const ReferralCharts: React.FC<ReferralChartsProps> = ({
 
   // Custom tooltip
   const CustomTooltip = ({ active, payload }: any) => {
+  const { t } = useLanguage();
+
     if (active && payload && payload.length) {
       return (
         <div className="chart-tooltip">
           <p className="chart-tooltip-date">{payload[0].payload.date}</p>
           <p className="chart-tooltip-value">
-            <span className="chart-tooltip-label">Referrals:</span>{' '}
+            <span className="chart-tooltip-label">{t('referrals3')}</span>{' '}
             <span className="chart-tooltip-number">
               {payload[0].payload.referredCount}
             </span>
           </p>
           <p className="chart-tooltip-value">
-            <span className="chart-tooltip-label">Crystals:</span>{' '}
+            <span className="chart-tooltip-label">{t('crystals2')}</span>{' '}
             <span className="chart-tooltip-number">
               {payload[0].payload.crystalsEarned}
             </span>
           </p>
           <p className="chart-tooltip-value">
-            <span className="chart-tooltip-label">Earnings:</span>{' '}
+            <span className="chart-tooltip-label">{t('earnings2')}</span>{' '}
             <span className="chart-tooltip-number">
               ${payload[0].payload.claimableFees.toFixed(2)}
             </span>
@@ -129,9 +134,9 @@ const ReferralCharts: React.FC<ReferralChartsProps> = ({
     return (
       <div className="referral-charts-container">
         <div className="charts-header">
-          <h3 className="charts-title">Performance Over Time</h3>
+          <h3 className="charts-title">{t('performanceOverTime')}</h3>
           <p className="charts-subtitle">
-            Historical data will appear after 24 hours
+            {t('historicalDataWillAppearAfter24Hours')}
           </p>
         </div>
       </div>
@@ -141,7 +146,7 @@ const ReferralCharts: React.FC<ReferralChartsProps> = ({
   return (
     <div className="referral-charts-container">
       <div className="charts-header">
-        <h3 className="charts-title">Performance Over Time</h3>
+        <h3 className="charts-title">{t('performanceOverTime')}</h3>
         <div className="date-range-selector">
           {(['7d', '30d', '90d', 'all'] as const).map((range) => (
             <button
@@ -160,7 +165,7 @@ const ReferralCharts: React.FC<ReferralChartsProps> = ({
       <div className="charts-grid">
         {/* Referrals Chart */}
         <div className="chart-card">
-          <h4 className="chart-card-title">Total Referrals</h4>
+          <h4 className="chart-card-title">{t('totalReferrals')}</h4>
           <ResponsiveContainer width="100%" height={200}>
             <LineChart data={filteredData}>
               <CartesianGrid strokeDasharray="3 3" stroke="#1a1a1f" />
@@ -186,7 +191,7 @@ const ReferralCharts: React.FC<ReferralChartsProps> = ({
 
         {/* Crystals Chart */}
         <div className="chart-card">
-          <h4 className="chart-card-title">Crystals Earned</h4>
+          <h4 className="chart-card-title">{t('crystalsEarned')}</h4>
           <ResponsiveContainer width="100%" height={200}>
             <LineChart data={filteredData}>
               <CartesianGrid strokeDasharray="3 3" stroke="#1a1a1f" />
@@ -212,7 +217,7 @@ const ReferralCharts: React.FC<ReferralChartsProps> = ({
 
         {/* Earnings Chart */}
         <div className="chart-card">
-          <h4 className="chart-card-title">Claimable Earnings ($)</h4>
+          <h4 className="chart-card-title">{t('claimableEarnings')}</h4>
           <ResponsiveContainer width="100%" height={200}>
             <LineChart data={filteredData}>
               <CartesianGrid strokeDasharray="3 3" stroke="#1a1a1f" />

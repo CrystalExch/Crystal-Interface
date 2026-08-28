@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { tokenImageUrl } from '../../utils/tokenImage';
 import { Search, Trash2, Clock, TrendingUp, BarChart3, Droplet, Users, Settings2 } from 'lucide-react';
@@ -548,6 +549,8 @@ const MemeSearch: React.FC<MemeSearchProps> = ({
     createSubWallet,
     activeWalletPrivateKey,
 }) => {
+  const { t } = useLanguage();
+
     const copyToClipboard = useCallback(async (text: string) => {
         const txId = `copy-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
         try {
@@ -1296,7 +1299,7 @@ const abortRef = useRef<AbortController | null>(null);
                                           width: '14px',
                                           height: '14px',
                                         }}
-                                        alt="Slippage"
+                                        alt={t('slippage2')}
                                       />
                                       <span>
                                         {buyPresets[p]?.slippage || '0'}%
@@ -1359,7 +1362,7 @@ const abortRef = useRef<AbortController | null>(null);
                                             height: '16px',
                                             opacity: 0.5,
                                         }}
-                                        alt="Wallet"
+                                        alt={t('wallet')}
                                     />
                                     {selectedWallets.size == 0 || !activeWalletPrivateKey ? (
                                         <Tooltip content="Primary Wallet">
@@ -1441,7 +1444,7 @@ const abortRef = useRef<AbortController | null>(null);
                                             {selectedWallets.size === subWallets.length ? 'Unselect All' : 'Select All'}
                                         </button>
                                         <button className="meme-search-wallet-action-btn" onClick={selectAllWithBalance}>
-                                            Select All with Balance
+                                            {t('selectAllWithBalance')}
                                         </button>
                                     </div>
                                 </div>
@@ -1539,7 +1542,7 @@ const abortRef = useRef<AbortController | null>(null);
                                                     <line x1="12" y1="5" x2="12" y2="19"></line>
                                                     <line x1="5" y1="12" x2="19" y2="12"></line>
                                                 </svg>
-                                                <span>Add Wallet</span>
+                                                <span>{t('addWallet')}</span>
                                             </div>
                                         )}
                                     </div>
@@ -1553,7 +1556,7 @@ const abortRef = useRef<AbortController | null>(null);
                     <input
                         type="text"
                         className="meme-search-input"
-                        placeholder="Search by name, ticker, or CA..."
+                        placeholder={t('searchByNameTickerOrCa')}
                         value={searchTerm}
                         onChange={handleSearchChange}
                         autoFocus
@@ -1639,7 +1642,7 @@ const abortRef = useRef<AbortController | null>(null);
                             <div className="meme-search-section">
                                 <div className="meme-search-section-header">
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                        <span>History</span>
+                                        <span>{t('history')}</span>
                                         <button
                                             className="meme-search-clear-history-btn"
                                             onClick={clearHistory}
@@ -1651,11 +1654,12 @@ const abortRef = useRef<AbortController | null>(null);
                             </div>
                         ) : (showTokens && !showMarkets && searchTerm.trim().length >= 1 && !(loading || isSearching)) && (
                         <div className="meme-search-section">
-                            <div className="meme-search-section-header">Results</div>
+                            <div className="meme-search-section-header">{t('results')}</div>
                         </div>)}
                         <div className="meme-search-list">
                             {showCombinedRecent && (
                                 sortedCombinedRecentlyViewed.map((item, index) => {
+
                                     if (item.type === 'market') {
                                         const market = item.data as Market;
                                         const marketName = tokendict?.[market?.baseAddress]?.name;
@@ -1705,7 +1709,7 @@ const abortRef = useRef<AbortController | null>(null);
                                                             <span className="meme-search-stat-value">{market.priceChange}</span>
                                                         </div>
                                                         <div className="meme-search-stat-item">
-                                                            <p className="meme-search-stat-label">Vol</p>
+                                                            <p className="meme-search-stat-label">{t('vol')}</p>
                                                             <span className="meme-search-stat-value">{market.volume}</span>
                                                         </div>
                                                     </div>
@@ -1750,7 +1754,7 @@ const abortRef = useRef<AbortController | null>(null);
                                 <>
                                     {showMarkets && (
                                         <div className="meme-search-section">
-                                            <div className="meme-search-section-header">Tokens</div>
+                                            <div className="meme-search-section-header">{t('tokens')}</div>
                                         </div>
                                     )}
                                      {sortedFilteredTokens.map((t) => {
@@ -1792,10 +1796,10 @@ const abortRef = useRef<AbortController | null>(null);
                                     {searchTerm.trim().length === 0 &&
                                         recentlyViewed.length === 0 &&
                                         recentlyViewedMarkets.length === 0 && (
-                                            <p>No recently viewed tokens or markets</p>
+                                            <p>{t('noRecentlyViewedTokensOrMarkets')}</p>
                                         )}
                                     {searchTerm.trim().length >= 1 && !loading && !isSearching && (
-                                        <p>No markets or tokens found matching "{searchTerm}"</p>
+                                        <p>{t('noMarketsOrTokensFoundMatching')}{searchTerm}"</p>
                                     )}
                                 </div>
                             )}

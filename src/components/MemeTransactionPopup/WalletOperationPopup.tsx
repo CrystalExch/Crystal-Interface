@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useEffect, useState } from 'react';
 import { tokenImageUrl } from '../../utils/tokenImage';
 import './WalletOperationPopup.css';
@@ -52,6 +53,8 @@ const WalletOperationPopup: React.FC<WalletOperationPopupProps> = ({
   onToggleNotifications,
   notificationsEnabled = true,
 }) => {
+  const { t } = useLanguage();
+
   const [shouldRender, setShouldRender] = useState(false);
   const [exiting, setExiting] = useState(false);
   const formatTimestamp = (ts?: number) => {
@@ -132,7 +135,7 @@ const WalletOperationPopup: React.FC<WalletOperationPopupProps> = ({
             {beforeToken}
             <img
               src={tokenImageUrl(tokenImage, 100)}
-              alt="Token"
+              alt={t('token')}
               className="wallet-popup-token-image"
               style={{
                 display: 'inline',
@@ -187,7 +190,7 @@ const WalletOperationPopup: React.FC<WalletOperationPopupProps> = ({
                     <span>                {
                       tokenImage && (
                         <div className="wallet-popup-token-icon-wrapper">
-                          <img src={tokenImageUrl(tokenImage, 100)} alt="Token" className="wallet-popup-token-icon" />
+                          <img src={tokenImageUrl(tokenImage, 100)} alt={t('token')} className="wallet-popup-token-icon" />
                         </div>
                       )}</span>
                   </div>
@@ -250,7 +253,7 @@ const WalletOperationPopup: React.FC<WalletOperationPopupProps> = ({
                 <div className="wallet-popup-emoji-avatar">
                   {tokenImage ? (
                     <div className="wallet-popup-token-icon-wrapper">
-                      <img src={tokenImageUrl(tokenImage, 100)} alt="Token" className="wallet-popup-token-icon" />
+                      <img src={tokenImageUrl(tokenImage, 100)} alt={t('token')} className="wallet-popup-token-icon" />
                     </div>
                   ) : (
                     <span className={`wallet-popup-status-icon status-${variant}`} aria-hidden="true">
@@ -287,7 +290,7 @@ const WalletOperationPopup: React.FC<WalletOperationPopupProps> = ({
                 {!isLoading && !walletEmoji && (
                   <span className={`wallet-popup-status-icon status-${variant}`} aria-hidden="true">
                     {variant === 'success' && title.toLowerCase().includes('copied') && (
-                      <img src={clipboard} className="clipboard" alt="Copied" width="20" height="20" />
+                      <img src={clipboard} className="clipboard" alt={t('copied')} width="20" height="20" />
                     )}
                     {variant === 'success' && !title.toLowerCase().includes('copied') && (
                       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5">

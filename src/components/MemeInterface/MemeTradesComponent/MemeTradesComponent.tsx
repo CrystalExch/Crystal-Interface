@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../contexts/LanguageContext';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -291,6 +292,8 @@ export default function MemeTradesComponent({
   onSellPosition,
   onShareDataSelected,
 }: Props) {
+  const { t } = useLanguage();
+
   const [selectedShareData, setSelectedShareData] = useState<any>(null);
   const [amountMode, setAmountMode] = useState<AmountMode>('MON');
   const [trackedWalletsVersion, setTrackedWalletsVersion] = useState(0);
@@ -785,7 +788,7 @@ export default function MemeTradesComponent({
               >
                 <img
                   src={devActive ? filledcup : filtercup}
-                  alt="Filter"
+                  alt={t('filter')}
                   className="filter-cup"
                 />
                 DEV
@@ -798,10 +801,10 @@ export default function MemeTradesComponent({
               >
                 <img
                   src={trackedActive ? filledcup : filtercup}
-                  alt="Filter"
+                  alt={t('filter')}
                   className="filter-cup"
                 />
-                TRACKED
+                {t('tracked')}
               </button>
             </div>
             <div className="meme-trade-filter-container">
@@ -811,7 +814,7 @@ export default function MemeTradesComponent({
               >
                 <img
                   src={youActive ? filledcup : filtercup}
-                  alt="Filter"
+                  alt={t('filter')}
                   className="filter-cup"
                 />
                 YOU
@@ -825,7 +828,7 @@ export default function MemeTradesComponent({
             <img
               className="filter-icon"
               src={filter}
-              alt="Advanced Filters"
+              alt={t('advancedFilters')}
               style={{
                 filter: hasActiveFilters
                   ? 'brightness(0) saturate(100%) invert(83%) sepia(11%) saturate(527%) hue-rotate(194deg) brightness(95%) contrast(92%)'
@@ -843,7 +846,7 @@ export default function MemeTradesComponent({
               setAmountMode((p) => (p === 'USDC' ? 'MON' : 'USDC'))
             }
           >
-            Amount
+            {t('boardAmount')}
           </div>
           <div
             className="meme-trades-header-item meme-trades-header-mc"
@@ -853,10 +856,10 @@ export default function MemeTradesComponent({
             <img src={switchicon} className="meme-header-switch-icon" alt="" />
           </div>
           <div className="meme-trades-header-item meme-trades-header-trader">
-            Trader
+            {t('trader')}
           </div>
           <div className="meme-trades-header-item meme-trades-header-age">
-            Age
+            {t('age')}
           </div>
         </div>
 
@@ -956,7 +959,7 @@ export default function MemeTradesComponent({
                 <path d="M7 19h2V5H7v14zm8-14v14h2V5h-2z" />
               </svg>
             </div>
-            <span className="pause-text">Paused</span>
+            <span className="pause-text">{t('paused')}</span>
           </div>
         </div>
       </div>

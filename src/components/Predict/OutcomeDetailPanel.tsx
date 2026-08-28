@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   LineChart,
@@ -99,6 +100,8 @@ const OutcomeDetailPanel: React.FC<OutcomeDetailPanelProps> = ({
   ensureOrderbook,
   onClose,
 }) => {
+  const { t } = useLanguage();
+
   const [tab, setTab] = useState<'book' | 'graph'>('book');
   const [side, setSide] = useState<'Yes' | 'No'>(initialSide);
   const [interval, setInterval] = useState<PanelInterval>('ALL');
@@ -215,13 +218,13 @@ const OutcomeDetailPanel: React.FC<OutcomeDetailPanelProps> = ({
             className={`predict-outcome-detail-tab ${tab === 'book' ? 'active' : ''}`}
             onClick={() => setTab('book')}
           >
-            Order Book
+            {t('orderbook')}
           </button>
           <button
             className={`predict-outcome-detail-tab ${tab === 'graph' ? 'active' : ''}`}
             onClick={() => setTab('graph')}
           >
-            Graph
+            {t('graph')}
           </button>
         </div>
         <div className="predict-outcome-detail-header-right">
@@ -231,20 +234,20 @@ const OutcomeDetailPanel: React.FC<OutcomeDetailPanelProps> = ({
                 className={side === 'Yes' ? 'active yes' : ''}
                 onClick={() => setSide('Yes')}
               >
-                Yes
+                {t('yes')}
               </button>
               <button
                 className={side === 'No' ? 'active no' : ''}
                 onClick={() => setSide('No')}
               >
-                No
+                {t('no')}
               </button>
             </div>
           )}
           <button
             className="predict-outcome-detail-close"
             onClick={onClose}
-            aria-label="Close outcome details"
+            aria-label={t('closeOutcomeDetails')}
           >
             ×
           </button>
@@ -254,10 +257,10 @@ const OutcomeDetailPanel: React.FC<OutcomeDetailPanelProps> = ({
       {tab === 'book' && (
         <div className="predict-outcome-detail-book">
           {!rawBook && (
-            <div className="predict-outcome-detail-loading">Loading order book…</div>
+            <div className="predict-outcome-detail-loading">{t('loadingOrderBook')}</div>
           )}
           {rawBook && !hasBookData && (
-            <div className="predict-outcome-detail-empty">No open orders for this outcome</div>
+            <div className="predict-outcome-detail-empty">{t('noOpenOrdersForThisOutcome')}</div>
           )}
           {rawBook && hasBookData && (
             <>
@@ -287,7 +290,7 @@ const OutcomeDetailPanel: React.FC<OutcomeDetailPanelProps> = ({
         <div className="predict-outcome-detail-graph">
           <div className="predict-outcome-detail-graph-header">
             <span className="predict-outcome-detail-graph-chance">
-              {Math.round(outcome.probability * 100)}% chance
+              {Math.round(outcome.probability * 100)}{t('chance')}
             </span>
             <div className="predict-outcome-detail-intervals">
               {INTERVALS.map((option) => (
@@ -302,7 +305,7 @@ const OutcomeDetailPanel: React.FC<OutcomeDetailPanelProps> = ({
             </div>
           </div>
           {seriesLoading && !points?.length ? (
-            <div className="predict-outcome-detail-loading">Loading history…</div>
+            <div className="predict-outcome-detail-loading">{t('loadingHistory')}</div>
           ) : visiblePoints.length ? (
             <div className="predict-outcome-detail-chart">
               <ResponsiveContainer width="100%" height={220}>
@@ -360,7 +363,7 @@ const OutcomeDetailPanel: React.FC<OutcomeDetailPanelProps> = ({
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="predict-outcome-detail-empty">History unavailable</div>
+            <div className="predict-outcome-detail-empty">{t('historyUnavailable')}</div>
           )}
         </div>
       )}

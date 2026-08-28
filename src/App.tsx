@@ -750,6 +750,8 @@ const vaultManualSlippageValid = (setting: string): boolean => {
 };
 
 const VaultSlippageControl = ({ setting, onChange, autoBps }: { setting: string; onChange: (v: string) => void; autoBps: number }) => {
+  const { t } = useLanguage();
+
   // the input owns its text so typing 0.55 never collides with the 0.5 preset
   // and rewrites itself mid-keystroke; presets clear it explicitly
   const [customText, setCustomText] = React.useState(() =>
@@ -781,7 +783,7 @@ const VaultSlippageControl = ({ setting, onChange, autoBps }: { setting: string;
         <input
           type="text"
           inputMode="decimal"
-          placeholder="Custom"
+          placeholder={t('custom')}
           value={customText}
           onChange={(e) => {
             const v = e.target.value.replace(/[^0-9.]/g, '');
@@ -18160,7 +18162,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           <div ref={popupref} className="connect-wallet-background unconnected">
             <div className="social-content-container">
               <div className="social-content">
-                <h1 className="social-heading">Join our growing community!</h1>
+                <h1 className="social-heading">{t('joinOurGrowingCommunity')}</h1>
                 <p className="social-description">
                   Crystal Exchange is being released in phases. Be the first to know when new features arrive by joining our vibrant community!
                 </p>
@@ -18176,7 +18178,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       className="connect-wallet-icon"
                       src="https://assets-global.website-files.com/6257adef93867e50d84d30e2/636e0a69f118df70ad7828d4_icon_clyde_blurple_RGB.svg"
                     />
-                    <span className="wallet-name">Join Crystal's Discord</span>
+                    <span className="wallet-name">{t('joinCrystalSDiscord')}</span>
                   </button>
 
                   <button
@@ -18189,7 +18191,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       className="connect-wallet-icon"
                       src={Xicon}
                     />
-                    <span className="wallet-name">Follow us on X (Twitter)</span>
+                    <span className="wallet-name">{t('followUsOnXTwitter')}</span>
                   </button>
                 </div>
               </div>
@@ -18355,9 +18357,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         {popup === 11 ? (
           <div ref={popupref} className="generating-address-popup">
             <span className="loader"></span>
-            <h2 className="generating-address-title">Fetching Your Smart Wallet</h2>
+            <h2 className="generating-address-title">{t('fetchingYourSmartWallet')}</h2>
             <p className="generating-address-text">
-              Please wait while your smart wallet address is being loaded...
+              {t('pleaseWaitWhileYourSmartWalletAddressIs')}
             </p>
           </div>
         ) : null}
@@ -18373,7 +18375,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     setpopup(25)
                   }}
                 >
-                  Deposit from EOA
+                  {t('depositFromEoa')}
                 </button>)}
                 <button className="deposit-close-button" onClick={() => { setpopup(0) }}>
                   <img src={closebutton} className="deposit-close-icon" />
@@ -18564,13 +18566,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         {(popup === 17) ? (
           <div ref={popupref} className={`ref-address-popup`}>
             <div className="onboarding-header">
-              <h2 className="use-ref-title">Add a referral code (optional)</h2>
+              <h2 className="use-ref-title">{t('addAReferralCodeOptional')}</h2>
               <div className="form-group">
                 {error && <span className="error-message">{error}</span>}
 
                 <input
                   className="ref-username-input"
-                  placeholder="Enter a code"
+                  placeholder={t('enterACode')}
                   value={typedRefCode}
                   onChange={e => {
                     const value = e.target.value.trim();
@@ -18616,7 +18618,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     setpopup(0);
                   }}
                 >
-                  Skip
+                  {t('skip')}
                 </button>
               </div>
             </div>
@@ -18625,8 +18627,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         {popup === 19 ? (
           <div className="edit-limit-price-popup-bg" ref={popupref}>
             <div className="edit-limit-price-header">
-              <span className="edit-limit-price-title">Edit Limit Price</span>
-              <span className="edit-limit-price-subtitle">Adjust the price at which your limit order will trigger</span>
+              <span className="edit-limit-price-title">{t('editLimitPrice')}</span>
+              <span className="edit-limit-price-subtitle">{t('adjustThePriceAtWhichYourLimitOrder')}</span>
             </div>
             <div className="edit-limit-price-content">
               <input
@@ -18737,8 +18739,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         {popup === 20 ? (
           <div className="edit-order-size-popup-bg" ref={popupref}>
             <div className="edit-order-size-header">
-              <span className="edit-order-size-title">Edit Order Size</span>
-              <span className="edit-order-size-subtitle">Adjust the size of your limit order</span>
+              <span className="edit-order-size-title">{t('editOrderSize')}</span>
+              <span className="edit-order-size-subtitle">{t('adjustTheSizeOfYourLimitOrder')}</span>
             </div>
             <div className="edit-order-size-content">
               {(() => {
@@ -18990,7 +18992,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           <div className="modal-overlay">
             <div className="modal-content vault-action-modal" ref={popupref}>
               <div className="modal-header">
-                <h2>Deposit to {selectedVault?.name}</h2>
+                <h2>{t('depositTo')} {selectedVault?.name}</h2>
                 <button
                   className="modal-close"
                   onClick={() => {
@@ -19063,11 +19065,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               className="vault-max-button"
                               onClick={() => handleVaultDepositMax('quote')}
                             >
-                              Max
+                              {t('boardMax')}
                             </button>
                           </div>
                           {vaultMaxHint?.field === 'quote' && (
-                            <div className="vault-max-hint">Insufficient {vaultMaxHint.ticker} balance</div>
+                            <div className="vault-max-hint">{t('insufficient2')} {vaultMaxHint.ticker} {t('balance2')}</div>
                           )}
                         </div>
                       </div>
@@ -19122,11 +19124,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               className="vault-max-button"
                               onClick={() => handleVaultDepositMax('base')}
                             >
-                              Max
+                              {t('boardMax')}
                             </button>
                           </div>
                           {vaultMaxHint?.field === 'base' && (
-                            <div className="vault-max-hint">Insufficient {vaultMaxHint.ticker} balance</div>
+                            <div className="vault-max-hint">{t('insufficient2')} {vaultMaxHint.ticker} {t('balance2')}</div>
                           )}
                         </div>
                       </div>
@@ -19134,7 +19136,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
                     {vaultDepositAmounts && (
                       <div className="withdraw-preview">
-                        <div className="preview-title">Your position:</div>
+                        <div className="preview-title">{t('yourPosition2')}</div>
                         <div className="withdraw-token-preview">
                           <div className="withdraw-token-item">
                             <div className="deposit-token-info">
@@ -19192,7 +19194,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
                     <div className="deposit-summary">
                       <div className="deposit-summary-row">
-                        <span className="preview-title">Share of vault:</span>
+                        <span className="preview-title">{t('shareOfVault')}</span>
                         <span className="token-amount">
                           <span className="deposit-token-amount-before">
                             {formatDisplayValue(Number(selectedVault?.totalShares) > 0 ? Number(selectedVault?.userShares) / Number(selectedVault?.totalShares) : 0, -2)}%
@@ -19209,7 +19211,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         </span>
                       </div>
                       <div className="deposit-summary-row">
-                        <span className="preview-title">Max slippage:</span>
+                        <span className="preview-title">{t('maxSlippage')}</span>
                         <VaultSlippageControl
                           setting={vaultSlippageSetting}
                           onChange={updateVaultSlippageSetting}
@@ -19237,8 +19239,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           )}
                         </div>
                         <div className="step-progress-content">
-                          <div className="step-progress-title">Validating</div>
-                          <div className="step-progress-description">Checking balances and amounts</div>
+                          <div className="step-progress-title">{t('validating')}</div>
+                          <div className="step-progress-description">{t('checkingBalancesAndAmounts')}</div>
                         </div>
                       </div>
 
@@ -19257,9 +19259,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           </div>
                           <div className="step-progress-content">
                             <div className="step-progress-title">
-                              Approve {tokendict[selectedVault.quoteAsset]?.ticker || 'Quote Token'}
+                              {t('approve')} {tokendict[selectedVault.quoteAsset]?.ticker || 'Quote Token'}
                             </div>
-                            <div className="step-progress-description">Grant vault contract permission</div>
+                            <div className="step-progress-description">{t('grantVaultContractPermission')}</div>
                           </div>
                         </div>
                       )}
@@ -19281,9 +19283,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           </div>
                           <div className="step-progress-content">
                             <div className="step-progress-title">
-                              Approve {tokendict[selectedVault.baseAsset]?.ticker || 'Base Token'}
+                              {t('approve')} {tokendict[selectedVault.baseAsset]?.ticker || 'Base Token'}
                             </div>
-                            <div className="step-progress-description">Grant vault contract permission</div>
+                            <div className="step-progress-description">{t('grantVaultContractPermission')}</div>
                           </div>
                         </div>
                       )}
@@ -19308,8 +19310,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           )}
                         </div>
                         <div className="step-progress-content">
-                          <div className="step-progress-title">Depositing</div>
-                          <div className="step-progress-description">Sending tokens to vault</div>
+                          <div className="step-progress-title">{t('depositing')}</div>
+                          <div className="step-progress-description">{t('sendingTokensToVault')}</div>
                         </div>
                       </div>
                     </div>
@@ -19330,7 +19332,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                         <path d="M13.5 4L6 11.5L2.5 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
-                      Deposit Complete!
+                      {t('depositComplete')}
                     </div>
                   ) : depositVaultStep !== 'idle' ? (
                     <div className="button-content">
@@ -19349,7 +19351,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           <div className="modal-overlay">
             <div className="modal-content vault-action-modal" ref={popupref}>
               <div className="modal-header">
-                <h2>Withdraw from {selectedVault?.name}</h2>
+                <h2>{t('withdrawFrom')} {selectedVault?.name}</h2>
                 <button
                   className="modal-close"
                   onClick={() => {
@@ -19408,12 +19410,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             className={`percentage-btn ${withdrawPercentage === '100' ? 'active' : ''}`}
                             onClick={() => handleWithdrawPercentageChange('100')}
                           >
-                            Max
+                            {t('boardMax')}
                           </button>
                         </div>
                       </div>
                       <div className="withdraw-preview">
-                        <div className="preview-title">Your position:</div>
+                        <div className="preview-title">{t('yourPosition2')}</div>
                         <div className="withdraw-token-preview">
                           <div className="withdraw-token-item">
                             <div className="deposit-token-info">
@@ -19474,7 +19476,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 {withdrawVaultStep === 'idle' && (
                   <div className="deposit-summary">
                     <div className="deposit-summary-row">
-                      <span className="preview-title">Max slippage:</span>
+                      <span className="preview-title">{t('maxSlippage')}</span>
                       <VaultSlippageControl
                         setting={vaultSlippageSetting}
                         onChange={updateVaultSlippageSetting}
@@ -19501,8 +19503,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           )}
                         </div>
                         <div className="step-progress-content">
-                          <div className="step-progress-title">Validating</div>
-                          <div className="step-progress-description">Checking withdrawal amount</div>
+                          <div className="step-progress-title">{t('validating')}</div>
+                          <div className="step-progress-description">{t('checkingWithdrawalAmount')}</div>
                         </div>
                       </div>
 
@@ -19519,8 +19521,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           )}
                         </div>
                         <div className="step-progress-content">
-                          <div className="step-progress-title">Withdrawing</div>
-                          <div className="step-progress-description">Processing withdrawal from vault</div>
+                          <div className="step-progress-title">{t('withdrawing')}</div>
+                          <div className="step-progress-description">{t('processingWithdrawalFromVault')}</div>
                         </div>
                       </div>
                     </div>
@@ -19542,7 +19544,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                         <path d="M13.5 4L6 11.5L2.5 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
-                      Withdrawal Complete!
+                      {t('withdrawalComplete')}
                     </div>
                   ) : withdrawVaultStep !== 'idle' ? (
                     <div className="button-content">
@@ -20118,7 +20120,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           <div className="onect-trading-selection-bg">
             <div ref={popupref} className="onect-trading-selection-container">
               <div className="onect-trading-header">
-                <h2 className="onect-trading-title">Choose Trading Mode</h2>
+                <h2 className="onect-trading-title">{t('chooseTradingMode')}</h2>
                 <button
                   className="onect-trading-close-button"
                   onClick={() => setpopup(0)}
@@ -20138,8 +20140,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       </svg>
                     </div>
                     <div className="trading-mode-info">
-                      <h3>Classic Trading</h3>
-                      <p>Trade and sign transactions with your self-custodial wallet</p>
+                      <h3>{t('classicTrading')}</h3>
+                      <p>{t('tradeAndSignTransactionsWithYourSelfCustodial')}</p>
                     </div>
                   </div>
 
@@ -20148,8 +20150,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" ><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" /></svg>
                     </div>
                     <div className="trading-mode-info">
-                      <h3>One-Click Trading</h3>
-                      <p>Approve transactions instantly from an embedded wallet</p>
+                      <h3>{t('oneClickTrading')}</h3>
+                      <p>{t('approveTransactionsInstantlyFromAnEmbeddedWallet')}</p>
                     </div>
                     <div className="trading-mode-status">
                       <button
@@ -20173,7 +20175,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         {isUsernameSigning ? (
                           <div className="button-content">
                             <div style={{ position: 'absolute' }} className="loading-spinner" />
-                            <span style={{ opacity: 0 }}>Enable 1CT</span>
+                            <span style={{ opacity: 0 }}>{t('enable1ct')}</span>
                           </div>
                         ) : (
                           'Enable 1CT'
@@ -20190,7 +20192,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           <div ref={popupref} className="modal-overlay">
             <div className="modal-content">
               <div className="modal-header">
-                <h2>Create New Vault</h2>
+                <h2>{t('createNewVault')}</h2>
                 <button
                   className="modal-close"
                   onClick={() => {
@@ -20231,29 +20233,29 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 {createVaultStep === 'idle' && (
                   <>
                     <div className="form-group">
-                      <label>Vault Name</label>
+                      <label>{t('vaultName')}</label>
                       <input
                         type="text"
                         value={createVaultForm.name}
                         onChange={(e) => setCreateVaultForm(prev => ({ ...prev, name: e.target.value }))}
                         className="form-input"
-                        placeholder="Enter vault name"
+                        placeholder={t('enterVaultName')}
                       />
                     </div>
 
                     <div className="form-group">
-                      <label>Description</label>
+                      <label>{t('description')}</label>
                       <textarea
                         value={createVaultForm.description}
                         onChange={(e) => setCreateVaultForm(prev => ({ ...prev, description: e.target.value }))}
                         className="form-textarea"
                         rows={4}
-                        placeholder="Describe your vault strategy"
+                        placeholder={t('describeYourVaultStrategy')}
                       />
                     </div>
 
                     <div className="form-group">
-                      <label className="market-selector-label">Trading Market</label>
+                      <label className="market-selector-label">{t('tradingMarket')}</label>
                       <div className="market-selector-container">
                         {(() => {
                           const selectedMarket = Object.values(markets).find((market) =>
@@ -20326,7 +20328,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                   market.baseAsset.toLowerCase().includes(searchTerm.toLowerCase()) ||
                                   market.quoteAsset.toLowerCase().includes(searchTerm.toLowerCase());
                               }).length === 0 && createVaultForm.marketSearchTerm && (
-                                  <div className="no-tokens-found">No markets found</div>
+                                  <div className="no-tokens-found">{t('noMarkets')}</div>
                                 )}
                             </div>
                           </div>
@@ -20336,7 +20338,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
                     <div className="form-row">
                       <div className="form-group">
-                        <label>Initial Quote Amount</label>
+                        <label>{t('initialQuoteAmount')}</label>
                         <input
                           type="number"
                           value={createVaultForm.amountQuote}
@@ -20351,7 +20353,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 )} */}
                       </div>
                       <div className="form-group">
-                        <label>Initial Base Amount</label>
+                        <label>{t('initialBaseAmount')}</label>
                         <input
                           type="number"
                           value={createVaultForm.amountBase}
@@ -20369,7 +20371,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
                     <div className="form-row">
                       <div className="form-group">
-                        <label>Social Link 1 (Optional)</label>
+                        <label>{t('socialLink1Optional')}</label>
                         <input
                           type="text"
                           value={createVaultForm.social1}
@@ -20379,7 +20381,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         />
                       </div>
                       <div className="form-group">
-                        <label>Social Link 2 (Optional)</label>
+                        <label>{t('socialLink2Optional')}</label>
                         <input
                           type="text"
                           value={createVaultForm.social2}
@@ -20408,8 +20410,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           )}
                         </div>
                         <div className="step-progress-content">
-                          <div className="step-progress-title">Validating</div>
-                          <div className="step-progress-description">Checking balances and permissions</div>
+                          <div className="step-progress-title">{t('validating')}</div>
+                          <div className="step-progress-description">{t('checkingBalancesAndPermissions')}</div>
                         </div>
 
                       </div>
@@ -20429,9 +20431,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           </div>
                           <div className="step-progress-content">
                             <div className="step-progress-title">
-                              Approve {tokendict[createVaultForm.quoteAsset]?.ticker || 'Quote Token'}
+                              {t('approve')} {tokendict[createVaultForm.quoteAsset]?.ticker || 'Quote Token'}
                             </div>
-                            <div className="step-progress-description">Grant vault contract permission</div>
+                            <div className="step-progress-description">{t('grantVaultContractPermission')}</div>
                           </div>
                         </div>
                       )}
@@ -20453,9 +20455,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           </div>
                           <div className="step-progress-content">
                             <div className="step-progress-title">
-                              Approve {tokendict[createVaultForm.baseAsset]?.ticker || 'Base Token'}
+                              {t('approve')} {tokendict[createVaultForm.baseAsset]?.ticker || 'Base Token'}
                             </div>
-                            <div className="step-progress-description">Grant vault contract permission</div>
+                            <div className="step-progress-description">{t('grantVaultContractPermission')}</div>
                           </div>
                         </div>
                       )}
@@ -20480,8 +20482,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           )}
                         </div>
                         <div className="step-progress-content">
-                          <div className="step-progress-title">Creating Vault</div>
-                          <div className="step-progress-description">Deploying your vault contract</div>
+                          <div className="step-progress-title">{t('creatingVault')}</div>
+                          <div className="step-progress-description">{t('deployingYourVaultContract')}</div>
                         </div>
                       </div>
                     </div>
@@ -20681,7 +20683,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                         <path d="M13.5 4L6 11.5L2.5 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
-                      Vault Created!
+                      {t('vaultCreated')}
                     </div>
                   ) : createVaultStep !== 'idle' ? (
                     <div className="button-content">
@@ -20699,7 +20701,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           <div className="modal-overlay">
             <div className="modal-content" ref={popupref}>
               <div className="modal-header">
-                <h2>Deposit</h2>
+                <h2>{t('deposit')}</h2>
                 <button
                   className="modal-close"
                   onClick={() => {
@@ -20716,9 +20718,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   <div className="form-group">
                     <div className="perps-deposit-input-wrapper">
                       <div className="perps-deposit-balance">
-                        Converting
+                        {t('converting')}
                         <div className="">
-                          <span>Balance: </span>
+                          <span>{t('boardBalance')} </span>
                           <span>{(Number(arbUSDCBalance) / 1e6).toFixed(2)}</span>
                           <button
                             className="perps-max-button"
@@ -20728,7 +20730,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               setPerpsDepositAmount(maxAmount);
                             }}
                           >
-                            Max
+                            {t('boardMax')}
                           </button>
                         </div>
                       </div>
@@ -20759,9 +20761,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     </div>
                     <div className="perps-deposit-input-wrapper">
                       <div className="perps-deposit-balance">
-                        Receiving
+                        {t('receiving')}
                         <div className="">
-                          <span>Balance: </span>
+                          <span>{t('boardBalance')} </span>
                           <span>0.00</span>
                         </div>
                       </div>
@@ -20876,7 +20878,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           <div className="modal-overlay">
             <div className="modal-content" ref={popupref}>
               <div className="modal-header">
-                <h2>Withdraw</h2>
+                <h2>{t('withdraw')}</h2>
                 <button
                   className="modal-close"
                   onClick={() => setpopup(0)}
@@ -20890,11 +20892,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   <div className="form-group">
                     <div className="perps-deposit-input-wrapper">
                       <div className="perps-deposit-balance">
-                        Withdrawing
+                        {t('withdrawing')}
                         <div className="">
-                          <span>Balance: </span>
+                          <span>{t('boardBalance')} </span>
                           <span>0.00</span>
-                          <button className="perps-max-button">Max</button>
+                          <button className="perps-max-button">{t('boardMax')}</button>
                         </div>
                       </div>
                       <div className="perps-input-bottom-row">
@@ -20915,9 +20917,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     </div>
                     <div className="perps-deposit-input-wrapper">
                       <div className="perps-deposit-balance">
-                        Receiving
+                        {t('receiving')}
                         <div className="">
-                          <span>Balance: </span>
+                          <span>{t('boardBalance')} </span>
                           <span>{(Number(arbUSDCBalance) / 1e6).toFixed(2)}</span>
                         </div>
                       </div>
@@ -20939,7 +20941,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
               <div className="modal-footer">
                 <button className="perps-confirm-button">
-                  Withdraw
+                  {t('withdraw')}
                 </button>
               </div>
             </div>
@@ -20977,7 +20979,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         {popup === 35 ? (
           <div className="leverage-modal-content" ref={popupref}>
             <div className="leverage-modal-header">
-              <h2 className="leverage-modal-title">Adjust Leverage</h2>
+              <h2 className="leverage-modal-title">{t('adjustLeverage')}</h2>
               <button
                 className="close-button"
                 onClick={() => setpopup(0)}
@@ -21063,7 +21065,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 </div>
 
                 <div className="leverage-display">
-                  Leverage: <span className="leverage-value">{parseFloat(tempLeverage) || 10}x</span>
+                  {t('leverage')} <span className="leverage-value">{parseFloat(tempLeverage) || 10}x</span>
                 </div>
               </div>
 
@@ -21103,7 +21105,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   setpopup(0);
                 }}
               >
-                Update Leverage
+                {t('updateLeverage')}
               </button>
             </div>
           </div>
@@ -21142,14 +21144,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         {popup === 37 ? ( // presets settings popup
           <div className="presets-settings-popup-bg" ref={popupref} >
             <div className="presets-settings-popup-header">
-              <h3 className="presets-settings-popup-title">Trade Settings</h3>
+              <h3 className="presets-settings-popup-title">{t('boardTradeSettings')}</h3>
               <button
                 className="presets-settings-popup-close"
                 onClick={() => {
                   setpopup(0);
                 }}
               >
-                <img src={closebutton} className="presets-settings-close-icon" alt="Close" />
+                <img src={closebutton} className="presets-settings-close-icon" alt={t('close')} />
               </button>
             </div>
 
@@ -21168,7 +21170,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     }
                   }}
                 >
-                  PRESET 1
+                  {t('preset1')}
                 </button>
                 <button
                   className={`meme-settings-preset ${(settingsMode === 'buy' ? selectedBuyPreset : selectedSellPreset) === 2
@@ -21183,7 +21185,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     }
                   }}
                 >
-                  PRESET 2
+                  {t('preset2')}
                 </button>
                 <button
                   className={`meme-settings-preset ${(settingsMode === 'buy' ? selectedBuyPreset : selectedSellPreset) === 3
@@ -21198,7 +21200,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     }
                   }}
                 >
-                  PRESET 3
+                  {t('preset3')}
                 </button>
               </div>
               <div className="meme-settings-mode-toggle">
@@ -21206,13 +21208,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   className={`meme-settings-mode-btn ${settingsMode === 'buy' ? 'active' : ''}`}
                   onClick={() => setSettingsMode('buy')}
                 >
-                  Buy settings
+                  {t('buySettings2')}
                 </button>
                 <button
                   className={`meme-settings-mode-btn ${settingsMode === 'sell' ? 'active' : ''}`}
                   onClick={() => setSettingsMode('sell')}
                 >
-                  Sell settings
+                  {t('sellSettings2')}
                 </button>
               </div>
 
@@ -21244,7 +21246,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       src={slippageicon}
                       className="meme-setting-label-icon-slippage"
                     />
-                    SLIPPAGE
+                    {t('slippage3')}
                   </label>
                 </div>
 
@@ -21271,10 +21273,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   <label className="meme-setting-label">
                     <img
                       src={gas}
-                      alt="Priority Fee"
+                      alt={t('priorityFee')}
                       className="meme-setting-label-icon"
                     />
-                    PRIORITY
+                    {t('priority2')}
                   </label>
                 </div>
               </div>
@@ -21285,7 +21287,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         {popup === 38 ? (
           <div className="notification-manager-popup" ref={popupref}>
             <div className="alerts-popup-header">
-              <h3 className="alerts-popup-title">Notification Settings</h3>
+              <h3 className="alerts-popup-title">{t('notificationSettings')}</h3>
               <button className="alerts-close-button" onClick={() => setpopup(0)}>
                 <img src={closebutton} className="explorer-close-button" />
               </button>
@@ -21295,9 +21297,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               <div className="alerts-section">
                 <div className="alerts-main-toggle">
                   <div>
-                    <h4 className="notifications-main-label">Display notifications</h4>
+                    <h4 className="notifications-main-label">{t('displayNotifications')}</h4>
                     <p className="alerts-description">
-                      Display wallet tracker toasts, and notification cards
+                      {t('displayWalletTrackerToastsAndNotificationCards')}
                     </p>
                   </div>
                   <div
@@ -21310,7 +21312,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               </div>
 
               <div className="alerts-section">
-                <h4 className="notifications-main-label">Toast Position</h4>
+                <h4 className="notifications-main-label">{t('toastPosition')}</h4>
                 <div className="position-grid">
                   {['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'].map((pos) => (
                     <button
@@ -21334,7 +21336,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               <div className="alerts-section">
                 <div className="alerts-main-toggle">
                   <div>
-                    <h4 className="notifications-main-label">Transaction Sounds</h4>
+                    <h4 className="notifications-main-label">{t('transactionSounds')}</h4>
                   </div>
                   <div
                     className={`toggle-switch ${transactionSounds ? 'active' : ''}`}
@@ -21349,7 +21351,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 <div>
                   <div className="alerts-volume-slider">
                     <div className="volume-label">
-                      <span className="volume-text">Notification Volume</span>
+                      <span className="volume-text">{t('notificationVolume')}</span>
                       <span className="volume-value">{volume}%</span>
                     </div>
 
@@ -21457,7 +21459,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                         selectSound(key, stepaudio);
                                       }}
                                     >
-                                      Step Audio
+                                      {t('stepAudio')}
                                     </button>
                                     <button
                                       className={`sound-dropdown-item ${(key === 'buy' ? buySound : sellSound) === kaching
@@ -21469,10 +21471,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                         selectSound(key, kaching);
                                       }}
                                     >
-                                      Ka-ching
+                                      {t('kaChing')}
                                     </button>
                                     <label className="sound-dropdown-item">
-                                      Upload Other
+                                      {t('uploadOther')}
                                       <input
                                         type="file"
                                         accept="audio/*"
@@ -21492,14 +21494,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     </div>
 
                     <p className="alerts-file-info">
-                      Maximum 5 seconds and 0.2MB file size
+                      {t('maximum5SecondsAnd02mbFileSize')}
                     </p>
                   </div>
                 </div>
               )}
 
               <button className="alerts-continue-btn" onClick={() => setpopup(0)}>
-                Done
+                {t('done')}
               </button>
             </div>
           </div>
@@ -25229,10 +25231,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               tooltipText={
                 <div>
                   <div className="tooltip-description">
-                    GTC: Rests on the book until filled or cancelled.<br />
-                    ALO: Also known as post-only, exists only as a limit order.<br />
-                    FOK: Reverts if the entire order cannot be filled.<br />
-                    FAK: Also known as IOC, cancels what isn't immediately filled.
+                    {t('gtcRestsOnTheBookUntilFilledOr')}<br />
+                    {t('aloAlsoKnownAsPostOnlyExistsOnly')}<br />
+                    {t('fokRevertsIfTheEntireOrderCannotBe')}<br />
+                    {t('fakAlsoKnownAsIocCancelsWhatIsn')}
                   </div>
                 </div>
               }
