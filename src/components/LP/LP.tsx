@@ -334,6 +334,31 @@ const LP: React.FC<LPProps> = ({
     const addrs = poolAddressKey.split(',');
     let stale = false;
     (async () => {
+      // the indexed positions come first: an rpc the user cannot reach used to
+      // leave every pool reading 0n, which showed a real position as $0
+      const indexed: Record<string, bigint> = {};
+      try {
+        const res = await fetch(
+          `${BACKEND_BASE_URL}/pools/positions/${String(account.address).toLowerCase()}`,
+        );
+        if (res.ok) {
+          const body = await res.json();
+          for (const p of Array.isArray(body?.positions) ? body.positions : []) {
+            const market = String(p?.market || '').toLowerCase();
+            if (!market) continue;
+            try {
+              indexed[market] = BigInt(String(p?.shares ?? 0));
+            } catch { }
+          }
+        }
+      } catch (e) {
+        console.error('failed to fetch lp positions', e);
+      }
+      if (stale) return;
+      if (Object.keys(indexed).length > 0) {
+        setLpBalances((prev) => ({ ...prev, ...indexed }));
+      }
+
       try {
         const reads = (await readContracts(config, {
           contracts: addrs.map((a: string) => ({
@@ -346,10 +371,15 @@ const LP: React.FC<LPProps> = ({
         if (stale) return;
         const next: Record<string, bigint> = {};
         addrs.forEach((a: string, i: number) => {
-          next[a] = reads[i]?.status === 'success' ? (reads[i].result as bigint) : 0n;
+          next[a] =
+            reads[i]?.status === 'success'
+              ? (reads[i].result as bigint)
+              : (indexed[a] ?? 0n);
         });
         setLpBalances(next);
-      } catch { }
+      } catch (e) {
+        console.error('failed to read LP balances on chain', e);
+      }
     })();
     return () => { stale = true; };
   }, [account.address, poolAddressKey, activeTab]);
@@ -580,6 +610,25 @@ const LP: React.FC<LPProps> = ({
           console.error('failed to fetch pool stats for', poolAddressLower, e);
         }
 
+        let apiPosition: any = null;
+        if (account.address) {
+          try {
+            const res = await fetch(
+              `${BACKEND_BASE_URL}/pools/positions/${String(account.address).toLowerCase()}`,
+            );
+            if (res.ok) {
+              const body = await res.json();
+              const rows = Array.isArray(body?.positions) ? body.positions : [];
+              const wanted = new Set(
+                [poolAddressLower, String(poolStats?.market || '').toLowerCase()].filter(Boolean),
+              );
+              apiPosition = rows.find((p: any) => wanted.has(String(p?.market || '').toLowerCase())) || null;
+            }
+          } catch (e) {
+            console.error('failed to fetch lp position for', poolAddressLower, e);
+          }
+        }
+
         const contracts: any[] = [
           {
             abi: TokenAbi as any,
@@ -612,12 +661,15 @@ const LP: React.FC<LPProps> = ({
 
         let totalShares = 0n;
         let userShares = 0n;
+        let chainTotalSharesOk = false;
+        let chainUserSharesOk = false;
         let chainReserveQuote: bigint | null = null;
         let chainReserveBase: bigint | null = null;
         try {
           const readResults = (await readContracts(config, { contracts })) as any[];
           if (readResults[0]?.status === 'success') {
             totalShares = readResults[0].result as bigint;
+            chainTotalSharesOk = true;
           }
           let nextIndex = 1;
           if (hasRouter) {
@@ -630,9 +682,28 @@ const LP: React.FC<LPProps> = ({
           }
           if (hasAccount && readResults[nextIndex]?.status === 'success') {
             userShares = readResults[nextIndex].result as bigint;
+            chainUserSharesOk = true;
           }
         } catch (e) {
           console.error('failed to read LP balances', e);
+        }
+
+        // an unreachable rpc must not read as an empty position: fall back to the
+        // indexed values the api already serves before showing anyone $0
+        const toBig = (v: any): bigint | null => {
+          try {
+            return v == null || v === '' ? null : BigInt(String(v));
+          } catch {
+            return null;
+          }
+        };
+        if (!chainTotalSharesOk) {
+          const apiTotal = toBig(poolStats?.totalShares);
+          if (apiTotal != null && apiTotal > 0n) totalShares = apiTotal;
+        }
+        if (!chainUserSharesOk) {
+          const apiShares = toBig(apiPosition?.shares);
+          if (apiShares != null) userShares = apiShares;
         }
 
         // Backend reserves can lag or be unsynced (reserveQuote "0" with live
