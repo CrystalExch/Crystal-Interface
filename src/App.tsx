@@ -336,10 +336,10 @@ const loadMemeInterface = () => import('./components/MemeInterface/MemeInterface
 const MemeInterface = lazy(loadMemeInterface);
 
 const MERGED_PAGE = 500;
-const fetchMergedPortfolio = async (addrs: string, signal?: AbortSignal) => {
+const fetchMergedPortfolio = async (addrs: string, signal?: AbortSignal, openOnly = false) => {
   const page = async (offset: number) => {
     const r = await fetch(
-      `${settings.backend}/user?addresses=${addrs}&merged=1&limit=${MERGED_PAGE}&offset=${offset}`,
+      `${settings.backend}/user?addresses=${addrs}&merged=1&limit=${MERGED_PAGE}&offset=${offset}${openOnly ? '&open=1' : ''}`,
       signal ? { signal } : undefined,
     );
     return r.ok ? await r.json() : null;
@@ -2126,10 +2126,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [isVaultWithdrawSigning, setIsVaultWithdrawSigning] = useState(false); const [trenchesSelectedWallets, setTrenchesSelectedWallets] = useState<string[]>([]);
   const [trenchesPositions, setTrenchesPositions] = useState<Position[]>([]);
   const [trenchesLoading, setTrenchesLoading] = useState(false);
+  const [trenchesSummary, setTrenchesSummary] = useState<any>(null);
 
   const fetchTrenchesPositions = useCallback(async (walletAddresses: string[]) => {
     if (walletAddresses.length === 0) {
       setTrenchesPositions([]);
+      setTrenchesSummary(null);
       return;
     }
 
@@ -2142,8 +2144,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       // a backend that predates merged mode ignores the param and answers the
       // per-wallet shape; only a body that actually carries `merged` counts,
       // anything else falls through to the legacy fan-out below
-      const body = await fetchMergedPortfolio(addrs);
+      const body = await fetchMergedPortfolio(addrs, undefined, true);
       if (body?.merged) {
+        setTrenchesSummary(body.merged.summary ?? null);
         const rows: any[] = body.merged.positions ?? [];
         const mapped: Position[] = rows.map((p: any) => {
           const boughtTokens = Number(p.token_bought ?? 0) / 1e18;
@@ -8704,6 +8707,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     setMemeDevTokens([]);
     setMemeTop10HoldingPct(0);
     setMemePositions([]);
+    memePositionsCountRef.current = 0;
     setMemeUserStats({
       balance: 0,
       amountBought: 0,
@@ -28442,6 +28446,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 onTrenchesWalletsChange={handleTrenchesWalletsChange}
                 trenchesPositions={trenchesPositions}
                 trenchesLoading={trenchesLoading}
+                trenchesSummary={trenchesSummary}
                 refreshTrenchesData={() => fetchTrenchesPositions(trenchesSelectedWallets)}
                 setOneCTSigner={setOneCTSigner}
                 activeWalletPrivateKey={oneCTSigner}
