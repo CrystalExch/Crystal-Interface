@@ -149,8 +149,25 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
   // included. refs keep the living closures current instead
   const showUSDRef = useRef(showUSD);
   const showMarketCapRef = useRef(showMarketCap);
-  useEffect(() => { showUSDRef.current = showUSD; }, [showUSD]);
-  useEffect(() => { showMarketCapRef.current = showMarketCap; }, [showMarketCap]);
+  const monBtnRef = useRef<any>(null);
+  const priceBtnRef = useRef<any>(null);
+
+  const paintToggleButtons = () => {
+    const on = 'color:rgb(209,209,250)';
+    if (monBtnRef.current) {
+      monBtnRef.current.innerHTML = showUSDRef.current
+        ? `<span style="${on}">USD</span> / <span>MON</span>`
+        : `<span>USD</span> / <span style="${on}">MON</span>`;
+    }
+    if (priceBtnRef.current) {
+      priceBtnRef.current.innerHTML = showMarketCapRef.current
+        ? `<span style="${on}">Market Cap</span> / <span>Price</span>`
+        : `<span>Market Cap</span> / <span style="${on}">Price</span>`;
+    }
+  };
+
+  useEffect(() => { showUSDRef.current = showUSD; paintToggleButtons(); }, [showUSD]);
+  useEffect(() => { showMarketCapRef.current = showMarketCap; paintToggleButtons(); }, [showMarketCap]);
   // denominating a chart in usd has to use the mon/usd rate from each candle's
   // own moment. multiplying the whole series by today's rate rewrites history
   // every time mon moves, and leaves the usd chart the same shape as the mon
@@ -1055,9 +1072,8 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
 
         const monBtn = widgetRef.current.createButton();
         monBtn.setAttribute('title', 'Switch Currencies');
-        monBtn.innerHTML = showUSD
-          ? `<span style="color:rgb(209,209,250)">USD</span> / <span>MON</span>`
-          : `<span>USD</span> / <span style="color:rgb(209,209,250)">MON</span>`;
+        monBtnRef.current = monBtn;
+        paintToggleButtons();
         monBtn.addEventListener('click', () => {
           setOverlayVisible(true);
           try {
@@ -1074,9 +1090,8 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
 
         const priceBtn = widgetRef.current.createButton();
         priceBtn.setAttribute('title', 'Toggle Market Cap');
-        priceBtn.innerHTML = showMarketCap
-          ? `<span style="color:rgb(209,209,250)">Market Cap</span> / <span>Price</span>`
-          : `<span>Market Cap</span> / <span style="color:rgb(209,209,250)">Price</span>`;
+        priceBtnRef.current = priceBtn;
+        paintToggleButtons();
         priceBtn.addEventListener('click', () => {
           setOverlayVisible(true);
           try {
@@ -1170,6 +1185,8 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
         delete realtimeCallbackRef.current[key];
       });
       subsRef.current = {};
+      monBtnRef.current = null;
+      priceBtnRef.current = null;
       widgetRef.current.remove();
     };
     // deliberately NOT keyed on the denomination toggles. recreating the widget
