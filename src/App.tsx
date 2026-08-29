@@ -8274,9 +8274,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       if (!noteSeq('token', msg.seq)) requestRebaseline();
       const price = num(msg.lastPriceNativePerTokenWad) / 1e9;
       const migrated = !!msg.migrated;
+      const reserveQuote = BigInt(String((migrated ? msg.poolNativeReserve : msg.curveNativeReserve) ?? '0'));
+      const reserveBase = BigInt(String((migrated ? msg.poolTokenReserve : msg.curveTokenReserve) ?? '0'));
       setTokenData((prev: any) => ({
         ...prev,
         price,
+        reserveQuote,
+        reserveBase,
         marketCap: price * TOTAL_SUPPLY,
         bondingPercentage: num(msg.progressBps) / 10000,
         athPriceNative: num(msg.athPriceNative),
