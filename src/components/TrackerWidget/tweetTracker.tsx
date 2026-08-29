@@ -1,10 +1,30 @@
 import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useEffect, useRef, useState } from 'react';
 import { settings } from '../../settings';
+import { tokenImageUrl } from '../../utils/tokenImage';
 
 export const trackApiUrl = () => `${settings.backend.replace(/\/+$/, '')}/x/track`;
 export const trackSocketUrl = () =>
   `${settings.backend.replace(/^http/, 'ws').replace(/\/+$/, '')}/x/ws`;
+const tokensApiUrl = () => `${settings.backend.replace(/\/+$/, '')}/tokens`;
+
+const ALERT_HANDLES_CAP = 100;
+const RESERVED_X_PATHS = ['i', 'intent', 'home', 'search', 'share', 'hashtag', 'explore'];
+
+export interface AlertToken {
+  id: string;
+  symbol: string;
+  name: string;
+  image: string;
+}
+
+const twitterHandleFromUrl = (url?: string | null): string | null => {
+  const m = String(url || '').match(
+    /^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/(@?[A-Za-z0-9_]{1,15})(?:[/?].*)?$/
+  );
+  const handle = m?.[1]?.replace(/^@/, '');
+  return handle && !RESERVED_X_PATHS.includes(handle.toLowerCase()) ? handle : null;
+};
 
 export interface TweetData {
   type: 'tweet' | 'retweet' | 'reply' | 'quote';
@@ -203,6 +223,7 @@ export const getTimeAgoColor = (timestamp: string): string => {
 export const useTweetTracker = (enabled: boolean) => {
   const [tweets, setTweets] = useState<TweetData[]>([]);
   const [trackedUsers, setTrackedUsers] = useState<string[]>([]);
+  const [tokenByHandle, setTokenByHandle] = useState<Record<string, AlertToken>>({});
   const [isConnected, setIsConnected] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
 
@@ -217,6 +238,60 @@ export const useTweetTracker = (enabled: boolean) => {
         if (!cancelled && Array.isArray(data?.tracked)) setTrackedUsers(data.tracked);
       } catch (error) {
         console.error('Error loading tracked users:', error);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(tokensApiUrl());
+        if (!res.ok) return;
+        const data = await res.json();
+        const rows = [
+          ...(data?.recent_created || []),
+          ...(data?.recent_approaching || []),
+          ...(data?.recent_graduated || []),
+        ].sort((a, b) => Number(b.migrated_at ?? b.created_ts ?? 0) - Number(a.migrated_at ?? a.created_ts ?? 0));
+        const map: Record<string, AlertToken> = {};
+        for (const m of rows) {
+          const handle = [m.social1, m.social2, m.social3, m.social4]
+            .map(twitterHandleFromUrl)
+            .find(Boolean);
+          if (!handle || map[handle.toLowerCase()]) continue;
+          map[handle.toLowerCase()] = {
+            id: m.token,
+            symbol: m.symbol || '',
+            name: m.name || '',
+            image: m.metadata_cid || m.imageUrl || '',
+          };
+          if (Object.keys(map).length >= ALERT_HANDLES_CAP) break;
+        }
+        if (cancelled) return;
+        setTokenByHandle(map);
+
+        const listRes = await fetch(trackApiUrl());
+        if (!listRes.ok) return;
+        const tracked: string[] = (await listRes.json())?.tracked ?? [];
+        const trackedSet = new Set(tracked.map((u) => u.toLowerCase()));
+        const missing = Object.keys(map).filter((h) => !trackedSet.has(h));
+        if (!missing.length || cancelled) return;
+        const postRes = await fetch(trackApiUrl(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ usernames: missing }),
+        });
+        if (postRes.ok) {
+          const posted = await postRes.json();
+          if (!cancelled && Array.isArray(posted?.tracked)) setTrackedUsers(posted.tracked);
+        }
+      } catch (error) {
+        console.error('Error loading token alert handles:', error);
       }
     })();
     return () => {
@@ -309,10 +384,16 @@ export const useTweetTracker = (enabled: boolean) => {
     }
   };
 
-  return { tweets, trackedUsers, isConnected, addUser, removeUsers };
+  const alerts = tweets
+    .filter((tw) => tokenByHandle[(tw.username || '').toLowerCase()])
+    .sort((a, b) => new Date(b.tweet.created_at).getTime() - new Date(a.tweet.created_at).getTime());
+  const kolTweets = tweets.filter((tw) => !tokenByHandle[(tw.username || '').toLowerCase()]);
+  const myListUsers = trackedUsers.filter((u) => !tokenByHandle[u.toLowerCase()]);
+
+  return { tweets, kolTweets, alerts, tokenByHandle, trackedUsers, myListUsers, isConnected, addUser, removeUsers };
 };
 
-export const TweetCard: React.FC<{ tweet: TweetData }> = ({ tweet }) => {
+export const TweetCard: React.FC<{ tweet: TweetData; token?: AlertToken }> = ({ tweet, token }) => {
   const hasMedia = (tweet.tweet.media?.length || 0) > 0;
   const photos = tweet.tweet.media?.filter(m => m.type === 'photo') || [];
   const videos = tweet.tweet.media?.filter(m => m.type === 'video' || m.type === 'animated_gif') || [];
@@ -353,7 +434,12 @@ export const TweetCard: React.FC<{ tweet: TweetData }> = ({ tweet }) => {
           )}
         </div>
         <div className="twitter-top-right-section">
-
+          {token && (
+            <div className="tweet-token-badge">
+              {token.image && <img src={tokenImageUrl(token.image, 50)} alt="" />}
+              <span>{token.symbol}</span>
+            </div>
+          )}
         </div>
       </div>
 

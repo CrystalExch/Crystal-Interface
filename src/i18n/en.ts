@@ -1313,7 +1313,7 @@ const en: Record<string, string> = {
   twitterAlerts: "Twitter Alerts",
   noTweetsYet: "No tweets yet",
   addUsersAboveToStartTracking: "Add users above to start tracking",
-  feed: "Feed",
+  noAlertsYet: "No alerts yet",
   myList: "My List",
   topSubscriptions: "Top Subscriptions",
   searchHandle: "Search handle",

@@ -431,7 +431,7 @@ useEffect(() => {
   const crystal = '/CrystalLogo.png';
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<TrackerTab>('wallets');
-  const [socialsTab, setSocialsTab] = useState<'feed' | 'list' | 'subs'>('feed');
+  const [socialsTab, setSocialsTab] = useState<'alerts' | 'feed' | 'list' | 'subs'>('alerts');
   const [handleQuery, setHandleQuery] = useState('');
   const [handleToggles, setHandleToggles] = useState<Record<string, { tweets: boolean; profile: boolean; follows: boolean }>>(() => {
     try {
@@ -440,7 +440,7 @@ useEffect(() => {
       return {};
     }
   });
-  const { tweets, trackedUsers, addUser, removeUsers } = useTweetTracker(activeTab === 'socials');
+  const { tweets, kolTweets, alerts, tokenByHandle, trackedUsers, myListUsers, addUser, removeUsers } = useTweetTracker(activeTab === 'socials');
   const feedEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -460,8 +460,8 @@ useEffect(() => {
 
   const queryHandle = handleQuery.trim().replace(/^@/, '');
   const queryIsNew = !!queryHandle && !trackedUsers.some((u) => u.toLowerCase() === queryHandle.toLowerCase());
-  const feedTweets = tweets.filter((tw) => handleToggles[tw.username?.toLowerCase()]?.tweets ?? true);
-  const filteredHandles = trackedUsers.filter((u) => u.toLowerCase().includes(queryHandle.toLowerCase()));
+  const feedTweets = kolTweets.filter((tw) => handleToggles[tw.username?.toLowerCase()]?.tweets ?? true);
+  const filteredHandles = myListUsers.filter((u) => u.toLowerCase().includes(queryHandle.toLowerCase()));
   const [searchQuery, setSearchQuery] = useState('');
   const [localWallets, setLocalWallets] = useState<TrackedWallet[]>([]);
   const [hasInitiallyLoaded, setHasInitiallyLoaded] = useState(false);
@@ -2053,10 +2053,16 @@ const handleTradeQuickBuy = useCallback(
             <div className="socials-subtabs-row">
               <div className="wtw-tabs">
                 <button
+                  className={`wtw-tab socials-subtab ${socialsTab === 'alerts' ? 'active' : ''}`}
+                  onClick={() => setSocialsTab('alerts')}
+                >
+                  {t('alerts')}
+                </button>
+                <button
                   className={`wtw-tab socials-subtab ${socialsTab === 'feed' ? 'active' : ''}`}
                   onClick={() => setSocialsTab('feed')}
                 >
-                  {t('feed')}
+                  {t('tweets')}
                 </button>
                 <button
                   className={`wtw-tab socials-subtab ${socialsTab === 'list' ? 'active' : ''}`}
@@ -2104,6 +2110,22 @@ const handleTradeQuickBuy = useCallback(
               )}
             </div>
 
+            {socialsTab === 'alerts' && (
+              <div className="socials-alerts">
+                {alerts.length === 0 ? (
+                  <div className="socials-empty">{t('noAlertsYet')}</div>
+                ) : (
+                  alerts.map((tweet, idx) => (
+                    <TweetCard
+                      key={`${tweet.tweet.id}-${idx}`}
+                      tweet={tweet}
+                      token={tokenByHandle[(tweet.username || '').toLowerCase()]}
+                    />
+                  ))
+                )}
+              </div>
+            )}
+
             {socialsTab === 'feed' && (
               <div className="socials-feed">
                 {feedTweets.length === 0 ? (
@@ -2124,7 +2146,7 @@ const handleTradeQuickBuy = useCallback(
                   <div className="socials-col-toggle">{t('tweets')}</div>
                   <div className="socials-col-toggle">{t('profileUpdates')}</div>
                   <div className="socials-col-toggle">{t('follows')}</div>
-                  <div className="socials-col-remove socials-remove-all" onClick={() => removeUsers(trackedUsers)}>
+                  <div className="socials-col-remove socials-remove-all" onClick={() => removeUsers(myListUsers)}>
                     {t('removeAll')}
                   </div>
                 </div>

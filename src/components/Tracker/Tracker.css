@@ -5031,6 +5031,24 @@
   border-radius: 3px;
 }
 
+.socials-alerts {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(170, 174, 207, 0.2) transparent;
+}
+
+.socials-alerts::-webkit-scrollbar {
+  width: 6px;
+}
+
+.socials-alerts::-webkit-scrollbar-thumb {
+  background: rgba(179, 184, 249, 0.2);
+  border-radius: 3px;
+}
+
 .socials-list {
   flex: 1;
   overflow-y: auto;

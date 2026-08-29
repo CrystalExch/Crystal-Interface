@@ -35,7 +35,8 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
   const presnapState = useRef<{ position: { x: number; y: number }; size: { width: number; height: number } } | null>(null);
 
   // Tweet tracking state
-  const { tweets, trackedUsers, isConnected, addUser, removeUsers } = useTweetTracker(isOpen);
+  const { tweets, kolTweets, alerts, tokenByHandle, trackedUsers, isConnected, addUser, removeUsers } = useTweetTracker(isOpen);
+  const [widgetTab, setWidgetTab] = useState<'alerts' | 'tweets'>('alerts');
   const [newUsername, setNewUsername] = useState('');
   const tweetsEndRef = useRef<HTMLDivElement>(null);
 
@@ -276,9 +277,20 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
         }}
       >
         <div className="widget-tracker-header" onMouseDown={handleDragStart}>
-          <h3 className="tracker-title">
-            {t('twitterAlerts')}
-          </h3>
+          <div className="tracker-title-tabs">
+            <button
+              className={`tracker-title-tab ${widgetTab === 'alerts' ? 'active' : ''}`}
+              onClick={() => setWidgetTab('alerts')}
+            >
+              {t('alerts')}
+            </button>
+            <button
+              className={`tracker-title-tab ${widgetTab === 'tweets' ? 'active' : ''}`}
+              onClick={() => setWidgetTab('tweets')}
+            >
+              {t('tweets')}
+            </button>
+          </div>
           <div className="tracker-header-actions">
             <button
               className="tracker-header-button"
@@ -336,19 +348,37 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
             )}
           </div> */}
 
-          <div className="tweets-container">
-            {tweets.length === 0 ? (
-              <div className="empty-state">
-                <p>{t('noTweetsYet')}</p>
-                <p className="empty-subtext">{t('addUsersAboveToStartTracking')}</p>
-              </div>
-            ) : (
-              tweets.map((tweet, idx) => (
-                <TweetCard key={`${tweet.tweet.id}-${idx}`} tweet={tweet} />
-              ))
-            )}
-            <div ref={tweetsEndRef} />
-          </div>
+          {widgetTab === 'alerts' ? (
+            <div className="tweets-container alerts-list">
+              {alerts.length === 0 ? (
+                <div className="empty-state">
+                  <p>{t('noAlertsYet')}</p>
+                </div>
+              ) : (
+                alerts.map((tweet, idx) => (
+                  <TweetCard
+                    key={`${tweet.tweet.id}-${idx}`}
+                    tweet={tweet}
+                    token={tokenByHandle[(tweet.username || '').toLowerCase()]}
+                  />
+                ))
+              )}
+            </div>
+          ) : (
+            <div className="tweets-container">
+              {kolTweets.length === 0 ? (
+                <div className="empty-state">
+                  <p>{t('noTweetsYet')}</p>
+                  <p className="empty-subtext">{t('addUsersAboveToStartTracking')}</p>
+                </div>
+              ) : (
+                kolTweets.map((tweet, idx) => (
+                  <TweetCard key={`${tweet.tweet.id}-${idx}`} tweet={tweet} />
+                ))
+              )}
+              <div ref={tweetsEndRef} />
+            </div>
+          )}
         </div>
 
         {!isSnapped && (
