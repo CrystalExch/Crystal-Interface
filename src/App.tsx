@@ -6144,6 +6144,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [memeHolders, setMemeHolders] = useState<Holder[]>([]);
   const [memeTopTraders, setMemeTopTraders] = useState<Holder[]>([]);
   const [memePositions, setMemePositions] = useState<any[]>([]);
+  const memePositionsCountRef = useRef(0);
+  useEffect(() => { memePositionsCountRef.current = memePositions.length; }, [memePositions]);
   const [memeDevTokens, setMemeDevTokens] = useState<any[]>([]);
   const [memeTop10HoldingPct, setMemeTop10HoldingPct] = useState(0);
   const [memeUserStats, setMemeUserStats] = useState({
@@ -9142,7 +9144,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     const run = async () => {
       // the user_positions socket keeps the list live; while its frames are
       // fresh the poll would only duplicate the same rows
-      if (Date.now() - userPositionsWsAtRef.current < 30000) return;
+      if (memePositionsCountRef.current > 0 && Date.now() - userPositionsWsAtRef.current < 30000) return;
       runAbort?.abort();
       const ac = new AbortController();
       runAbort = ac;
