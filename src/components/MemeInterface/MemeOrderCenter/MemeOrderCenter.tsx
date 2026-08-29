@@ -107,8 +107,10 @@ interface MemeOrderCenterProps {
   nonces?: any;
   activeWalletPrivateKey?: string;
   onFilterDev?: () => void;
-  onFilterYou?: () => void;
-  onFilterTracked?: () => void;
+  onFilterYou?: (addresses?: string[]) => void;
+  onFilterSet?: () => void;
+  onClearTracked?: () => void;
+  isLoadingTrades?: boolean;
   devAddress?: string;
   onTradesHoverChange?: (isHovered: boolean) => void;
   tokenList?: any[];
@@ -582,7 +584,9 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
   activeWalletPrivateKey,
   onFilterDev,
   onFilterYou,
-  onFilterTracked,
+  onFilterSet,
+  onClearTracked,
+  isLoadingTrades = false,
   devAddress = '',
   onTradesHoverChange,
   tokenList = [],
@@ -621,10 +625,14 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
   const [showTokenBalance, setShowTokenBalance] = useState(false);
   const [tokenImageErrors, setTokenImageErrors] = useState<Record<string, boolean>>({});
   const [isTradesHovered, setIsTradesHovered] = useState(false);
-
+  const [displayTrades, setDisplayTrades] = useState<any[]>([]);
+  const [displayLoading, setDisplayLoading] = useState(isLoadingTrades);
+  const tradesBacklogRef = useRef<any[]>([]);
+  const lastProcessedTradesRef = useRef<any[]>([]);
 
   const norm = (s?: string) => (s || '').toLowerCase();
   const trackedSet = new Set((trackedAddresses || []).map(norm));
+  const youSet = userAddressesSet;
   const dev = norm(devAddress);
 
   let devActive = false;
@@ -649,6 +657,70 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
       trackedActive = true;
     }
   }
+
+  useEffect(() => {
+    const newTrades = trades.slice(0, 100);
+
+    if (isTradesHovered && !isLoadingTrades && displayTrades.length > 0) {
+      const previousTrades = lastProcessedTradesRef.current;
+      const reallyNewTrades = newTrades.filter(
+        (newTrade) =>
+          !previousTrades.some((oldTrade) => oldTrade.id === newTrade.id),
+      );
+
+      if (reallyNewTrades.length > 0) {
+        tradesBacklogRef.current = [
+          ...reallyNewTrades,
+          ...tradesBacklogRef.current,
+        ].slice(0, 50);
+      }
+    } else {
+      if (tradesBacklogRef.current.length > 0) {
+        const combined = [...tradesBacklogRef.current, ...newTrades];
+        const uniqueTrades = combined
+          .filter(
+            (trade, index, arr) =>
+              arr.findIndex((t) => t.id === trade.id) === index,
+          )
+          .slice(0, 40);
+
+        setDisplayTrades(uniqueTrades);
+        tradesBacklogRef.current = [];
+      } else {
+        setDisplayTrades(newTrades);
+      }
+      lastProcessedTradesRef.current = newTrades;
+    }
+    setDisplayLoading(isLoadingTrades);
+  }, [trades, isTradesHovered, isLoadingTrades]);
+
+  const handleFilterClick = (filterType: 'dev' | 'you' | 'tracked') => {
+    switch (filterType) {
+      case 'dev':
+        if (devActive) {
+          onClearTracked?.();
+        } else {
+          onFilterDev?.();
+        }
+        break;
+      case 'you':
+        if (youActive) {
+          onClearTracked?.();
+        } else {
+          const allYouAddresses = Array.from(youSet);
+          onFilterYou?.(allYouAddresses);
+        }
+        break;
+
+      case 'tracked':
+        if (trackedActive) {
+          onClearTracked?.();
+        } else {
+          onFilterSet?.();
+        }
+        break;
+    }
+  };
 
   useEffect(() => {
     if (isTradesTabVisible && activeSection !== 'trades') {
@@ -855,6 +927,31 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
     transactionFilters.makerAddress.trim() !== '' ||
     transactionFilters.minUSD.trim() !== '' ||
     transactionFilters.maxUSD.trim() !== '';
+
+  const filteredDisplayTrades = useMemo(() => {
+    if (!hasActiveFilters) return displayTrades;
+    return displayTrades.filter((trade) => {
+      if (transactionFilters.makerAddress.trim() !== '') {
+        const filterValues = transactionFilters.makerAddress
+          .toLowerCase()
+          .split(',')
+          .map((value) => value.trim())
+          .filter(Boolean);
+        if (!filterValues.some((address) => trade.caller.toLowerCase().includes(address))) return false;
+      }
+
+      const amountUSD = Math.abs(trade.nativeAmount ?? 0) * monUsdPrice;
+      if (transactionFilters.minUSD.trim() !== '') {
+        const minUSD = parseFloat(transactionFilters.minUSD);
+        if (!isNaN(minUSD) && amountUSD < minUSD) return false;
+      }
+      if (transactionFilters.maxUSD.trim() !== '') {
+        const maxUSD = parseFloat(transactionFilters.maxUSD);
+        if (!isNaN(maxUSD) && amountUSD > maxUSD) return false;
+      }
+      return true;
+    });
+  }, [displayTrades, transactionFilters, hasActiveFilters, monUsdPrice]);
 
   useEffect(() => {
     const isMobileView = window.innerWidth <= 1020;
@@ -1981,7 +2078,63 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
               <div className="meme-oc-header-cell">MC</div>
               <div className="meme-oc-header-cell">{t('boardAmount')}</div>
               <div className="meme-oc-header-cell">{t('total')} {amountMode}</div>
-              <div className="meme-oc-header-cell">{t('trader')}</div>
+              <div className="meme-oc-header-cell">
+              {isTradesTabVisible && (
+                <div className="meme-oc-header-controls">
+                  <div className="meme-trades-filters">
+                    <button
+                      className={`meme-trade-filter-btn ${devActive ? 'active' : ''}`}
+                      onClick={() => handleFilterClick('dev')}
+                    >
+                      <img
+                        src={devActive ? filledcup : filtercup}
+                        alt={t('filter')}
+                        className="filter-cup"
+                      />
+                      DEV
+                    </button>
+                    <button
+                      className={`meme-trade-filter-btn ${trackedActive ? 'active' : ''}`}
+                      onClick={() => handleFilterClick('tracked')}
+                    >
+                      <img
+                        src={trackedActive ? filledcup : filtercup}
+                        alt={t('filter')}
+                        className="filter-cup"
+                      />
+                      {t('tracked')}
+                    </button>
+                    <button
+                      className={`meme-trade-filter-btn ${youActive ? 'active' : ''}`}
+                      onClick={() => handleFilterClick('you')}
+                    >
+                      <img
+                        src={youActive ? filledcup : filtercup}
+                        alt={t('filter')}
+                        className="filter-cup"
+                      />
+                      YOU
+                    </button>
+                  </div>
+                  <button
+                    className={`filter-icon-button ${hasActiveFilters ? 'active' : ''}`}
+                    onClick={() => setShowFiltersPopup(true)}
+                  >
+                    <img
+                      className="meme-trades-filter-icon"
+                      src={filter}
+                      alt={t('advancedFilters')}
+                      style={{
+                        filter: hasActiveFilters
+                          ? 'brightness(0) saturate(100%) invert(83%) sepia(11%) saturate(527%) hue-rotate(194deg) brightness(95%) contrast(92%)'
+                          : undefined,
+                      }}
+                    />
+                    {hasActiveFilters && <span className="trades-filter-active-dot" />}
+                  </button>
+                </div>
+              )}
+                </div>
             </div>
             <div
               className="meme-oc-items"
@@ -1994,7 +2147,32 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                 onTradesHoverChange?.(false);
               }}
             >
-              {trades.slice(0, 100).map((trade: any) => {
+              {displayLoading ? (
+                <>
+                  {Array.from({ length: 100 }, (_, i) => (
+                    <div className="meme-oc-item meme-oc-trade-item">
+                      <div className="meme-oc-cell">
+                        <div className="skeleton-amount"></div>
+                      </div>
+                      <div className="meme-oc-cell">
+                        <div className="skeleton-amount"></div>
+                      </div>
+                      <div className="meme-oc-cell">
+                        <div className="skeleton-amount"></div>
+                      </div>
+                      <div className="meme-oc-cell">
+                        <div className="skeleton-amount"></div>
+                      </div>
+                      <div className="meme-oc-cell">
+                        <div className="skeleton-amount"></div>
+                      </div>
+                      <div className="meme-oc-cell">
+                        <div className="skeleton-amount"></div>
+                      </div>
+                    </div>
+                  ))}
+                </>
+              ) : filteredDisplayTrades.map((trade: any) => {
                 const callerLower = trade.caller?.toLowerCase() || '';
                 const isCurrentUser = userAddressesSet.has(callerLower);
                 const trackedWallet = trackedWalletsMap.get(callerLower);
@@ -2006,13 +2184,13 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                   ? 'YOU'
                   : trackedWallet
                     ? trackedWallet.name
-                    : `${trade.caller?.slice(0, 6) || ''}...${trade.caller?.slice(-4) || ''}`;
+                    : `${trade.caller?.slice(0, 8) || ''}...${trade.caller?.slice(-4) || ''}`;
 
                 const tradeUSD = trade.nativeAmount * monUsdPrice;
                 const mcUSD = trade.price * monUsdPrice * 1_000_000_000;
                 const positive = trade.isBuy;
 
-                const maxAmount = Math.max(...trades.slice(0, 100).map((t: any) => Math.abs(t.nativeAmount * monUsdPrice)));
+                const maxAmount = Math.max(...filteredDisplayTrades.map((t: any) => Math.abs(t.nativeAmount * monUsdPrice)));
                 const barWidth = maxAmount > 0 ? (Math.abs(tradeUSD) / maxAmount) * 40 : 0;
 
                 const timeAgoStr = (ts: number) => {
@@ -2026,11 +2204,6 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
 
                 return (
                   <div key={trade.id} className="meme-oc-item meme-oc-trade-item">
-                    <div
-                      className={`meme-oc-trade-volume-bar ${positive ? 'positive' : 'negative'}`}
-                      style={{ width: `${barWidth}%` }}
-                    />
-
                     <div className="meme-oc-cell">
                       <span className="meme-trade-time">{timeAgoStr(trade.timestamp)}</span>
                     </div>
@@ -2043,9 +2216,13 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                       <span className="oc-meme-trade-mc">${fmt(mcUSD, 2)}</span>
                     </div>
                     <div className="meme-oc-cell">
-                      <span className="meme-token-amount">{fmt(trade.tokenAmount, 2)}</span>
+                      <span className="oc-meme-trade-mc">{fmt(trade.tokenAmount, 2)}</span>
                     </div>
                     <div className="meme-oc-cell">
+                      <div
+                        className={`meme-oc-trade-volume-bar ${positive ? 'positive' : 'negative'}`}
+                        style={{ width: `${barWidth}%` }}
+                      />
                       <div className={`meme-trade-amount-info ${positive ? 'positive' : 'negative'}`}>
                         {amountMode === 'MON' && (
                           <img src={monadicon} className="meme-ordercenter-monad-icon" alt="MON" />
@@ -2098,24 +2275,23 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                             </Tooltip>
                           )}
                           <Tooltip content="View trade on explorer">
-                            <svg
-                              className="wallet-address-link"
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="14"
-                              height="14"
-                              viewBox="0 0 24 24"
-                              fill="rgb(206, 208, 223)"
-                              onClick={() =>
-                                window.open(
-                                  `${settings.chainConfig[activechain].explorer}/tx/${trade.hash || trade.transactionHash || trade.id}`,
-                                  '_blank',
-                                  'noopener noreferrer',
-                                )
-                              }
+                            <a
+                              href={`${settings.chainConfig[activechain].explorer}/tx/${trade.id.split('-')[0]}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
                             >
-                              <path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7z" />
-                              <path d="M14 3h7v7h-2V6.41l-9.41 9.41-1.41-1.41L17.59 5H14V3z" />
-                            </svg>
+                              <svg
+                                className="wallet-address-link"
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="14"
+                                height="14"
+                                viewBox="0 0 24 24"
+                                fill="rgb(206, 208, 223)"
+                              >
+                                <path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7z" />
+                                <path d="M14 3h7v7h-2V6.41l-9.41 9.41-1.41-1.41L17.59 5H14V3z" />
+                              </svg>
+                            </a>
                           </Tooltip>
                         </div>
                       </div>
@@ -2217,44 +2393,6 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
               )}
               {windowWidth > 768 && <span>{isTradesTabVisible ? t('tradesPanel') : t('tradesTable')}</span>}
             </button>
-            {isTradesTabVisible && (
-              <div className="meme-oc-trades-filters">
-                <button
-                  className={`meme-oc-trade-filter-btn ${devActive ? 'active' : ''}`}
-                  onClick={onFilterDev}
-                >
-                  <img
-                    src={devActive ? filledcup : filtercup}
-                    alt={t('filter')}
-                    className="oc-filter-cup"
-                  />
-                  DEV
-                </button>
-                <button
-                  className={`meme-oc-trade-filter-btn ${trackedActive ? 'active' : ''}`}
-                  onClick={onFilterTracked}
-                >
-                  <img
-                    src={trackedActive ? filledcup : filtercup}
-                    alt={t('filter')}
-                    className="oc-filter-cup"
-                  />
-                  {t('tracked')}
-                </button>
-                <button
-                  className={`meme-oc-trade-filter-btn ${youActive ? 'active' : ''}`}
-                  onClick={onFilterYou}
-                >
-                  <img
-                    src={youActive ? filledcup : filtercup}
-                    alt={t('filter')}
-                    className="oc-filter-cup"
-                  />
-                  YOU
-                </button>
-              </div>
-            )}
-
             <button
               onClick={() =>
                 setAmountMode((prev) => (prev === 'MON' ? 'USD' : 'MON'))
@@ -2264,26 +2402,6 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
               <img src={switchicon} className="meme-currency-switch-icon" />
               {amountMode}
             </button>
-            {isTradesTabVisible && (
-
-              <button
-                className={`filter-icon-button ${hasActiveFilters ? 'active' : ''}`}
-                onClick={() => setShowFiltersPopup(true)}
-                style={{ paddingRight: "15px" }}
-              >
-                <img
-                  className="filter-icon"
-                  src={filter}
-                  alt={t('advancedFilters')}
-                  style={{
-                    filter: hasActiveFilters
-                      ? 'brightness(0) saturate(100%) invert(83%) sepia(11%) saturate(527%) hue-rotate(194deg) brightness(95%) contrast(92%)'
-                      : undefined,
-                  }}
-                />
-                {hasActiveFilters && <span className="trades-filter-active-dot" />}
-              </button>
-            )}
           </div>
         </div>
       </div>

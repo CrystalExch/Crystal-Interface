@@ -301,6 +301,7 @@ export default function MemeTradesComponent({
   const [hover, setHover] = useState(false);
   const [popupAddr, setPopupAddr] = useState<string | null>(null);
   const [displayTrades, setDisplayTrades] = useState<RawTrade[]>([]);
+  const [displayLoading, setDisplayLoading] = useState<boolean>(isLoadingTrades);
   const [showFiltersPopup, setShowFiltersPopup] = useState(false);
   const [transactionFilters, setTransactionFilters] =
     useState<TransactionFilters>({
@@ -404,7 +405,8 @@ export default function MemeTradesComponent({
       }
       lastProcessedTradesRef.current = newTrades;
     }
-  }, [trades, hover]);
+    setDisplayLoading(isLoadingTrades)
+  }, [trades, hover, isLoadingTrades]);
 
   const top10HolderAddresses = useMemo(() => {
     return new Set(
@@ -826,7 +828,7 @@ export default function MemeTradesComponent({
             onClick={() => setShowFiltersPopup(true)}
           >
             <img
-              className="filter-icon"
+              className="meme-trades-filter-icon"
               src={filter}
               alt={t('advancedFilters')}
               style={{
@@ -868,11 +870,10 @@ export default function MemeTradesComponent({
           onMouseEnter={() => setHover(true)}
           onMouseLeave={() => setHover(false)}
         >
-          {isLoadingTrades ? (
+          {displayLoading ? (
             <div className="meme-trades-loading">
               {Array.from({ length: 100 }, (_, i) => (
                 <div key={i} className="meme-trade-skeleton">
-                  <div className="skeleton-bar"></div>
                   <div className="skeleton-amount"></div>
                   <div className="skeleton-mc"></div>
                   <div className="skeleton-trader"></div>

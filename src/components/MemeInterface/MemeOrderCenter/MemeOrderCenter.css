@@ -38,7 +38,6 @@
   display: flex;
   height: 100%;
   justify-content: space-between;
-  min-width: 800px;
   width: 100%;
 }
 
@@ -187,7 +186,7 @@
 .meme-oc-section-content[data-section="positions"] .meme-oc-header,
 .meme-oc-section-content[data-section="positions"] .meme-oc-item {
   gap: 15px;
-  grid-template-columns: 1fr 0.8fr 0.8fr 1fr 1fr 30px;
+  grid-template-columns: 1fr 0.8fr 0.8fr 1fr 0.8fr 50px;
 }
 
 .meme-oc-section-content[data-section="orders"] .meme-oc-header,
@@ -199,19 +198,19 @@
 .meme-oc-section-content[data-section="holders"] .meme-oc-header,
 .meme-oc-section-content[data-section="holders"] .meme-oc-item {
   gap: 15px;
-  grid-template-columns: 1.4fr 0.8fr 1fr 1fr 0.8fr 1fr 30px;
+  grid-template-columns: 1.4fr 0.8fr 1fr 1fr 0.8fr 0.8fr 50px;
 }
 
 .meme-oc-section-content[data-section="topTraders"] .meme-oc-header,
 .meme-oc-section-content[data-section="topTraders"] .meme-oc-item {
   gap: 15px;
-  grid-template-columns: 1.4fr 0.8fr 1fr 1fr 0.8fr 1fr 30px;
+  grid-template-columns: 1.4fr 0.8fr 1fr 1fr 0.8fr 0.8fr 50px;
 }
 
 .meme-oc-section-content[data-section="devTokens"] .meme-oc-header,
 .meme-oc-section-content[data-section="devTokens"] .meme-oc-item {
   gap: 15px;
-  grid-template-columns: 1.4fr 1fr 1fr 1fr 0.6fr ;
+  grid-template-columns: 1.4fr 1fr 0.8fr 0.8fr 0.6fr ;
 }
 
 
@@ -416,8 +415,7 @@
 .meme-order-type {
   border-radius: 3px;
   display: inline-block;
-  font-size: 0.8rem;
-  padding: 2px 8px;
+  font-size: 0.9rem;
 }
 
 .meme-order-type.buy {
@@ -631,13 +629,6 @@
 .meme-oc-section-content[data-section="history"] .meme-oc-cell:last-child {
   justify-content: flex-end;
   text-align: right;
-}
-
-
-
-.meme-oc-section-content[data-section="trades"] .meme-oc-header-cell:last-child,
-.meme-oc-section-content[data-section="trades"] .meme-oc-cell:last-child {
-  padding-right: 20px;
 }
 
 .meme-oc-drag-spacer {
@@ -1394,9 +1385,7 @@
 .meme-oc-section-content[data-section="trades"] .meme-oc-header,
 .meme-oc-section-content[data-section="trades"] .meme-oc-item {
   gap: 15px;
-  grid-template-columns: 80px 90px 1fr 1.2fr 1.2fr 1.4fr;
-  min-width: 900px;
-  padding-right: 0;
+  grid-template-columns: 0.7fr 0.8fr 0.8fr 0.8fr 1fr 0.8fr;
 }
 
 .meme-oc-trade-item {
@@ -1452,7 +1441,7 @@
 
 .meme-trade-time {
   color: #e0e8fd73;
-  font-size: 0.75rem;
+  font-size: 0.85rem;
   font-weight: 300;
 }
 
@@ -1466,7 +1455,7 @@
   align-items: center;
   display: flex;
   gap: 2px;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 
 .meme-trade-amount-info.positive {
@@ -1503,59 +1492,26 @@
   width: 16px;
   height: 16px;
 }
-.meme-oc-trades-filters {
+
+.meme-oc-header-controls {
   align-items: center;
   display: flex;
-  gap: 0.5rem;
-  margin-right: 1rem;
+  gap: 8px;
+  position: absolute;
+  right: 15px;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
-.meme-oc-trade-filter-btn {
-  align-items: center;
-  border-radius: 4px;
-  color: rgba(240, 242, 251, 0.8);
-  cursor: pointer;
-  display: flex;
-  font-size: 0.8rem;
-  background: none;
-  border: none;
-  padding: 0;
-  gap: 4px;
+.meme-oc-header-controls .meme-oc-trades-filters {
+  margin-right: 0;
 }
 
-.meme-oc-trade-filter-btn:hover,
-.meme-oc-trade-filter-btn.active {
-  color: #d8dcff;
-}
-
-.meme-oc-trade-filter-btn.active .oc-filter-cup,
-.meme-oc-trade-filter-btn:hover .oc-filter-cup {
-  filter: brightness(0) saturate(100%) invert(83%) sepia(11%) saturate(527%) hue-rotate(194deg) brightness(95%) contrast(92%);
-  opacity: 1;
-}
-
-.meme-oc-trade-filter-btn .oc-filter-cup {
-  cursor: pointer;
-  height: 14px;
-  margin-right: 4px;
-  opacity: 0.4;
-  width: 14px;
-}
-
-@media (max-width: 768px) {
-  .meme-oc-trades-toggle-button span {
-    display: none;
-  }
-  
+@media (max-width: 1240px) {
   .meme-oc-trades-toggle-button {
-    padding: 4px 8px;
-  }
-  
-  .meme-oc-trades-filters {
     display: none;
   }
 }
-
 
 .meme-oc-pause-indicator {
   bottom: 0;
@@ -1568,6 +1524,7 @@
   z-index: 9;
   pointer-events: none;
   background-color: rgb(6, 6, 6);
+  border-top: 1px solid rgba(179, 184, 249, 0.1);
 }
 
 .meme-oc-pause-indicator.visible {
