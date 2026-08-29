@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useRef } from 'react';
+import React, { memo, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import {
   Area,
   CartesianGrid,
@@ -30,13 +30,49 @@ interface PortfolioGraphProps {
   chartDays: any;
   setChartDays: any;
   isBlurred: boolean;
-  onHoverChange?: (readout: GraphHoverReadout | null) => void;
 }
 
 export interface GraphHoverReadout {
   valueText: string | null;
   timeText: string;
 }
+
+let hoverReadout: GraphHoverReadout | null = null;
+const hoverListeners = new Set<() => void>();
+
+const publishHoverReadout = (next: GraphHoverReadout | null) => {
+  const same =
+    next === hoverReadout ||
+    (!!next &&
+      !!hoverReadout &&
+      next.valueText === hoverReadout.valueText &&
+      next.timeText === hoverReadout.timeText);
+  if (same) return;
+  hoverReadout = next;
+  hoverListeners.forEach((listener) => listener());
+};
+
+const subscribeHoverReadout = (listener: () => void) => {
+  hoverListeners.add(listener);
+  return () => {
+    hoverListeners.delete(listener);
+  };
+};
+
+export const GraphHoverReadoutView: React.FC = () => {
+  const readout = useSyncExternalStore(
+    subscribeHoverReadout,
+    () => hoverReadout,
+    () => null,
+  );
+  if (!readout) return null;
+  return (
+    <span className="graph-hover-readout">
+      {readout.valueText && <span className="graph-hover-value">{readout.valueText}</span>}
+      <span className="graph-hover-time">{readout.timeText}</span>
+    </span>
+  );
+};
 
 interface CustomTooltipProps extends TooltipProps<number, string> {
   chartDays: number;
@@ -98,7 +134,6 @@ const CustomTooltip: React.FC<CustomTooltipProps> = ({
 interface TooltipReaderProps extends TooltipProps<number, string> {
   chartDays: number;
   isBlurred: boolean;
-  onRead: (readout: GraphHoverReadout | null) => void;
 }
 
 const TooltipReader: React.FC<TooltipReaderProps> = ({
@@ -107,7 +142,6 @@ const TooltipReader: React.FC<TooltipReaderProps> = ({
   label,
   chartDays,
   isBlurred,
-  onRead,
 }) => {
   const value =
     active && payload && payload.length && typeof payload[0]?.value === 'number'
@@ -116,11 +150,11 @@ const TooltipReader: React.FC<TooltipReaderProps> = ({
   const timeText = value === null ? '' : formatTooltipTime(label, chartDays);
   const valueText = value === null || isBlurred ? null : `$${formatNumber(value)}`;
 
-  useEffect(() => {
-    onRead(value === null ? null : { valueText, timeText });
-  }, [value, valueText, timeText, onRead]);
+  useLayoutEffect(() => {
+    publishHoverReadout(value === null ? null : { valueText, timeText });
+  }, [value, valueText, timeText]);
 
-  useEffect(() => () => onRead(null), [onRead]);
+  useEffect(() => () => publishHoverReadout(null), []);
 
   return null;
 };
@@ -137,18 +171,10 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
     chartDays,
     setChartDays,
     isBlurred,
-    onHoverChange,
   }) => {
     const { setHigh, setLow, setDays, setTimeRange } = useSharedContext();
     const gradientId = `colorValue-${isPopup ? 'popup' : 'main'}`;
-    const pinReadout = !isPopup && !!onHoverChange;
-
-    const handleRead = useCallback(
-      (readout: GraphHoverReadout | null) => {
-        if (onHoverChange) onHoverChange(readout);
-      },
-      [onHoverChange],
-    );
+    const pinReadout = !isPopup;
 
     const formatXAxisTick = (timeStr: string): string => {
       const [date, hour] = timeStr.split(' ');
@@ -293,7 +319,7 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
         </div>
         <div className="graph-wrapper">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={chartData} onMouseLeave={() => handleRead(null)}>
+            <ComposedChart data={chartData} onMouseLeave={() => publishHoverReadout(null)}>
               <defs>
                 <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={colorValue} stopOpacity={0.3} />
@@ -351,7 +377,6 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
                       label={label}
                       chartDays={chartDays}
                       isBlurred={isBlurred}
-                      onRead={handleRead}
                     />
                   ) : (
                     <CustomTooltip

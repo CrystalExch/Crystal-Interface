@@ -4,7 +4,7 @@ import VolumeTierBadge from '../VolumeTier/VolumeTierBadge';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import Overlay from '../Loading/LoadingComponent';
-import PortfolioGraph, { GraphHoverReadout } from './PortfolioGraph/PortfolioGraph';
+import PortfolioGraph, { GraphHoverReadoutView } from './PortfolioGraph/PortfolioGraph';
 import walleticon from '../../assets/wallet_icon.svg';
 
 import OrderCenter from '../OrderCenter/OrderCenter';
@@ -424,7 +424,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
     return topWallet || getActiveAddress() || null;
   };
   const [showHiddenTokens, setShowHiddenTokens] = useState(false);
-  const [graphHover, setGraphHover] = useState<GraphHoverReadout | null>(null);
   const [isTrenchesWalletDropdownOpen, setIsTrenchesWalletDropdownOpen] = useState(false);
   const trenchesSelectedWallets = selectedWallets as Set<string>;
   const setTrenchesSelectedWallets = setSelectedWallets as any;
@@ -2777,16 +2776,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       <span className="graph-label">
                         {isSpectating ? t("spectatingPerformance") : t("performance")}
                       </span>
-                      {graphHover && (
-                        <span className="graph-hover-readout">
-                          {graphHover.valueText && (
-                            <span className="graph-hover-value">{graphHover.valueText}</span>
-                          )}
-                          <span className="graph-hover-time">{graphHover.timeText}</span>
-                        </span>
-                      )}
+                      <GraphHoverReadoutView />
                       <PortfolioGraph
-                        onHoverChange={setGraphHover}
                         address={getActiveAddress()}
                         colorValue={portfolioColorValue}
                         setColorValue={setPortfolioColorValue}
