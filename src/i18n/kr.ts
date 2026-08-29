@@ -1333,6 +1333,8 @@ const kr: Record<string, string> = {
   switchTo: "전환:",
   updateCode: "코드 업데이트",
   setCode: "코드 설정",
+  toTier: "까지",
+  topTier: "최고 등급",
 };
 
 export default kr;

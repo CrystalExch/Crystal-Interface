@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useRef } from 'react';
+import React, { memo, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import {
   Area,
   CartesianGrid,
@@ -32,10 +32,91 @@ interface PortfolioGraphProps {
   isBlurred: boolean;
 }
 
+export interface GraphHoverReadout {
+  valueText: string | null;
+  timeText: string;
+  x: number;
+  minX: number;
+  maxX: number;
+}
+
+const DOT_LABEL_GAP = 10;
+
+let hoverReadout: GraphHoverReadout | null = null;
+const hoverListeners = new Set<() => void>();
+
+const publishHoverReadout = (next: GraphHoverReadout | null) => {
+  const same =
+    next === hoverReadout ||
+    (!!next &&
+      !!hoverReadout &&
+      next.valueText === hoverReadout.valueText &&
+      next.timeText === hoverReadout.timeText &&
+      next.x === hoverReadout.x);
+  if (same) return;
+  hoverReadout = next;
+  hoverListeners.forEach((listener) => listener());
+};
+
+const subscribeHoverReadout = (listener: () => void) => {
+  hoverListeners.add(listener);
+  return () => {
+    hoverListeners.delete(listener);
+  };
+};
+
+export const GraphHoverReadoutView: React.FC = () => {
+  const readout = useSyncExternalStore(
+    subscribeHoverReadout,
+    () => hoverReadout,
+    () => null,
+  );
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !readout) return;
+    const wrapper = el.parentElement;
+    if (!wrapper) return;
+
+    const half = el.offsetWidth / 2;
+    const minLeft = readout.minX + half;
+    const maxLeft = readout.maxX - half;
+    const left =
+      maxLeft < minLeft ? readout.x : Math.min(Math.max(readout.x, minLeft), maxLeft);
+    el.style.left = `${left}px`;
+
+    const dot = wrapper.querySelector('.recharts-active-dot');
+    if (!dot) return;
+    const wrapperBox = wrapper.getBoundingClientRect();
+    const dotBox = dot.getBoundingClientRect();
+    const dotY = dotBox.y + dotBox.height / 2 - wrapperBox.y;
+    const height = el.offsetHeight;
+    const above = dotY - height - DOT_LABEL_GAP;
+    const top = above < 0 ? dotY + DOT_LABEL_GAP : above;
+    el.style.top = `${Math.min(top, wrapperBox.height - height)}px`;
+  });
+
+  if (!readout) return null;
+  return (
+    <span ref={ref} className="graph-hover-readout" style={{ left: `${readout.x}px` }}>
+      {readout.valueText && <span className="graph-hover-value">{readout.valueText}</span>}
+      <span className="graph-hover-time">{readout.timeText}</span>
+    </span>
+  );
+};
+
 interface CustomTooltipProps extends TooltipProps<number, string> {
   chartDays: number;
   isBlurred: boolean;
 }
+
+const formatTooltipTime = (label: string, chartDays: number): string => {
+  const [date, hour] = String(label).split(' ');
+  if (chartDays === 1) return `${hour}:00`;
+  if (chartDays <= 14) return `${date} ${hour}:00`;
+  return date;
+};
 
 const CustomTooltip: React.FC<CustomTooltipProps> = ({
   active,
@@ -46,13 +127,7 @@ const CustomTooltip: React.FC<CustomTooltipProps> = ({
 }) => {
   if (!active || !payload || !payload.length) return null;
 
-  const [date, hour] = label.split(' ');
-  const formattedTime =
-    chartDays === 1
-      ? `${hour}:00`
-      : chartDays <= 14
-        ? `${date} ${hour}:00`
-        : date;
+  const formattedTime = formatTooltipTime(label, chartDays);
 
   return (
     <div
@@ -88,6 +163,43 @@ const CustomTooltip: React.FC<CustomTooltipProps> = ({
   );
 };
 
+interface TooltipReaderProps extends TooltipProps<number, string> {
+  chartDays: number;
+  isBlurred: boolean;
+}
+
+const TooltipReader: React.FC<TooltipReaderProps> = ({
+  active,
+  payload,
+  label,
+  chartDays,
+  isBlurred,
+  coordinate,
+  viewBox,
+}) => {
+  const value =
+    active && payload && payload.length && typeof payload[0]?.value === 'number'
+      ? payload[0].value
+      : null;
+  const timeText = value === null ? '' : formatTooltipTime(label, chartDays);
+  const valueText = value === null || isBlurred ? null : `$${formatNumber(value)}`;
+  const x = typeof coordinate?.x === 'number' ? coordinate.x : 0;
+  const boxLeft = typeof viewBox?.x === 'number' ? viewBox.x : 0;
+  const boxWidth = typeof viewBox?.width === 'number' ? viewBox.width : 0;
+
+  useLayoutEffect(() => {
+    publishHoverReadout(
+      value === null
+        ? null
+        : { valueText, timeText, x, minX: boxLeft, maxX: boxLeft + boxWidth },
+    );
+  }, [value, valueText, timeText, x, boxLeft, boxWidth]);
+
+  useEffect(() => () => publishHoverReadout(null), []);
+
+  return null;
+};
+
 const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
   ({
     address,
@@ -103,6 +215,7 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
   }) => {
     const { setHigh, setLow, setDays, setTimeRange } = useSharedContext();
     const gradientId = `colorValue-${isPopup ? 'popup' : 'main'}`;
+    const pinReadout = !isPopup;
 
     const formatXAxisTick = (timeStr: string): string => {
       const [date, hour] = timeStr.split(' ');
@@ -247,7 +360,7 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
         </div>
         <div className="graph-wrapper">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={chartData}>
+            <ComposedChart data={chartData} onMouseLeave={() => publishHoverReadout(null)}>
               <defs>
                 <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={colorValue} stopOpacity={0.3} />
@@ -296,15 +409,28 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
 
               <Tooltip
                 cursor={{ stroke: '#ffffff20', strokeWidth: 1 }}
-                content={({ active, payload, label }) => (
-                  <CustomTooltip
-                    active={active}
-                    payload={payload as Payload<number, string>[]}
-                    label={label}
-                    chartDays={chartDays}
-                    isBlurred={isBlurred}
-                  />
-                )}
+                wrapperStyle={pinReadout ? { display: 'none' } : undefined}
+                content={({ active, payload, label, coordinate, viewBox }) =>
+                  pinReadout ? (
+                    <TooltipReader
+                      active={active}
+                      payload={payload as Payload<number, string>[]}
+                      label={label}
+                      chartDays={chartDays}
+                      isBlurred={isBlurred}
+                      coordinate={coordinate}
+                      viewBox={viewBox}
+                    />
+                  ) : (
+                    <CustomTooltip
+                      active={active}
+                      payload={payload as Payload<number, string>[]}
+                      label={label}
+                      chartDays={chartDays}
+                      isBlurred={isBlurred}
+                    />
+                  )
+                }
               />
               <Area
                 type="monotone"
@@ -329,6 +455,7 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
               />
             </ComposedChart>
           </ResponsiveContainer>
+          {pinReadout && <GraphHoverReadoutView />}
         </div>
         {isBlurred && !isPopup && <div className="graph-blurred"></div>}
       </div>

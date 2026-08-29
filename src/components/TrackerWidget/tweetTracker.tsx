@@ -2,11 +2,17 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useEffect, useRef, useState } from 'react';
 import { settings } from '../../settings';
 import { tokenImageUrl } from '../../utils/tokenImage';
+import { useSignMessage } from 'wagmi';
+import { ensureTrackerKey, readStoredTrackerKey } from '../../utils/trackerKey';
+
 
 export const trackApiUrl = () => `${settings.backend.replace(/\/+$/, '')}/x/track`;
+export const myTrackApiUrl = (key: string) => `${settings.backend.replace(/\/+$/, '')}/x/track/${key}`;
 export const trackSocketUrl = () =>
   `${settings.backend.replace(/^http/, 'ws').replace(/\/+$/, '')}/x/ws`;
 const tokensApiUrl = () => `${settings.backend.replace(/\/+$/, '')}/tokens`;
+const tweetsApiUrl = (handles: string[], limit = 50) =>
+  `${settings.backend.replace(/\/+$/, '')}/x/tweets?usernames=${encodeURIComponent(handles.join(','))}&limit=${limit}`;
 
 const ALERT_HANDLES_CAP = 100;
 const RESERVED_X_PATHS = ['i', 'intent', 'home', 'search', 'share', 'hashtag', 'explore'];
@@ -222,20 +228,33 @@ export const getTimeAgoColor = (timestamp: string): string => {
 
 export const useTweetTracker = (enabled: boolean) => {
   const [tweets, setTweets] = useState<TweetData[]>([]);
-  const [trackedUsers, setTrackedUsers] = useState<string[]>([]);
   const [tokenByHandle, setTokenByHandle] = useState<Record<string, AlertToken>>({});
   const [isConnected, setIsConnected] = useState(false);
+  const [myList, setMyList] = useState<string[]>([]);
+  const [trackerKey, setTrackerKey] = useState<string | null>(() => readStoredTrackerKey());
+  const { signMessageAsync } = useSignMessage();
   const wsRef = useRef<WebSocket | null>(null);
+
+  const resolveKey = async (): Promise<string> => {
+    const key = await ensureTrackerKey(signMessageAsync as any);
+    setTrackerKey(key);
+    return key;
+  };
 
   useEffect(() => {
     if (!enabled) return;
+    const key = trackerKey ?? readStoredTrackerKey();
+    if (!key) {
+      setMyList([]);
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(trackApiUrl());
+        const res = await fetch(myTrackApiUrl(key));
         if (!res.ok) return;
         const data = await res.json();
-        if (!cancelled && Array.isArray(data?.tracked)) setTrackedUsers(data.tracked);
+        if (!cancelled && Array.isArray(data?.tracked)) setMyList(data.tracked);
       } catch (error) {
         console.error('Error loading tracked users:', error);
       }
@@ -243,7 +262,7 @@ export const useTweetTracker = (enabled: boolean) => {
     return () => {
       cancelled = true;
     };
-  }, [enabled]);
+  }, [enabled, trackerKey]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -286,9 +305,8 @@ export const useTweetTracker = (enabled: boolean) => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ usernames: missing }),
         });
-        if (postRes.ok) {
-          const posted = await postRes.json();
-          if (!cancelled && Array.isArray(posted?.tracked)) setTrackedUsers(posted.tracked);
+        if (!postRes.ok) {
+          console.error('Error registering token handles:', await postRes.text());
         }
       } catch (error) {
         console.error('Error loading token alert handles:', error);
@@ -338,24 +356,46 @@ export const useTweetTracker = (enabled: boolean) => {
     };
   }, [enabled]);
 
+  useEffect(() => {
+    if (!enabled) return;
+    const handles = Array.from(new Set([...myList, ...Object.keys(tokenByHandle)])).filter(Boolean);
+    if (!handles.length) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(tweetsApiUrl(handles.slice(0, 150)));
+        if (!res.ok) return;
+        const rows = await res.json();
+        if (cancelled || !Array.isArray(rows)) return;
+        setTweets((prev) => {
+          const seen = new Set(prev.map((t) => t.tweet?.id));
+          const fresh = rows.filter((t: TweetData) => t?.tweet?.id && !seen.has(t.tweet.id));
+          return fresh.length ? [...prev, ...fresh] : prev;
+        });
+      } catch (error) {
+        console.error('Error loading tweet backlog:', error);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, myList, tokenByHandle]);
+
   const addUser = async (username: string) => {
     if (!username.trim()) return;
-
     try {
-      const response = await fetch(trackApiUrl(), {
+      const key = await resolveKey();
+      const response = await fetch(myTrackApiUrl(key), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ usernames: [username.trim()] }),
       });
-
-      if (response.ok) {
-        const data = await response.json();
-        if (Array.isArray(data?.tracked)) {
-          setTrackedUsers(data.tracked);
-        } else {
-          setTrackedUsers((prev) => [...prev, username.trim()]);
-        }
+      if (!response.ok) {
+        console.error('Error adding user:', await response.text());
+        return;
       }
+      const data = await response.json();
+      if (Array.isArray(data?.tracked)) setMyList(data.tracked);
     } catch (error) {
       console.error('Error adding user:', error);
     }
@@ -363,34 +403,32 @@ export const useTweetTracker = (enabled: boolean) => {
 
   const removeUsers = async (usernames: string[]) => {
     if (!usernames.length) return;
-
     try {
-      const response = await fetch(trackApiUrl(), {
+      const key = trackerKey ?? readStoredTrackerKey();
+      if (!key) return;
+      const response = await fetch(myTrackApiUrl(key), {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ usernames }),
       });
-
-      if (response.ok) {
-        const data = await response.json();
-        if (Array.isArray(data?.tracked)) {
-          setTrackedUsers(data.tracked);
-        } else {
-          setTrackedUsers((prev) => prev.filter((u) => !usernames.includes(u)));
-        }
-      }
+      if (!response.ok) return;
+      const data = await response.json();
+      if (Array.isArray(data?.tracked)) setMyList(data.tracked);
     } catch (error) {
-      console.error('Error removing user:', error);
+      console.error('Error removing users:', error);
     }
   };
 
   const alerts = tweets
     .filter((tw) => tokenByHandle[(tw.username || '').toLowerCase()])
     .sort((a, b) => new Date(b.tweet.created_at).getTime() - new Date(a.tweet.created_at).getTime());
-  const kolTweets = tweets.filter((tw) => !tokenByHandle[(tw.username || '').toLowerCase()]);
-  const myListUsers = trackedUsers.filter((u) => !tokenByHandle[u.toLowerCase()]);
+  const mine = new Set(myList.map((u) => u.toLowerCase()));
+  const kolTweets = tweets.filter(
+    (tw) => mine.has((tw.username || '').toLowerCase()) && !tokenByHandle[(tw.username || '').toLowerCase()]
+  );
+  const myListUsers = myList;
 
-  return { tweets, kolTweets, alerts, tokenByHandle, trackedUsers, myListUsers, isConnected, addUser, removeUsers };
+  return { tweets, kolTweets, alerts, tokenByHandle, trackedUsers: myList, myListUsers, isConnected, addUser, removeUsers };
 };
 
 export const TweetCard: React.FC<{ tweet: TweetData; token?: AlertToken }> = ({ tweet, token }) => {

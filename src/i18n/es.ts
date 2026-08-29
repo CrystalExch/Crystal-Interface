@@ -1333,6 +1333,8 @@ const es: Record<string, string> = {
   switchTo: "Cambiar a",
   updateCode: "Actualizar código",
   setCode: "Establecer código",
+  toTier: "para",
+  topTier: "Nivel máximo",
 };
 
 export default es;

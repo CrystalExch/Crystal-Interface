@@ -297,6 +297,7 @@ interface PortfolioProps {
   onTrenchesWalletsChange?: (wallets: string[]) => void;
   trenchesPositions?: Position[];
   trenchesLoading?: boolean;
+  trenchesSummary?: any;
   refreshTrenchesData?: () => void;
   setOneCTSigner: any;
   activeWalletPrivateKey: any;
@@ -378,6 +379,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
   onTrenchesWalletsChange,
   trenchesPositions,
   trenchesLoading,
+  trenchesSummary,
   refreshTrenchesData,
   setOneCTSigner,
   activeWalletPrivateKey,
@@ -1561,31 +1563,77 @@ const Portfolio: React.FC<PortfolioProps> = ({
   // request across the selected wallets rather than a tab per event type
   const [activityRows, setActivityRows] = useState<any[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
+  const [activityCursor, setActivityCursor] = useState<string | null>(null);
+  const [top100Rows, setTop100Rows] = useState<any[]>([]);
+  const [top100Loading, setTop100Loading] = useState(false);
 
-  const fetchActivity = useCallback(async () => {
+  const fetchActivity = useCallback(async (loadMore: boolean = false) => {
     const wallets = dailyPnlWallets.filter(Boolean).map(a => String(a).toLowerCase());
-    if (wallets.length === 0) { setActivityRows([]); return; }
+    if (wallets.length === 0) { setActivityRows([]); setActivityCursor(null); return; }
+    if (loadMore && activityCursor === null) return;
     setActivityLoading(true);
     try {
       const url = `${settings.backend}/activity/${wallets[0]}?limit=50`
+        + (loadMore ? `&cursor=${encodeURIComponent(activityCursor as string)}` : '')
         + (wallets.length > 1 ? `&addresses=${wallets.join(',')}` : '');
       const res = await fetch(url);
       if (!res.ok) throw new Error(`http ${res.status}`);
       const body = await res.json();
-      setActivityRows(body.items ?? []);
+      const items = body.items ?? [];
+      setActivityRows(prev => (loadMore ? [...prev, ...items] : items));
+      setActivityCursor(body.next_cursor ?? null);
     } catch (error) {
       console.error('activity fetch failed', error);
-      setActivityRows([]);
+      if (!loadMore) { setActivityRows([]); setActivityCursor(null); }
     } finally {
       setActivityLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(dailyPnlWallets), activityCursor]);
+
+  useEffect(() => {
+    fetchActivity(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(dailyPnlWallets)]);
+
+  const fetchTop100 = useCallback(async () => {
+    const wallets = dailyPnlWallets.filter(Boolean).map(a => String(a).toLowerCase());
+    if (wallets.length === 0) { setTop100Rows([]); return; }
+    setTop100Loading(true);
+    try {
+      const url = `${settings.backend}/user?addresses=${wallets.join(',')}&merged=1&limit=100&offset=0`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`http ${res.status}`);
+      const body = await res.json();
+      setTop100Rows((body?.merged?.positions ?? []).map((p: any) => ({
+        tokenId: p.token,
+        symbol: p.symbol,
+        name: p.name,
+        metadataCID: p.metadata_cid,
+        imageUrl: p.metadata_cid || '',
+        boughtTokens: Number(p.token_bought ?? 0) / 1e18,
+        soldTokens: Number(p.token_sold ?? 0) / 1e18,
+        spentNative: Number(p.native_spent ?? 0) / 1e18,
+        receivedNative: Number(p.native_received ?? 0) / 1e18,
+        remainingTokens: Number(p.balance_token ?? 0) / 1e18,
+        lastPrice: Number(p.last_price_native ?? 0),
+        market: p.market ?? '',
+        source: p.source,
+        pnlNative: Number(p.total_pnl_native ?? 0) / 1e18,
+      })));
+    } catch (error) {
+      console.error('top 100 fetch failed', error);
+      setTop100Rows([]);
+    } finally {
+      setTop100Loading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(dailyPnlWallets)]);
 
   useEffect(() => {
-    fetchActivity();
+    if (activeHistoryTab === 'top100') fetchTop100();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(dailyPnlWallets)]);
+  }, [activeHistoryTab, JSON.stringify(dailyPnlWallets)]);
 
   const fetchTrades = useCallback(async (loadMore: boolean) => {
     const wallets = dailyPnlWallets.filter(Boolean).map(a => String(a).toLowerCase());
@@ -2632,11 +2680,24 @@ const Portfolio: React.FC<PortfolioProps> = ({
       ? trenchesPositions
       : positions || []);
 
-  const totalUnrealizedPnl = activePositions.reduce((sum, p) => {
+  const usingTrenchesSummary = !isSpectating
+    && activeTab === 'trenches'
+    && trenchesSelectedWallets.size > 0
+    && !!trenchesPositions?.length
+    && !!trenchesSummary;
+
+  const summaryTotalPnlNative = usingTrenchesSummary
+    ? Number(trenchesSummary.total_pnl_native ?? 0) / 1e18
+    : null;
+  const summaryRealizedPnlNative = usingTrenchesSummary
+    ? Number(trenchesSummary.realized_pnl_native ?? 0) / 1e18
+    : null;
+
+  const totalUnrealizedPnl = summaryTotalPnlNative ?? activePositions.reduce((sum, p) => {
     return sum + (p.pnlNative || 0)
   }, 0)
 
-  const totalUnrealizedPnlNative = activePositions.reduce((sum, p) => sum + (p.pnlNative || 0), 0)
+  const totalUnrealizedPnlNative = summaryTotalPnlNative ?? activePositions.reduce((sum, p) => sum + (p.pnlNative || 0), 0)
 
   const totalUnrealizedPnlUsd = totalUnrealizedPnlNative * monUsdPrice
 
@@ -2722,13 +2783,13 @@ const Portfolio: React.FC<PortfolioProps> = ({
       sellPercent
     };
   };
-  const totalRealizedPnlNative = activePositions.reduce((sum, p) => {
+  const totalRealizedPnlNative = summaryRealizedPnlNative ?? activePositions.reduce((sum, p) => {
     if (p.remainingTokens > 0 && p.boughtTokens > 0) {
       const soldPortion = p.soldTokens / p.boughtTokens;
       const realizedPnl = p.receivedNative - (p.spentNative * soldPortion);
       return sum + realizedPnl;
     }
-    if (p.remainingTokens === 0) {
+    if (Number(p.remainingTokens ?? 0) === 0) {
       return sum + (p.receivedNative - p.spentNative);
     }
     return sum;
@@ -3741,7 +3802,10 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
               <div className="trenches-balance-section">
                 <div className="trenches-balance-title-row">
-                  <h3 className="trenches-balance-title">{t('balance3')}</h3>
+                  <div className="trenches-balance-heading">
+                    <h3 className="trenches-balance-title">{t('balance3')}</h3>
+                    <VolumeTierBadge address={isSpectating ? spectatedAddress : address} />
+                  </div>
                   <VolumeTierBadge address={isSpectating ? spectatedAddress : address} showProgress />
                 </div>
                 <div>
@@ -4196,7 +4260,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                             tokenName: p.name || 'Unknown Token',
                                             userAddress: address,
                                             externalUserStats: {
-                                              balance: p.remainingTokens,
+                                              balance: typeof p.remainingTokens === 'bigint' ? Number(p.remainingTokens) / 1e18 : Number(p.remainingTokens ?? 0),
                                               amountBought: p.boughtTokens,
                                               amountSold: p.soldTokens,
                                               valueBought: p.spentNative,
@@ -4508,7 +4572,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                             tokenName: p.name || 'Unknown Token',
                                             userAddress: address,
                                             externalUserStats: {
-                                              balance: p.remainingTokens,
+                                              balance: typeof p.remainingTokens === 'bigint' ? Number(p.remainingTokens) / 1e18 : Number(p.remainingTokens ?? 0),
                                               amountBought: p.boughtTokens,
                                               amountSold: p.soldTokens,
                                               valueBought: p.spentNative,
@@ -4579,8 +4643,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     </div>
                     <div className="portfolio-meme-oc-items">
                       {(() => {
-                        const top100Positions = [...activePositions
-                          .filter(p => p.remainingTokens === 0)]
+                        const top100Positions = [...top100Rows]
                           .filter(p => {
                             if (!trenchesSearchQuery.trim()) return true;
 
@@ -4599,9 +4662,11 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         if (top100Positions.length === 0) {
                           return (
                             <div className="meme-oc-empty">
-                              {trenchesSearchQuery.trim()
-                                ? `No positions found matching "${trenchesSearchQuery}"`
-                                : 'No closed positions yet'}
+                              {top100Loading
+                                ? 'Loading…'
+                                : trenchesSearchQuery.trim()
+                                  ? `No positions found matching "${trenchesSearchQuery}"`
+                                  : 'No positions yet'}
                             </div>
                           );
                         }
@@ -4737,7 +4802,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                           tokenName: p.name || 'Unknown Token',
                                           userAddress: address,
                                           externalUserStats: {
-                                            balance: p.remainingTokens,
+                                            balance: typeof p.remainingTokens === 'bigint' ? Number(p.remainingTokens) / 1e18 : Number(p.remainingTokens ?? 0),
                                             amountBought: p.boughtTokens,
                                             amountSold: p.soldTokens,
                                             valueBought: p.spentNative,
@@ -4850,6 +4915,16 @@ const Portfolio: React.FC<PortfolioProps> = ({
                           </div>
                         );
                       })
+                    )}
+                    {activityCursor !== null && activityRows.length > 0 && (
+                      <button
+                        className="trenches-activity-tab"
+                        style={{ margin: '8px auto', display: 'block' }}
+                        disabled={activityLoading}
+                        onClick={() => fetchActivity(true)}
+                      >
+                        {activityLoading ? 'Loading…' : 'Load more'}
+                      </button>
                     )}
                   </div>
                 </div>

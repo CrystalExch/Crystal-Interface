@@ -76,6 +76,34 @@
   margin-left: 20px;
 }
 
+.graph-hover-readout {
+  align-items: baseline;
+  background: rgb(6 6 6 / 82%);
+  border-radius: 4px;
+  color: #ffffff80;
+  display: inline-flex;
+  font-size: .8rem;
+  font-weight: 300;
+  gap: 8px;
+  left: 0;
+  padding: 2px 7px;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.graph-hover-value {
+  color: #e7e6f9ea;
+  font-variant-numeric: tabular-nums;
+}
+
+.graph-hover-time {
+  font-variant-numeric: tabular-nums;
+}
+
 .portfolio-assets-container {
   min-width: 540px;
   position: relative;
@@ -4456,8 +4484,14 @@
 }
 .trenches-balance-title-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
   flex-wrap: wrap;
+}
+
+.trenches-balance-heading {
+  align-items: center;
+  display: flex;
+  gap: 0.45rem;
 }

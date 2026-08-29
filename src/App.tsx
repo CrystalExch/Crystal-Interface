@@ -336,10 +336,10 @@ const loadMemeInterface = () => import('./components/MemeInterface/MemeInterface
 const MemeInterface = lazy(loadMemeInterface);
 
 const MERGED_PAGE = 500;
-const fetchMergedPortfolio = async (addrs: string, signal?: AbortSignal) => {
+const fetchMergedPortfolio = async (addrs: string, signal?: AbortSignal, openOnly = false) => {
   const page = async (offset: number) => {
     const r = await fetch(
-      `${settings.backend}/user?addresses=${addrs}&merged=1&limit=${MERGED_PAGE}&offset=${offset}`,
+      `${settings.backend}/user?addresses=${addrs}&merged=1&limit=${MERGED_PAGE}&offset=${offset}${openOnly ? '&open=1' : ''}`,
       signal ? { signal } : undefined,
     );
     return r.ok ? await r.json() : null;
@@ -1514,7 +1514,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       Array.from(newSelectedWallets).filter(addr => validAddresses.has(addr))
     );
 
-    setSelectedWallets(validSelectedWallets);
+    setSelectedWallets(validSelectedWallets.size > 0 ? validSelectedWallets : validAddresses);
 
     const signerKey = `crystal_active_wallet_private_key_${scaAddress?.toLowerCase() || 'default'}`;
     const savedSigner = localStorage.getItem(signerKey) || '';
@@ -1658,7 +1658,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       };
 
       const updatedWallets = [...subWallets, newWallet];
-      setSelectedWallets(p => !p.size ? new Set(p).add(walletAddress) : p);
+      setSelectedWallets(p => new Set(p).add(walletAddress));
       lastNonceGroupFetch.current = 0;
       setSubWallets(updatedWallets);
 
@@ -2126,10 +2126,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [isVaultWithdrawSigning, setIsVaultWithdrawSigning] = useState(false); const [trenchesSelectedWallets, setTrenchesSelectedWallets] = useState<string[]>([]);
   const [trenchesPositions, setTrenchesPositions] = useState<Position[]>([]);
   const [trenchesLoading, setTrenchesLoading] = useState(false);
+  const [trenchesSummary, setTrenchesSummary] = useState<any>(null);
 
   const fetchTrenchesPositions = useCallback(async (walletAddresses: string[]) => {
     if (walletAddresses.length === 0) {
       setTrenchesPositions([]);
+      setTrenchesSummary(null);
       return;
     }
 
@@ -2142,8 +2144,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       // a backend that predates merged mode ignores the param and answers the
       // per-wallet shape; only a body that actually carries `merged` counts,
       // anything else falls through to the legacy fan-out below
-      const body = await fetchMergedPortfolio(addrs);
+      const body = await fetchMergedPortfolio(addrs, undefined, true);
       if (body?.merged) {
+        setTrenchesSummary(body.merged.summary ?? null);
         const rows: any[] = body.merged.positions ?? [];
         const mapped: Position[] = rows.map((p: any) => {
           const boughtTokens = Number(p.token_bought ?? 0) / 1e18;
@@ -6144,6 +6147,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [memeHolders, setMemeHolders] = useState<Holder[]>([]);
   const [memeTopTraders, setMemeTopTraders] = useState<Holder[]>([]);
   const [memePositions, setMemePositions] = useState<any[]>([]);
+  const memePositionsRef = useRef<any[]>([]);
+  const positionsWalletSetRef = useRef('');
+  useEffect(() => { memePositionsRef.current = memePositions; }, [memePositions]);
   const [memeDevTokens, setMemeDevTokens] = useState<any[]>([]);
   const [memeTop10HoldingPct, setMemeTop10HoldingPct] = useState(0);
   const [memeUserStats, setMemeUserStats] = useState({
@@ -8268,14 +8274,19 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       if (!noteSeq('token', msg.seq)) requestRebaseline();
       const price = num(msg.lastPriceNativePerTokenWad) / 1e9;
       const migrated = !!msg.migrated;
+      const reserveQuote = BigInt(String((migrated ? msg.poolNativeReserve : msg.curveNativeReserve) ?? '0'));
+      const reserveBase = BigInt(String((migrated ? msg.poolTokenReserve : msg.curveTokenReserve) ?? '0'));
       setTokenData((prev: any) => ({
         ...prev,
         price,
+        reserveQuote,
+        reserveBase,
         marketCap: price * TOTAL_SUPPLY,
         bondingPercentage: num(msg.progressBps) / 10000,
         athPriceNative: num(msg.athPriceNative),
         athMarketcap: num(msg.athMarketcap),
         totalHolders: num(msg.totalHolders),
+        holders: num(msg.totalHolders),
         buyTransactions: num(msg.buyTxs),
         sellTransactions: num(msg.sellTxs),
         volume24h: num(msg.volumeNative) / 1e18,
@@ -8288,6 +8299,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }));
 
     unsubs.push(subscribeBackendChannel(id, 'trades', (msg: any) => {
+      if (msg.kind === 'snapshot') setIsLoadingTrades(false);
       if (!noteSeq('trades', msg.seq)) requestRebaseline();
       const added: any[] = Array.isArray(msg.added) ? msg.added : [];
       const removed: string[] = Array.isArray(msg.removed) ? msg.removed : [];
@@ -8701,7 +8713,25 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     setMemeTopTraders([]);
     setMemeDevTokens([]);
     setMemeTop10HoldingPct(0);
-    setMemePositions([]);
+    setTokenData((prev: any) => {
+      if (prev && String(prev.id || '').toLowerCase() === id) return prev;
+      const row = memePositionsRef.current.find(
+        (p: any) => String(p.tokenId || '').toLowerCase() === id,
+      );
+      if (!row) return undefined;
+      const rowPrice = Number(row.lastPrice) || 0;
+      return {
+        id,
+        symbol: row.symbol || '',
+        name: row.name || '',
+        image: row.imageUrl || row.metadataCID || '',
+        price: rowPrice,
+        marketCap: rowPrice * TOTAL_SUPPLY,
+        market: row.market || '',
+        migrated: !!row.market,
+        status: row.market ? 'graduated' : 'new',
+      };
+    });
     setMemeUserStats({
       balance: 0,
       amountBought: 0,
@@ -9136,13 +9166,38 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     if (allAddresses.length === 0) return;
 
+    const walletSetKey = allAddresses.slice().sort().join(',');
+    if (positionsWalletSetRef.current && positionsWalletSetRef.current !== walletSetKey) {
+      setMemePositions([]);
+      memePositionsRef.current = [];
+      memePositionsSnapRef.current = '';
+      userPositionsWsAtRef.current = 0;
+    }
+    positionsWalletSetRef.current = walletSetKey;
+
     let cancelled = false;
     let runAbort: AbortController | null = null;
 
     const run = async () => {
       // the user_positions socket keeps the list live; while its frames are
       // fresh the poll would only duplicate the same rows
-      if (Date.now() - userPositionsWsAtRef.current < 30000) return;
+      const cachedPositions = memePositionsRef.current;
+      if (cachedPositions.length > 0) {
+        const cachedId = (token.id || '').toLowerCase();
+        const curp = cachedPositions.find((p: any) => String(p.tokenId || '').toLowerCase() === cachedId);
+        if (!positionsFromSocketRef.current) {
+          const cachedBal = curp ? Number(curp.remainingTokens) / 1e18 : 0;
+          setMemeUserStats({
+            balance: cachedBal,
+            amountBought: curp?.boughtTokens || 0,
+            amountSold: curp?.soldTokens || 0,
+            valueBought: curp?.spentNative || 0,
+            valueSold: curp?.receivedNative || 0,
+            valueNet: (curp?.receivedNative || 0) + cachedBal * (curp?.lastPrice || 0) - (curp?.spentNative || 0),
+          });
+        }
+        if (Date.now() - userPositionsWsAtRef.current < 30000) return;
+      }
       runAbort?.abort();
       const ac = new AbortController();
       runAbort = ac;
@@ -28440,6 +28495,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 onTrenchesWalletsChange={handleTrenchesWalletsChange}
                 trenchesPositions={trenchesPositions}
                 trenchesLoading={trenchesLoading}
+                trenchesSummary={trenchesSummary}
                 refreshTrenchesData={() => fetchTrenchesPositions(trenchesSelectedWallets)}
                 setOneCTSigner={setOneCTSigner}
                 activeWalletPrivateKey={oneCTSigner}

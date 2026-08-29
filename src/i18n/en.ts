@@ -1342,6 +1342,8 @@ const en: Record<string, string> = {
   switchTo: "Switch to",
   updateCode: "Update Code",
   setCode: "Set Code",
+  toTier: "to",
+  topTier: "Top tier",
 };
 
 export default en;

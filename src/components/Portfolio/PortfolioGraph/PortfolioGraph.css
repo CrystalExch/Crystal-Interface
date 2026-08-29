@@ -13,6 +13,10 @@
   width: 100%;
 }
 
+.graph-wrapper {
+  position: relative;
+}
+
 .recharts-tooltip-wrapper .recharts-default-tooltip {
   color: #333;
   font-size: 14px;
