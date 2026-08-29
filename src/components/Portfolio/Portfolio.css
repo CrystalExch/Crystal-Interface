@@ -78,12 +78,15 @@
 
 .graph-hover-readout {
   align-items: baseline;
+  background: rgb(6 6 6 / 82%);
+  border-radius: 4px;
   color: #ffffff80;
   display: inline-flex;
   font-size: .8rem;
   font-weight: 300;
   gap: 8px;
   left: 0;
+  padding: 2px 7px;
   pointer-events: none;
   position: absolute;
   top: 0;

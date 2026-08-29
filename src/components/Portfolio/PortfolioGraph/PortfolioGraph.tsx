@@ -40,6 +40,8 @@ export interface GraphHoverReadout {
   maxX: number;
 }
 
+const DOT_LABEL_GAP = 10;
+
 let hoverReadout: GraphHoverReadout | null = null;
 const hoverListeners = new Set<() => void>();
 
@@ -74,11 +76,25 @@ export const GraphHoverReadoutView: React.FC = () => {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !readout) return;
+    const wrapper = el.parentElement;
+    if (!wrapper) return;
+
     const half = el.offsetWidth / 2;
-    const min = readout.minX + half;
-    const max = readout.maxX - half;
-    const left = max < min ? readout.x : Math.min(Math.max(readout.x, min), max);
+    const minLeft = readout.minX + half;
+    const maxLeft = readout.maxX - half;
+    const left =
+      maxLeft < minLeft ? readout.x : Math.min(Math.max(readout.x, minLeft), maxLeft);
     el.style.left = `${left}px`;
+
+    const dot = wrapper.querySelector('.recharts-active-dot');
+    if (!dot) return;
+    const wrapperBox = wrapper.getBoundingClientRect();
+    const dotBox = dot.getBoundingClientRect();
+    const dotY = dotBox.y + dotBox.height / 2 - wrapperBox.y;
+    const height = el.offsetHeight;
+    const above = dotY - height - DOT_LABEL_GAP;
+    const top = above < 0 ? dotY + DOT_LABEL_GAP : above;
+    el.style.top = `${Math.min(top, wrapperBox.height - height)}px`;
   });
 
   if (!readout) return null;
