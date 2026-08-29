@@ -6147,8 +6147,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [memeHolders, setMemeHolders] = useState<Holder[]>([]);
   const [memeTopTraders, setMemeTopTraders] = useState<Holder[]>([]);
   const [memePositions, setMemePositions] = useState<any[]>([]);
-  const memePositionsCountRef = useRef(0);
-  useEffect(() => { memePositionsCountRef.current = memePositions.length; }, [memePositions]);
+  const memePositionsRef = useRef<any[]>([]);
+  useEffect(() => { memePositionsRef.current = memePositions; }, [memePositions]);
   const [memeDevTokens, setMemeDevTokens] = useState<any[]>([]);
   const [memeTop10HoldingPct, setMemeTop10HoldingPct] = useState(0);
   const [memeUserStats, setMemeUserStats] = useState({
@@ -8706,8 +8706,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     setMemeTopTraders([]);
     setMemeDevTokens([]);
     setMemeTop10HoldingPct(0);
-    setMemePositions([]);
-    memePositionsCountRef.current = 0;
     setMemeUserStats({
       balance: 0,
       amountBought: 0,
@@ -9148,7 +9146,23 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     const run = async () => {
       // the user_positions socket keeps the list live; while its frames are
       // fresh the poll would only duplicate the same rows
-      if (memePositionsCountRef.current > 0 && Date.now() - userPositionsWsAtRef.current < 30000) return;
+      const cachedPositions = memePositionsRef.current;
+      if (cachedPositions.length > 0) {
+        const cachedId = (token.id || '').toLowerCase();
+        const curp = cachedPositions.find((p: any) => String(p.tokenId || '').toLowerCase() === cachedId);
+        if (!positionsFromSocketRef.current) {
+          const cachedBal = curp ? Number(curp.remainingTokens) / 1e18 : 0;
+          setMemeUserStats({
+            balance: cachedBal,
+            amountBought: curp?.boughtTokens || 0,
+            amountSold: curp?.soldTokens || 0,
+            valueBought: curp?.spentNative || 0,
+            valueSold: curp?.receivedNative || 0,
+            valueNet: (curp?.receivedNative || 0) + cachedBal * (curp?.lastPrice || 0) - (curp?.spentNative || 0),
+          });
+        }
+        if (Date.now() - userPositionsWsAtRef.current < 30000) return;
+      }
       runAbort?.abort();
       const ac = new AbortController();
       runAbort = ac;
