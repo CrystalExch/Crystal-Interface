@@ -226,16 +226,17 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
       return `${month}/${day}`;
     };
 
-    const calculateXAxisInterval = (): number => {
+    const calculateXAxisInterval = (totalPoints = chartData.length): number => {
+      if (chartDays === 1) {
+        return Math.max(0, Math.ceil(totalPoints / 24) - 1);
+      }
+
       switch (chartDays) {
-        case 1:
-          return Math.floor(1 * 1736 / window.innerWidth);
         case 7:
-          return Math.floor(7 * 1736 / window.innerWidth);
         case 14:
           return Math.floor(7 * 1736 / window.innerWidth);
         case 30:
-          return Math.floor(1 * 1736 / window.innerWidth);
+          return Math.floor(1736 / window.innerWidth);
         default:
           return Math.floor(7 * 1736 / window.innerWidth);
       }

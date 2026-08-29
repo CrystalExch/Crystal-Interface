@@ -2867,34 +2867,33 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     {t('hideBalances')}
                   </button>
 
-                  {getActiveAddress() && (
-                    <button
-                      className="control-button"
-                      onClick={() => {
-                        window.open(
-                          `${settings.chainConfig[activechain].explorer}/address/${getActiveAddress()}`,
-                          '_blank',
-                          'noopener,noreferrer',
-                        );
-                      }}
+                  <button
+                    className="control-button"
+                    disabled={!getActiveAddress()}
+                    onClick={() => {
+                      window.open(
+                        `${settings.chainConfig[activechain].explorer}/address/${getActiveAddress()}`,
+                        '_blank',
+                        'noopener,noreferrer',
+                      );
+                    }}
+                  >
+                    <svg
+                      className="control-icon"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      xmlns="http://www.w3.org/2000/svg"
                     >
-                      <svg
-                        className="control-icon"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        xmlns="http://www.w3.org/2000/svg"
-                      >
-                        <path d="M15 3h6v6" />
-                        <path d="M10 14 21 3" />
-                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                      </svg>
-                    {t('viewOnExplorer')}
-                  </button>
-                  )}
+                      <path d="M15 3h6v6" />
+                      <path d="M10 14 21 3" />
+                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                    </svg>
+                  {t('viewOnExplorer')}
+                </button>
 
                   {(window.innerWidth > 1650) && <button
                     className="control-button"
@@ -3153,7 +3152,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   <div className="no-wallets-message">
                     <h4>{t('noSubWalletsFound')}</h4>
                     <p>{t('createSubWalletsToManageMultipleWalletsFrom')}</p>
-                    <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', marginTop: '16px' }}>
+                    <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', marginTop: '8px' }}>
                       <button
                         className="create-wallet-cta-button"
                         onClick={createSubWallet}
