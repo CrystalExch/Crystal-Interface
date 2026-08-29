@@ -1337,6 +1337,8 @@ const id: Record<string, string> = {
   switchTo: "Beralih ke",
   updateCode: "Perbarui Kode",
   setCode: "Atur Kode",
+  toTier: "menuju",
+  topTier: "Tingkat tertinggi",
 };
 
 export default id;

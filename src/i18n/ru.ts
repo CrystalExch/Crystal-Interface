@@ -1334,6 +1334,8 @@ const ru: Record<string, string> = {
   switchTo: "Переключить на",
   updateCode: "Обновить код",
   setCode: "Задать код",
+  toTier: "до",
+  topTier: "Высший уровень",
 };
 
 export default ru;

@@ -1333,6 +1333,8 @@ const vn: Record<string, string> = {
   switchTo: "Chuyển sang",
   updateCode: "Cập nhật mã",
   setCode: "Đặt mã",
+  toTier: "đến",
+  topTier: "Bậc cao nhất",
 };
 
 export default vn;

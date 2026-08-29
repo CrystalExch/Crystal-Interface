@@ -1333,6 +1333,8 @@ const cn: Record<string, string> = {
   switchTo: "切换到",
   updateCode: "更新代码",
   setCode: "设置代码",
+  toTier: "距离",
+  topTier: "最高等级",
 };
 
 export default cn;

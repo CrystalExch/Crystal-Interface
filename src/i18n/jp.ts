@@ -1333,6 +1333,8 @@ const jp: Record<string, string> = {
   switchTo: "切り替え：",
   updateCode: "コードを更新",
   setCode: "コードを設定",
+  toTier: "まで",
+  topTier: "最高ティア",
 };
 
 export default jp;

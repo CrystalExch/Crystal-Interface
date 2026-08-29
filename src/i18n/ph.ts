@@ -1333,6 +1333,8 @@ const ph: Record<string, string> = {
   switchTo: "Lumipat sa",
   updateCode: "I-update ang Code",
   setCode: "Itakda ang Code",
+  toTier: "papunta sa",
+  topTier: "Pinakamataas na tier",
 };
 
 export default ph;
