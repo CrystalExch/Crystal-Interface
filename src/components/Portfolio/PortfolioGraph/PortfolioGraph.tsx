@@ -410,7 +410,7 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
               <Tooltip
                 cursor={{ stroke: '#ffffff20', strokeWidth: 1 }}
                 wrapperStyle={pinReadout ? { display: 'none' } : undefined}
-                content={({ active, payload, label }) =>
+                content={({ active, payload, label, coordinate, viewBox }) =>
                   pinReadout ? (
                     <TooltipReader
                       active={active}
@@ -418,6 +418,8 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
                       label={label}
                       chartDays={chartDays}
                       isBlurred={isBlurred}
+                      coordinate={coordinate}
+                      viewBox={viewBox}
                     />
                   ) : (
                     <CustomTooltip
