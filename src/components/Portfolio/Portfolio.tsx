@@ -4,7 +4,7 @@ import VolumeTierBadge from '../VolumeTier/VolumeTierBadge';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import Overlay from '../Loading/LoadingComponent';
-import PortfolioGraph from './PortfolioGraph/PortfolioGraph';
+import PortfolioGraph, { GraphHoverReadout } from './PortfolioGraph/PortfolioGraph';
 import walleticon from '../../assets/wallet_icon.svg';
 
 import OrderCenter from '../OrderCenter/OrderCenter';
@@ -424,6 +424,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
     return topWallet || getActiveAddress() || null;
   };
   const [showHiddenTokens, setShowHiddenTokens] = useState(false);
+  const [graphHover, setGraphHover] = useState<GraphHoverReadout | null>(null);
   const [isTrenchesWalletDropdownOpen, setIsTrenchesWalletDropdownOpen] = useState(false);
   const trenchesSelectedWallets = selectedWallets as Set<string>;
   const setTrenchesSelectedWallets = setSelectedWallets as any;
@@ -2728,7 +2729,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
       const realizedPnl = p.receivedNative - (p.spentNative * soldPortion);
       return sum + realizedPnl;
     }
-    if (p.remainingTokens === 0) {
+    if (Number(p.remainingTokens ?? 0) === 0) {
       return sum + (p.receivedNative - p.spentNative);
     }
     return sum;
@@ -2776,7 +2777,16 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       <span className="graph-label">
                         {isSpectating ? t("spectatingPerformance") : t("performance")}
                       </span>
+                      {graphHover && (
+                        <span className="graph-hover-readout">
+                          {graphHover.valueText && (
+                            <span className="graph-hover-value">{graphHover.valueText}</span>
+                          )}
+                          <span className="graph-hover-time">{graphHover.timeText}</span>
+                        </span>
+                      )}
                       <PortfolioGraph
+                        onHoverChange={setGraphHover}
                         address={getActiveAddress()}
                         colorValue={portfolioColorValue}
                         setColorValue={setPortfolioColorValue}
@@ -4196,7 +4206,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                             tokenName: p.name || 'Unknown Token',
                                             userAddress: address,
                                             externalUserStats: {
-                                              balance: p.remainingTokens,
+                                              balance: typeof p.remainingTokens === 'bigint' ? Number(p.remainingTokens) / 1e18 : Number(p.remainingTokens ?? 0),
                                               amountBought: p.boughtTokens,
                                               amountSold: p.soldTokens,
                                               valueBought: p.spentNative,
@@ -4508,7 +4518,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                             tokenName: p.name || 'Unknown Token',
                                             userAddress: address,
                                             externalUserStats: {
-                                              balance: p.remainingTokens,
+                                              balance: typeof p.remainingTokens === 'bigint' ? Number(p.remainingTokens) / 1e18 : Number(p.remainingTokens ?? 0),
                                               amountBought: p.boughtTokens,
                                               amountSold: p.soldTokens,
                                               valueBought: p.spentNative,
@@ -4579,8 +4589,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     </div>
                     <div className="portfolio-meme-oc-items">
                       {(() => {
-                        const top100Positions = [...activePositions
-                          .filter(p => p.remainingTokens === 0)]
+                        const top100Positions = [...activePositions]
                           .filter(p => {
                             if (!trenchesSearchQuery.trim()) return true;
 
@@ -4601,7 +4610,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                             <div className="meme-oc-empty">
                               {trenchesSearchQuery.trim()
                                 ? `No positions found matching "${trenchesSearchQuery}"`
-                                : 'No closed positions yet'}
+                                : 'No positions yet'}
                             </div>
                           );
                         }
@@ -4737,7 +4746,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                           tokenName: p.name || 'Unknown Token',
                                           userAddress: address,
                                           externalUserStats: {
-                                            balance: p.remainingTokens,
+                                            balance: typeof p.remainingTokens === 'bigint' ? Number(p.remainingTokens) / 1e18 : Number(p.remainingTokens ?? 0),
                                             amountBought: p.boughtTokens,
                                             amountSold: p.soldTokens,
                                             valueBought: p.spentNative,

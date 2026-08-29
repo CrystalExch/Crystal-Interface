@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useRef } from 'react';
+import React, { memo, useCallback, useEffect, useRef } from 'react';
 import {
   Area,
   CartesianGrid,
@@ -30,12 +30,25 @@ interface PortfolioGraphProps {
   chartDays: any;
   setChartDays: any;
   isBlurred: boolean;
+  onHoverChange?: (readout: GraphHoverReadout | null) => void;
+}
+
+export interface GraphHoverReadout {
+  valueText: string | null;
+  timeText: string;
 }
 
 interface CustomTooltipProps extends TooltipProps<number, string> {
   chartDays: number;
   isBlurred: boolean;
 }
+
+const formatTooltipTime = (label: string, chartDays: number): string => {
+  const [date, hour] = String(label).split(' ');
+  if (chartDays === 1) return `${hour}:00`;
+  if (chartDays <= 14) return `${date} ${hour}:00`;
+  return date;
+};
 
 const CustomTooltip: React.FC<CustomTooltipProps> = ({
   active,
@@ -46,13 +59,7 @@ const CustomTooltip: React.FC<CustomTooltipProps> = ({
 }) => {
   if (!active || !payload || !payload.length) return null;
 
-  const [date, hour] = label.split(' ');
-  const formattedTime =
-    chartDays === 1
-      ? `${hour}:00`
-      : chartDays <= 14
-        ? `${date} ${hour}:00`
-        : date;
+  const formattedTime = formatTooltipTime(label, chartDays);
 
   return (
     <div
@@ -88,6 +95,36 @@ const CustomTooltip: React.FC<CustomTooltipProps> = ({
   );
 };
 
+interface TooltipReaderProps extends TooltipProps<number, string> {
+  chartDays: number;
+  isBlurred: boolean;
+  onRead: (readout: GraphHoverReadout | null) => void;
+}
+
+const TooltipReader: React.FC<TooltipReaderProps> = ({
+  active,
+  payload,
+  label,
+  chartDays,
+  isBlurred,
+  onRead,
+}) => {
+  const value =
+    active && payload && payload.length && typeof payload[0]?.value === 'number'
+      ? payload[0].value
+      : null;
+  const timeText = value === null ? '' : formatTooltipTime(label, chartDays);
+  const valueText = value === null || isBlurred ? null : `$${formatNumber(value)}`;
+
+  useEffect(() => {
+    onRead(value === null ? null : { valueText, timeText });
+  }, [value, valueText, timeText, onRead]);
+
+  useEffect(() => () => onRead(null), [onRead]);
+
+  return null;
+};
+
 const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
   ({
     address,
@@ -100,9 +137,18 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
     chartDays,
     setChartDays,
     isBlurred,
+    onHoverChange,
   }) => {
     const { setHigh, setLow, setDays, setTimeRange } = useSharedContext();
     const gradientId = `colorValue-${isPopup ? 'popup' : 'main'}`;
+    const pinReadout = !isPopup && !!onHoverChange;
+
+    const handleRead = useCallback(
+      (readout: GraphHoverReadout | null) => {
+        if (onHoverChange) onHoverChange(readout);
+      },
+      [onHoverChange],
+    );
 
     const formatXAxisTick = (timeStr: string): string => {
       const [date, hour] = timeStr.split(' ');
@@ -247,7 +293,7 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
         </div>
         <div className="graph-wrapper">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={chartData}>
+            <ComposedChart data={chartData} onMouseLeave={() => handleRead(null)}>
               <defs>
                 <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={colorValue} stopOpacity={0.3} />
@@ -296,15 +342,27 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
 
               <Tooltip
                 cursor={{ stroke: '#ffffff20', strokeWidth: 1 }}
-                content={({ active, payload, label }) => (
-                  <CustomTooltip
-                    active={active}
-                    payload={payload as Payload<number, string>[]}
-                    label={label}
-                    chartDays={chartDays}
-                    isBlurred={isBlurred}
-                  />
-                )}
+                wrapperStyle={pinReadout ? { display: 'none' } : undefined}
+                content={({ active, payload, label }) =>
+                  pinReadout ? (
+                    <TooltipReader
+                      active={active}
+                      payload={payload as Payload<number, string>[]}
+                      label={label}
+                      chartDays={chartDays}
+                      isBlurred={isBlurred}
+                      onRead={handleRead}
+                    />
+                  ) : (
+                    <CustomTooltip
+                      active={active}
+                      payload={payload as Payload<number, string>[]}
+                      label={label}
+                      chartDays={chartDays}
+                      isBlurred={isBlurred}
+                    />
+                  )
+                }
               />
               <Area
                 type="monotone"

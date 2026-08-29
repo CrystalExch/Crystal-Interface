@@ -76,6 +76,32 @@
   margin-left: 20px;
 }
 
+.graph-hover-readout {
+  align-items: baseline;
+  color: #ffffff80;
+  display: inline-flex;
+  font-size: .8rem;
+  font-weight: 300;
+  gap: 8px;
+  margin-left: 14px;
+  white-space: nowrap;
+}
+
+.graph-hover-value {
+  color: #e7e6f9ea;
+  font-variant-numeric: tabular-nums;
+}
+
+.graph-hover-time {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1020px) {
+  .graph-hover-readout {
+    display: none;
+  }
+}
+
 .portfolio-assets-container {
   min-width: 540px;
   position: relative;
