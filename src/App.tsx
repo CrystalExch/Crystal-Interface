@@ -1514,7 +1514,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       Array.from(newSelectedWallets).filter(addr => validAddresses.has(addr))
     );
 
-    setSelectedWallets(validSelectedWallets);
+    setSelectedWallets(validSelectedWallets.size > 0 ? validSelectedWallets : validAddresses);
 
     const signerKey = `crystal_active_wallet_private_key_${scaAddress?.toLowerCase() || 'default'}`;
     const savedSigner = localStorage.getItem(signerKey) || '';
@@ -1658,7 +1658,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       };
 
       const updatedWallets = [...subWallets, newWallet];
-      setSelectedWallets(p => !p.size ? new Set(p).add(walletAddress) : p);
+      setSelectedWallets(p => new Set(p).add(walletAddress));
       lastNonceGroupFetch.current = 0;
       setSubWallets(updatedWallets);
 
