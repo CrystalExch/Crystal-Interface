@@ -8294,6 +8294,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }));
 
     unsubs.push(subscribeBackendChannel(id, 'trades', (msg: any) => {
+      if (msg.kind === 'snapshot') setIsLoadingTrades(false);
       if (!noteSeq('trades', msg.seq)) requestRebaseline();
       const added: any[] = Array.isArray(msg.added) ? msg.added : [];
       const removed: string[] = Array.isArray(msg.removed) ? msg.removed : [];
@@ -8707,6 +8708,25 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     setMemeTopTraders([]);
     setMemeDevTokens([]);
     setMemeTop10HoldingPct(0);
+    setTokenData((prev: any) => {
+      if (prev && String(prev.id || '').toLowerCase() === id) return prev;
+      const row = memePositionsRef.current.find(
+        (p: any) => String(p.tokenId || '').toLowerCase() === id,
+      );
+      if (!row) return undefined;
+      const rowPrice = Number(row.lastPrice) || 0;
+      return {
+        id,
+        symbol: row.symbol || '',
+        name: row.name || '',
+        image: row.imageUrl || row.metadataCID || '',
+        price: rowPrice,
+        marketCap: rowPrice * TOTAL_SUPPLY,
+        market: row.market || '',
+        migrated: !!row.market,
+        status: row.market ? 'graduated' : 'new',
+      };
+    });
     setMemeUserStats({
       balance: 0,
       amountBought: 0,
