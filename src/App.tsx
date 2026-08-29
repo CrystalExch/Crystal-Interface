@@ -6148,6 +6148,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [memeTopTraders, setMemeTopTraders] = useState<Holder[]>([]);
   const [memePositions, setMemePositions] = useState<any[]>([]);
   const memePositionsRef = useRef<any[]>([]);
+  const positionsWalletSetRef = useRef('');
   useEffect(() => { memePositionsRef.current = memePositions; }, [memePositions]);
   const [memeDevTokens, setMemeDevTokens] = useState<any[]>([]);
   const [memeTop10HoldingPct, setMemeTop10HoldingPct] = useState(0);
@@ -9139,6 +9140,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     const allAddresses = validOneCT ? [...new Set(subWallets.map(w => w.address).filter(Boolean).map(a => a.toLowerCase()))] : [scaAddress];
 
     if (allAddresses.length === 0) return;
+
+    const walletSetKey = allAddresses.slice().sort().join(',');
+    if (positionsWalletSetRef.current && positionsWalletSetRef.current !== walletSetKey) {
+      setMemePositions([]);
+      memePositionsRef.current = [];
+      memePositionsSnapRef.current = '';
+      userPositionsWsAtRef.current = 0;
+    }
+    positionsWalletSetRef.current = walletSetKey;
 
     let cancelled = false;
     let runAbort: AbortController | null = null;
