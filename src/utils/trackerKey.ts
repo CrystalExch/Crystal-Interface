@@ -1,5 +1,16 @@
 const TRACKER_KEY_STORAGE = 'crystal_tracker_key';
-const TRACKER_KEY_MESSAGE = 'Crystal tracker key v1';
+
+const trackerKeyMessage = () => {
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://app.crystal.exchange';
+  return [
+    `${origin} wants you to create your tracker key.`,
+    '',
+    'This signature only derives a private key for your tracked X accounts.',
+    'It is not a transaction, it cannot move funds, and it costs no gas.',
+    '',
+    'Version: 1',
+  ].join('\n');
+};
 
 const toHex = (buf: ArrayBuffer) =>
   Array.from(new Uint8Array(buf))
@@ -46,7 +57,7 @@ export const ensureTrackerKey = async (
   let key: string | null = null;
   if (signMessageAsync) {
     try {
-      const signature = await signMessageAsync({ message: TRACKER_KEY_MESSAGE });
+      const signature = await signMessageAsync({ message: trackerKeyMessage() });
       if (signature) key = await sha256Hex(String(signature));
     } catch {
       key = null;
@@ -58,4 +69,4 @@ export const ensureTrackerKey = async (
   return resolved;
 };
 
-export { TRACKER_KEY_MESSAGE };
+export { trackerKeyMessage };
