@@ -348,6 +348,8 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token.id]);
 
+  const tokenIdRef = useRef<string>('');
+  useEffect(() => { tokenIdRef.current = String(token?.id ?? '').toLowerCase(); }, [token.id]);
   useEffect(() => { addressRef.current = address; }, [address]);
   useEffect(() => { devAddressRef.current = devAddress; }, [devAddress]);
   useEffect(() => { trackedAddressesRef.current = Array.isArray(trackedAddresses) ? trackedAddresses : []; }, [trackedAddresses]);
@@ -761,7 +763,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             // the dedicated candles endpoint against that wait: it answers in
             // about half the time, and whichever lands first paints
             if (!dataRef.current[key]) {
-              prefetchChartPage(key, String(token?.id ?? '').toLowerCase(), RES_SECONDS[intervalKey] ?? 60);
+              prefetchChartPage(key, tokenIdRef.current, RES_SECONDS[intervalKey] ?? 60);
             }
 
             // park until the series for this key lands, with a deadline so a
@@ -794,7 +796,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             // window is covered, answer from cache — tv comes back for the rest
             const oldestMs = bars.length ? Number(bars[0].time) : null;
             if (oldestMs !== null && to * 1000 <= oldestMs) {
-              const tokenId = String(token?.id ?? '').toLowerCase();
+              const tokenId = tokenIdRef.current;
               const resSec = RES_SECONDS[intervalKey] ?? 60;
               const pageKey = `${key}|${Math.floor(oldestMs / 1000)}`;
               if (tokenId && !olderPagesRef.current.has(pageKey)) {
@@ -909,7 +911,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             };
 
             const fetchRangeTrades = async () => {
-              const tokenId = String(token?.id ?? '').toLowerCase();
+              const tokenId = tokenIdRef.current;
               if (!tokenId) return null;
               const callers = [you, dev, ...tracked].filter(Boolean);
               const uniqueCallers = Array.from(new Set(callers));
