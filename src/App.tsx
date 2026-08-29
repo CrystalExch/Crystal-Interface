@@ -1353,6 +1353,33 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const balancegetter = settings.chainConfig[activechain].balancegetter;
   const router = settings.chainConfig[activechain].router;
   const crystalVaults = settings.chainConfig[activechain].crystalVaults;
+
+  // a vault can belong to a retired factory: withdraw must target the one that deployed it
+  const resolveVaultFactory = async (vault: string): Promise<`0x${string}`> => {
+    const primary = settings.chainConfig[activechain]?.crystalVaults as `0x${string}`;
+    const legacy = (settings.chainConfig[activechain] as any)?.crystalVaultsLegacy as `0x${string}` | undefined;
+    if (!legacy || !vault) return primary;
+    try {
+      const known = await readContracts(config, {
+        contracts: [
+          { address: primary, abi: CrystalVaultsAbi as any, functionName: 'getVault', args: [vault as `0x${string}`] },
+          { address: legacy, abi: CrystalVaultsAbi as any, functionName: 'getVault', args: [vault as `0x${string}`] },
+        ],
+      });
+      const quoteOf = (r: any) => {
+        const v = r?.result;
+        const q = Array.isArray(v) ? v[0] : v?.quoteAsset;
+        return String(q ?? '').toLowerCase();
+      };
+      const zero = '0x0000000000000000000000000000000000000000';
+      if (quoteOf(known[0]) && quoteOf(known[0]) !== zero) return primary;
+      if (quoteOf(known[1]) && quoteOf(known[1]) !== zero) return legacy;
+    } catch (e) {
+      console.error('vault factory resolution failed, using the configured factory', e);
+    }
+    return primary;
+  };
+
   const markets: { [key: string]: any } =
     settings.chainConfig[activechain].markets;
   const tokendict: { [key: string]: any } =
@@ -3956,7 +3983,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
       await handleSetChain();
 
-      const crystalVaultsAddress = settings.chainConfig[activechain]?.crystalVaults;
+      const crystalVaultsAddress = await resolveVaultFactory(String(selectedVault?.address ?? ''));
 
       const withdrawSlippageBps = resolveVaultSlippageBps(String(selectedVault?.address ?? selectedVaultStrategy ?? ''));
       const amountQuoteMin = applyVaultSlippageFloor(withdrawPreview.amountQuote, withdrawSlippageBps);
