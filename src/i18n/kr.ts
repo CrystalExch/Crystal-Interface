@@ -1335,6 +1335,7 @@ const kr: Record<string, string> = {
   setCode: "코드 설정",
   toTier: "까지",
   topTier: "최고 등급",
+  createVault: "볼트 생성",
 };
 
 export default kr;

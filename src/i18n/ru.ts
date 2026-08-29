@@ -1336,6 +1336,7 @@ const ru: Record<string, string> = {
   setCode: "Задать код",
   toTier: "до",
   topTier: "Высший уровень",
+  createVault: "Создать хранилище",
 };
 
 export default ru;

@@ -113,33 +113,22 @@ const Earn: React.FC<EarnProps> = (props) => {
             </button>
           </div>
         </div>
-        {/* {activeTab == 'liquidity' ? <button
-          className={`add-liquidity-button ${!props.account.connected ? 'disabled' : ''}`}
-          onClick={() => {
-            if (props.account.connected) {
-              setShowAddLiquidity(true);
-            } else {
-              props.setpopup(4);
-            }
-          }}
-          disabled={!props.account.connected}
-        >
-          <Plus size={16} />
-          Add Liquidity
-        </button> : <button
-          className={`create-vault-button ${!props.account.connected ? 'disabled' : ''}`}
-          onClick={() => {
-            if (!props.account.connected) {
-              props.setpopup(4);
-            } else {
-              props.setpopup(29);
-            }
-          }}
-          disabled={!props.account.connected}
-        >
-          <Plus size={16} />
-          Create Vault
-        </button>} */}
+        {activeTab === 'vaults' && (
+          <button
+            className={`create-vault-button ${!props.account.connected ? 'disabled' : ''}`}
+            onClick={() => {
+              if (!props.account.connected) {
+                props.setpopup(4);
+              } else {
+                props.setpopup(29);
+              }
+            }}
+            disabled={!props.account.connected}
+          >
+            <Plus size={16} />
+            {t('createVault')}
+          </button>
+        )}
       </div>
 
       <div className="earn-content">

@@ -1335,6 +1335,7 @@ const jp: Record<string, string> = {
   setCode: "コードを設定",
   toTier: "まで",
   topTier: "最高ティア",
+  createVault: "保管庫を作成",
 };
 
 export default jp;

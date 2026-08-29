@@ -1339,6 +1339,7 @@ const id: Record<string, string> = {
   setCode: "Atur Kode",
   toTier: "menuju",
   topTier: "Tingkat tertinggi",
+  createVault: "Buat Vault",
 };
 
 export default id;

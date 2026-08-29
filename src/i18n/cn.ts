@@ -1335,6 +1335,7 @@ const cn: Record<string, string> = {
   setCode: "设置代码",
   toTier: "距离",
   topTier: "最高等级",
+  createVault: "创建金库",
 };
 
 export default cn;

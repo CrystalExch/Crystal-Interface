@@ -1335,6 +1335,7 @@ const ph: Record<string, string> = {
   setCode: "Itakda ang Code",
   toTier: "papunta sa",
   topTier: "Pinakamataas na tier",
+  createVault: "Gumawa ng Vault",
 };
 
 export default ph;

@@ -1345,6 +1345,7 @@ const en: Record<string, string> = {
   setCode: "Set Code",
   toTier: "to",
   topTier: "Top tier",
+  createVault: "Create Vault",
 };
 
 export default en;

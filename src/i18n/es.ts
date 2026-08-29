@@ -1335,6 +1335,7 @@ const es: Record<string, string> = {
   setCode: "Establecer código",
   toTier: "para",
   topTier: "Nivel máximo",
+  createVault: "Crear bóveda",
 };
 
 export default es;

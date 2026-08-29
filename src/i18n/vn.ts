@@ -1335,6 +1335,7 @@ const vn: Record<string, string> = {
   setCode: "Đặt mã",
   toTier: "đến",
   topTier: "Bậc cao nhất",
+  createVault: "Tạo kho",
 };
 
 export default vn;
