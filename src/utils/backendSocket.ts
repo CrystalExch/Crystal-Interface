@@ -57,15 +57,20 @@ const pendingUnsubs = new Map<string, Set<string>>();
 let flushQueued = false;
 
 const queueControlFrame = (token: string, channel: string, kind: 'sub' | 'unsub') => {
-  const add = kind === 'sub' ? pendingSubs : pendingUnsubs;
-  const cancel = kind === 'sub' ? pendingUnsubs : pendingSubs;
-  const opposing = cancel.get(token);
-  if (opposing?.delete(channel)) {
-    if (opposing.size === 0) cancel.delete(token);
-    return;
+  if (kind === 'unsub') {
+    const pending = pendingSubs.get(token);
+    if (pending?.delete(channel)) {
+      if (pending.size === 0) pendingSubs.delete(token);
+      return;
+    }
+    if (!pendingUnsubs.has(token)) pendingUnsubs.set(token, new Set());
+    pendingUnsubs.get(token)!.add(channel);
+  } else {
+    const pendingU = pendingUnsubs.get(token);
+    if (pendingU?.delete(channel) && pendingU.size === 0) pendingUnsubs.delete(token);
+    if (!pendingSubs.has(token)) pendingSubs.set(token, new Set());
+    pendingSubs.get(token)!.add(channel);
   }
-  if (!add.has(token)) add.set(token, new Set());
-  add.get(token)!.add(channel);
   if (flushQueued) return;
   flushQueued = true;
   queueMicrotask(() => {
