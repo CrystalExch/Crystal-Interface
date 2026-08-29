@@ -40,7 +40,10 @@ const VolumeTierBadge: React.FC<VolumeTierBadgeProps> = ({ address, showProgress
   return (
     <div className="vt-status" data-tier={current.tier} title={title}>
       <div className="vt-status-head">
-        {chip}
+        <span className="vt-status-scale">
+          {compactUsd(volume)}
+          {next && <span className="vt-status-scale-max"> / {compactUsd(next.minVolumeUsd)}</span>}
+        </span>
         <span className="vt-status-goal">
           {next ? (
             <>
@@ -55,10 +58,6 @@ const VolumeTierBadge: React.FC<VolumeTierBadgeProps> = ({ address, showProgress
       </div>
       <div className="vt-status-rail">
         <div className="vt-status-fill" style={{ width: `${next ? progress : 100}%` }} />
-      </div>
-      <div className="vt-status-scale">
-        <span>{compactUsd(volume)}</span>
-        {next && <span>{compactUsd(next.minVolumeUsd)}</span>}
       </div>
     </div>
   );

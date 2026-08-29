@@ -3802,7 +3802,10 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
               <div className="trenches-balance-section">
                 <div className="trenches-balance-title-row">
-                  <h3 className="trenches-balance-title">{t('balance3')}</h3>
+                  <div className="trenches-balance-heading">
+                    <h3 className="trenches-balance-title">{t('balance3')}</h3>
+                    <VolumeTierBadge address={isSpectating ? spectatedAddress : address} />
+                  </div>
                   <VolumeTierBadge address={isSpectating ? spectatedAddress : address} showProgress />
                 </div>
                 <div>

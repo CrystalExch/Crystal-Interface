@@ -215,12 +215,13 @@
   display: flex;
   flex: 1 1 210px;
   flex-direction: column;
-  gap: 0.34rem;
+  gap: 0.28rem;
   min-width: 190px;
+  padding-top: 0.1rem;
 }
 
 .vt-status-head {
-  align-items: center;
+  align-items: baseline;
   display: flex;
   gap: 0.5rem;
   justify-content: space-between;
@@ -266,11 +267,14 @@
 }
 
 .vt-status-scale {
-  color: #e0e8fd47;
-  display: flex;
-  font-size: 0.62rem;
+  color: #e0e8fd8c;
+  font-size: 0.66rem;
   font-variant-numeric: tabular-nums;
-  justify-content: space-between;
+  white-space: nowrap;
+}
+
+.vt-status-scale-max {
+  color: #e0e8fd47;
 }
 
 .volume-tier-badge-sm {
