@@ -8282,6 +8282,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         athPriceNative: num(msg.athPriceNative),
         athMarketcap: num(msg.athMarketcap),
         totalHolders: num(msg.totalHolders),
+        holders: num(msg.totalHolders),
         buyTransactions: num(msg.buyTxs),
         sellTransactions: num(msg.sellTxs),
         volume24h: num(msg.volumeNative) / 1e18,
