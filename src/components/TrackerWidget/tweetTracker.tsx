@@ -3,6 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { settings } from '../../settings';
 import { tokenImageUrl } from '../../utils/tokenImage';
 
+const HIDDEN_TRACKED_KEY = 'crystal_hidden_tracked_users';
+
 export const trackApiUrl = () => `${settings.backend.replace(/\/+$/, '')}/x/track`;
 export const trackSocketUrl = () =>
   `${settings.backend.replace(/^http/, 'ws').replace(/\/+$/, '')}/x/ws`;
@@ -223,6 +225,14 @@ export const getTimeAgoColor = (timestamp: string): string => {
 export const useTweetTracker = (enabled: boolean) => {
   const [tweets, setTweets] = useState<TweetData[]>([]);
   const [trackedUsers, setTrackedUsers] = useState<string[]>([]);
+  const [hiddenUsers, setHiddenUsers] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(HIDDEN_TRACKED_KEY);
+      return Array.isArray(JSON.parse(raw || '[]')) ? JSON.parse(raw || '[]') : [];
+    } catch {
+      return [];
+    }
+  });
   const [tokenByHandle, setTokenByHandle] = useState<Record<string, AlertToken>>({});
   const [isConnected, setIsConnected] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
@@ -235,7 +245,9 @@ export const useTweetTracker = (enabled: boolean) => {
         const res = await fetch(trackApiUrl());
         if (!res.ok) return;
         const data = await res.json();
-        if (!cancelled && Array.isArray(data?.tracked)) setTrackedUsers(data.tracked);
+        if (!cancelled && Array.isArray(data?.tracked)) {
+          setTrackedUsers(data.tracked.filter((u: string) => !hiddenUsers.includes(u.toLowerCase())));
+        }
       } catch (error) {
         console.error('Error loading tracked users:', error);
       }
@@ -243,7 +255,7 @@ export const useTweetTracker = (enabled: boolean) => {
     return () => {
       cancelled = true;
     };
-  }, [enabled]);
+  }, [enabled, hiddenUsers]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -342,6 +354,17 @@ export const useTweetTracker = (enabled: boolean) => {
     if (!username.trim()) return;
 
     try {
+      const lowered = username.trim().toLowerCase();
+      setHiddenUsers((prev) => {
+        const next = prev.filter((u) => u !== lowered);
+        try {
+          localStorage.setItem(HIDDEN_TRACKED_KEY, JSON.stringify(next));
+        } catch {
+          void 0;
+        }
+        return next;
+      });
+
       const response = await fetch(trackApiUrl(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -351,7 +374,7 @@ export const useTweetTracker = (enabled: boolean) => {
       if (response.ok) {
         const data = await response.json();
         if (Array.isArray(data?.tracked)) {
-          setTrackedUsers(data.tracked);
+          setTrackedUsers(data.tracked.filter((u: string) => u.toLowerCase() === lowered || !hiddenUsers.includes(u.toLowerCase())));
         } else {
           setTrackedUsers((prev) => [...prev, username.trim()]);
         }
@@ -361,27 +384,19 @@ export const useTweetTracker = (enabled: boolean) => {
     }
   };
 
-  const removeUsers = async (usernames: string[]) => {
+  const removeUsers = (usernames: string[]) => {
     if (!usernames.length) return;
-
-    try {
-      const response = await fetch(trackApiUrl(), {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ usernames }),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        if (Array.isArray(data?.tracked)) {
-          setTrackedUsers(data.tracked);
-        } else {
-          setTrackedUsers((prev) => prev.filter((u) => !usernames.includes(u)));
-        }
+    const lowered = usernames.map((u) => u.toLowerCase());
+    setHiddenUsers((prev) => {
+      const next = Array.from(new Set([...prev, ...lowered]));
+      try {
+        localStorage.setItem(HIDDEN_TRACKED_KEY, JSON.stringify(next));
+      } catch {
+        void 0;
       }
-    } catch (error) {
-      console.error('Error removing user:', error);
-    }
+      return next;
+    });
+    setTrackedUsers((prev) => prev.filter((u) => !lowered.includes(u.toLowerCase())));
   };
 
   const alerts = tweets
