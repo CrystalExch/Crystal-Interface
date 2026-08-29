@@ -375,6 +375,27 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
   });
 
   const changeBaselineRef = useRef({ p5m: 0, p1h: 0, p6h: 0 });
+  const statsSeededRef = useRef('');
+
+  const applyStats = useCallback((s: any) => {
+    if (!s) return;
+    const ref = (v: any) => {
+      const n = Number(v ?? 0);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    };
+    changeBaselineRef.current = {
+      p5m: ref(s.price_ref_5m),
+      p1h: ref(s.price_ref_1h),
+      p6h: ref(s.price_ref_6h),
+    };
+    setPriceStats(prev => ({
+      ...prev,
+      change5m: Number(s.change_pct_5m ?? 0),
+      change1h: Number(s.change_pct_1h ?? 0),
+      change6h: Number(s.change_pct_6h ?? 0),
+      vol24hUsd: Number(s.volume_usd_24h ?? 0),
+    }));
+  }, []);
 
   useEffect(() => {
     setPriceStats({ ath: 0, change5m: 0, change1h: 0, change6h: 0, vol24hUsd: 0 });
@@ -390,24 +411,24 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
     statsWsAtRef.current = 0;
     return subscribeBackendChannel(tokenAddress, 'stats', (s: any) => {
       statsWsAtRef.current = Date.now();
-      const ref = (v: any) => {
-        const n = Number(v ?? 0);
-        return Number.isFinite(n) && n > 0 ? n : 0;
-      };
-      changeBaselineRef.current = {
-        p5m: ref(s.price_ref_5m),
-        p1h: ref(s.price_ref_1h),
-        p6h: ref(s.price_ref_6h),
-      };
-      setPriceStats(prev => ({
-        ...prev,
-        change5m: Number(s.change_pct_5m ?? 0),
-        change1h: Number(s.change_pct_1h ?? 0),
-        change6h: Number(s.change_pct_6h ?? 0),
-        vol24hUsd: Number(s.volume_usd_24h ?? 0),
-      }));
+      applyStats(s);
     });
+  }, [tokenAddress, applyStats]);
+
+  useEffect(() => {
+    if (!tokenAddress) return;
+    statsSeededRef.current = '';
   }, [tokenAddress]);
+
+  useEffect(() => {
+    const key = (tokenAddress || '').toLowerCase();
+    const seeded = (token as any)?.stats;
+    if (!key || !seeded) return;
+    if (String(seeded.token || '').toLowerCase() !== key) return;
+    if (statsSeededRef.current === key) return;
+    statsSeededRef.current = key;
+    applyStats(seeded);
+  }, [tokenAddress, (token as any)?.stats, applyStats]);
 
   useEffect(() => {
     if (!tokenAddress) return;
@@ -422,32 +443,22 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
         if (!res.ok) return;
         const s = await res.json();
         if (cancelled) return;
-        const ref = (v: any) => {
-          const n = Number(v ?? 0);
-          return Number.isFinite(n) && n > 0 ? n : 0;
-        };
-        changeBaselineRef.current = {
-          p5m: ref(s.price_ref_5m),
-          p1h: ref(s.price_ref_1h),
-          p6h: ref(s.price_ref_6h),
-        };
-        setPriceStats(prev => ({
-          ...prev,
-          change5m: Number(s.change_pct_5m ?? 0),
-          change1h: Number(s.change_pct_1h ?? 0),
-          change6h: Number(s.change_pct_6h ?? 0),
-          vol24hUsd: Number(s.volume_usd_24h ?? 0),
-        }));
+        applyStats(s);
       } catch { }
     };
-    load();
+    const seedGrace = setTimeout(() => {
+      if (cancelled) return;
+      if (statsSeededRef.current === tokenAddress.toLowerCase()) return;
+      if (Date.now() - statsWsAtRef.current < 45000) return;
+      load();
+    }, 2500);
     const id = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       if (Date.now() - statsWsAtRef.current < 45000) return;
       load();
     }, 15000);
-    return () => { cancelled = true; inFlight?.abort(); clearInterval(id); };
-  }, [tokenAddress]);
+    return () => { cancelled = true; inFlight?.abort(); clearTimeout(seedGrace); clearInterval(id); };
+  }, [tokenAddress, applyStats]);
 
   useEffect(() => {
     const ath = Number(token?.athMarketcap ?? 0);

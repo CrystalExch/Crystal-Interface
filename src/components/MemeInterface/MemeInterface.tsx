@@ -2245,10 +2245,12 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
   // the ws channel is the primary stats source; the rest poll below only fires
   // while the socket has gone quiet, so a stale response can't overwrite a fresh frame
   const statsWsAtRef = useRef(0);
+  const statsSeededRef = useRef('');
 
   useEffect(() => {
     if (!token.id) return;
     statsWsAtRef.current = 0;
+    statsSeededRef.current = '';
     return subscribeBackendChannel(token.id, 'stats', (msg) => {
       statsWsAtRef.current = Date.now();
       const normalized: Record<string, any> = {};
@@ -2259,6 +2261,21 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
       setStatsRaw(normalized);
     });
   }, [token.id]);
+
+  useEffect(() => {
+    const key = (token.id || '').toLowerCase();
+    const seeded = (token as any)?.stats;
+    if (!key || !seeded) return;
+    if (String(seeded.token || '').toLowerCase() !== key) return;
+    if (statsSeededRef.current === key) return;
+    statsSeededRef.current = key;
+    const normalized: Record<string, any> = {};
+    for (const [k, v] of Object.entries(seeded)) {
+      if (k === 'op' || k === 'channel') continue;
+      normalized[k] = v;
+    }
+    setStatsRaw(normalized);
+  }, [token.id, (token as any)?.stats]);
 
   // backend stats, fallback only
   useEffect(() => {
@@ -2294,7 +2311,12 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
       } catch { }
     };
 
-    tick();
+    const seedGrace = setTimeout(() => {
+      if (disposed) return;
+      if (statsSeededRef.current === token.id.toLowerCase()) return;
+      if (Date.now() - statsWsAtRef.current < 45000) return;
+      tick();
+    }, 2500);
     const handle = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       if (Date.now() - statsWsAtRef.current < 45000) return;
@@ -2304,6 +2326,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
     return () => {
       disposed = true;
       inFlight?.abort();
+      clearTimeout(seedGrace);
       clearInterval(handle);
     };
   }, [token.id]);
