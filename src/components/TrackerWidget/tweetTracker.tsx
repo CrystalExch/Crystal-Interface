@@ -11,6 +11,8 @@ export const myTrackApiUrl = (key: string) => `${settings.backend.replace(/\/+$/
 export const trackSocketUrl = () =>
   `${settings.backend.replace(/^http/, 'ws').replace(/\/+$/, '')}/x/ws`;
 const tokensApiUrl = () => `${settings.backend.replace(/\/+$/, '')}/tokens`;
+const tweetsApiUrl = (handles: string[], limit = 50) =>
+  `${settings.backend.replace(/\/+$/, '')}/x/tweets?usernames=${encodeURIComponent(handles.join(','))}&limit=${limit}`;
 
 const ALERT_HANDLES_CAP = 100;
 const RESERVED_X_PATHS = ['i', 'intent', 'home', 'search', 'share', 'hashtag', 'explore'];
@@ -353,6 +355,31 @@ export const useTweetTracker = (enabled: boolean) => {
       ws.close();
     };
   }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const handles = Array.from(new Set([...myList, ...Object.keys(tokenByHandle)])).filter(Boolean);
+    if (!handles.length) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(tweetsApiUrl(handles.slice(0, 150)));
+        if (!res.ok) return;
+        const rows = await res.json();
+        if (cancelled || !Array.isArray(rows)) return;
+        setTweets((prev) => {
+          const seen = new Set(prev.map((t) => t.tweet?.id));
+          const fresh = rows.filter((t: TweetData) => t?.tweet?.id && !seen.has(t.tweet.id));
+          return fresh.length ? [...prev, ...fresh] : prev;
+        });
+      } catch (error) {
+        console.error('Error loading tweet backlog:', error);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, myList, tokenByHandle]);
 
   const addUser = async (username: string) => {
     if (!username.trim()) return;
