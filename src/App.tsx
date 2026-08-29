@@ -16837,7 +16837,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       colorValue={portfolioColorValue}
                       setColorValue={setPortfolioColorValue}
                       isPopup={true}
-                      chartData={typeof totalAccountValue === 'number' ? [
+                      chartData={portGraph.length > 0 && typeof totalAccountValue === 'number' ? [
                         ...portGraph.slice(0, -1),
                         {
                           ...portGraph[portGraph.length - 1],
@@ -28384,7 +28384,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 totalAccountValue={totalAccountValue}
                 setTotalVolume={setTotalVolume}
                 totalVolume={totalVolume}
-                chartData={typeof totalAccountValue === 'number' ? [
+                chartData={portGraph.length > 0 && typeof totalAccountValue === 'number' ? [
                   ...portGraph.slice(0, -1),
                   {
                     ...portGraph[portGraph.length - 1],
