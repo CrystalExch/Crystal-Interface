@@ -3042,6 +3042,34 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       </div>
                     </>
                   )}
+                  {(spotPortfolio?.vaults ?? []).length > 0 && (
+                    <>
+                      <div className="trading-stats-header" style={{ marginTop: 14 }}>
+                        <span className="trading-stats-title">{t('vaultPositions')}</span>
+                      </div>
+                      <div className="stat-row" style={{ fontSize: '0.75rem', color: '#e0e3f473' }}>
+                        {t('vault')}
+                        <span style={{ fontSize: '0.75rem', color: '#e0e3f473' }}>{t('value')}</span>
+                      </div>
+                      <div className="stats-list">
+                        {(spotPortfolio?.vaults ?? []).map((v: any) => (
+                          <div key={v.vault} className="stat-row">
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                              {v.name || `${(v.vault || '').slice(0, 6)}…${(v.vault || '').slice(-4)}`}
+                              <ExternalLink
+                                size={12}
+                                style={{ cursor: 'pointer', color: '#8f95b3' }}
+                                onClick={() => navigate(`/earn/vaults?vault=${v.vault}`)}
+                              />
+                            </span>
+                            <span className={`account-stat-value ${isBlurred ? 'blurred' : ''}`}>
+                              {v.valueUsd != null ? `$${formatNumberWithCommas(Number(v.valueUsd), 2)}` : '—'}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
