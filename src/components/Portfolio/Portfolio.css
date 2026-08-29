@@ -83,8 +83,13 @@
   font-size: .8rem;
   font-weight: 300;
   gap: 8px;
-  margin-left: 14px;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
   white-space: nowrap;
+  z-index: 2;
 }
 
 .graph-hover-value {
@@ -94,12 +99,6 @@
 
 .graph-hover-time {
   font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 1020px) {
-  .graph-hover-readout {
-    display: none;
-  }
 }
 
 .portfolio-assets-container {

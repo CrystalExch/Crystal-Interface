@@ -35,6 +35,9 @@ interface PortfolioGraphProps {
 export interface GraphHoverReadout {
   valueText: string | null;
   timeText: string;
+  x: number;
+  minX: number;
+  maxX: number;
 }
 
 let hoverReadout: GraphHoverReadout | null = null;
@@ -46,7 +49,8 @@ const publishHoverReadout = (next: GraphHoverReadout | null) => {
     (!!next &&
       !!hoverReadout &&
       next.valueText === hoverReadout.valueText &&
-      next.timeText === hoverReadout.timeText);
+      next.timeText === hoverReadout.timeText &&
+      next.x === hoverReadout.x);
   if (same) return;
   hoverReadout = next;
   hoverListeners.forEach((listener) => listener());
@@ -65,9 +69,21 @@ export const GraphHoverReadoutView: React.FC = () => {
     () => hoverReadout,
     () => null,
   );
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !readout) return;
+    const half = el.offsetWidth / 2;
+    const min = readout.minX + half;
+    const max = readout.maxX - half;
+    const left = max < min ? readout.x : Math.min(Math.max(readout.x, min), max);
+    el.style.left = `${left}px`;
+  });
+
   if (!readout) return null;
   return (
-    <span className="graph-hover-readout">
+    <span ref={ref} className="graph-hover-readout" style={{ left: `${readout.x}px` }}>
       {readout.valueText && <span className="graph-hover-value">{readout.valueText}</span>}
       <span className="graph-hover-time">{readout.timeText}</span>
     </span>
@@ -142,6 +158,8 @@ const TooltipReader: React.FC<TooltipReaderProps> = ({
   label,
   chartDays,
   isBlurred,
+  coordinate,
+  viewBox,
 }) => {
   const value =
     active && payload && payload.length && typeof payload[0]?.value === 'number'
@@ -149,10 +167,17 @@ const TooltipReader: React.FC<TooltipReaderProps> = ({
       : null;
   const timeText = value === null ? '' : formatTooltipTime(label, chartDays);
   const valueText = value === null || isBlurred ? null : `$${formatNumber(value)}`;
+  const x = typeof coordinate?.x === 'number' ? coordinate.x : 0;
+  const boxLeft = typeof viewBox?.x === 'number' ? viewBox.x : 0;
+  const boxWidth = typeof viewBox?.width === 'number' ? viewBox.width : 0;
 
   useLayoutEffect(() => {
-    publishHoverReadout(value === null ? null : { valueText, timeText });
-  }, [value, valueText, timeText]);
+    publishHoverReadout(
+      value === null
+        ? null
+        : { valueText, timeText, x, minX: boxLeft, maxX: boxLeft + boxWidth },
+    );
+  }, [value, valueText, timeText, x, boxLeft, boxWidth]);
 
   useEffect(() => () => publishHoverReadout(null), []);
 
@@ -412,6 +437,7 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
               />
             </ComposedChart>
           </ResponsiveContainer>
+          {pinReadout && <GraphHoverReadoutView />}
         </div>
         {isBlurred && !isPopup && <div className="graph-blurred"></div>}
       </div>

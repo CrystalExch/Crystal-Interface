@@ -1563,7 +1563,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
   // request across the selected wallets rather than a tab per event type
   const [activityRows, setActivityRows] = useState<any[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
-  const [activityCursor, setActivityCursor] = useState<number | null>(null);
+  const [activityCursor, setActivityCursor] = useState<string | null>(null);
   const [top100Rows, setTop100Rows] = useState<any[]>([]);
   const [top100Loading, setTop100Loading] = useState(false);
 
@@ -1574,14 +1574,14 @@ const Portfolio: React.FC<PortfolioProps> = ({
     setActivityLoading(true);
     try {
       const url = `${settings.backend}/activity/${wallets[0]}?limit=50`
-        + (loadMore ? `&before_ts=${activityCursor}` : '')
+        + (loadMore ? `&cursor=${encodeURIComponent(activityCursor as string)}` : '')
         + (wallets.length > 1 ? `&addresses=${wallets.join(',')}` : '');
       const res = await fetch(url);
       if (!res.ok) throw new Error(`http ${res.status}`);
       const body = await res.json();
       const items = body.items ?? [];
       setActivityRows(prev => (loadMore ? [...prev, ...items] : items));
-      setActivityCursor(body.next_before_ts ?? null);
+      setActivityCursor(body.next_cursor ?? null);
     } catch (error) {
       console.error('activity fetch failed', error);
       if (!loadMore) { setActivityRows([]); setActivityCursor(null); }
