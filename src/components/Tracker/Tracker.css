@@ -4981,3 +4981,151 @@
   width: 100%;
   gap: 16px;
 }
+.socials-tab {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.socials-subtabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 15px;
+  border-bottom: 1px solid rgba(179, 184, 249, 0.1);
+  flex-shrink: 0;
+}
+
+.socials-subtab {
+  font-size: 0.85rem;
+}
+
+.socials-list-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.socials-handle-search {
+  width: 220px;
+}
+
+.socials-feed {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column-reverse;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(170, 174, 207, 0.2) transparent;
+}
+
+.socials-feed::-webkit-scrollbar {
+  width: 6px;
+}
+
+.socials-feed::-webkit-scrollbar-thumb {
+  background: rgba(179, 184, 249, 0.2);
+  border-radius: 3px;
+}
+
+.socials-list {
+  flex: 1;
+  overflow-y: auto;
+  width: 100%;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(170, 174, 207, 0.2) transparent;
+}
+
+.socials-list-header {
+  display: flex;
+  align-items: center;
+  padding: 6px 20px;
+  border-bottom: 1px solid rgba(179, 184, 249, 0.1);
+  position: sticky;
+  top: 0;
+  background: rgb(6, 6, 6);
+  z-index: 1;
+  color: #e0e3f473;
+  font-size: 0.75rem;
+  letter-spacing: -0.2px;
+  font-weight: 300;
+}
+
+.socials-list-row {
+  display: flex;
+  align-items: center;
+  padding: 8px 20px;
+  border-bottom: 1px solid rgba(179, 184, 249, 0.05);
+  transition: all 0.2s ease;
+}
+
+.socials-list-row:hover {
+  background: rgba(148, 152, 196, 0.05);
+}
+
+.socials-col-handle {
+  flex: 1;
+  min-width: 160px;
+}
+
+.socials-col-toggle {
+  flex: 0 0 120px;
+  display: flex;
+  justify-content: center;
+}
+
+.socials-col-remove {
+  flex: 0 0 90px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.socials-remove-all {
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.socials-remove-all:hover {
+  color: #ff6b6b;
+}
+
+.socials-toggle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.35);
+  transition: all 0.2s ease;
+}
+
+.socials-toggle.on.tweets {
+  background: rgba(29, 155, 240, 0.2);
+  color: #1d9bf0;
+}
+
+.socials-toggle.on.profile {
+  background: rgba(167, 139, 250, 0.2);
+  color: #a78bfa;
+}
+
+.socials-toggle.on.follows {
+  background: rgba(249, 24, 128, 0.2);
+  color: #f91880;
+}
+
+.socials-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 13px;
+}

@@ -2,7 +2,8 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { tokenImageUrl } from '../../utils/tokenImage';
 import { createPortal } from 'react-dom';
-import { Search, X, Edit2, Settings2 } from 'lucide-react';
+import { Search, X, Edit2, Settings2, MessageCircle, User, UserPlus } from 'lucide-react';
+import { TweetCard, useTweetTracker } from '../TrackerWidget/tweetTracker';
 import '../WalletTrackerWidget/WalletTrackerWidget.css';
 import './Tracker.css'
 import monadicon from '../../assets/monadlogo.svg';
@@ -108,7 +109,7 @@ interface TrackerProps {
   trackedWalletsRef?: any;
 }
 
-type TrackerTab = 'wallets' | 'trades' | 'monitor';
+type TrackerTab = 'wallets' | 'trades' | 'monitor' | 'socials';
 
 const STORAGE_KEY = 'tracked_wallets_data';
 
@@ -430,6 +431,37 @@ useEffect(() => {
   const crystal = '/CrystalLogo.png';
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<TrackerTab>('wallets');
+  const [socialsTab, setSocialsTab] = useState<'feed' | 'list' | 'subs'>('feed');
+  const [handleQuery, setHandleQuery] = useState('');
+  const [handleToggles, setHandleToggles] = useState<Record<string, { tweets: boolean; profile: boolean; follows: boolean }>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('socials_handle_toggles') || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const { tweets, trackedUsers, addUser, removeUsers } = useTweetTracker(activeTab === 'socials');
+  const feedEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (activeTab === 'socials' && socialsTab === 'feed') {
+      feedEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [tweets, activeTab, socialsTab]);
+
+  const toggleHandle = (user: string, key: 'tweets' | 'profile' | 'follows') => {
+    setHandleToggles((prev) => {
+      const cur = prev[user] || { tweets: true, profile: true, follows: true };
+      const next = { ...prev, [user]: { ...cur, [key]: !cur[key] } };
+      localStorage.setItem('socials_handle_toggles', JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const queryHandle = handleQuery.trim().replace(/^@/, '');
+  const queryIsNew = !!queryHandle && !trackedUsers.some((u) => u.toLowerCase() === queryHandle.toLowerCase());
+  const feedTweets = tweets.filter((tw) => handleToggles[tw.username?.toLowerCase()]?.tweets ?? true);
+  const filteredHandles = trackedUsers.filter((u) => u.toLowerCase().includes(queryHandle.toLowerCase()));
   const [searchQuery, setSearchQuery] = useState('');
   const [localWallets, setLocalWallets] = useState<TrackedWallet[]>([]);
   const [hasInitiallyLoaded, setHasInitiallyLoaded] = useState(false);
@@ -1581,6 +1613,12 @@ const handleTradeQuickBuy = useCallback(
           >
             {t('boardTrades')}
           </button>
+          <button
+            className={`wtw-tab ${activeTab === 'socials' ? 'active' : ''}`}
+            onClick={() => setActiveTab('socials')}
+          >
+            {t('socials')}
+          </button>
         </div>
         {activeTab === 'wallets' && (
           <div className="wtw-master-notification-toggle">
@@ -2009,6 +2047,143 @@ const handleTradeQuickBuy = useCallback(
         )}
 
         {activeTab === 'trades' && renderLiveTrades()}
+
+        {activeTab === 'socials' && (
+          <div className="socials-tab">
+            <div className="socials-subtabs-row">
+              <div className="wtw-tabs">
+                <button
+                  className={`wtw-tab socials-subtab ${socialsTab === 'feed' ? 'active' : ''}`}
+                  onClick={() => setSocialsTab('feed')}
+                >
+                  {t('feed')}
+                </button>
+                <button
+                  className={`wtw-tab socials-subtab ${socialsTab === 'list' ? 'active' : ''}`}
+                  onClick={() => setSocialsTab('list')}
+                >
+                  {t('myList')}
+                </button>
+                <button
+                  className={`wtw-tab socials-subtab ${socialsTab === 'subs' ? 'active' : ''}`}
+                  onClick={() => setSocialsTab('subs')}
+                >
+                  {t('topSubscriptions')}
+                </button>
+              </div>
+              {socialsTab === 'list' && (
+                <div className="socials-list-actions">
+                  {queryIsNew && (
+                    <button
+                      className="wtw-add-button"
+                      onClick={() => {
+                        addUser(queryHandle);
+                        setHandleQuery('');
+                      }}
+                    >
+                      {t('track')} @{queryHandle}
+                    </button>
+                  )}
+                  <div className="wtw-search socials-handle-search">
+                    <Search size={14} className="wtw-search-icon" />
+                    <input
+                      type="text"
+                      className="wtw-search-input"
+                      placeholder={t('searchHandle')}
+                      value={handleQuery}
+                      onChange={(e) => setHandleQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && queryIsNew) {
+                          addUser(queryHandle);
+                          setHandleQuery('');
+                        }
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {socialsTab === 'feed' && (
+              <div className="socials-feed">
+                {feedTweets.length === 0 ? (
+                  <div className="socials-empty">{t('noTweetsYet')}</div>
+                ) : (
+                  feedTweets.map((tweet, idx) => (
+                    <TweetCard key={`${tweet.tweet.id}-${idx}`} tweet={tweet} />
+                  ))
+                )}
+                <div ref={feedEndRef} />
+              </div>
+            )}
+
+            {socialsTab === 'list' && (
+              <div className="socials-list">
+                <div className="socials-list-header">
+                  <div className="socials-col-handle">{t('handle')}</div>
+                  <div className="socials-col-toggle">{t('tweets')}</div>
+                  <div className="socials-col-toggle">{t('profileUpdates')}</div>
+                  <div className="socials-col-toggle">{t('follows')}</div>
+                  <div className="socials-col-remove socials-remove-all" onClick={() => removeUsers(trackedUsers)}>
+                    {t('removeAll')}
+                  </div>
+                </div>
+                {filteredHandles.map((user) => {
+                  const tg = handleToggles[user.toLowerCase()] || { tweets: true, profile: true, follows: true };
+                  return (
+                    <div key={user} className="socials-list-row">
+                      <div className="socials-col-handle">
+                        <a
+                          href={`https://x.com/${user}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="twitter-alerts-username-link"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          @{user}
+                        </a>
+                      </div>
+                      <div className="socials-col-toggle">
+                        <button
+                          className={`socials-toggle tweets ${tg.tweets ? 'on' : ''}`}
+                          onClick={() => toggleHandle(user.toLowerCase(), 'tweets')}
+                        >
+                          <MessageCircle size={13} />
+                        </button>
+                      </div>
+                      <div className="socials-col-toggle">
+                        <button
+                          className={`socials-toggle profile ${tg.profile ? 'on' : ''}`}
+                          onClick={() => toggleHandle(user.toLowerCase(), 'profile')}
+                        >
+                          <User size={13} />
+                        </button>
+                      </div>
+                      <div className="socials-col-toggle">
+                        <button
+                          className={`socials-toggle follows ${tg.follows ? 'on' : ''}`}
+                          onClick={() => toggleHandle(user.toLowerCase(), 'follows')}
+                        >
+                          <UserPlus size={13} />
+                        </button>
+                      </div>
+                      <div className="socials-col-remove">
+                        <button
+                          className="wtw-wallet-action-btn wtw-delete-button"
+                          onClick={() => removeUsers([user])}
+                        >
+                          <img src={trash} className="wtw-action-icon" alt={t('delete')} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {socialsTab === 'subs' && <div className="socials-empty">{t('comingSoon')}</div>}
+          </div>
+        )}
       </div>
 
       {showDeleteAllConfirm && (

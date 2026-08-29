@@ -48,6 +48,28 @@
   margin: 0;
 }
 
+.tracker-header-actions {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.tracker-header-button {
+  align-items: center;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  display: flex;
+  filter: brightness(0.7);
+  padding: 0;
+  transition: all 0.2s ease;
+}
+
+.tracker-header-button:hover {
+  filter: brightness(0.9);
+}
+
 .tracker-content {
   position: relative;
   width: 100%;
