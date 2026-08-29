@@ -2626,7 +2626,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [tradesloading, settradesloading] = useState(true);
   const [chartDays, setChartDays] = useState<number>(1);
   const [marketsData, setMarketsData] = useState<any[]>([]);
-  const [chartData, setChartData] = useState<[DataPoint[], string, boolean]>([[], '', showChartOutliers]);
+  const [chartData, setChartData] = useState<[DataPoint[], string, boolean, any?]>([[], '', showChartOutliers]);
   const [editingOrder, setEditingOrder] = useState<any>(null);
   const [isEditingSigning, setIsEditingSigning] = useState(false);
   const openEditOrderPopup = (order: any) => {
@@ -8833,7 +8833,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     : memeInterval.slice(0, -1);
 
           if (!isPoll) {
-            setChartData([bars, m.symbol + "MON" + resForChart, true]);
+            setChartData([bars, m.symbol + "MON" + resForChart, true, m.monUsd ?? null]);
           } else if (bars.length) {
             setChartData((prev: any) => {
               const existing = Array.isArray(prev) ? prev[0] : null;
