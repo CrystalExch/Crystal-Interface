@@ -571,6 +571,7 @@ interface AlertSettings {
     newPairs: string;
     pairMigrating: string;
     migrated: string;
+    trade?: string;
   };
 }
 
@@ -1200,7 +1201,7 @@ const unlockAlertAudio = () => {
   } catch { audioUnlocked = false; }
 };
 
-const playAlertSound = (cfg: any, kind: 'newPairs' | 'pairMigrating' | 'migrated') => {
+const playAlertSound = (cfg: any, kind: 'newPairs' | 'pairMigrating' | 'migrated' | 'trade') => {
   try {
     if (!cfg?.soundAlertsEnabled) return;
     const raw = cfg?.sounds?.[kind];
@@ -3173,6 +3174,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   // mon/usd now rides in the terminal multicall batch instead of its own 5s query
   const [monUsdPrice, setMonUsdPrice] = useState(0.05);
   const [walletTokenBalances, setWalletTokenBalances] = useState<any>({});
+  const oneCTWithdrawPending = useRef(false);
   const [walletsLoading, _setWalletsLoading] = useState(false);
   const [isTokenExplorerLoading, setIsTokenExplorerLoading] = useState(true);
   const [isUsernameSigning, setIsUsernameSigning] = useState(false);
@@ -3291,6 +3293,58 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     return sortDirection === 'asc' ? aValue - bValue : bValue - aValue;
   }));
+
+  const withdrawOneCTFunds = useCallback(async () => {
+    if (!scaAddress || subWallets.length === 0 || oneCTWithdrawPending.current) return;
+    oneCTWithdrawPending.current = true;
+    try {
+      const eth = settings.chainConfig[activechain].eth;
+      const prio = BigInt(parseInt(buyPriorityFee || '0') * 1e9);
+      const gasCost = 21000n * (220000000000n + prio);
+      let sweptTotal = 0n;
+      let lastHash: any = null;
+      for (const w of subWallets) {
+        const bal: bigint = walletTokenBalances[w.address]?.[eth] || 0n;
+        const value = bal - gasCost;
+        if (value <= 0n) continue;
+        const tracked = nonces.current.get(w.address);
+        const nonce = tracked?.nonce ?? 0;
+        if (tracked) tracked.nonce += 1;
+        try {
+          lastHash = await sendUserOperationAsync(
+            { uo: sendeth(scaAddress as `0x${string}`, value) },
+            21000n,
+            0n,
+            false,
+            w.privateKey,
+            nonce,
+            true,
+          );
+          sweptTotal += value;
+        } catch (e: any) {
+          if (!String(e?.message || '').includes('timeout')) {
+            if (tracked) tracked.nonce -= 1;
+            console.error('1ct withdraw failed for', w.address, e);
+          } else {
+            sweptTotal += value;
+          }
+        }
+      }
+      if (sweptTotal > 0n) {
+        newTxPopup(
+          lastHash,
+          'send',
+          settings.chainConfig[activechain].eth,
+          '',
+          customRound(Number(sweptTotal) / 1e18, 4),
+          '',
+        );
+        refetch();
+      }
+    } finally {
+      oneCTWithdrawPending.current = false;
+    }
+  }, [scaAddress, subWallets, walletTokenBalances, buyPriorityFee, activechain]);
 
   const newTxPopup = useCallback((
     _transactionHash: any,
@@ -8585,8 +8639,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     setTransactions([]);
   }, [address, scaAddress]);
 
+  const lastTradeSoundKeyRef = useRef<string>('');
   useEffect(() => {
     const wallet = String(address || '').toLowerCase();
+    lastTradeSoundKeyRef.current = '';
     if (!wallet) return;
 
     const statusEnum = (s: string) => (s === 'open' ? 2 : s === 'filled' ? 1 : 0);
@@ -8636,6 +8692,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       subscribeBackendChannel('portfolio', 'user_trades', (msg: any) => {
         const body = walletBody(msg);
         if (!body) return;
+        const newest = body.trades?.[0];
+        const newestKey = newest ? `${newest.txhash}_${newest.timestamp}_${newest.amount_in}` : '';
+        if (newestKey && lastTradeSoundKeyRef.current && lastTradeSoundKeyRef.current !== newestKey) {
+          playAlertSound(alertSettingsRef.current, 'trade');
+        }
+        if (newestKey) lastTradeSoundKeyRef.current = newestKey;
         const { addresstoMarket: a2m } = obMarketCtxRef.current;
         const rows = (body.trades ?? [])
           .map((t: any) => {
@@ -28116,6 +28178,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         </>
       )}
       <Header
+        onWithdrawOneCT={withdrawOneCTFunds}
         setTokenIn={setTokenIn}
         setTokenOut={setTokenOut}
         setpopup={setpopup}
