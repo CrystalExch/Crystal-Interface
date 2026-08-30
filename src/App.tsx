@@ -3229,7 +3229,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   useEffect(() => {
     if (!['earn'].includes(location.pathname.split('/')[1])) return;
     const unsub = subscribeBackendChannel('vaults', 'vaults', () => {
-      (window as any).__vaultsPushAt = Date.now();
       setVaultRefreshNonce((n) => n + 1);
     });
     return unsub;
