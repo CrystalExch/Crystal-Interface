@@ -1445,6 +1445,11 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             if (isNadFun) {
               const actions: any = []
               let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (position.lastPrice || 1) * (1 + safePct(sellSlippageValue) / 100)))
+              if (inputAmountWei > walletBalance) {
+                amountTokenWei = (amountTokenWei * walletBalance) / inputAmountWei;
+                inputAmountWei = walletBalance;
+              }
+              if (inputAmountWei <= 0n || amountTokenWei <= 0n) continue;
               const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
               const sellToken = position.tokenId as `0x${string}`
               const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
@@ -2919,6 +2924,11 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               if (isNadFun) {
                 const actions: any = []
                 let inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (token.price || 1) * (1 + safePct(sellSlippageValue) / 100)))
+                if (inputAmountWei > walletBalance) {
+                  amountTokenWei = (amountTokenWei * walletBalance) / inputAmountWei;
+                  inputAmountWei = walletBalance;
+                }
+                if (inputAmountWei <= 0n || amountTokenWei <= 0n) continue;
                 const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
                 const sellToken = token.id as `0x${string}`
                 const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
