@@ -115,7 +115,7 @@ const Earn: React.FC<EarnProps> = (props) => {
         </div>
         {activeTab === 'vaults' && (
           <button
-            className={`create-vault-button ${!props.account.connected ? 'disabled' : ''}`}
+            className="create-vault-button"
             onClick={() => {
               if (!props.account.connected) {
                 props.setpopup(4);
@@ -123,7 +123,6 @@ const Earn: React.FC<EarnProps> = (props) => {
                 props.setpopup(29);
               }
             }}
-            disabled={!props.account.connected}
           >
             <Plus size={16} />
             {t('createVault')}
