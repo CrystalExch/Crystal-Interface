@@ -72,7 +72,6 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
   const dataRef = useRef<any>({});
   const activeMarketRef = useRef(activeMarket);
   const tradeHistoryRef = useRef(tradehistory);
-  const ordersRef = useRef(orders);
   const marksRef = useRef<any>();
   const isMarksVisibleRef = useRef<boolean>(isMarksVisible);
   const widgetRef = useRef<any>();
@@ -289,179 +288,192 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
     } catch (e) {}
   }, [tradehistory.length, isMarksVisible]);
 
+  const orderLinesRef = useRef<Map<string, any>>(new Map());
+
+  const removeAllOrderLines = () => {
+    orderLinesRef.current.forEach((line) => {
+      try { line.remove(); } catch {}
+    });
+    orderLinesRef.current.clear();
+  };
+
+  const orderLineQuantity = (order: any) =>
+    formatSubscript(formatDisplay(
+      customRound(
+        (order[2] - order[7]) /
+          10 ** Number(markets[order[4]].baseDecimals),
+        3,
+      ),
+    ));
+
+  const orderLineText = (order: any) =>
+    `Limit: ${formatSubscript(formatSig((order[0] / Number(markets[order[4]].priceFactor)).toFixed(Math.floor(Math.log10(Number(markets[order[4]].priceFactor)))), markets[order[4]].marketType != 0))}`;
+
+  const createOrderLineFor = (initialOrder: any, key: string) => {
+    const orderLine = widgetRef.current
+      .activeChart()
+      .createOrderLine()
+      .setPrice(initialOrder[0] / Number(markets[initialOrder[4]].priceFactor))
+      .setQuantity(orderLineQuantity(initialOrder))
+      .setText(orderLineText(initialOrder))
+      .setLineColor(initialOrder[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)')
+      .setQuantityBackgroundColor(
+        initialOrder[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)',
+      )
+      .setQuantityTextColor('rgb(6,6,6)')
+      .setCancelButtonIconColor(
+        initialOrder[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)',
+      )
+      .setCancelButtonBackgroundColor('rgb(6,6,6)')
+      .setBodyBackgroundColor('rgb(6,6,6)')
+      .setBodyTextColor(initialOrder[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)')
+      .setBodyBorderColor(initialOrder[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)')
+      .setQuantityBorderColor(
+        initialOrder[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)',
+      )
+      .setCancelButtonBorderColor(
+        initialOrder[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)',
+      )
+      .setBodyFont('10px Funnel Display')
+      .setQuantityFont('bold 10px Funnel Display')
+      .setLineStyle(2)
+      .onMove(async () => {
+        const order = orderLine.getOrder();
+        orderLine.setCancellable(false);
+        orderLine.setText(
+          `Limit: ${formatSubscript(formatSig(orderLine.getPrice().toFixed(Math.floor(Math.log10(Number(markets[order[4]].priceFactor)))), markets[order[4]].marketType != 0))}`,
+        );
+        if (order[3] == 1) {
+          orderLine.setQuantity(
+            formatSubscript(formatDisplay(
+              customRound(
+                ((order[2] - order[7]) * order[0]) /
+                  orderLine.getPrice() /
+                  Number(markets[order[4]].priceFactor) /
+                  10 ** Number(markets[order[4]].baseDecimals),
+                3,
+              ),
+            )),
+          );
+        }
+        try {
+          await setChain();
+          await sendUserOperationAsync({
+            uo: replaceLimitOrder(
+              router,
+              BigInt(0),
+              (order[3] == 1
+                ? markets[order[4]].quoteAsset
+                : markets[order[4]].baseAsset) ==
+                settings.chainConfig[activechain].ethticker
+                ? settings.chainConfig[activechain].weth
+                : order[3] == 1
+                  ? markets[order[4]].quoteAddress
+                  : markets[order[4]].baseAddress,
+              (order[3] == 1
+                ? markets[order[4]].baseAsset
+                : markets[order[4]].quoteAsset) ==
+                settings.chainConfig[activechain].ethticker
+                ? settings.chainConfig[activechain].weth
+                : order[3] == 1
+                  ? markets[order[4]].baseAddress
+                  : markets[order[4]].quoteAddress,
+              false,
+              false,
+              BigInt(order[0]),
+              BigInt(order[1]),
+              BigInt(
+                orderLine.getPrice().toPrecision(5) *
+                  Number(markets[order[4]].priceFactor),
+              ),
+              BigInt(0),
+              BigInt(Math.floor(Date.now() / 1000) + 900),
+              usedRefAddress,
+            ),
+          });
+          refetch();
+        } catch (error) {
+          orderLine.setCancellable(true);
+          orderLine.setPrice(
+            order[0] / Number(markets[order[4]].priceFactor),
+          );
+          orderLine.setText(orderLineText(order));
+          if (order[3] == 1) {
+            orderLine.setQuantity(orderLineQuantity(order));
+          }
+        }
+      })
+      .onCancel(async () => {
+        const order = orderLine.getOrder();
+        orderLine.setCancellable(false);
+        try {
+          await setChain();
+          await cancelOrder(
+            sendUserOperationAsync,
+            router,
+            order[3] == 1
+              ? markets[order[4]].quoteAddress
+              : markets[order[4]].baseAddress,
+            order[3] == 1
+              ? markets[order[4]].baseAddress
+              : markets[order[4]].quoteAddress,
+            BigInt(order[0]),
+            BigInt(order[1]),
+            BigInt(Math.floor(Date.now() / 1000) + 900),
+          );
+          refetch();
+          orderLinesRef.current.delete(key);
+          try {
+            orderLine.remove();
+          } catch {}
+        } catch (error) {
+          orderLine.setCancellable(true);
+        }
+      });
+    orderLine.getOrder = () => initialOrder;
+    return orderLine;
+  };
+
+  const syncOrderLines = () => {
+    const chart = widgetRef.current?.activeChart?.();
+    const symbol = chart?.symbol?.();
+    if (!chart || !symbol) return;
+    const marketKey = (symbol.split('/')[0] + symbol.split('/')[1]).toLowerCase();
+    const wanted = new Map<string, any>();
+    if (isOrdersVisible) {
+      orders.forEach((order: any) => {
+        if (order[4]?.toLowerCase() !== marketKey) return;
+        if (!markets[order[4]]) return;
+        wanted.set(`${order[4]}_${order[1]}`, order);
+      });
+    }
+    orderLinesRef.current.forEach((line, key) => {
+      if (wanted.has(key)) return;
+      try { line.remove(); } catch {}
+      orderLinesRef.current.delete(key);
+    });
+    wanted.forEach((order, key) => {
+      const existing = orderLinesRef.current.get(key);
+      if (existing) {
+        existing.getOrder = () => order;
+        try {
+          existing.setPrice(order[0] / Number(markets[order[4]].priceFactor));
+          existing.setQuantity(orderLineQuantity(order));
+          existing.setText(orderLineText(order));
+        } catch {}
+        return;
+      }
+      try {
+        const line = createOrderLineFor(order, key);
+        line.getOrder = () => order;
+        orderLinesRef.current.set(key, line);
+      } catch {}
+    });
+  };
+
   useEffect(() => {
     try {
-      if (chartReady) {
-        if (orders.length > 0 && isOrdersVisible) {
-          if (widgetRef.current?.activeChart()?.symbol()) {
-            const marketKey =
-              widgetRef.current.activeChart().symbol().split('/')[0] +
-              widgetRef.current.activeChart().symbol().split('/')[1];
-            orders.forEach((order: any) => {
-              if (
-                order[4]?.toLowerCase() != marketKey.toLowerCase() ||
-                order?.[10]
-              )
-                return;
-              const orderLine = widgetRef.current
-                .activeChart()
-                .createOrderLine()
-                .setPrice(order[0] / Number(markets[order[4]].priceFactor))
-                .setQuantity(
-                  formatSubscript(formatDisplay(
-                    customRound(
-                      (order[2] - order[7]) /
-                        10 ** Number(markets[order[4]].baseDecimals),
-                      3,
-                    ),
-                  )),
-                )
-                .setText(
-                  `Limit: ${formatSubscript(formatSig((order[0] / Number(markets[order[4]].priceFactor)).toFixed(Math.floor(Math.log10(Number(markets[order[4]].priceFactor)))), markets[order[4]].marketType != 0))}`,
-                )
-                .setLineColor(order[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)')
-                .setQuantityBackgroundColor(
-                  order[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)',
-                )
-                .setQuantityTextColor('rgb(6,6,6)')
-                .setCancelButtonIconColor(
-                  order[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)',
-                )
-                .setCancelButtonBackgroundColor('rgb(6,6,6)')
-                .setBodyBackgroundColor('rgb(6,6,6)')
-                .setBodyTextColor(
-                  order[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)',
-                )
-                .setBodyBorderColor(
-                  order[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)',
-                )
-                .setQuantityBorderColor(
-                  order[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)',
-                )
-                .setCancelButtonBorderColor(
-                  order[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)',
-                )
-                .setBodyFont('10px Funnel Display')
-                .setQuantityFont('bold 10px Funnel Display')
-                .setLineStyle(2)
-                .onMove(async () => {
-                  orderLine.setCancellable(false);
-                  orderLine.setText(
-                    `Limit: ${formatSubscript(formatSig(orderLine.getPrice().toFixed(Math.floor(Math.log10(Number(markets[order[4]].priceFactor)))), markets[order[4]].marketType != 0))}`,
-                  );
-                  if (order[3] == 1) {
-                    orderLine.setQuantity(
-                      formatSubscript(formatDisplay(
-                        customRound(
-                          ((order[2] - order[7]) * order[0]) /
-                            orderLine.getPrice() /
-                            Number(markets[order[4]].priceFactor) /
-                            10 ** Number(markets[order[4]].baseDecimals),
-                          3,
-                        ),
-                      )),
-                    );
-                  }
-                  try {
-                    await setChain();
-                    await sendUserOperationAsync({
-                      uo: replaceLimitOrder(
-                        router,
-                        BigInt(0),
-                        (order[3] == 1
-                          ? markets[order[4]].quoteAsset
-                          : markets[order[4]].baseAsset) ==
-                          settings.chainConfig[activechain].ethticker
-                          ? settings.chainConfig[activechain].weth
-                          : order[3] == 1
-                            ? markets[order[4]].quoteAddress
-                            : markets[order[4]].baseAddress,
-                        (order[3] == 1
-                          ? markets[order[4]].baseAsset
-                          : markets[order[4]].quoteAsset) ==
-                          settings.chainConfig[activechain].ethticker
-                          ? settings.chainConfig[activechain].weth
-                          : order[3] == 1
-                            ? markets[order[4]].baseAddress
-                            : markets[order[4]].quoteAddress,
-                        false,
-                        false,
-                        BigInt(order[0]),
-                        BigInt(order[1]),
-                        BigInt(
-                          orderLine.getPrice().toPrecision(5) *
-                            Number(markets[order[4]].priceFactor),
-                        ),
-                        BigInt(0),
-                        BigInt(Math.floor(Date.now() / 1000) + 900),
-                        usedRefAddress,
-                      ),
-                    });
-                    refetch();
-                  } catch (error) {
-                    orderLine.setCancellable(true);
-                    orderLine.setPrice(
-                      order[0] / Number(markets[order[4]].priceFactor),
-                    );
-                    orderLine.setText(
-                      `Limit: ${formatSubscript(formatSig((order[0] / Number(markets[order[4]].priceFactor)).toFixed(Math.floor(Math.log10(Number(markets[order[4]].priceFactor)))), markets[order[4]].marketType != 0))}`,
-                    );
-                    if (order[3] == 1) {
-                      orderLine.setQuantity(
-                        formatSubscript(formatDisplay(
-                          customRound(
-                            (order[2] - order[7]) /
-                              10 ** Number(markets[order[4]].baseDecimals),
-                            3,
-                          ),
-                        ),
-                      ));
-                    }
-                  }
-                })
-                .onCancel(async () => {
-                  orderLine.setCancellable(false);
-                  try {
-                    await setChain();
-                    await cancelOrder(
-                      sendUserOperationAsync,
-                      router,
-                      order[3] == 1
-                        ? markets[order[4]].quoteAddress
-                        : markets[order[4]].baseAddress,
-                      order[3] == 1
-                        ? markets[order[4]].baseAddress
-                        : markets[order[4]].quoteAddress,
-                      BigInt(order[0]),
-                      BigInt(order[1]),
-                      BigInt(Math.floor(Date.now() / 1000) + 900),
-                    );
-                    refetch();
-                    try {
-                      orderLine.remove();
-                    } catch {}
-                  } catch (error) {
-                    orderLine.setCancellable(true);
-                  }
-                });
-              orderLine.getOrder = () => order;
-              order.push(orderLine);
-            });
-          }
-        } else {
-          ordersRef.current.forEach((order: any) => {
-            try {
-              if (order?.[10] && typeof order[10].remove === 'function') {
-                try {
-                  order[10].remove();
-                } catch {}
-                order.splice(10, 1);
-              }
-            } catch (error) {}
-          });
-        }
-        ordersRef.current = [...orders];
-      }
+      if (chartReady) syncOrderLines();
     } catch (e) {}
   }, [orders, isOrdersVisible, chartReady]);
 
@@ -925,18 +937,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
           previewOrderLineRef.current = null;
         }
 
-        ordersRef.current.forEach((order: any) => {
-          try {
-            if (order?.[10] && typeof order[10].remove === 'function') {
-              try {
-                order[10].remove();
-              } catch {}
-              order.splice(10, 1);
-            }
-          } catch (error) {
-            console.error('Failed to remove order line', error);
-          }
-        });
+        removeAllOrderLines();
       } catch (e) {}
       setChartReady(false);
       dataRef.current = {};
@@ -962,165 +963,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
             setOverlayVisible(false);
             updatePreviewOrderLine();
 
-            if (orders.length > 0 && isOrdersVisible) {
-              if (widgetRef.current?.activeChart()?.symbol()) {
-                const marketKey =
-                  widgetRef.current.activeChart().symbol().split('/')[0] +
-                  widgetRef.current.activeChart().symbol().split('/')[1];
-                orders.forEach((order: any) => {
-                  if (
-                    order[4]?.toLowerCase() != marketKey.toLowerCase() ||
-                    order?.[10]
-                  )
-                    return;
-                  const orderLine = widgetRef.current
-                    .activeChart()
-                    .createOrderLine()
-                    .setPrice(order[0] / Number(markets[order[4]].priceFactor))
-                    .setQuantity(
-                      formatSubscript(formatDisplay(
-                        customRound(
-                          (order[2] - order[7]) /
-                            10 ** Number(markets[order[4]].baseDecimals),
-                          3,
-                        ),
-                      )),
-                    )
-                    .setText(
-                      `Limit: ${formatSubscript(formatSig((order[0] / Number(markets[order[4]].priceFactor)).toFixed(Math.floor(Math.log10(Number(markets[order[4]].priceFactor)))), markets[order[4]].marketType != 0))}`,
-                    )
-                    .setLineColor(
-                      order[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)',
-                    )
-                    .setQuantityBackgroundColor(
-                      order[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)',
-                    )
-                    .setQuantityTextColor('rgb(6,6,6)')
-                    .setCancelButtonIconColor(
-                      order[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)',
-                    )
-                    .setCancelButtonBackgroundColor('rgb(6,6,6)')
-                    .setBodyBackgroundColor('rgb(6,6,6)')
-                    .setBodyTextColor(
-                      order[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)',
-                    )
-                    .setBodyBorderColor(
-                      order[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)',
-                    )
-                    .setQuantityBorderColor(
-                      order[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)',
-                    )
-                    .setCancelButtonBorderColor(
-                      order[3] == 1 ? '#50f08d' : 'rgb(239, 81, 81)',
-                    )
-                    .setBodyFont('10px Funnel Display')
-                    .setQuantityFont('bold 10px Funnel Display')
-                    .setLineStyle(2)
-                    .onMove(async () => {
-                      orderLine.setCancellable(false);
-                      orderLine.setText(
-                        `Limit: ${formatSubscript(formatSig(orderLine.getPrice().toFixed(Math.floor(Math.log10(Number(markets[order[4]].priceFactor)))), markets[order[4]].marketType != 0))}`,
-                      );
-                      if (order[3] == 1) {
-                        orderLine.setQuantity(
-                          formatSubscript(formatDisplay(
-                            customRound(
-                              ((order[2] - order[7]) * order[0]) /
-                                orderLine.getPrice() /
-                                Number(markets[order[4]].priceFactor) /
-                                10 ** Number(markets[order[4]].baseDecimals),
-                              3,
-                            ),
-                          )),
-                        );
-                      }
-                      try {
-                        await setChain();
-                        await sendUserOperationAsync({
-                          uo: replaceLimitOrder(
-                            router,
-                            BigInt(0),
-                            (order[3] == 1
-                              ? markets[order[4]].quoteAsset
-                              : markets[order[4]].baseAsset) ==
-                              settings.chainConfig[activechain].ethticker
-                              ? settings.chainConfig[activechain].weth
-                              : order[3] == 1
-                                ? markets[order[4]].quoteAddress
-                                : markets[order[4]].baseAddress,
-                            (order[3] == 1
-                              ? markets[order[4]].baseAsset
-                              : markets[order[4]].quoteAsset) ==
-                              settings.chainConfig[activechain].ethticker
-                              ? settings.chainConfig[activechain].weth
-                              : order[3] == 1
-                                ? markets[order[4]].baseAddress
-                                : markets[order[4]].quoteAddress,
-                            false,
-                            false,
-                            BigInt(order[0]),
-                            BigInt(order[1]),
-                            BigInt(
-                              orderLine.getPrice().toPrecision(5) *
-                                Number(markets[order[4]].priceFactor),
-                            ),
-                            BigInt(0),
-                            BigInt(Math.floor(Date.now() / 1000) + 900),
-                            usedRefAddress,
-                          ),
-                        });
-                        refetch();
-                      } catch (error) {
-                        orderLine.setCancellable(true);
-                        orderLine.setPrice(
-                          order[0] / Number(markets[order[4]].priceFactor),
-                        );
-                        orderLine.setText(
-                          `Limit: ${formatSubscript(formatSig((order[0] / Number(markets[order[4]].priceFactor)).toFixed(Math.floor(Math.log10(Number(markets[order[4]].priceFactor)))), markets[order[4]].marketType != 0))}`,
-                        );
-                        if (order[3] == 1) {
-                          orderLine.setQuantity(formatSubscript(
-                            formatDisplay(
-                              customRound(
-                                (order[2] - order[7]) /
-                                  10 ** Number(markets[order[4]].baseDecimals),
-                                3,
-                              ),
-                            ),
-                          ));
-                        }
-                      }
-                    })
-                    .onCancel(async () => {
-                      orderLine.setCancellable(false);
-                      try {
-                        await setChain();
-                        await cancelOrder(
-                          sendUserOperationAsync,
-                          router,
-                          order[3] == 1
-                            ? markets[order[4]].quoteAddress
-                            : markets[order[4]].baseAddress,
-                          order[3] == 1
-                            ? markets[order[4]].baseAddress
-                            : markets[order[4]].quoteAddress,
-                          BigInt(order[0]),
-                          BigInt(order[1]),
-                          BigInt(Math.floor(Date.now() / 1000) + 900),
-                        );
-                        refetch();
-                        try {
-                          orderLine.remove();
-                        } catch {}
-                      } catch (error) {
-                        orderLine.setCancellable(true);
-                      }
-                    });
-                  orderLine.getOrder = () => order;
-                  order.push(orderLine);
-                });
-              }
-            }
+            syncOrderLines();
           })
       }
     } catch (e) {
