@@ -791,6 +791,33 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const spotServerTotal = spotPortfolio?.summary?.totalAccountValue != null
     ? Number(spotPortfolio.summary.totalAccountValue)
     : null;
+  const vaultPositionValue = Number(spotPortfolio?.summary?.vaultsValue ?? 0);
+  const liquidityPositionValue = Number(spotPortfolio?.summary?.liquidityValue ?? 0);
+  const amountInvested =
+    (Number.isFinite(vaultPositionValue) ? vaultPositionValue : 0) +
+    (Number.isFinite(liquidityPositionValue) ? liquidityPositionValue : 0);
+  const lpPositionValueByMarket = useMemo(() => {
+    const values = new Map<string, number>();
+    for (const position of spotPortfolio?.liquidity ?? []) {
+      const value = position?.valueUsd != null ? Number(position.valueUsd) : null;
+      if (position?.market && value != null && Number.isFinite(value)) {
+        values.set(String(position.market).toLowerCase(), value);
+      }
+    }
+    return values;
+  }, [spotPortfolio?.liquidity]);
+  const portfolioChartData = useMemo(() => {
+    if (!chartData.length || spotServerTotal == null || !Number.isFinite(spotServerTotal)) {
+      return chartData;
+    }
+    return [
+      ...chartData.slice(0, -1),
+      {
+        ...chartData[chartData.length - 1],
+        value: spotServerTotal,
+      },
+    ];
+  }, [chartData, spotServerTotal]);
 
   useEffect(() => {
     if (!isSpectating || !spectatedAddress) {
@@ -2842,7 +2869,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         setColorValue={setPortfolioColorValue}
                         isPopup={false}
                         onPercentageChange={setPercentage}
-                        chartData={chartData}
+                        chartData={portfolioChartData}
                         portChartLoading={portChartLoading}
                         chartDays={chartDays}
                         setChartDays={setChartDays}
@@ -3003,6 +3030,16 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         )}
                       </span>
                     </div>
+                    <div className="stat-row">
+                      {t('amountInvested')}
+                      <span className={`account-stat-value ${isBlurred ? 'blurred' : ''}`}>
+                        {getActiveAddress() && !spotPortfolio ? (
+                          <div className="port-loading" style={{ width: 80 }} />
+                        ) : (
+                          `$${formatCommas(amountInvested.toFixed(2))}`
+                        )}
+                      </span>
+                    </div>
                   </div>
                   {lpPositions.length > 0 && (
                     <>
@@ -3011,7 +3048,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       </div>
                       <div className="stat-row" style={{ fontSize: '0.75rem', color: '#e0e3f473' }}>
                         {t('pool')}
-                        <span style={{ fontSize: '0.75rem', color: '#e0e3f473' }}>{t('shareEarned')}</span>
+                        <span style={{ fontSize: '0.75rem', color: '#e0e3f473' }}>{t('valueAndShare')}</span>
                       </div>
                       <div className="stats-list">
                         {lpPositions.map((p: any) => {
@@ -3019,7 +3056,13 @@ const Portfolio: React.FC<PortfolioProps> = ({
                           const pair = pool.baseTicker && pool.quoteTicker
                             ? `${pool.baseTicker}/${pool.quoteTicker}`
                             : `${(p.market || '').slice(0, 6)}…${(p.market || '').slice(-4)}`;
-                          const qDec = Number(pool.quoteDecimals ?? 18);
+                          const livePositionValue = lpPositionValueByMarket.get(String(p.market || '').toLowerCase());
+                          const indexedPositionValue = p.valueUsd != null ? Number(p.valueUsd) : null;
+                          const positionValue = livePositionValue ?? (
+                            indexedPositionValue != null && Number.isFinite(indexedPositionValue)
+                              ? indexedPositionValue
+                              : undefined
+                          );
                           return (
                             <div key={p.market} className="stat-row">
                               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -3031,9 +3074,9 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                 />
                               </span>
                               <span className={`account-stat-value ${isBlurred ? 'blurred' : ''}`}>
+                                {positionValue != null ? `$${formatNumberWithCommas(positionValue, 2)}` : '—'}
+                                {' / '}
                                 {p.sharePct != null ? `${Number(p.sharePct).toFixed(2)}%` : '—'}
-                                {' · '}
-                                {formatNumberWithCommas(Number(p.earnedQuoteEst ?? 0) / 10 ** qDec, 4)} {pool.quoteTicker ?? ''}
                               </span>
                             </div>
                           );
@@ -3058,7 +3101,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                               <ExternalLink
                                 size={12}
                                 style={{ cursor: 'pointer', color: '#8f95b3' }}
-                                onClick={() => navigate(`/earn/vaults?vault=${v.vault}`)}
+                                onClick={() => navigate(`/earn/vaults/${v.vault}`)}
                               />
                             </span>
                             <span className={`account-stat-value ${isBlurred ? 'blurred' : ''}`}>

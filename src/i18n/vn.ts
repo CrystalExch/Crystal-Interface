@@ -1064,6 +1064,8 @@ const vn: Record<string, string> = {
   n24hHigh: "Cao nhất 24h",
   n24hLow: "Thấp nhất 24h",
   lpPositions: "Vị thế LP",
+  amountInvested: "Số tiền đã đầu tư",
+  valueAndShare: "Giá trị / Tỷ lệ",
   shareEarned: "Tỷ lệ % · Đã kiếm",
   searchWalletsByName: "Tìm ví theo tên...",
   selected: "đã chọn",

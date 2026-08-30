@@ -1064,6 +1064,8 @@ const jp: Record<string, string> = {
   n24hHigh: "24時間高値",
   n24hLow: "24時間安値",
   lpPositions: "LPポジション",
+  amountInvested: "投資額",
+  valueAndShare: "価値 / シェア",
   shareEarned: "シェア % · 獲得",
   searchWalletsByName: "名前でウォレットを検索...",
   selected: "選択中",

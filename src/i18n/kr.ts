@@ -1064,6 +1064,8 @@ const kr: Record<string, string> = {
   n24hHigh: "24시간 고가",
   n24hLow: "24시간 저가",
   lpPositions: "LP 포지션",
+  amountInvested: "투자 금액",
+  valueAndShare: "가치 / 지분",
   shareEarned: "지분 % · 수익",
   searchWalletsByName: "이름으로 지갑 검색...",
   selected: "선택됨",

@@ -1065,6 +1065,8 @@ const ru: Record<string, string> = {
   n24hHigh: "Макс. за 24ч",
   n24hLow: "Мин. за 24ч",
   lpPositions: "LP-позиции",
+  amountInvested: "Сумма инвестиций",
+  valueAndShare: "Стоимость / Доля",
   shareEarned: "Доля % · Заработано",
   searchWalletsByName: "Поиск кошельков по имени...",
   selected: "выбрано",

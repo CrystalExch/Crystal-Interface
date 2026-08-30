@@ -151,20 +151,24 @@ export const usePortfolioData = (
             }
             const points: any[] = body?.graph?.points ?? [];
             const serverChart = resampleServerPoints(points);
+            const graphComplete = !!body?.graph?.complete;
             if (serverChart.length > 0) {
               rawPointsRef.current = {
                 addr: addrKey,
                 points,
                 at: Date.now(),
-                complete: !!body.graph?.complete,
+                complete: graphComplete,
               };
               setState({ chartData: serverChart, balanceResults: {}, portChartLoading: false });
-              if (body.graph?.complete) {
+              if (graphComplete) {
                 cache.set(cacheKey, serverChart, {}, chartDays);
               } else if (typeof document === 'undefined' || !document.hidden) {
                 setTimeout(() => { fetchData(); }, 5000);
               }
               return;
+            }
+            if (!graphComplete && (typeof document === 'undefined' || !document.hidden)) {
+              setTimeout(() => { fetchData(); }, 5000);
             }
           }
         } catch {
@@ -184,4 +188,3 @@ export const usePortfolioData = (
 
   return state;
 };
-

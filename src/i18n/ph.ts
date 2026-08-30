@@ -1064,6 +1064,8 @@ const ph: Record<string, string> = {
   n24hHigh: "24h High",
   n24hLow: "24h Low",
   lpPositions: "LP Positions",
+  amountInvested: "Halagang Namuhunan",
+  valueAndShare: "Halaga / Bahagi",
   shareEarned: "Share % · Kinita",
   searchWalletsByName: "Maghanap ng wallets ayon sa pangalan...",
   selected: "napili",

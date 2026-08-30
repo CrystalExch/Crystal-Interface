@@ -1064,6 +1064,8 @@ const es: Record<string, string> = {
   n24hHigh: "Máx. 24h",
   n24hLow: "Mín. 24h",
   lpPositions: "Posiciones de LP",
+  amountInvested: "Monto invertido",
+  valueAndShare: "Valor / Cuota",
   shareEarned: "Cuota % · Ganado",
   searchWalletsByName: "Buscar carteras por nombre...",
   selected: "seleccionados",

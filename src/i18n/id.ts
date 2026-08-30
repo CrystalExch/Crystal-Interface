@@ -1068,6 +1068,8 @@ const id: Record<string, string> = {
   n24hHigh: "Tertinggi 24j",
   n24hLow: "Terendah 24j",
   lpPositions: "Posisi LP",
+  amountInvested: "Jumlah Diinvestasikan",
+  valueAndShare: "Nilai / Bagian",
   shareEarned: "Bagian % · Diperoleh",
   searchWalletsByName: "Cari dompet berdasarkan nama...",
   selected: "dipilih",

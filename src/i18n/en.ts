@@ -1066,6 +1066,8 @@ const en: Record<string, string> = {
   n24hLow: "24h Low",
   lpPositions: "LP Positions",
   vaultPositions: "Vault Positions",
+  amountInvested: "Amount Invested",
+  valueAndShare: "Value / Share",
   shareEarned: "Share % · Earned",
   searchWalletsByName: "Search wallets by name...",
   selected: "selected",

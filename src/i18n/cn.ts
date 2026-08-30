@@ -1064,6 +1064,8 @@ const cn: Record<string, string> = {
   n24hHigh: "24小时最高",
   n24hLow: "24小时最低",
   lpPositions: "流动性仓位",
+  amountInvested: "投资金额",
+  valueAndShare: "价值 / 份额",
   shareEarned: "份额 % · 已赚取",
   searchWalletsByName: "按名称搜索钱包...",
   selected: "已选择",
