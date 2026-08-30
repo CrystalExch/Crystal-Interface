@@ -3179,6 +3179,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const isWrap =
     (tokenIn == eth && tokenOut == weth) ||
     (tokenIn == weth && tokenOut == eth);
+  const maxSpendableAmount =
+    tokenIn == eth && !client
+      ? (tokenBalances[tokenIn] || BigInt(0)) -
+        settings.chainConfig[activechain].gasamount >
+        BigInt(0)
+        ? (tokenBalances[tokenIn] || BigInt(0)) -
+        settings.chainConfig[activechain].gasamount
+        : BigInt(0)
+      : tokenBalances[tokenIn] || BigInt(0);
+  const isMaxButtonDisabled = maxSpendableAmount == BigInt(0);
 
   const loading = (stateloading || tradesloading || addressinfoloading);
 
@@ -22158,18 +22168,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               ))}
             </div>
             <div
-              className="max-button"
+              className={`max-button ${isMaxButtonDisabled ? 'disabled' : ''}`}
+              title={isMaxButtonDisabled ? 'No spendable balance' : t('max')}
               onClick={() => {
-                if (tokenBalances[tokenIn] != BigInt(0)) {
-                  let amount =
-                    (tokenIn == eth && !client)
-                      ? tokenBalances[tokenIn] -
-                        settings.chainConfig[activechain].gasamount >
-                        BigInt(0)
-                        ? tokenBalances[tokenIn] -
-                        settings.chainConfig[activechain].gasamount
-                        : BigInt(0)
-                      : tokenBalances[tokenIn];
+                if (!isMaxButtonDisabled) {
+                  let amount = maxSpendableAmount;
                   debouncedSetAmount(BigInt(amount));
                   setswitched(false);
                   setInputString(
@@ -24003,18 +24006,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               ))}
             </div>
             <div
-              className="max-button"
+              className={`max-button ${isMaxButtonDisabled ? 'disabled' : ''}`}
+              title={isMaxButtonDisabled ? 'No spendable balance' : t('max')}
               onClick={() => {
-                if (tokenBalances[tokenIn] != BigInt(0)) {
-                  let amount =
-                    (tokenIn == eth && !client)
-                      ? tokenBalances[tokenIn] -
-                        settings.chainConfig[activechain].gasamount >
-                        BigInt(0)
-                        ? tokenBalances[tokenIn] -
-                        settings.chainConfig[activechain].gasamount
-                        : BigInt(0)
-                      : tokenBalances[tokenIn];
+                if (!isMaxButtonDisabled) {
+                  let amount = maxSpendableAmount;
                   setamountIn(BigInt(amount));
                   setswitched(false);
                   setInputString(
@@ -26692,18 +26688,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               ))}
             </div>
             <div
-              className="max-button"
+              className={`max-button ${isMaxButtonDisabled ? 'disabled' : ''}`}
+              title={isMaxButtonDisabled ? 'No spendable balance' : t('max')}
               onClick={() => {
-                if (tokenBalances[tokenIn] != BigInt(0)) {
-                  let amount =
-                    (tokenIn == eth && !client)
-                      ? tokenBalances[tokenIn] -
-                        settings.chainConfig[activechain].gasamount >
-                        BigInt(0)
-                        ? tokenBalances[tokenIn] -
-                        settings.chainConfig[activechain].gasamount
-                        : BigInt(0)
-                      : tokenBalances[tokenIn];
+                if (!isMaxButtonDisabled) {
+                  let amount = maxSpendableAmount;
                   debouncedSetAmount(BigInt(amount));
                   setswitched(false);
                   setInputString(
