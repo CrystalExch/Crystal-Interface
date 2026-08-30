@@ -336,6 +336,52 @@ const loadMemeInterface = () => import('./components/MemeInterface/MemeInterface
 const MemeInterface = lazy(loadMemeInterface);
 
 const MERGED_PAGE = 500;
+// the subgraph indexes whichever contract generation it was deployed against, so the
+// backend is the source of truth for markets and the subgraph is only a fallback
+const fetchCanonicalMarkets = async (graphurl: string, query: string): Promise<any[]> => {
+  try {
+    const res = await fetch(`${settings.backend.replace(/\/+$/, '')}/markets/list`);
+    if (res.ok) {
+      const body = await res.json();
+      const rows: any[] = Array.isArray(body?.markets) ? body.markets : Array.isArray(body) ? body : [];
+      const mapped = rows
+        .filter((m: any) => m?.isCanonical !== false)
+        .map((m: any) => ({
+          id: String(m.market || '').toLowerCase(),
+          baseAsset: m.baseAsset,
+          quoteAsset: m.quoteAsset,
+          baseDecimals: m.base?.decimals,
+          quoteDecimals: m.quote?.decimals,
+          baseTicker: m.base?.ticker,
+          quoteTicker: m.quote?.ticker,
+          baseName: m.base?.name,
+          quoteName: m.quote?.name,
+          marketType: m.params?.marketType,
+          scaleFactor: m.params?.scaleFactor,
+          tickSize: m.params?.tickSize,
+          minSize: m.params?.minSize,
+          maxPrice: m.params?.maxPrice,
+          takerFee: m.params?.takerFee,
+          makerRebate: m.params?.makerRebate,
+          volume: 0,
+          latestPrice: m.params?.lastPrice ?? 0,
+          metadataCID: '',
+        }));
+      if (mapped.length) return mapped;
+      console.error('backend returned no markets, falling back to the subgraph');
+    }
+  } catch (e) {
+    console.error('backend market list failed, falling back to the subgraph', e);
+  }
+  const res = await fetch(graphurl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query }),
+  });
+  const json = await res.json();
+  return Array.isArray(json?.data?.markets) ? [...json.data.markets].reverse() : [];
+};
+
 const fetchMergedPortfolio = async (addrs: string, signal?: AbortSignal, openOnly = false) => {
   const page = async (offset: number) => {
     const r = await fetch(
@@ -576,13 +622,7 @@ const Loader = () => {
             }
           }
         `;
-        const res = await fetch(settings.chainConfig[activechain].graphurl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query }),
-        });
-        const json = await res.json();
-        const list = Array.isArray(json?.data?.markets) ? [...json.data.markets].reverse() : []
+        const list = await fetchCanonicalMarkets(settings.chainConfig[activechain].graphurl, query);
 
         const ETH_ADDR = settings.chainConfig[activechain].eth;
         const WETH_ADDR = settings.chainConfig[activechain].weth;
@@ -13296,13 +13336,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             }
           }
         `;
-        const res = await fetch(settings.chainConfig[activechain].graphurl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query }),
-        });
-        const json = await res.json();
-        const list = Array.isArray(json?.data?.markets) ? [...json.data.markets].reverse() : []
+        const list = await fetchCanonicalMarkets(settings.chainConfig[activechain].graphurl, query);
 
         const ETH_ADDR = settings.chainConfig[activechain].eth;
         const WETH_ADDR = settings.chainConfig[activechain].weth;
@@ -20590,6 +20624,17 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   </div>
                 )}
               </div>
+
+              {createVaultError && (
+                <div className="create-vault-error" role="alert">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5" />
+                    <path d="M8 4.5v4.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                    <circle cx="8" cy="11.3" r="0.9" fill="currentColor" />
+                  </svg>
+                  <span>{createVaultError}</span>
+                </div>
+              )}
 
               <div className="modal-footer">
                 <button
