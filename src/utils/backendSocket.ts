@@ -16,8 +16,22 @@ let socket: WebSocket | null = null;
 let reconnectAttempts = 0;
 let reconnectTimer: any = null;
 let pingTimer: any = null;
+let lastMessageAt = 0;
+const STALE_SOCKET_MS = 70000;
 const subscriptions = new Set<Subscription>();
 let implemented: string[] = [];
+
+// a half-open connection after sleep or a network blip stays OPEN client-side
+// while the server is gone, so pushes silently stop; the server answers every
+// ping with a pong, meaning a healthy socket is never quiet longer than the
+// ping interval, and one that is gets recycled here
+const recycleIfStale = () => {
+  if (!socket || subscriptions.size === 0) return;
+  if (Date.now() - lastMessageAt < STALE_SOCKET_MS) return;
+  teardown();
+  reconnectAttempts = 0;
+  scheduleReconnect();
+};
 
 const socketUrl = (): string | null => {
   const base = settings.backend;
@@ -142,8 +156,10 @@ const connect = () => {
 
   ws.onopen = () => {
     reconnectAttempts = 0;
+    lastMessageAt = Date.now();
     resubscribeAll();
     pingTimer = setInterval(() => {
+      recycleIfStale();
       if (ws.readyState === WebSocket.OPEN) {
         try { ws.send(JSON.stringify({ op: 'ping' })); } catch { }
       }
@@ -151,6 +167,7 @@ const connect = () => {
   };
 
   ws.onmessage = (event) => {
+    lastMessageAt = Date.now();
     let msg: any;
     try {
       msg = JSON.parse(event.data);
@@ -183,6 +200,15 @@ const connect = () => {
     }
   };
 };
+
+// waking from sleep or regaining network is exactly when the socket is most
+// likely half-open, so check immediately instead of waiting for the next ping
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => recycleIfStale());
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) recycleIfStale();
+  });
+}
 
 // null until the welcome frame lands, so a caller can tell "not yet known" from
 // "known unsupported" instead of reading an optimistic false
