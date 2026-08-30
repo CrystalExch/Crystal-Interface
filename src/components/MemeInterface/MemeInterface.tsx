@@ -41,6 +41,7 @@ import { CrystalDataHelperAbi } from '../../abis/CrystalDataHelperAbi.ts';
 
 import './MemeInterface.css';
 import { tokenImageUrl } from '../../utils/tokenImage';
+import { buildNadFunV2SellActions } from '../../utils/nadfunV2';
 
 interface Trade {
   id: string;
@@ -1529,15 +1530,20 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                   })],
                 }))
               }
-              actions.push(encodeFunctionData({
-                abi: zeroXActionsAbi,
-                functionName: 'BASIC',
-                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+              if (isV2) {
+                actions.push(...await buildNadFunV2SellActions(settings.chainConfig[activechain], walletAddr as `0x${string}`, settler, inputAmountWei, amountTokenWei, sellToken, deadline))
+              }
+              else {
+                actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
-                  functionName: isV2 ? 'nadFunExactInSell' : 'nadFunExactOutSell',
-                  args: [isV2, settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, isV2 ? settings.chainConfig[activechain].nadFunV2Router : settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
-                })],
-              }))
+                  functionName: 'BASIC',
+                  args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                    abi: zeroXActionsAbi,
+                    functionName: 'nadFunExactOutSell',
+                    args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
+                  })],
+                }))
+              }
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
                 functionName: 'BASIC',
@@ -1693,15 +1699,20 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                   })],
                 }))
               }
-              actions.push(encodeFunctionData({
-                abi: zeroXActionsAbi,
-                functionName: 'BASIC',
-                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+              if (isV2) {
+                actions.push(...await buildNadFunV2SellActions(settings.chainConfig[activechain], walletAddr as `0x${string}`, settler, amountTokenWei, inputAmountWei, sellToken, deadline))
+              }
+              else {
+                actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
-                  functionName: 'nadFunExactInSell',
-                  args: [isV2, settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, isV2 ? settings.chainConfig[activechain].nadFunV2Router : sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
-                })],
-              }))
+                  functionName: 'BASIC',
+                  args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                    abi: zeroXActionsAbi,
+                    functionName: 'nadFunExactInSell',
+                    args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
+                  })],
+                }))
+              }
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
                 functionName: 'BASIC',
@@ -1890,15 +1901,20 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               })],
             }))
           }
-          actions.push(encodeFunctionData({
-            abi: zeroXActionsAbi,
-            functionName: 'BASIC',
-            args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+          if (isV2) {
+            actions.push(...await buildNadFunV2SellActions(settings.chainConfig[activechain], account.address as `0x${string}`, settler, inputAmountWei, amountTokenWei, sellToken, deadline))
+          }
+          else {
+            actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
-              functionName: isV2 ? 'nadFunExactInSell' : 'nadFunExactOutSell',
-              args: [isV2, settings.chainConfig[activechain].zeroXAllowanceHolder, account.address as `0x${string}`, isV2 ? settings.chainConfig[activechain].nadFunV2Router : settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
-            })],
-          }))
+              functionName: 'BASIC',
+              args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'nadFunExactOutSell',
+                args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, account.address as `0x${string}`, settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
+              })],
+            }))
+          }
           actions.push(encodeFunctionData({
             abi: zeroXActionsAbi,
             functionName: 'BASIC',
@@ -1988,15 +2004,20 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               })],
             }))
           }
-          actions.push(encodeFunctionData({
-            abi: zeroXActionsAbi,
-            functionName: 'BASIC',
-            args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+          if (isV2) {
+            actions.push(...await buildNadFunV2SellActions(settings.chainConfig[activechain], account.address as `0x${string}`, settler, amountTokenWei, inputAmountWei, sellToken, deadline))
+          }
+          else {
+            actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
-              functionName: 'nadFunExactInSell',
-              args: [isV2, settings.chainConfig[activechain].zeroXAllowanceHolder, account.address as `0x${string}`, isV2 ? settings.chainConfig[activechain].nadFunV2Router : sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
-            })],
-          }))
+              functionName: 'BASIC',
+              args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'nadFunExactInSell',
+                args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, account.address as `0x${string}`, sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
+              })],
+            }))
+          }
           actions.push(encodeFunctionData({
             abi: zeroXActionsAbi,
             functionName: 'BASIC',
@@ -3010,15 +3031,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                   }))
                 }
                 if (isV2) {
-                  actions.push(encodeFunctionData({
-                    abi: zeroXActionsAbi,
-                    functionName: 'BASIC',
-                    args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
-                      abi: zeroXActionsAbi,
-                      functionName: 'nadFunExactInSell',
-                      args: [true, settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, settings.chainConfig[activechain].nadFunV2Router, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
-                    })],
-                  }))
+                  actions.push(...await buildNadFunV2SellActions(settings.chainConfig[activechain], walletAddr as `0x${string}`, settler, inputAmountWei, amountTokenWei, sellToken, deadline))
                 }
                 else {
                   actions.push(encodeFunctionData({
@@ -3187,15 +3200,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                   }))
                 }
                 if (isV2) {
-                  actions.push(encodeFunctionData({
-                    abi: zeroXActionsAbi,
-                    functionName: 'BASIC',
-                    args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
-                      abi: zeroXActionsAbi,
-                      functionName: 'nadFunExactInSell',
-                      args: [true, settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, settings.chainConfig[activechain].nadFunV2Router, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
-                    })],
-                  }))         
+                  actions.push(...await buildNadFunV2SellActions(settings.chainConfig[activechain], walletAddr as `0x${string}`, settler, amountTokenWei, inputAmountWei, sellToken, deadline))         
                 }
                 else {
                   actions.push(encodeFunctionData({
@@ -3407,15 +3412,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               }))
             }
             if (isV2) {
-              actions.push(encodeFunctionData({
-                abi: zeroXActionsAbi,
-                functionName: 'BASIC',
-                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
-                  abi: zeroXActionsAbi,
-                  functionName: 'nadFunExactInSell',
-                  args: [true, settings.chainConfig[activechain].zeroXAllowanceHolder, account.address as `0x${string}`, settings.chainConfig[activechain].nadFunV2Router, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
-                })],
-              }))
+              actions.push(...await buildNadFunV2SellActions(settings.chainConfig[activechain], account.address as `0x${string}`, settler, inputAmountWei, amountTokenWei, sellToken, deadline))
             }
             else {
               actions.push(encodeFunctionData({
@@ -3546,15 +3543,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               }))
             }
             if (isV2) {
-              actions.push(encodeFunctionData({
-                abi: zeroXActionsAbi,
-                functionName: 'BASIC',
-                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
-                  abi: zeroXActionsAbi,
-                  functionName: 'nadFunExactInSell',
-                  args: [true, settings.chainConfig[activechain].zeroXAllowanceHolder, account.address as `0x${string}`, settings.chainConfig[activechain].nadFunV2Router, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
-                })],
-              }))
+              actions.push(...await buildNadFunV2SellActions(settings.chainConfig[activechain], account.address as `0x${string}`, settler, amountTokenWei, inputAmountWei, sellToken, deadline))
             }
             else {
               actions.push(encodeFunctionData({

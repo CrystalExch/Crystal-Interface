@@ -18,6 +18,7 @@ import { formatSubscript } from '../../utils/numberDisplayFormat';
 import MemeChart from '../MemeInterface/MemeChart/MemeChart';
 import defaultPfp from '../../assets/leaderboard_default.png';
 import { useWalletPopup } from '../MemeTransactionPopup/useWalletPopup';
+import { buildNadFunV2SellActions } from '../../utils/nadfunV2';
 
 import './TokenDetail.css';
 import SlippageSettingsPopup from './SlippageSettingsPopup/SlippageSettingsPopup';
@@ -760,15 +761,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
       }));
     }
 
-    actions.push(encodeFunctionData({
-      abi: zeroXActionsAbi,
-      functionName: 'BASIC',
-      args: ['0x0000000000000000000000000000000000000000', 0n, cfg.balancegetter, 0n, encodeFunctionData({
-        abi: zeroXActionsAbi,
-        functionName: 'nadFunExactInSell',
-        args: [true, cfg.zeroXAllowanceHolder, account.address as `0x${string}`, cfg.nadFunV2Router, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
-      })],
-    }));
+    actions.push(...await buildNadFunV2SellActions(cfg, account.address as `0x${string}`, settler, amountTokenWei, inputAmountWei, sellToken, deadline));
     actions.push(encodeFunctionData({
       abi: zeroXActionsAbi,
       functionName: 'BASIC',

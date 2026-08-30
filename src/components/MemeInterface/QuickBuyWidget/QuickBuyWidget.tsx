@@ -36,6 +36,7 @@ import { TokenAbi } from '../../../abis/TokenAbi';
 import { loadBuyPresets } from '../../../utils/presetManager';
 
 import './QuickBuyWidget.css';
+import { buildNadFunV2SellActions } from '../../../utils/nadfunV2';
 
 interface UserStats {
   balance: number;
@@ -1523,15 +1524,20 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
                 })],
               }))
             }
-            actions.push(encodeFunctionData({
-              abi: zeroXActionsAbi,
-              functionName: 'BASIC',
-              args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+            if (isV2) {
+              actions.push(...await buildNadFunV2SellActions(settings.chainConfig[activechain], addr as `0x${string}`, settler, amountWei, inputAmountWei, sellToken, deadline))
+            }
+            else {
+              actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
-                functionName: 'nadFunExactInSell',
-                args: [isV2, settings.chainConfig[activechain].zeroXAllowanceHolder, addr as `0x${string}`, isV2 ? settings.chainConfig[activechain].nadFunV2Router : sellContractAddress, amountWei, inputAmountWei, sellToken, settler, deadline],
-              })],
-            }))
+                functionName: 'BASIC',
+                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                  abi: zeroXActionsAbi,
+                  functionName: 'nadFunExactInSell',
+                  args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, addr as `0x${string}`, sellContractAddress, amountWei, inputAmountWei, sellToken, settler, deadline],
+                })],
+              }))
+            }
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'BASIC',
@@ -1692,15 +1698,20 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
                 })],
               }))
             }
-            actions.push(encodeFunctionData({
-              abi: zeroXActionsAbi,
-              functionName: 'BASIC',
-              args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+            if (isV2) {
+              actions.push(...await buildNadFunV2SellActions(settings.chainConfig[activechain], addr as `0x${string}`, settler, inputAmountWei, amountWei, sellToken, deadline))
+            }
+            else {
+              actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
-                functionName: isV2 ? 'nadFunExactInSell' : 'nadFunExactOutSell',
-                args: [isV2, settings.chainConfig[activechain].zeroXAllowanceHolder, addr as `0x${string}`, isV2 ? settings.chainConfig[activechain].nadFunV2Router : settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountWei, sellToken, settler, deadline],
-              })],
-            }))
+                functionName: 'BASIC',
+                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                  abi: zeroXActionsAbi,
+                  functionName: 'nadFunExactOutSell',
+                  args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, addr as `0x${string}`, settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountWei, sellToken, settler, deadline],
+                })],
+              }))
+            }
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'BASIC',
