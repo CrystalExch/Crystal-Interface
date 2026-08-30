@@ -3303,11 +3303,32 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       const eth = settings.chainConfig[activechain].eth;
       const httpUrl = settings.chainConfig[activechain].httpurl;
       const prio = BigInt(parseInt(buyPriorityFee || '0') * 1e9);
-      const gasCost = 21000n * (220000000000n + prio) + 5000000000000000n;
+      const maxFee = 220000000000n + prio;
       const attempts: { address: string; before: bigint; value: bigint; hash: any }[] = [];
+      let hardFails = 0;
       for (const w of subWallets) {
         const bal: bigint = walletTokenBalances[w.address]?.[eth] || 0n;
-        const value = bal - gasCost;
+        if (bal <= 0n) continue;
+        let gasLimit = 150000n;
+        try {
+          const res = await fetch(httpUrl, {
+            method: 'POST',
+            headers: RPC_JSON_HEADERS,
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id: 1,
+              method: 'eth_estimateGas',
+              params: [{ from: w.address, to: scaAddress, value: '0x1' }],
+            }),
+          });
+          const est = (await res.json())?.result;
+          if (est) {
+            const padded = (BigInt(est) * 2n);
+            gasLimit = padded > 21000n ? padded : 21000n;
+          }
+        } catch {
+        }
+        const value = bal - (gasLimit * maxFee + 5000000000000000n);
         if (value <= 0n) continue;
         const tracked = nonces.current.get(w.address);
         let nonce: number;
@@ -3334,7 +3355,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         try {
           const sent: any = await sendUserOperationAsync(
             { uo: sendeth(scaAddress as `0x${string}`, value) },
-            21000n,
+            gasLimit,
             0n,
             false,
             w.privateKey,
@@ -3346,12 +3367,17 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           if (String(e?.message || '').includes('timeout')) {
             attempts.push({ address: w.address, before: bal, value, hash: null });
           } else {
-            if (tracked) tracked.nonce -= 1;
+            hardFails += 1;
             console.error('1ct withdraw failed for', w.address, e);
           }
         }
       }
-      if (attempts.length === 0) return;
+      if (attempts.length === 0) {
+        if (hardFails > 0) {
+          newTxPopup('', 'sendFailed', settings.chainConfig[activechain].eth, '', 0, '');
+        }
+        return;
+      }
 
       let pending = [...attempts];
       let sweptTotal = 0n;
@@ -3399,7 +3425,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           '',
         );
       }
-      if (pending.length > 0) {
+      if (pending.length > 0 || hardFails > 0) {
         newTxPopup(
           pending[pending.length - 1]?.hash ?? '',
           'sendFailed',
