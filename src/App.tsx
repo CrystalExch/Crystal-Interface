@@ -24771,11 +24771,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
                   if (marketPrice > 0 && limitPrice > 0) {
                     const percentDiff = ((Number(limitPrice) - marketPrice) / marketPrice) * 100;
-                    if (Math.abs(percentDiff) < 0.05) {
+                    const rendered = percentDiff.toFixed(1);
+                    if (Math.abs(percentDiff) < 0.05 || rendered === "0.0" || rendered === "-0.0") {
                       return t('custom');
                     }
 
-                    return (percentDiff >= 0 ? "+" : "") + percentDiff.toFixed(1) + "%";
+                    return (percentDiff >= 0 ? "+" : "") + rendered + "%";
                   }
 
                   return t('custom');
