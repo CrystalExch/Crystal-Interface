@@ -412,6 +412,15 @@ const loadTracker = () => import('./components/Tracker/Tracker.tsx');
 const Tracker = lazy(loadTracker);
 const loadEarn = () => import('./components/Earn/Earn.tsx');
 const Earn = lazy(loadEarn);
+const getEarnDefaultRoute = () => {
+  try {
+    return localStorage.getItem('crystal_earn_tab') === 'vaults'
+      ? '/earn/vaults'
+      : '/earn/liquidity';
+  } catch {
+    return '/earn/liquidity';
+  }
+};
 const loadPerpsExplorer = () => import('./components/Perps/PerpsExplorer.tsx');
 const PerpsExplorer = lazy(loadPerpsExplorer);
 const PNLComponent = lazy(() => import('./components/PNLComponent/PNLComponent.tsx'));
@@ -28625,7 +28634,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               />
             }
           />
-          <Route path="/earn" element={<Navigate to="/earn/liquidity" replace />} />
+          <Route path="/earn" element={<Navigate to={getEarnDefaultRoute()} replace />} />
           <Route path="/earn/*"
             element={
               <Earn
