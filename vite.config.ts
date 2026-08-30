@@ -5,6 +5,7 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [react()],
   server: {
+    port: Number(process.env.PORT) || 5173,
     proxy: {
       '/ws': {
         target: 'wss://rpc-mainnet.monadinfra.com',
