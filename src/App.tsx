@@ -4806,6 +4806,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   location.pathname.slice(1),
   ]);
 
+  const cancelPendingAmount = () => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+      setStateIsLoading(false);
+    }
+  };
+
   // set amount for a token
   const debouncedSetAmount = (amount: bigint) => {
     if (debounceTimerRef.current) {
@@ -24304,6 +24312,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     `^\\d*\\.?\\d{0,${Math.floor(Math.log10(Number(activeMarket.priceFactor)))}}$`
                   ).test(e.currentTarget.value) && (activeMarket?.marketType != 0 ? e.currentTarget.value.replace(/^0+|\.|e.*$/gi, '').replace(/^0+/, '').replace(/0+$/, match => '').length <= 5 : true)
                 ) {
+                  cancelPendingAmount();
                   setlimitChase(false);
                   setlimitPriceString(e.currentTarget.value);
                   let price = BigInt(
@@ -24427,6 +24436,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     `^\\d*\\.?\\d{0,${Math.floor(Math.log10(Number(activeMarket.priceFactor)))}}$`
                   ).test(e.target.value) && (activeMarket?.marketType != 0 ? e.target.value.replace(/^0+|\.|e.*$/gi, '').replace(/^0+/, '').replace(/0+$/, match => '').length <= 5 : true)
                 ) {
+                  cancelPendingAmount();
                   setlimitChase(false);
                   setlimitPriceString(e.target.value);
                   let price = BigInt(
@@ -24570,7 +24580,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
                   if (marketPrice > 0 && limitPrice > 0) {
                     const percentDiff = ((Number(limitPrice) - marketPrice) / marketPrice) * 100;
-                    if (Math.abs(percentDiff) < 0.01) {
+                    if (Math.abs(percentDiff) < 0.05) {
                       return t('custom');
                     }
 
