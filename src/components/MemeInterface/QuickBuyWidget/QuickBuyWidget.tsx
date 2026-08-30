@@ -1402,6 +1402,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
       return;
     }
     const isNadFun = token.source === 'nadfun';
+    const isV2 = isNadFun && token.nadfunVersion === 2;
     const gasReserve = BigInt(settings.chainConfig[activechain].gasamount ?? 0);
     targets = targets.filter(addr => {
       const tokenBalance = walletTokenBalances[addr]?.[token.id] ?? 0n;
@@ -1528,7 +1529,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
               args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
                 abi: zeroXActionsAbi,
                 functionName: 'nadFunExactInSell',
-                args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, addr as `0x${string}`, sellContractAddress, amountWei, inputAmountWei, sellToken, settler, deadline],
+                args: [isV2, settings.chainConfig[activechain].zeroXAllowanceHolder, addr as `0x${string}`, isV2 ? settings.chainConfig[activechain].nadFunV2Router : sellContractAddress, amountWei, inputAmountWei, sellToken, settler, deadline],
               })],
             }))
             actions.push(encodeFunctionData({
@@ -1696,8 +1697,8 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
               functionName: 'BASIC',
               args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
                 abi: zeroXActionsAbi,
-                functionName: 'nadFunExactOutSell',
-                args: [false, settings.chainConfig[activechain].zeroXAllowanceHolder, addr as `0x${string}`, settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountWei, sellToken, settler, deadline],
+                functionName: isV2 ? 'nadFunExactInSell' : 'nadFunExactOutSell',
+                args: [isV2, settings.chainConfig[activechain].zeroXAllowanceHolder, addr as `0x${string}`, isV2 ? settings.chainConfig[activechain].nadFunV2Router : settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountWei, sellToken, settler, deadline],
               })],
             }))
             actions.push(encodeFunctionData({

@@ -535,6 +535,7 @@ interface Position {
   pnlNative: number;
   lastPrice?: number;
   source?: 'nadfun' | 'crystal' | string;
+  nadfunVersion?: number;
   status?: 'new' | 'graduating' | 'graduated';
   bondingPercentage?: number;
 }
@@ -2234,7 +2235,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             lastPrice: Number(p.last_price_native ?? 0),
             remainingPct: boughtTokens > 0 ? (balance / boughtTokens) * 100 : 100,
             pnlNative: Number(p.total_pnl_native ?? 0) / 1e18,
-            source: p.source === 1 ? 'nadfun' : 'crystal'
+            source: p.source === 1 ? 'nadfun' : 'crystal',
+            nadfunVersion: p.source === 1 ? Number(p.nadfun_version ?? 1) : 0
           };
         });
         setTrenchesPositions(mapped);
@@ -2310,7 +2312,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             lastPrice,
             remainingPct,
             pnlNative,
-            source: position.source === 1 ? 'nadfun' : 'crystal'
+            source: position.source === 1 ? 'nadfun' : 'crystal',
+            nadfunVersion: position.source === 1 ? Number(position.nadfun_version ?? 1) : 0
           });
         }
       });
@@ -8693,6 +8696,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             remainingTokens: 0n,
             lastPrice: 0,
             market: r.market ?? '',
+            source: r.source === 1 ? 'nadfun' : 'crystal',
+            nadfunVersion: r.source === 1 ? Number(r.nadfunVersion ?? 1) : 0,
             pnlNative: 0,
           });
         }
