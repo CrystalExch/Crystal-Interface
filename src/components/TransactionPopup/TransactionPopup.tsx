@@ -559,6 +559,27 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
       );
     }
 
+    if (currentAction.endsWith('Failed')) {
+      return (
+        <div className="txpopup-inner-failed">
+          {renderErrorX()}
+          <div className="txpopup-failed-content">
+            <div className="txpopup-title-failed">{t(currentAction)}</div>
+            {!explorerLink.endsWith('/tx/') && (
+              <a
+                className="view-transaction"
+                href={explorerLink}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t('viewOnExplorer')}
+              </a>
+            )}
+          </div>
+        </div>
+      );
+    }
+
     return null;
   };
 

@@ -405,6 +405,8 @@ const jp: Record<string, string> = {
     viewYourPosition: "あなたの位置を表示",
     mint: "ミント",
     limitFailed: "指値注文失敗",
+  cancelFailed: "キャンセル失敗",
+  editFailed: "注文編集失敗",
     sendFailed: "送信取引失敗",
     sendingTransaction: "トランザクション送信中",
     swapFailed: "スワップ取引失敗",

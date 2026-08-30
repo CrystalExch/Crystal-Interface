@@ -18031,10 +18031,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               </span>
                             </div>
                             <ToggleSwitch
-                              checked={hiddenPopupTypes.limit === true && hiddenPopupTypes.fill === true && hiddenPopupTypes.cancel === true && hiddenPopupTypes.limitFailed === true}
+                              checked={hiddenPopupTypes.limit === true && hiddenPopupTypes.fill === true && hiddenPopupTypes.cancel === true && hiddenPopupTypes.limitFailed === true && hiddenPopupTypes.cancelFailed === true && hiddenPopupTypes.editFailed === true}
                               onChange={() => {
-                                const shouldHide = !(hiddenPopupTypes.limit === true && hiddenPopupTypes.fill === true && hiddenPopupTypes.cancel === true && hiddenPopupTypes.limitFailed === true);
-                                updateMultipleHiddenPopupTypes(['limit', 'fill', 'cancel', 'limitFailed'], shouldHide);
+                                const shouldHide = !(hiddenPopupTypes.limit === true && hiddenPopupTypes.fill === true && hiddenPopupTypes.cancel === true && hiddenPopupTypes.limitFailed === true && hiddenPopupTypes.cancelFailed === true && hiddenPopupTypes.editFailed === true);
+                                updateMultipleHiddenPopupTypes(['limit', 'fill', 'cancel', 'limitFailed', 'cancelFailed', 'editFailed'], shouldHide);
                               }}
                             />
                           </div>

@@ -405,6 +405,8 @@ const vn: Record<string, string> = {
     viewYourPosition: 'Xem Vị Thế Của Bạn',
     mint: 'Đúc',
     limitFailed: 'Lệnh Limit Thất Bại',
+  cancelFailed: 'Hủy thất bại',
+  editFailed: 'Chỉnh sửa lệnh thất bại',
     sendFailed: 'Giao Dịch Gửi Thất Bại',
     sendingTransaction: 'Đang gửi giao dịch',
     swapFailed: 'Giao Dịch Swap Thất Bại',

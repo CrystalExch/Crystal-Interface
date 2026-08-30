@@ -405,6 +405,8 @@ const id: Record<string, string> = {
     viewYourPosition: "Lihat Posisi Anda",
     mint: "Mint",
     limitFailed: "Order Limit Gagal",
+  cancelFailed: "Pembatalan Gagal",
+  editFailed: "Edit Order Gagal",
     sendFailed: "Transaksi Kirim Gagal",
     sendingTransaction: "Mengirim Transaksi",
     swapFailed: "Transaksi Swap Gagal",

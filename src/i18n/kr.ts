@@ -405,6 +405,8 @@ const kr: Record<string, string> = {
     viewYourPosition: "내 위치 보기",
     mint: "민트",
     limitFailed: '지정가 주문 실패',
+  cancelFailed: '취소 실패',
+  editFailed: '주문 수정 실패',
     sendFailed: '전송 거래 실패',
     sendingTransaction: '거래 전송 중',
     swapFailed: '스왑 거래 실패',

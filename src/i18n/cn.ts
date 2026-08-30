@@ -405,6 +405,8 @@ const cn: Record<string, string> = {
     viewYourPosition: "查看您的位置",
     mint: "铸造",
     limitFailed: "限价订单失败",
+  cancelFailed: "取消失败",
+  editFailed: "修改订单失败",
     sendFailed: "发送交易失败",
     sendingTransaction: "发送交易中",
     swapFailed: "兑换交易失败",

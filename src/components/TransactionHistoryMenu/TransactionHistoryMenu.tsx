@@ -519,7 +519,27 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
         </div>
       );
     }
-    
+
+    if (tx.currentAction.endsWith('Failed')) {
+      return (
+        <div className="txhistory-inner-failed">
+          <div className="txhistory-error-wrapper">
+            {renderErrorX()}
+            <div className="txhistory-failed-content">
+              <div className="txhistory-title-failed">{t(tx.currentAction)}
+                <div className="txhistory-item-time">{formatTimeAgo(tx.timestamp)}</div>
+              </div>
+              {!tx.explorerLink.endsWith('/tx/') && (
+                <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+                  {t('viewOnExplorer')}
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return null;
   };
 

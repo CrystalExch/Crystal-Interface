@@ -405,6 +405,8 @@ const en: Record<string, string> = {
     viewYourPosition: "View Your Position",
     mint: "Mint",
     limitFailed: 'Limit Order Failed',
+  cancelFailed: 'Cancel Failed',
+  editFailed: 'Order Edit Failed',
     sendFailed: 'Send Transaction Failed',
     sendingTransaction: 'Sending Transaction',
     swapFailed: 'Swap Transaction Failed',
