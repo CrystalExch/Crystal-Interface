@@ -374,6 +374,32 @@ const TooltipLabel: React.FC<{
   );
 };
 
+
+const vaultPnlUsd = (pnl: any): number => {
+  if (!pnl) return 0;
+  const open = pnl.entryNav != null;
+  return open ? Number(pnl.unrealizedPnlUsd ?? 0) : Number(pnl.realizedPnlUsd ?? 0);
+};
+
+const vaultPnlTone = (pnl: any): string => {
+  if (!pnl) return '';
+  const open = pnl.entryNav != null;
+  if (!open && !Number(pnl.realizedPnlUsd ?? 0)) return '';
+  return vaultPnlUsd(pnl) >= 0 ? 'metric-positive' : 'metric-negative';
+};
+
+const vaultPnlText = (pnl: any): string => {
+  if (!pnl) return '—';
+  const money = (v: number) => `${v >= 0 ? '+' : '-'}$${Math.abs(v).toFixed(2)}`;
+  const realized = Number(pnl.realizedPnlUsd ?? 0);
+  if (pnl.entryNav == null) {
+    return realized ? `${money(realized)} realized` : '—';
+  }
+  const pct = Number(pnl.unrealizedPnlPct ?? 0);
+  const open = `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}% (${money(Number(pnl.unrealizedPnlUsd ?? 0))})`;
+  return realized ? `${open} · ${money(realized)} realized` : open;
+};
+
 const LPVaults: React.FC<LPVaultsProps> = ({
   setpopup,
   tokendict,
@@ -1248,11 +1274,9 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       })()}
                     </span>
                     <span
-                      className={`vault-metric-value ${stableSelectedVault.userPnl?.unrealizedPnlPct != null ? (Number(stableSelectedVault.userPnl.unrealizedPnlPct) >= 0 ? 'metric-positive' : 'metric-negative') : ''}`}
+                      className={`vault-metric-value ${vaultPnlTone(stableSelectedVault.userPnl)}`}
                     >
-                      {stableSelectedVault.userPnl?.unrealizedPnlPct != null
-                        ? `${Number(stableSelectedVault.userPnl.unrealizedPnlPct) >= 0 ? '+' : ''}${Number(stableSelectedVault.userPnl.unrealizedPnlPct).toFixed(2)}% (${Number(stableSelectedVault.userPnl.unrealizedPnlUsd) >= 0 ? '+' : '-'}$${Math.abs(Number(stableSelectedVault.userPnl.unrealizedPnlUsd)).toFixed(2)})`
-                        : '—'}
+                      {vaultPnlText(stableSelectedVault.userPnl)}
                     </span>
                   </div>
                   <div className="vault-metric">
