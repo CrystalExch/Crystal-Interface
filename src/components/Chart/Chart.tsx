@@ -133,20 +133,36 @@ const ChartComponent: React.FC<ChartComponentProps> = ({
         }
                 
         let allCandles: any[] = [];
+        const intervalSeconds =
+          selectedInterval === '1m'
+            ? 60
+            : selectedInterval === '5m'
+              ? 300
+              : selectedInterval === '15m'
+                ? 900
+                : selectedInterval === '1h'
+                  ? 3600
+                  : selectedInterval === '4h'
+                    ? 14400
+                    : 86400;
+
+        let backendServed = false;
+        try {
+          const res = await fetch(
+            `${settings.backend}/orderbook/klines/${activeMarket.address.toLowerCase()}?res=${intervalSeconds}&limit=3000`,
+          );
+          if (!res.ok) throw new Error('kline backend unavailable');
+          const body = await res.json();
+          allCandles = Array.isArray(body?.klines) ? body.klines : [];
+          backendServed = true;
+        } catch (err) {
+          console.warn('kline backend unavailable, falling back to the subgraph', err);
+        }
+
         const query = `
           query {
             markets(where: { id: "${activeMarket.address}" }) {
-              series(where:{intervalSeconds: ${selectedInterval === '1m'
-              ? 60
-              : selectedInterval === '5m'
-                ? 300
-                : selectedInterval === '15m'
-                  ? 900
-                  : selectedInterval === '1h'
-                    ? 3600
-                    : selectedInterval === '4h'
-                      ? 14400
-                      : 86400} }) {
+              series(where:{intervalSeconds: ${intervalSeconds} }) {
                 intervalSeconds
                 series1: klines(first: 1000, skip: 0, orderBy: time, orderDirection: desc) {
                   id
@@ -186,20 +202,22 @@ const ChartComponent: React.FC<ChartComponentProps> = ({
           }
         `;
 
-        try {
-          let res1 = await fetch(settings.chainConfig[activechain].graphurl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ query }),
-          });
-          const json = await res1.json();
+        if (!backendServed) {
+          try {
+            let res1 = await fetch(settings.chainConfig[activechain].graphurl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ query }),
+            });
+            const json = await res1.json();
 
-          allCandles = allCandles
-            .concat(json.data.markets?.[0]?.series?.[0]?.series1 || [])
-            .concat(json.data.markets?.[0]?.series?.[0]?.series2 || [])
-            .concat(json.data.markets?.[0]?.series?.[0]?.series3 || []);
-        } catch (err) {
-          console.error('Error fetching from subgraph:', err);
+            allCandles = allCandles
+              .concat(json.data.markets?.[0]?.series?.[0]?.series1 || [])
+              .concat(json.data.markets?.[0]?.series?.[0]?.series2 || [])
+              .concat(json.data.markets?.[0]?.series?.[0]?.series3 || []);
+          } catch (err) {
+            console.error('Error fetching from subgraph:', err);
+          }
         }
         if (!isFetching) return;
 
