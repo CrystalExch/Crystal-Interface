@@ -47,6 +47,26 @@ interface TokenDetailProps {
   selectedIntervalRef: any;
 }
 
+const fetchPermitNonce = async (token: string, owner: string, cached: bigint | undefined): Promise<bigint> => {
+  try {
+    const res = await fetch(settings.chainConfig[activechain].httpurl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'eth_call',
+        params: [{ to: token, data: '0x7ecebe00' + owner.toLowerCase().replace('0x', '').padStart(64, '0') }, 'latest'],
+      }),
+    });
+    const json = await res.json();
+    if (typeof json?.result === 'string' && json.result.startsWith('0x') && json.result.length > 2) {
+      return BigInt(json.result);
+    }
+  } catch { void 0; }
+  return cached ?? 0n;
+};
+
 const TOTAL_SUPPLY = 1e9;
 const BOARD_SLIPPAGE_KEY = 'crystal_board_slippage';
 const BOARD_TIP_KEY = 'crystal_board_tip';
@@ -704,7 +724,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
     if ((token?.allowances?.[account.address.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
       if (!signTypedDataAsync) throw new Error('Token approval is required but signing is unavailable');
       onPermit?.();
-      const nonce = token?.allowances?.[account.address.toLowerCase()]?.nonce ?? 0n;
+      const nonce = await fetchPermitNonce(sellToken, account.address, token?.allowances?.[account.address.toLowerCase()]?.nonce)
       const signature = await signTypedDataAsync({
         domain: { name: token.name, version: '1', chainId: activechain, verifyingContract: sellToken },
         types: {
@@ -791,7 +811,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
     if ((token?.allowances?.[account.address.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
       if (!signTypedDataAsync) throw new Error('Token approval is required but signing is unavailable');
       onPermit?.();
-      const nonce = token?.allowances?.[account.address.toLowerCase()]?.nonce ?? 0n;
+      const nonce = await fetchPermitNonce(sellToken, account.address, token?.allowances?.[account.address.toLowerCase()]?.nonce)
       const signature = await signTypedDataAsync({
         domain: { name: token.name, version: '1', chainId: activechain, verifyingContract: sellToken },
         types: {

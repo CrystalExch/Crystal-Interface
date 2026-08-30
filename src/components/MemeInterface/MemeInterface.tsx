@@ -323,6 +323,26 @@ const Tooltip: React.FC<{
   );
 };
 
+const fetchPermitNonce = async (token: string, owner: string, cached: bigint | undefined): Promise<bigint> => {
+  try {
+    const res = await fetch(settings.chainConfig[activechain].httpurl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'eth_call',
+        params: [{ to: token, data: '0x7ecebe00' + owner.toLowerCase().replace('0x', '').padStart(64, '0') }, 'latest'],
+      }),
+    });
+    const json = await res.json();
+    if (typeof json?.result === 'string' && json.result.startsWith('0x') && json.result.length > 2) {
+      return BigInt(json.result);
+    }
+  } catch { void 0; }
+  return cached ?? 0n;
+};
+
 const MemeInterface: React.FC<MemeInterfaceProps> = ({
   sliderMode,
   sliderIncrement,
@@ -1454,7 +1474,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               const sellToken = position.tokenId as `0x${string}`
               const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
               if ((position?.allowances?.[walletAddr.toLowerCase()]?.allowance || 0n) < inputAmountWei) {
-                const nonce = position?.allowances?.[walletAddr.toLowerCase()]?.nonce ?? 0n
+                const nonce = await fetchPermitNonce(sellToken, walletAddr, position?.allowances?.[walletAddr.toLowerCase()]?.nonce)
 
                 const signature = await signTypedDataAsync(
                   {
@@ -1618,7 +1638,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               const sellToken = position.tokenId as `0x${string}`
               const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
               if ((position?.allowances?.[walletAddr.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
-                const nonce = position?.allowances?.[walletAddr.toLowerCase()]?.nonce ?? 0n
+                const nonce = await fetchPermitNonce(sellToken, walletAddr, position?.allowances?.[walletAddr.toLowerCase()]?.nonce)
 
                 const signature = await signTypedDataAsync(
                   {
@@ -1814,7 +1834,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           const sellToken = position.tokenId as `0x${string}`
           const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
           if ((position?.allowances?.[account.address.toLowerCase()]?.allowance || 0n) < inputAmountWei) {
-            const nonce = position?.allowances?.[account.address.toLowerCase()]?.nonce ?? 0n
+            const nonce = await fetchPermitNonce(sellToken, account.address, position?.allowances?.[account.address.toLowerCase()]?.nonce)
 
             const signature = await signTypedDataAsync(
               {
@@ -1912,7 +1932,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           const sellToken = position.tokenId as `0x${string}`
           const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
           if ((position?.allowances?.[account.address.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
-            const nonce = position?.allowances?.[account.address.toLowerCase()]?.nonce ?? 0n
+            const nonce = await fetchPermitNonce(sellToken, account.address, position?.allowances?.[account.address.toLowerCase()]?.nonce)
 
             const signature = await signTypedDataAsync(
               {
@@ -2933,7 +2953,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 const sellToken = token.id as `0x${string}`
                 const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
                 if ((token?.allowances?.[walletAddr.toLowerCase()]?.allowance || 0n) < inputAmountWei) {
-                  const nonce = token?.allowances?.[walletAddr.toLowerCase()]?.nonce ?? 0n
+                  const nonce = await fetchPermitNonce(sellToken, walletAddr, token?.allowances?.[walletAddr.toLowerCase()]?.nonce)
 
                   const signature = await signTypedDataAsync(
                     {
@@ -3110,7 +3130,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 const sellToken = token.id as `0x${string}`
                 const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
                 if ((token?.allowances?.[walletAddr.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
-                  const nonce = token?.allowances?.[walletAddr.toLowerCase()]?.nonce ?? 0n
+                  const nonce = await fetchPermitNonce(sellToken, walletAddr, token?.allowances?.[walletAddr.toLowerCase()]?.nonce)
 
                   const signature = await signTypedDataAsync(
                     {
@@ -3330,7 +3350,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             const sellToken = token.id as `0x${string}`
             const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
             if ((token?.allowances?.[account.address.toLowerCase()]?.allowance || 0n) < inputAmountWei) {
-              const nonce = token?.allowances?.[account.address.toLowerCase()]?.nonce ?? 0n
+              const nonce = await fetchPermitNonce(sellToken, account.address, token?.allowances?.[account.address.toLowerCase()]?.nonce)
 
               const signature = await signTypedDataAsync(
                 {
@@ -3469,7 +3489,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             const sellToken = token.id as `0x${string}`
             const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
             if ((token?.allowances?.[account.address.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
-              const nonce = token?.allowances?.[account.address.toLowerCase()]?.nonce ?? 0n
+              const nonce = await fetchPermitNonce(sellToken, account.address, token?.allowances?.[account.address.toLowerCase()]?.nonce)
 
               const signature = await signTypedDataAsync(
                 {
@@ -3600,7 +3620,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             const sellToken = token.id as `0x${string}`
             const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
             if ((token?.allowances?.[account.address.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
-              const nonce = token?.allowances?.[account.address.toLowerCase()]?.nonce ?? 0n
+              const nonce = await fetchPermitNonce(sellToken, account.address, token?.allowances?.[account.address.toLowerCase()]?.nonce)
 
               const signature = await signTypedDataAsync(
                 {

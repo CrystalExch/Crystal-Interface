@@ -88,6 +88,26 @@ interface QuickBuyWidgetProps {
   formatNumberWithCommas: any;
 }
 
+const fetchPermitNonce = async (token: string, owner: string, cached: bigint | undefined): Promise<bigint> => {
+  try {
+    const res = await fetch(settings.chainConfig[activechain].httpurl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'eth_call',
+        params: [{ to: token, data: '0x7ecebe00' + owner.toLowerCase().replace('0x', '').padStart(64, '0') }, 'latest'],
+      }),
+    });
+    const json = await res.json();
+    if (typeof json?.result === 'string' && json.result.startsWith('0x') && json.result.length > 2) {
+      return BigInt(json.result);
+    }
+  } catch { void 0; }
+  return cached ?? 0n;
+};
+
 const Tooltip: React.FC<{
   content: string | React.ReactNode;
   children: React.ReactNode;
@@ -1448,7 +1468,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
             const sellToken = token.id as `0x${string}`
             const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
             if ((token?.allowances?.[addr.toLowerCase()]?.allowance || 0n) < amountWei) {
-              const nonce = token?.allowances?.[addr.toLowerCase()]?.nonce ?? 0n
+              const nonce = await fetchPermitNonce(sellToken, addr, token?.allowances?.[addr.toLowerCase()]?.nonce)
 
               const signature = await signTypedDataAsync(
                 {
@@ -1617,7 +1637,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
             const sellToken = token.id as `0x${string}`
             const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
             if ((token?.allowances?.[addr.toLowerCase()]?.allowance || 0n) < inputAmountWei) {
-              const nonce = token?.allowances?.[addr.toLowerCase()]?.nonce ?? 0n
+              const nonce = await fetchPermitNonce(sellToken, addr, token?.allowances?.[addr.toLowerCase()]?.nonce)
 
               const signature = await signTypedDataAsync(
                 {
