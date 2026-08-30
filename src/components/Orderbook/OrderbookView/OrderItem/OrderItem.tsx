@@ -62,7 +62,7 @@ const OrderItem = React.forwardRef<HTMLLIElement, OrderItemProps>(
           setFlash(true)
         })
       }
-    }, [shouldFlash])
+    }, [shouldFlash, price, size])
 
     const totalSizeBarStyle = {
       width: `${width}%`,
