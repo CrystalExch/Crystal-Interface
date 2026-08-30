@@ -2776,6 +2776,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       setEditingOrder(null);
     } catch (error) {
       console.error('Error editing order:', error);
+      if (!(error instanceof TransactionExecutionError)) {
+        newTxPopup('', 'editFailed', settings.chainConfig[activechain].eth, '', 0, '');
+      }
       const originalPrice = editingOrder[0] / Number(markets[editingOrder[4]].priceFactor);
       setCurrentLimitPrice(originalPrice);
     } finally {
@@ -2840,6 +2843,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     } catch (error) {
       console.error('Error editing order size:', error);
+      if (!(error instanceof TransactionExecutionError)) {
+        newTxPopup('', 'editFailed', settings.chainConfig[activechain].eth, '', 0, '');
+      }
       setCurrentOrderSize(originalOrderSize);
     } finally {
       setIsEditingSizeSigning(false);
@@ -3030,7 +3036,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   function getGroupForAction(action: string): AudioGroups {
     if (action === 'swap' || action === 'swapFailed') return 'swap';
-    if (['limit', 'fill', 'cancel', 'limitFailed'].includes(action)) return 'order';
+    if (['limit', 'fill', 'cancel', 'limitFailed', 'cancelFailed', 'editFailed'].includes(action)) return 'order';
     if (['send', 'sendFailed', 'wrap', 'unwrap', 'stake'].includes(action)) return 'transfer';
     if (action === 'approve') return 'approve';
     return 'swap';
@@ -11023,19 +11029,19 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         );
 
         if (prevAmountsQuote.current == amountsQuote) {
-          const prevBuyMap = new Map(roundedBuyOrders?.orders?.map((o, i) => [`${o.price}_${o.size}`, i]));
-          const prevSellMap = new Map(roundedSellOrders?.orders?.map((o, i) => [`${o.price}_${o.size}`, i]));
+          const prevBuyMap = new Map(roundedBuyOrders?.orders?.map((o, i) => [o.price, { size: o.size, index: i }]));
+          const prevSellMap = new Map(roundedSellOrders?.orders?.map((o, i) => [o.price, { size: o.size, index: i }]));
 
           for (let i = 0; i < roundedBuy.length; i++) {
-            const prevIndex = prevBuyMap.get(`${roundedBuy[i].price}_${roundedBuy[i].size}`);
-            if (prevIndex === undefined || (i === 0 && prevIndex !== 0)) {
+            const prev = prevBuyMap.get(roundedBuy[i].price);
+            if (!prev || prev.size !== roundedBuy[i].size || prev.index !== i) {
               roundedBuy[i].shouldFlash = true;
             }
           }
 
           for (let i = 0; i < roundedSell.length; i++) {
-            const prevIndex = prevSellMap.get(`${roundedSell[i].price}_${roundedSell[i].size}`);
-            if (prevIndex === undefined || (i === 0 && prevIndex !== 0)) {
+            const prev = prevSellMap.get(roundedSell[i].price);
+            if (!prev || prev.size !== roundedSell[i].size || prev.index !== i) {
               roundedSell[i].shouldFlash = true;
             }
           }
@@ -11289,19 +11295,19 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   ? ((temphighestBid + templowestAsk) / 2) : NaN,
             };
 
-            const prevBuyMap = new Map(roundedBuyOrders?.orders?.map((o, i) => [`${o.price}_${o.size}`, i]));
-            const prevSellMap = new Map(roundedSellOrders?.orders?.map((o, i) => [`${o.price}_${o.size}`, i]));
+            const prevBuyMap = new Map(roundedBuyOrders?.orders?.map((o, i) => [o.price, { size: o.size, index: i }]));
+            const prevSellMap = new Map(roundedSellOrders?.orders?.map((o, i) => [o.price, { size: o.size, index: i }]));
 
             for (let i = 0; i < roundedBuy.length; i++) {
-              const prevIndex = prevBuyMap.get(`${roundedBuy[i].price}_${roundedBuy[i].size}`);
-              if (prevIndex === undefined || (i === 0 && prevIndex !== 0)) {
+              const prev = prevBuyMap.get(roundedBuy[i].price);
+              if (!prev || prev.size !== roundedBuy[i].size || prev.index !== i) {
                 roundedBuy[i].shouldFlash = true;
               }
             }
 
             for (let i = 0; i < roundedSell.length; i++) {
-              const prevIndex = prevSellMap.get(`${roundedSell[i].price}_${roundedSell[i].size}`);
-              if (prevIndex === undefined || (i === 0 && prevIndex !== 0)) {
+              const prev = prevSellMap.get(roundedSell[i].price);
+              if (!prev || prev.size !== roundedSell[i].size || prev.index !== i) {
                 roundedSell[i].shouldFlash = true;
               }
             }
@@ -14609,7 +14615,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
       refetch();
 
-    } catch {
+    } catch (error) {
+      if (!(error instanceof TransactionExecutionError)) {
+        newTxPopup('', 'cancelFailed', settings.chainConfig[activechain].eth, '', 0, '');
+      }
     }
   }, [connected, userchain, activechain, orders[0], router, markets, sendUserOperationAsync, refetch, isSigning]);
 
@@ -14666,7 +14675,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
       refetch();
 
-    } catch {
+    } catch (error) {
+      if (!(error instanceof TransactionExecutionError)) {
+        newTxPopup('', 'cancelFailed', settings.chainConfig[activechain].eth, '', 0, '');
+      }
     }
   }, [connected, userchain, activechain, orders[0], markets, router, address, sendUserOperationAsync, refetch, isSigning]);
 
