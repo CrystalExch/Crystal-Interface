@@ -2059,8 +2059,8 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
     } catch (e: any) {
       console.error(e);
       walletPopup.updateTransactionError(
-        txId!,
-        e?.message || walletPopup.texts.PLEASE_TRY_AGAIN,
+        txId! || `${activeTradeType}-${Date.now()}`,
+        txErrorMessage(e, walletPopup.texts.PLEASE_TRY_AGAIN),
       );
     } finally {
       setIsSigning(false);
@@ -3737,8 +3737,8 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
     } catch (e: any) {
       console.error(e);
       walletPopup.updateTransactionError(
-        txId!,
-        e?.message || walletPopup.texts.PLEASE_TRY_AGAIN,
+        txId! || `${activeTradeType}-${Date.now()}`,
+        txErrorMessage(e, walletPopup.texts.PLEASE_TRY_AGAIN),
       );
     } finally {
       setIsSigning(false);

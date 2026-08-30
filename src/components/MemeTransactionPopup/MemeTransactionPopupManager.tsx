@@ -173,8 +173,25 @@ export const updatePopup = (id: string, data: {
   actionType?: 'buy' | 'sell';
 }) => {
   if (globalSetPopups) {
-    globalSetPopups(prev =>
-      prev.map(p => {
+    globalSetPopups(prev => {
+      if (!prev.some(p => p.id === id)) {
+        return [{
+          id,
+          title: data.title,
+          subtitle: data.subtitle,
+          variant: data.variant,
+          isLoading: data.isLoading ?? false,
+          visible: true,
+          confirmed: data.confirmed ?? true,
+          tokenImage: data.tokenImage,
+          onClick: data.onClick,
+          isClickable: data.isClickable,
+          walletAddress: data.walletAddress,
+          timestamp: data.timestamp || Date.now(),
+          actionType: data.actionType,
+        }, ...prev].slice(0, 7);
+      }
+      return prev.map(p => {
         if (p.id === id) {
           const isZeroWallets = data.subtitle && (
             /across 0 wallets/i.test(data.subtitle) ||
@@ -264,8 +281,8 @@ export const updatePopup = (id: string, data: {
           return updatedPopup;
         }
         return p;
-      }).slice(0, 7)
-    );
+      }).slice(0, 7);
+    });
   }
 };
 
