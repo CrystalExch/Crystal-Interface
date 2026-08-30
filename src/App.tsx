@@ -28,6 +28,7 @@ import {
   useParams,
   matchPath
 } from 'react-router-dom';
+import txErrorMessage from './utils/txErrorMessage';
 import { TransactionExecutionError, encodeFunctionData, maxUint256, decodeFunctionResult, decodeEventLog, decodeAbiParameters, keccak256 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { hmac } from '@noble/hashes/hmac';
@@ -3228,6 +3229,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   useEffect(() => {
     if (!['earn'].includes(location.pathname.split('/')[1])) return;
     const unsub = subscribeBackendChannel('vaults', 'vaults', () => {
+      (window as any).__vaultsPushAt = Date.now();
       setVaultRefreshNonce((n) => n + 1);
     });
     return unsub;
@@ -10671,7 +10673,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             title: msg.toLowerCase().includes('insufficient')
               ? 'Insufficient Balance'
               : 'Buy Failed',
-            subtitle: msg || 'Transaction failed',
+            subtitle: txErrorMessage(e),
             variant: 'error',
             confirmed: true,
             isLoading: false,

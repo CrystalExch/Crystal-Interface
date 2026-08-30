@@ -1,3 +1,4 @@
+import txErrorMessage from '../../utils/txErrorMessage';
 import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { tokenImageUrl } from '../../utils/tokenImage';
@@ -760,7 +761,7 @@ const Header: React.FC<HeaderProps> = ({
           title: msg.toLowerCase().includes('insufficient')
             ? 'Insufficient Balance'
             : 'Buy Failed',
-          subtitle: msg || 'Transaction failed',
+          subtitle: txErrorMessage(e),
           variant: 'error',
           confirmed: true,
           isLoading: false,

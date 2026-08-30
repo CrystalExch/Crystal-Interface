@@ -1,3 +1,4 @@
+import txErrorMessage from '../../utils/txErrorMessage';
 import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { tokenImageUrl } from '../../utils/tokenImage';
@@ -3547,7 +3548,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
             title: msg.toLowerCase().includes('insufficient')
               ? 'Insufficient Balance'
               : 'Buy Failed',
-            subtitle: msg || 'Transaction failed',
+            subtitle: txErrorMessage(e),
             variant: 'error',
             confirmed: true,
             isLoading: false,

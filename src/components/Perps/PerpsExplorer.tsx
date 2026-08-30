@@ -1,3 +1,4 @@
+import txErrorMessage from '../../utils/txErrorMessage';
 import { useLanguage } from '../../contexts/LanguageContext';
 import {
   BarChart3,
@@ -5491,7 +5492,7 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
             title: msg.toLowerCase().includes('insufficient')
               ? 'Insufficient Balance'
               : 'Buy Failed',
-            subtitle: msg || 'Transaction failed',
+            subtitle: txErrorMessage(e),
             variant: 'error',
             confirmed: true,
             isLoading: false,

@@ -1,3 +1,4 @@
+import txErrorMessage from '../../utils/txErrorMessage';
 import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -634,7 +635,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
     } catch (error: any) {
       updatePopup?.(txId, {
         title: 'Consolidation Failed',
-        subtitle: error?.message || 'Failed to consolidate tokens',
+        subtitle: txErrorMessage(error, 'Failed to consolidate tokens'),
         variant: 'error',
         isLoading: false,
       });
@@ -833,7 +834,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
     } catch (error: any) {
       updatePopup?.(txId, {
         title: 'Split Failed',
-        subtitle: error?.message || 'Failed to split tokens',
+        subtitle: txErrorMessage(error, 'Failed to split tokens'),
         variant: 'error',
         isLoading: false,
       });
@@ -2636,7 +2637,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           } catch (error: any) {
             updatePopup?.(txId, {
               title: 'Buy Failed',
-              subtitle: error?.message || 'Failed to complete buy',
+              subtitle: txErrorMessage(error, 'Failed to complete buy'),
               variant: 'error',
               isLoading: false,
             });

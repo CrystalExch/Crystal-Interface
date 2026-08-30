@@ -1,3 +1,4 @@
+import txErrorMessage from '../../utils/txErrorMessage';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { BarChart3, Check, Play, RotateCcw, Search, Volume2 } from 'lucide-react';
 import React, {
@@ -3417,7 +3418,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
             title: msg.toLowerCase().includes('insufficient')
               ? 'Insufficient Balance'
               : 'Buy Failed',
-            subtitle: msg || 'Transaction failed',
+            subtitle: txErrorMessage(e),
             variant: 'error',
             confirmed: true,
             isLoading: false,

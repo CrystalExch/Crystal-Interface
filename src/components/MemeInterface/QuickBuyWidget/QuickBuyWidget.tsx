@@ -1,3 +1,4 @@
+import txErrorMessage from '../../../utils/txErrorMessage';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import React, {
   useCallback,
@@ -773,7 +774,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
     } catch (error: any) {
       updatePopup?.(txId, {
         title: 'Consolidation Failed',
-        subtitle: error?.message || 'Failed to consolidate tokens',
+        subtitle: txErrorMessage(error, 'Failed to consolidate tokens'),
         variant: 'error',
         isLoading: false,
       });
@@ -1004,7 +1005,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
     } catch (error: any) {
       updatePopup?.(txId, {
         title: 'Split Failed',
-        subtitle: error?.message || 'Failed to split tokens',
+        subtitle: txErrorMessage(error, 'Failed to split tokens'),
         variant: 'error',
         isLoading: false,
       });
@@ -1342,7 +1343,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
     } catch (error: any) {
       updatePopup?.(txId, {
         title: 'Batch buy failed',
-        subtitle: error?.message || 'One or more transactions failed',
+        subtitle: txErrorMessage(error, 'One or more transactions failed'),
         variant: 'error',
         isLoading: false,
       });
@@ -1756,7 +1757,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
     } catch (error: any) {
       updatePopup?.(txId, {
         title: 'Batch sell failed',
-        subtitle: error?.message || 'One or more transactions failed',
+        subtitle: txErrorMessage(error, 'One or more transactions failed'),
         variant: 'error',
         isLoading: false,
       });
