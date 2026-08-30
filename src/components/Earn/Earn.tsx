@@ -70,23 +70,28 @@ const Earn: React.FC<EarnProps> = (props) => {
   const location = useLocation();
   const navigate = useNavigate();
   const [showAddLiquidity, setShowAddLiquidity] = useState(false);
-  const [activeTab, setActiveTab] = useState<'liquidity' | 'vaults'>('liquidity');
+  const initialTab = location.pathname.includes('/earn/vaults') ? 'vaults' : 'liquidity';
+  const [activeTab, setActiveTab] = useState<'liquidity' | 'vaults'>(initialTab);
+  const [mountedTabs, setMountedTabs] = useState({
+    liquidity: initialTab === 'liquidity',
+    vaults: initialTab === 'vaults',
+  });
 
   useEffect(() => {
-    if (location.pathname.includes('/earn/liquidity')) {
-      setActiveTab('liquidity');
-    } else if (location.pathname.includes('/earn/vaults')) {
-      setActiveTab('vaults');
-    }
+    const nextTab = location.pathname.includes('/earn/vaults') ? 'vaults' : 'liquidity';
+    setActiveTab(nextTab);
+    setMountedTabs((prev) => prev[nextTab] ? prev : { ...prev, [nextTab]: true });
   }, [location.pathname]);
 
   const handleTabChange = (tab: 'liquidity' | 'vaults') => {
     setActiveTab(tab);
+    setMountedTabs((prev) => prev[tab] ? prev : { ...prev, [tab]: true });
     if (tab === 'liquidity') {
       navigate('/earn/liquidity');
     } else {
-      props.setSelectedVaultStrategy(null);
-      navigate('/earn/vaults');
+      navigate(props.selectedVaultStrategy
+        ? `/earn/vaults/${props.selectedVaultStrategy}`
+        : '/earn/vaults');
     }
   };
 
@@ -131,71 +136,76 @@ const Earn: React.FC<EarnProps> = (props) => {
       </div>
 
       <div className="earn-content">
-        {activeTab === 'liquidity' ? (
-          <LP
-            setpopup={props.setpopup}
-            onSelectToken={props.onSelectToken}
-            setOnSelectTokenCallback={props.setOnSelectTokenCallback}
-            tokendict={props.tokendict}
-            tradesByMarket={props.tradesByMarket}
-            markets={props.markets}
-            tokenBalances={props.tokenBalances}
-            connected={props.connected}
-            account={props.account}
-            sendUserOperationAsync={props.sendUserOperationAsync}
-            setChain={props.setChain}
-            address={props.address}
-            refetch={props.refetch}
-            showAddLiquidity={showAddLiquidity}
-            setShowAddLiquidity={setShowAddLiquidity}
-          />
-        ) : (
-          <LPVaults
-            setpopup={props.setpopup}
-            onSelectToken={props.onSelectToken}
-            setOnSelectTokenCallback={props.setOnSelectTokenCallback}
-            tokendict={props.tokendict}
-            currentRoute={location.pathname}
-            onRouteChange={handleRouteChange}
-            connected={props.connected}
-            account={props.account}
-            isVaultWithdrawSigning={props.isVaultWithdrawSigning}
-            setIsVaultWithdrawSigning={props.setIsVaultWithdrawSigning}
-            sendUserOperationAsync={props.sendUserOperationAsync}
-            setChain={props.setChain}
-            address={props.address}
-            activechain={props.activechain}
-            crystalVaultsAddress={props.crystalVaultsAddress}
-            formatUSDDisplay={props.formatUSDDisplay}
-            calculateUSDValue={props.calculateUSDValue}
-            tradesByMarket={props.tradesByMarket}
-            getMarket={props.getMarket}
-            vaultList={props.vaultList}
-            vaultListSearchQuery={props.vaultListSearchQuery}
-            setVaultListSearchQuery={props.setVaultListSearchQuery}
-            vaultListStatusFilter={props.vaultListStatusFilter}
-            setVaultListStatusFilter={props.setVaultListStatusFilter}
-            vaultListSortBy={props.vaultListSortBy}
-            vaultListSortOrder={props.vaultListSortOrder}
-            onVaultListSortChange={props.onVaultListSortChange}
-            onVaultActionSettled={props.onVaultActionSettled}
-            isLoading={props.isLoading}
-            depositors={props.depositors}
-            depositHistory={props.depositHistory}
-            withdrawHistory={props.withdrawHistory}
-            selectedVaultStrategy={props.selectedVaultStrategy}
-            setSelectedVaultStrategy={props.setSelectedVaultStrategy}
-            valueSeries={props.valueSeries}
-            pnlSeries={props.pnlSeries}
-            seriesLoading={props.seriesLoading}
-            seriesError={props.seriesError}
-            activeVaultPerformance={props.activeVaultPerformance}
-            vaultStrategyTimeRange={props.vaultStrategyTimeRange}
-            setVaultStrategyTimeRange={props.setVaultStrategyTimeRange}
-            vaultStrategyChartType={props.vaultStrategyChartType}
-            setVaultStrategyChartType={props.setVaultStrategyChartType}
-            chartData={props.chartData}
-          />
+        {mountedTabs.liquidity && (
+          <div className={`earn-tab-panel ${activeTab === 'liquidity' ? 'active' : ''}`}>
+            <LP
+              setpopup={props.setpopup}
+              onSelectToken={props.onSelectToken}
+              setOnSelectTokenCallback={props.setOnSelectTokenCallback}
+              tokendict={props.tokendict}
+              tradesByMarket={props.tradesByMarket}
+              markets={props.markets}
+              tokenBalances={props.tokenBalances}
+              connected={props.connected}
+              account={props.account}
+              sendUserOperationAsync={props.sendUserOperationAsync}
+              setChain={props.setChain}
+              address={props.address}
+              refetch={props.refetch}
+              showAddLiquidity={showAddLiquidity}
+              setShowAddLiquidity={setShowAddLiquidity}
+            />
+          </div>
+        )}
+        {mountedTabs.vaults && (
+          <div className={`earn-tab-panel ${activeTab === 'vaults' ? 'active' : ''}`}>
+            <LPVaults
+              setpopup={props.setpopup}
+              onSelectToken={props.onSelectToken}
+              setOnSelectTokenCallback={props.setOnSelectTokenCallback}
+              tokendict={props.tokendict}
+              currentRoute={location.pathname}
+              onRouteChange={handleRouteChange}
+              connected={props.connected}
+              account={props.account}
+              isVaultWithdrawSigning={props.isVaultWithdrawSigning}
+              setIsVaultWithdrawSigning={props.setIsVaultWithdrawSigning}
+              sendUserOperationAsync={props.sendUserOperationAsync}
+              setChain={props.setChain}
+              address={props.address}
+              activechain={props.activechain}
+              crystalVaultsAddress={props.crystalVaultsAddress}
+              formatUSDDisplay={props.formatUSDDisplay}
+              calculateUSDValue={props.calculateUSDValue}
+              tradesByMarket={props.tradesByMarket}
+              getMarket={props.getMarket}
+              vaultList={props.vaultList}
+              vaultListSearchQuery={props.vaultListSearchQuery}
+              setVaultListSearchQuery={props.setVaultListSearchQuery}
+              vaultListStatusFilter={props.vaultListStatusFilter}
+              setVaultListStatusFilter={props.setVaultListStatusFilter}
+              vaultListSortBy={props.vaultListSortBy}
+              vaultListSortOrder={props.vaultListSortOrder}
+              onVaultListSortChange={props.onVaultListSortChange}
+              onVaultActionSettled={props.onVaultActionSettled}
+              isLoading={props.isLoading}
+              depositors={props.depositors}
+              depositHistory={props.depositHistory}
+              withdrawHistory={props.withdrawHistory}
+              selectedVaultStrategy={props.selectedVaultStrategy}
+              setSelectedVaultStrategy={props.setSelectedVaultStrategy}
+              valueSeries={props.valueSeries}
+              pnlSeries={props.pnlSeries}
+              seriesLoading={props.seriesLoading}
+              seriesError={props.seriesError}
+              activeVaultPerformance={props.activeVaultPerformance}
+              vaultStrategyTimeRange={props.vaultStrategyTimeRange}
+              setVaultStrategyTimeRange={props.setVaultStrategyTimeRange}
+              vaultStrategyChartType={props.vaultStrategyChartType}
+              setVaultStrategyChartType={props.setVaultStrategyChartType}
+              chartData={props.chartData}
+            />
+          </div>
         )}
       </div>
     </div>

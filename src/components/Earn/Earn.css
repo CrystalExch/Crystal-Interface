@@ -113,6 +113,19 @@
   padding-top: 20px;
 }
 
+.earn-tab-panel {
+  display: none;
+  height: 100%;
+  min-width: 0;
+  width: 100%
+}
+
+.earn-tab-panel.active {
+  align-items: center;
+  display: flex;
+  flex-direction: column
+}
+
 
 @media (max-width: 768px) {
   .earn-header {

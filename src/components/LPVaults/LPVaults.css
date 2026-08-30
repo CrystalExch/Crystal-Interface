@@ -1372,6 +1372,40 @@
   margin-top: .5rem
 }
 
+.vault-deposit-token-select {
+  position: relative
+}
+
+.vault-deposit-token-select select {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: #fff;
+  cursor: pointer;
+  font-size: 1.1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  outline: 0;
+  padding: 0 18px 0 0
+}
+
+.vault-deposit-token-select select:focus-visible {
+  outline: 1px solid #aaaecf;
+  outline-offset: 2px
+}
+
+.vault-deposit-token-select option {
+  background: #0d0d0f;
+  color: #fff
+}
+
+.vault-deposit-token-select svg {
+  color: #aaaecf;
+  pointer-events: none;
+  position: absolute;
+  right: 0
+}
+
 .lp-deposit-usd-value {
   color: #e3e8fd79;
   font-size: .85rem

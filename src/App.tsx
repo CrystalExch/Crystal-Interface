@@ -2174,6 +2174,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [withdrawExceedsBalance, setWithdrawExceedsBalance] = useState(false);
   const [withdrawPreview, setWithdrawPreview] = useState<{ amountQuote: bigint, amountBase: bigint } | null>(null);
   const [vaultInputStrings, setVaultInputStrings] = useState<{ quote: string, base: string }>({ quote: '', base: '' });
+  const [vaultDepositAssetMode, setVaultDepositAssetMode] = useState<{
+    quote: 'wrapped' | 'native';
+    base: 'wrapped' | 'native';
+  }>({ quote: 'wrapped', base: 'wrapped' });
   const [isVaultDepositSigning, setIsVaultDepositSigning] = useState(false);
   const [vaultSlippageSetting, setVaultSlippageSetting] = useState<string>(() => {
     try {
@@ -3268,6 +3272,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     if (popup === 22 || popup === 23) return;
     setVaultDepositAmounts({ shares: 0n, quote: 0n, base: 0n });
     setVaultInputStrings({ quote: '', base: '' });
+    setVaultDepositAssetMode({ quote: 'wrapped', base: 'wrapped' });
     setWithdrawShares('');
     setWithdrawPercentage('');
     setWithdrawPreview(null);
@@ -3913,8 +3918,48 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }
   };
 
+  const isVaultWrappedNativeSide = (type: 'quote' | 'base') => {
+    const asset = type === 'quote' ? selectedVault?.quoteAsset : selectedVault?.baseAsset;
+    return String(asset || '').toLowerCase() === String(weth || '').toLowerCase();
+  };
+
+  const vaultDepositAssetAddress = (type: 'quote' | 'base') => {
+    const asset = type === 'quote' ? selectedVault?.quoteAsset : selectedVault?.baseAsset;
+    return isVaultWrappedNativeSide(type) && vaultDepositAssetMode[type] === 'native'
+      ? eth
+      : asset;
+  };
+
+  const vaultDepositTokenData = (type: 'quote' | 'base') => {
+    const asset = type === 'quote' ? selectedVault?.quoteAsset : selectedVault?.baseAsset;
+    return tokendict[vaultDepositAssetAddress(type)] ?? tokendict[asset];
+  };
+
+  const vaultDepositWalletBalance = (type: 'quote' | 'base', spendable = false) => {
+    const asset = vaultDepositAssetAddress(type);
+    const balance = BigInt(tokenBalances[asset] ?? 0);
+    if (!spendable || String(asset || '').toLowerCase() !== eth.toLowerCase() || client) {
+      return balance;
+    }
+    const gasReserve = BigInt(settings.chainConfig[activechain].gasamount ?? 0);
+    return balance > gasReserve ? balance - gasReserve : 0n;
+  };
+
+  const handleVaultDepositAssetModeChange = (
+    type: 'quote' | 'base',
+    mode: 'wrapped' | 'native',
+  ) => {
+    if (!isVaultWrappedNativeSide(type) || vaultDepositAssetMode[type] === mode) return;
+    setVaultDepositAssetMode((prev) => ({ ...prev, [type]: mode }));
+    setVaultInputStrings({ quote: '', base: '' });
+    setVaultDepositAmounts({ shares: 0n, quote: 0n, base: 0n });
+    setVaultQuoteExceedsBalance(false);
+    setVaultBaseExceedsBalance(false);
+    setVaultMaxHint(null);
+  };
+
   const handleVaultDepositAmountChange = (type: 'quote' | 'base', value: string) => {
-    const vaultTokenData = type == 'quote' ? tokendict[selectedVault?.quoteAsset] : tokendict[selectedVault?.baseAsset];
+    const vaultTokenData = vaultDepositTokenData(type);
     if (vaultTokenData) {
       const tokenDecimals = Number(vaultTokenData.decimals) || 18;
       if (new RegExp(`^\\d*\\.?\\d{0,${tokenDecimals}}$`).test(value) && selectedVault) {
@@ -3947,8 +3992,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             [type]: BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)),
             'base': amountBase,
           });
-          setVaultQuoteExceedsBalance(BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) > tokenBalances[vaultTokenData.address]);
-          setVaultBaseExceedsBalance(amountBase > tokenBalances[selectedVault?.baseAsset]);
+          setVaultQuoteExceedsBalance(BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) > vaultDepositWalletBalance('quote', true));
+          setVaultBaseExceedsBalance(amountBase > vaultDepositWalletBalance('base', true));
         } else {
           const amountQuote = BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) * selectedVault?.quoteBalance / selectedVault?.baseBalance
           const a = BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) * selectedVault?.totalShares / selectedVault?.baseBalance;
@@ -3967,8 +4012,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             [type]: BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)),
             'quote': amountQuote,
           });
-          setVaultBaseExceedsBalance(BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) > tokenBalances[vaultTokenData.address]);
-          setVaultQuoteExceedsBalance(amountQuote > tokenBalances[selectedVault?.quoteAsset]);
+          setVaultBaseExceedsBalance(BigInt(Math.round(enteredAmount * 10 ** tokenDecimals)) > vaultDepositWalletBalance('base', true));
+          setVaultQuoteExceedsBalance(amountQuote > vaultDepositWalletBalance('quote', true));
         }
       }
     }
@@ -3976,15 +4021,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   const handleVaultDepositMax = (type: 'quote' | 'base') => {
     if (!selectedVault) return;
-    const quoteTokenData = tokendict[selectedVault?.quoteAsset];
-    const baseTokenData = tokendict[selectedVault?.baseAsset];
+    const quoteTokenData = vaultDepositTokenData('quote');
+    const baseTokenData = vaultDepositTokenData('base');
     if (!quoteTokenData || !baseTokenData) return;
     const quoteReserve = BigInt(selectedVault?.quoteBalance || 0);
     const baseReserve = BigInt(selectedVault?.baseBalance || 0);
     if (quoteReserve <= 0n || baseReserve <= 0n) return;
     const totalShares = BigInt(selectedVault?.totalShares || 0);
-    const quoteWallet = BigInt(tokenBalances[selectedVault?.quoteAsset] ?? 0);
-    const baseWallet = BigInt(tokenBalances[selectedVault?.baseAsset] ?? 0);
+    const quoteWallet = vaultDepositWalletBalance('quote', true);
+    const baseWallet = vaultDepositWalletBalance('base', true);
 
     // Deposits must match the vault ratio, so the max is capped by BOTH wallet
     // balances; all math floors in raw units so we can never exceed a balance.
@@ -4070,8 +4115,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       await handleSetChain();
 
       const crystalVaultsAddress = settings.chainConfig[activechain]?.crystalVaults;
-      const quoteTokenAddress = selectedVault.quoteAsset;
-      const baseTokenAddress = selectedVault.baseAsset;
+      const quoteTokenAddress = vaultDepositAssetAddress('quote');
+      const baseTokenAddress = vaultDepositAssetAddress('base');
 
       const amountQuoteDesired = vaultDepositAmounts.quote;
       const amountBaseDesired = vaultDepositAmounts.base;
@@ -19369,12 +19414,26 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             value={vaultInputStrings.quote}
                             onChange={(e) => handleVaultDepositAmountChange('quote', e.target.value)}
                           />
-                          <div className="deposit-token-badge">
+                          <div className={`deposit-token-badge ${isVaultWrappedNativeSide('quote') ? 'vault-deposit-token-select' : ''}`}>
                             <img
-                              src={tokendict[selectedVault?.quoteAsset]?.image}
+                              src={vaultDepositTokenData('quote')?.image}
                               className="deposit-token-icon"
                             />
-                            <span>{tokendict[selectedVault?.quoteAsset]?.ticker}</span>
+                            {isVaultWrappedNativeSide('quote') ? (
+                              <>
+                                <select
+                                  aria-label="Quote deposit asset"
+                                  value={vaultDepositAssetMode.quote}
+                                  onChange={(e) => handleVaultDepositAssetModeChange('quote', e.target.value as 'wrapped' | 'native')}
+                                >
+                                  <option value="wrapped">{wethticker}</option>
+                                  <option value="native">{ethticker}</option>
+                                </select>
+                                <ChevronDown size={14} />
+                              </>
+                            ) : (
+                              <span>{vaultDepositTokenData('quote')?.ticker}</span>
+                            )}
                           </div>
                         </div>
 
@@ -19403,8 +19462,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             <div className="deposit-balance-value">
                               <img src={walleticon} className="balance-wallet-icon" />
                               {selectedVault?.quoteAsset ? formatDisplayValue(
-                                tokenBalances[selectedVault?.quoteAsset],
-                                Number(tokendict[selectedVault?.quoteAsset]?.decimals || 18)
+                                vaultDepositWalletBalance('quote'),
+                                Number(vaultDepositTokenData('quote')?.decimals || 18)
                               ) : '0.00'}
                             </div>
                             <button
@@ -19428,12 +19487,26 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             value={vaultInputStrings.base}
                             onChange={(e) => handleVaultDepositAmountChange('base', e.target.value)}
                           />
-                          <div className="deposit-token-badge">
+                          <div className={`deposit-token-badge ${isVaultWrappedNativeSide('base') ? 'vault-deposit-token-select' : ''}`}>
                             <img
-                              src={tokendict[selectedVault?.baseAsset]?.image}
+                              src={vaultDepositTokenData('base')?.image}
                               className="deposit-token-icon"
                             />
-                            <span>{tokendict[selectedVault?.baseAsset]?.ticker}</span>
+                            {isVaultWrappedNativeSide('base') ? (
+                              <>
+                                <select
+                                  aria-label="Base deposit asset"
+                                  value={vaultDepositAssetMode.base}
+                                  onChange={(e) => handleVaultDepositAssetModeChange('base', e.target.value as 'wrapped' | 'native')}
+                                >
+                                  <option value="wrapped">{wethticker}</option>
+                                  <option value="native">{ethticker}</option>
+                                </select>
+                                <ChevronDown size={14} />
+                              </>
+                            ) : (
+                              <span>{vaultDepositTokenData('base')?.ticker}</span>
+                            )}
                           </div>
                         </div>
 
@@ -19462,8 +19535,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             <div className="deposit-balance-value">
                               <img src={walleticon} className="balance-wallet-icon" />
                               {selectedVault?.baseAsset ? formatDisplayValue(
-                                tokenBalances[selectedVault?.baseAsset],
-                                Number(tokendict[selectedVault?.baseAsset]?.decimals || 18)
+                                vaultDepositWalletBalance('base'),
+                                Number(vaultDepositTokenData('base')?.decimals || 18)
                               ) : '0.00'}
                             </div>
                             <button
@@ -19590,7 +19663,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         </div>
                       </div>
 
-                      {selectedVault?.quoteAsset && selectedVault.quoteAsset.toLowerCase() !== eth.toLowerCase() && vaultDepositAmounts.quote > 0n && (
+                      {vaultDepositAssetAddress('quote')?.toLowerCase() !== eth.toLowerCase() && vaultDepositAmounts.quote > 0n && (
                         <div className={`create-vault-progress-step ${depositVaultStep === 'approve-quote' ? 'active' :
                           ['approve-base', 'depositing', 'success'].includes(depositVaultStep) ? 'completed' : ''
                           }`}>
@@ -19605,14 +19678,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           </div>
                           <div className="step-progress-content">
                             <div className="step-progress-title">
-                              {t('approve')} {tokendict[selectedVault.quoteAsset]?.ticker || 'Quote Token'}
+                              {t('approve')} {vaultDepositTokenData('quote')?.ticker || 'Quote Token'}
                             </div>
                             <div className="step-progress-description">{t('grantVaultContractPermission')}</div>
                           </div>
                         </div>
                       )}
 
-                      {selectedVault?.baseAsset && selectedVault.baseAsset.toLowerCase() !== eth.toLowerCase() && vaultDepositAmounts.base > 0n && (
+                      {vaultDepositAssetAddress('base')?.toLowerCase() !== eth.toLowerCase() && vaultDepositAmounts.base > 0n && (
                         <div className={`create-vault-progress-step ${depositVaultStep === 'approve-base' ? 'active' :
                           ['depositing', 'success'].includes(depositVaultStep) ? 'completed' : ''
                           }`}>
@@ -19623,13 +19696,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               </svg>
                             ) : (
                               <span>
-                                {selectedVault.quoteAsset.toLowerCase() !== eth.toLowerCase() && vaultDepositAmounts.quote > 0n ? '3' : '2'}
+                                {vaultDepositAssetAddress('quote')?.toLowerCase() !== eth.toLowerCase() && vaultDepositAmounts.quote > 0n ? '3' : '2'}
                               </span>
                             )}
                           </div>
                           <div className="step-progress-content">
                             <div className="step-progress-title">
-                              {t('approve')} {tokendict[selectedVault.baseAsset]?.ticker || 'Base Token'}
+                              {t('approve')} {vaultDepositTokenData('base')?.ticker || 'Base Token'}
                             </div>
                             <div className="step-progress-description">{t('grantVaultContractPermission')}</div>
                           </div>
@@ -19648,8 +19721,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             <span>
                               {(() => {
                                 let stepNum = 2;
-                                if (selectedVault?.quoteAsset?.toLowerCase() !== eth.toLowerCase() && vaultDepositAmounts.quote > 0n) stepNum++;
-                                if (selectedVault?.baseAsset?.toLowerCase() !== eth.toLowerCase() && vaultDepositAmounts.base > 0n) stepNum++;
+                                if (vaultDepositAssetAddress('quote')?.toLowerCase() !== eth.toLowerCase() && vaultDepositAmounts.quote > 0n) stepNum++;
+                                if (vaultDepositAssetAddress('base')?.toLowerCase() !== eth.toLowerCase() && vaultDepositAmounts.base > 0n) stepNum++;
                                 return stepNum;
                               })()}
                             </span>
@@ -28554,73 +28627,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           />
           <Route path="/earn" element={<Navigate to="/earn/liquidity" replace />} />
           <Route path="/earn/*"
-            element={
-              <Earn
-                setpopup={setpopup}
-                onSelectToken={(token) => {
-                  setSelectedToken(token);
-                  setTimeout(() => setSelectedToken(null), 100);
-                }}
-                setOnSelectTokenCallback={setOnSelectTokenCallback}
-                selectedToken={selectedToken}
-                tokenBalances={tokenBalances}
-                tokendict={tokendict}
-                address={address}
-                connected={connected}
-                refetch={refetch}
-                tradesByMarket={orders[2]}
-                markets={markets}
-                usdc={usdc}
-                wethticker={wethticker}
-                ethticker={ethticker}
-                account={{
-                  connected: connected,
-                  address: address,
-                  chainId: userchain,
-                }}
-                sendUserOperationAsync={sendUserOperationAsync}
-                activechain={activechain}
-                setChain={handleSetChain}
-                isVaultDepositSigning={isVaultDepositSigning}
-                setIsVaultDepositSigning={setIsVaultDepositSigning}
-                isVaultWithdrawSigning={isVaultWithdrawSigning}
-                setIsVaultWithdrawSigning={setIsVaultWithdrawSigning}
-                crystalVaultsAddress={crystalVaults}
-                router={router}
-                formatUSDDisplay={formatUSDDisplay}
-                calculateUSDValue={calculateUSDValue}
-                getMarket={getMarket}
-                vaultList={vaultList}
-                vaultListSearchQuery={vaultListSearchQuery}
-                setVaultListSearchQuery={setVaultListSearchQuery}
-                vaultListStatusFilter={vaultListStatusFilter}
-                setVaultListStatusFilter={setVaultListStatusFilter}
-                vaultListSortBy={vaultListSortBy}
-                vaultListSortOrder={vaultListSortOrder}
-                onVaultListSortChange={(sortBy, order) => {
-                  setVaultListSortBy(sortBy);
-                  setVaultListSortOrder(order);
-                }}
-                onVaultActionSettled={requestVaultRefreshBurst}
-                isLoading={isVaultsLoading}
-                depositors={depositors}
-                depositHistory={depositHistory}
-                withdrawHistory={withdrawHistory}
-                selectedVaultStrategy={selectedVaultStrategy}
-                setSelectedVaultStrategy={setSelectedVaultStrategy}
-                valueSeries={valueSeries}
-                pnlSeries={pnlSeries}
-                seriesLoading={seriesLoading}
-                seriesError={seriesError}
-                activeVaultPerformance={activeVaultPerformance}
-                vaultStrategyTimeRange={vaultStrategyTimeRange}
-                setVaultStrategyTimeRange={setVaultStrategyTimeRange}
-                vaultStrategyChartType={vaultStrategyChartType}
-                setVaultStrategyChartType={setVaultStrategyChartType}
-                chartData={vaultChartData}
-              />
-            } />
-          <Route path="/earn/vaults/:vaultAddress"
             element={
               <Earn
                 setpopup={setpopup}
