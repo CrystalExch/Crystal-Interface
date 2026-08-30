@@ -448,7 +448,6 @@ const Header: React.FC<HeaderProps> = ({
   const [isTransactionHistoryOpen, setIsTransactionHistoryOpen] = useState(false);
   const [isTraderPortfolioOpen, setIsTraderPortfolioOpen] = useState(false);
   const navigate = useNavigate();
-  const [isHeaderSubwalletsOpen, setIsHeaderSubwalletsOpen] = useState(true);
 
   const handleTokenClick = (token: any) => {
     if (setTokenData) {
@@ -1351,13 +1350,21 @@ const Header: React.FC<HeaderProps> = ({
               <div className={`wallet-dropdown-panel ${isWalletDropdownOpen ? 'visible' : ''}`}>
                 <div className="wallet-dropdown-header">
                   <div className="wallet-dropdown-header-left-side">
-                    <span className="wallet-dropdown-title">{t('totalValue2')}</span>
-                    <span className="wallet-dropdown-value">
-                      ${formatNumberWithCommas(
+                    <span className="wallet-dropdown-title">{t('totalMon')}</span>
+                    <span className="wallet-dropdown-value wallet-dropdown-value-mon">
+                      <img src={monadicon} className="wallet-dropdown-value-icon" />
+                      {formatNumberWithCommas(
                         subWallets.reduce((total, wallet) =>
-                          total + (getWalletBalance(wallet.address) * monUsdPrice),
+                          total + getWalletBalance(wallet.address),
                           0
-                        ) + getWalletBalance(scaAddress) * monUsdPrice, 2)}
+                        ) + getWalletBalance(scaAddress), 2)}
+                      <span className="wallet-dropdown-value-usd">
+                        ${formatNumberWithCommas(
+                          (subWallets.reduce((total, wallet) =>
+                            total + getWalletBalance(wallet.address),
+                            0
+                          ) + getWalletBalance(scaAddress)) * monUsdPrice, 2)}
+                      </span>
                     </span>
                   </div>
                   <div className="header-wallet-dropdown-address-group">
@@ -1485,18 +1492,8 @@ const Header: React.FC<HeaderProps> = ({
                               {t('withdrawToMain')}
                             </button>
                           </Tooltip>
-                          <Tooltip content="Show/Hide Subwallets" position="left">
-                            <button
-                              className={`open-wallets-dropdown-arrow ${isHeaderSubwalletsOpen ? 'rotated' : ''}`}
-                              onClick={() => setIsHeaderSubwalletsOpen(prev => !prev)}
-                            >
-                              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="open-subwallets-dropdown-arrow-icon">
-                                <path d="m6 9 6 6 6-6" />
-                              </svg>
-                            </button>
-                          </Tooltip>
                         </div>
-                        {isHeaderSubwalletsOpen && (
+                        {(
 
                           subWallets.map((wallet, index) => {
                             const balance = getWalletBalance(wallet.address);

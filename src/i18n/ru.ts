@@ -912,6 +912,7 @@ const ru: Record<string, string> = {
   quickBuy2: "Быстрая покупка",
   searchByTokenOrCa: "Поиск по токену или CA...",
   totalValue2: "Общая стоимость",
+  totalMon: "Всего MON",
   distribute: "Распределить",
   transfer: "Перевод",
   disable1ct: "Отключить 1CT",

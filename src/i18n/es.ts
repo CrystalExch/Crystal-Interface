@@ -911,6 +911,7 @@ const es: Record<string, string> = {
   quickBuy2: "Compra rápida",
   searchByTokenOrCa: "Buscar por token o CA...",
   totalValue2: "Valor total",
+  totalMon: "MON total",
   distribute: "Distribuir",
   transfer: "Transferir",
   disable1ct: "Desactivar 1CT",

@@ -911,6 +911,7 @@ const vn: Record<string, string> = {
   quickBuy2: "Mua nhanh",
   searchByTokenOrCa: "Tìm theo token hoặc CA...",
   totalValue2: "Tổng giá trị",
+  totalMon: "Tổng MON",
   distribute: "Phân phối",
   transfer: "Chuyển",
   disable1ct: "Tắt 1CT",

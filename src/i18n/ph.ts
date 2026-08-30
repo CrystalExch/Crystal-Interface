@@ -911,6 +911,7 @@ const ph: Record<string, string> = {
   quickBuy2: "Quick buy",
   searchByTokenOrCa: "Maghanap ayon sa token o CA...",
   totalValue2: "Kabuuang Halaga",
+  totalMon: "Kabuuang MON",
   distribute: "Ipamahagi",
   transfer: "Ilipat",
   disable1ct: "I-disable ang 1CT",

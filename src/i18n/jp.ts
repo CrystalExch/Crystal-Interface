@@ -911,6 +911,7 @@ const jp: Record<string, string> = {
   quickBuy2: "クイック購入",
   searchByTokenOrCa: "トークンまたはCAで検索...",
   totalValue2: "合計価値",
+  totalMon: "MON合計",
   distribute: "分配",
   transfer: "送金",
   disable1ct: "1CTを無効化",

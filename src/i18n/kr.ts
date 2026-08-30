@@ -911,6 +911,7 @@ const kr: Record<string, string> = {
   quickBuy2: "퀵 매수",
   searchByTokenOrCa: "토큰 또는 CA로 검색...",
   totalValue2: "총 가치",
+  totalMon: "총 MON",
   distribute: "분배",
   transfer: "전송",
   disable1ct: "1CT 비활성화",

@@ -911,6 +911,7 @@ const cn: Record<string, string> = {
   quickBuy2: "快速买入",
   searchByTokenOrCa: "按代币或合约地址搜索...",
   totalValue2: "总价值",
+  totalMon: "MON 总额",
   distribute: "分发",
   transfer: "转账",
   disable1ct: "停用 1CT",

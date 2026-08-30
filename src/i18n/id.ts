@@ -915,6 +915,7 @@ const id: Record<string, string> = {
   quickBuy2: "Beli cepat",
   searchByTokenOrCa: "Cari berdasarkan token atau CA...",
   totalValue2: "Nilai Total",
+  totalMon: "Total MON",
   distribute: "Distribusi",
   transfer: "Transfer",
   disable1ct: "Nonaktifkan 1CT",

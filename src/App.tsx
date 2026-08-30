@@ -3379,11 +3379,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         return;
       }
 
+      refetch();
       let pending = [...attempts];
       let sweptTotal = 0n;
       let lastHash: any = null;
       for (let round = 0; round < 8 && pending.length > 0; round++) {
-        await new Promise((r) => setTimeout(r, 1500));
+        await new Promise((r) => setTimeout(r, round === 0 ? 800 : 1500));
         try {
           const res = await fetch(httpUrl, {
             method: 'POST',
@@ -3409,6 +3410,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               still.push(a);
             }
           });
+          if (still.length !== pending.length) refetch();
           pending = still;
         } catch {
         }
@@ -3423,6 +3425,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           '',
           customRound(Number(sweptTotal) / 1e18, 4),
           '',
+          0,
+          scaAddress,
         );
       }
       if (pending.length > 0 || hardFails > 0) {
