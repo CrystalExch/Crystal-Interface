@@ -1,9 +1,14 @@
 import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Search } from 'lucide-react';
 import { settings } from '../../settings';
 import { tokenImageUrl } from '../../utils/tokenImage';
 import { useSignMessage } from 'wagmi';
 import { ensureTrackerKey, readStoredTrackerKey } from '../../utils/trackerKey';
+import { TwitterHover } from '../TwitterHover/TwitterHover';
+import telegram from '../../assets/telegram.png';
+import discord from '../../assets/discord1.svg';
 
 
 export const trackApiUrl = () => `${settings.backend.replace(/\/+$/, '')}/x/track`;
@@ -22,6 +27,17 @@ export interface AlertToken {
   symbol: string;
   name: string;
   image: string;
+  created: number;
+  marketCapUsd: number;
+  twitter: string;
+  website: string;
+  telegram: string;
+  discord: string;
+}
+
+export interface AlertItem {
+  token: AlertToken;
+  tweet: TweetData;
 }
 
 const twitterHandleFromUrl = (url?: string | null): string | null => {
@@ -279,15 +295,27 @@ export const useTweetTracker = (enabled: boolean) => {
         ].sort((a, b) => Number(b.migrated_at ?? b.created_ts ?? 0) - Number(a.migrated_at ?? a.created_ts ?? 0));
         const map: Record<string, AlertToken> = {};
         for (const m of rows) {
-          const handle = [m.social1, m.social2, m.social3, m.social4]
-            .map(twitterHandleFromUrl)
-            .find(Boolean);
+          const raw = [m.social1, m.social2, m.social3, m.social4];
+          const handle = raw.map(twitterHandleFromUrl).find(Boolean);
           if (!handle || map[handle.toLowerCase()]) continue;
+          const socials = raw.map((s) => (s ? (/^https?:\/\//.test(s) ? s : `https://${s}`) : s));
+          const twitterUrl = socials.find((s) => s?.startsWith('https://x.com') || s?.startsWith('https://twitter.com'));
+          if (twitterUrl) socials.splice(socials.indexOf(twitterUrl), 1);
+          const telegramUrl = socials.find((s) => s?.startsWith('https://t.me'));
+          if (telegramUrl) socials.splice(socials.indexOf(telegramUrl), 1);
+          const discordUrl = socials.find((s) => s?.startsWith('https://discord.gg') || s?.startsWith('https://discord.com'));
+          if (discordUrl) socials.splice(socials.indexOf(discordUrl), 1);
           map[handle.toLowerCase()] = {
             id: m.token,
             symbol: m.symbol || '',
             name: m.name || '',
             image: m.metadata_cid || m.imageUrl || '',
+            created: Number(m.migrated_at ?? m.created_ts ?? 0),
+            marketCapUsd: Number(m.marketcap_usd ?? 0),
+            twitter: twitterUrl ?? '',
+            website: socials.find(Boolean) ?? '',
+            telegram: telegramUrl ?? '',
+            discord: discordUrl ?? '',
           };
           if (Object.keys(map).length >= ALERT_HANDLES_CAP) break;
         }
@@ -419,9 +447,14 @@ export const useTweetTracker = (enabled: boolean) => {
     }
   };
 
-  const alerts = tweets
-    .filter((tw) => tokenByHandle[(tw.username || '').toLowerCase()])
-    .sort((a, b) => new Date(b.tweet.created_at).getTime() - new Date(a.tweet.created_at).getTime());
+  const latestByHandle = tweets.reduce<Record<string, TweetData>>((acc, tw) => {
+    const h = (tw.username || '').toLowerCase();
+    if (tokenByHandle[h] && (!acc[h] || new Date(tw.tweet.created_at) > new Date(acc[h].tweet.created_at))) acc[h] = tw;
+    return acc;
+  }, {});
+  const alerts: AlertItem[] = Object.keys(latestByHandle)
+    .map((h) => ({ token: tokenByHandle[h], tweet: latestByHandle[h] }))
+    .sort((a, b) => new Date(b.tweet.tweet.created_at).getTime() - new Date(a.tweet.tweet.created_at).getTime());
   const mine = new Set(myList.map((u) => u.toLowerCase()));
   const kolTweets = tweets.filter(
     (tw) => mine.has((tw.username || '').toLowerCase()) && !tokenByHandle[(tw.username || '').toLowerCase()]
@@ -431,7 +464,186 @@ export const useTweetTracker = (enabled: boolean) => {
   return { tweets, kolTweets, alerts, tokenByHandle, trackedUsers: myList, myListUsers, isConnected, addUser, removeUsers };
 };
 
-export const TweetCard: React.FC<{ tweet: TweetData; token?: AlertToken }> = ({ tweet, token }) => {
+const formatPrice = (p: number, noDecimals = false) => {
+  if (p >= 1e6) return `$${(p / 1e6).toFixed(noDecimals ? 0 : 1)}M`;
+  if (p >= 1e3) return `$${(p / 1e3).toFixed(noDecimals ? 0 : 1)}K`;
+  return `$${p.toFixed(noDecimals ? 0 : 2)}`;
+};
+
+export const AlertTokenRow: React.FC<{ token: AlertToken; tweet: TweetData }> = ({ token, tweet }) => {
+  const { t } = useLanguage();
+  const navigate = useNavigate();
+  const [imageError, setImageError] = useState(false);
+  const copyAddress = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(token.id);
+  };
+
+  return (
+    <div className="spectra-market-row alert-token-row" onClick={() => navigate(`/meme/${token.id}`)}>
+      <div className="spectra-market-left" style={{ marginTop: '-3px' }}>
+        <div className="spectra-market-image-container no-progress-ring" style={{ position: 'relative' }}>
+          <div className="spectra-progress-spacer">
+            <div className="spectra-image-wrapper">
+              {token.image && !imageError ? (
+                <img
+                  src={tokenImageUrl(token.image, 100)}
+                  className="spectra-market-image"
+                  alt={token.symbol}
+                  loading="lazy"
+                  decoding="async"
+                  onError={() => setImageError(true)}
+                />
+              ) : (
+                <div
+                  className="spectra-market-letter"
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    backgroundColor: 'rgb(6,6,6)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: token.symbol?.length <= 3 ? '34px' : '28px',
+                    fontWeight: '200',
+                    color: '#ffffff',
+                    letterSpacing: token.symbol?.length > 3 ? '-1px' : '0',
+                    borderRadius: '8px',
+                  }}
+                >
+                  {token.symbol?.slice(0, 2).toUpperCase() || '?'}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+        <span className="spectra-contract-address">
+          {token.id?.slice(0, 6)}…{token.id?.slice(-4)}
+        </span>
+      </div>
+
+      <div className="spectra-market-details">
+        <div className="spectra-detail-section">
+          <div className="spectra-top-row">
+            <div className="spectra-market-info">
+              <h3 className="spectra-market-symbol">{token.symbol || 'TKN'}</h3>
+              <div className="spectra-market-name-copy-container">
+                <div className="spectra-market-name-container" onClick={copyAddress} style={{ cursor: 'pointer' }}>
+                  <p className="spectra-market-name">{token.name || 'Token'}</p>
+                </div>
+                <button className="explorer-copy-btn" onClick={copyAddress}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M4 2c-1.1 0-2 .9-2 2v14h2V4h14V2H4zm4 4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2H8zm0 2h14v14H8V8z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="spectra-second-row">
+            <div className="spectra-price-section">
+              <span
+                className="spectra-time-created"
+                style={{
+                  color: (Math.floor(Date.now() / 1000) - token.created) > 21600
+                    ? '#f77f7d'
+                    : 'rgb(67, 254, 154)',
+                }}
+              >
+                {formatTimeAgo(new Date(token.created * 1000).toISOString())}
+              </span>
+              <a
+                className="spectra-telegram-btn"
+                href={`https://twitter.com/search?q=${token.id}`}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Search size={14} />
+              </a>
+              {!!token.twitter && (
+                <TwitterHover url={token.twitter}>
+                  <a
+                    className="spectra-avatar-btn"
+                    href={token.twitter}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <svg className="spectra-avatar-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                    </svg>
+                  </a>
+                </TwitterHover>
+              )}
+              {!!token.website && (
+                <a
+                  className="spectra-website-btn"
+                  href={token.website}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.94-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
+                  </svg>
+                </a>
+              )}
+              {!!token.telegram && (
+                <a
+                  className="spectra-telegram-btn"
+                  href={token.telegram}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <img src={telegram} alt={t('telegram')} />
+                </a>
+              )}
+              {!!token.discord && (
+                <a
+                  className="spectra-discord-btn"
+                  href={token.discord}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <img src={discord} alt={t('discord')} />
+                </a>
+              )}
+            </div>
+          </div>
+
+          <div className="alert-tweeted-row">
+            <span className="alert-tweeted-time" style={{ color: getTimeAgoColor(tweet.tweet.created_at) }}>
+              {formatTimeAgo(tweet.tweet.created_at)}
+            </span>
+            <a
+              className="alert-tweeted-pill"
+              href={tweet.tweet.url}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {t('tweeted')}
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div className="spectra-third-row">
+        <div className="spectra-metrics-container">
+          <div className="spectra-market-cap">
+            <span className="spectra-mc-label">MC</span>
+            <span className="spectra-mc-value">{formatPrice(token.marketCapUsd)}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const TweetCard: React.FC<{ tweet: TweetData }> = ({ tweet }) => {
   const hasMedia = (tweet.tweet.media?.length || 0) > 0;
   const photos = tweet.tweet.media?.filter(m => m.type === 'photo') || [];
   const videos = tweet.tweet.media?.filter(m => m.type === 'video' || m.type === 'animated_gif') || [];
@@ -471,14 +683,7 @@ export const TweetCard: React.FC<{ tweet: TweetData; token?: AlertToken }> = ({ 
             </>
           )}
         </div>
-        <div className="twitter-top-right-section">
-          {token && (
-            <div className="tweet-token-badge">
-              {token.image && <img src={tokenImageUrl(token.image, 50)} alt="" />}
-              <span>{token.symbol}</span>
-            </div>
-          )}
-        </div>
+        <div className="twitter-top-right-section" />
       </div>
 
       <div className="twitter-alerts-text-container-new">

@@ -1323,6 +1323,7 @@ const en: Record<string, string> = {
   profileUpdates: "Profile Updates",
   follows: "Follows",
   track: "Track",
+  tweeted: "Tweeted",
   yourNotificationsWillAppearHere: "Your notifications will appear here",
   transactionConfirmationsAndUpdatesWillBeDisplaye: "Transaction confirmations and updates will be displayed in this location",
   joined: "Joined",

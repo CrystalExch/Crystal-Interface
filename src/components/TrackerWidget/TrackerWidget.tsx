@@ -2,7 +2,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './TrackerWidget.css';
 
-import { TweetCard, useTweetTracker } from './tweetTracker';
+import { AlertTokenRow, TweetCard, useTweetTracker } from './tweetTracker';
 
 interface TrackerWidgetProps {
   isOpen: boolean;
@@ -355,12 +355,8 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
                   <p>{t('noAlertsYet')}</p>
                 </div>
               ) : (
-                alerts.map((tweet, idx) => (
-                  <TweetCard
-                    key={`${tweet.tweet.id}-${idx}`}
-                    tweet={tweet}
-                    token={tokenByHandle[(tweet.username || '').toLowerCase()]}
-                  />
+                alerts.map((alert) => (
+                  <AlertTokenRow key={alert.token.id} token={alert.token} tweet={alert.tweet} />
                 ))
               )}
             </div>

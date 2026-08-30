@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { tokenImageUrl } from '../../utils/tokenImage';
 import { createPortal } from 'react-dom';
 import { Search, X, Edit2, Settings2, MessageCircle, User, UserPlus } from 'lucide-react';
-import { TweetCard, useTweetTracker } from '../TrackerWidget/tweetTracker';
+import { AlertTokenRow, TweetCard, useTweetTracker } from '../TrackerWidget/tweetTracker';
 import '../WalletTrackerWidget/WalletTrackerWidget.css';
 import './Tracker.css'
 import monadicon from '../../assets/monadlogo.svg';
@@ -2115,12 +2115,8 @@ const handleTradeQuickBuy = useCallback(
                 {alerts.length === 0 ? (
                   <div className="socials-empty">{t('noAlertsYet')}</div>
                 ) : (
-                  alerts.map((tweet, idx) => (
-                    <TweetCard
-                      key={`${tweet.tweet.id}-${idx}`}
-                      tweet={tweet}
-                      token={tokenByHandle[(tweet.username || '').toLowerCase()]}
-                    />
+                  alerts.map((alert) => (
+                    <AlertTokenRow key={alert.token.id} token={alert.token} tweet={alert.tweet} />
                   ))
                 )}
               </div>
