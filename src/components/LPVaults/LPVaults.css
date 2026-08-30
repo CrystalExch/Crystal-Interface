@@ -3994,6 +3994,25 @@
   transition: all 0.3s ease;
 }
 
+.create-vault-error {
+  align-items: flex-start;
+  background-color: rgb(235 112 112 / 8%);
+  border: 1.5px solid rgb(235 112 112 / 22%);
+  border-radius: 5px;
+  color: rgb(235 112 112);
+  display: flex;
+  font-size: .78rem;
+  gap: .55rem;
+  line-height: 1.4;
+  margin: 0 1.25rem .9rem;
+  padding: .6rem .8rem;
+}
+
+.create-vault-error svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
 .create-vault-progress-step.active {
   color: #d8dcff;
   background-color: rgba(201, 194, 243, .05);
