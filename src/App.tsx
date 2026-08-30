@@ -2671,6 +2671,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [limitChase, setlimitChase] = useState(true);
   const [isLimitEditing, setIsLimitEditing] = useState(false)
   const [orders, setorders] = useState<any[]>([[], [], {}, []]);
+  const wsUserOrderDotsRef = useRef<{ [m: string]: { buys: Set<string>; sells: Set<string> } }>({});
   const [tokenBalances, setTokenBalances] = useState<any>({});
   const [balanceAddress, setBalanceAddress] = useState<string>('')
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -5623,6 +5624,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       filteredUserOrders.forEach((order) => {
         priceMap[String(Math.round(Number(order[0])))] = true;
       });
+    }
+
+    const wsDots = wsUserOrderDotsRef.current[String(activeMarket.address || '').toLowerCase()];
+    const wsSide = wsDots ? (isBuyOrderList ? wsDots.buys : wsDots.sells) : null;
+    if (wsSide) {
+      wsSide.forEach((k) => { priceMap[k] = true; });
     }
 
     const roundedOrders = orders.map((order) => {
@@ -8677,6 +8684,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       subscribeBackendChannel('portfolio', 'user_orders', (msg: any) => {
         const body = walletBody(msg);
         if (!body) return;
+        const dots: { [m: string]: { buys: Set<string>; sells: Set<string> } } = {};
+        (body.orders ?? []).forEach((o: any) => {
+          const m = String(o.market || '').toLowerCase();
+          if (!dots[m]) dots[m] = { buys: new Set(), sells: new Set() };
+          (o.is_buy ? dots[m].buys : dots[m].sells).add(String(Math.round(Number(o.price))));
+        });
+        wsUserOrderDotsRef.current = dots;
         const rows = (body.orders ?? [])
           .map((o: any) => mapOrderRow(o, Number(o.created_ts ?? 0)))
           .filter(Boolean);
