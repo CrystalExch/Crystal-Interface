@@ -2,6 +2,7 @@
 import {
   getBlockNumber,
   readContracts,
+  sendTransaction,
   waitForTransactionReceipt,
   getTransactionCount
 } from '@wagmi/core';
@@ -46,7 +47,6 @@ import { config } from './wagmi.ts';
 import {
   useLogout,
   useSmartAccountClient,
-  useSendUserOperation,
   useAlchemyAccountContext,
   useUser,
   AuthCard,
@@ -1049,10 +1049,14 @@ const NAD_FUN_EVENTS = {
 
   const { config: alchemyconfig } = useAlchemyAccountContext() as any;
   const { client, address: scaAddress } = useSmartAccountClient({}) as { client: any; address: any };
-  const { sendUserOperationAsync: rawSendUserOperationAsync } = useSendUserOperation({
-    client,
-    waitForTxn: false,
-  });
+  const rawSendUserOperationAsync = useCallback(
+    (params: any) => sendTransaction(alchemyconfig._internal.wagmiConfig, {
+      to: params.uo.target,
+      data: params.uo.data,
+      value: params.uo.value,
+    }),
+    [alchemyconfig],
+  );
   const [pnlShareData, setPnlShareData] = useState<{
     tokenAddress: string;
     tokenSymbol: string;
@@ -1830,7 +1834,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         });
       }
       else {
-        hash = (await rawSendUserOperationAsync(params))?.hash
+        hash = await rawSendUserOperationAsync(params)
       }
       try {
         await Promise.race([
