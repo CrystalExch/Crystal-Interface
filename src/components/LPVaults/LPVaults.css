@@ -3994,25 +3994,6 @@
   transition: all 0.3s ease;
 }
 
-.create-vault-error {
-  align-items: flex-start;
-  background-color: rgb(235 112 112 / 8%);
-  border: 1.5px solid rgb(235 112 112 / 22%);
-  border-radius: 5px;
-  color: rgb(235 112 112);
-  display: flex;
-  font-size: .78rem;
-  gap: .55rem;
-  line-height: 1.4;
-  margin: 0 1.25rem .9rem;
-  padding: .6rem .8rem;
-}
-
-.create-vault-error svg {
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
 .create-vault-progress-step.active {
   color: #d8dcff;
   background-color: rgba(201, 194, 243, .05);
@@ -4121,19 +4102,19 @@
 }
 
 .create-vault-error {
-  width: 100%;
-  padding: 0.75rem 1rem;
+  box-sizing: border-box;
+  margin: 0 1rem 1rem;
+  padding: 0.6rem 0.85rem;
   background-color: rgba(235, 112, 112, 0.1);
   border: 1px solid rgba(235, 112, 112, 0.3);
   border-radius: 8px;
   color: rgb(235, 112, 112);
-  font-size: 0.85rem;
-  margin-bottom: 1rem;
+  font-size: 0.8rem;
   line-height: 1.5;
   letter-spacing: -0.2px;
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: 0.6rem;
   animation: slideDown 0.3s ease-out;
 }
 
