@@ -1320,11 +1320,7 @@ const Header: React.FC<HeaderProps> = ({
                     <span className="wallet-total-balance-header">
                       <img src={monadicon} className="wallet-total-balance-icon" />
                       <span className="wallet-total-balance-text">
-                        {formatNumberWithCommas(
-                        subWallets.reduce((total, wallet) =>
-                          total + getWalletBalance(wallet.address),
-                          0
-                        ) + getWalletBalance(scaAddress), 2)}
+                        {formatNumberWithCommas(getWalletBalance(displayAddress || ''), 2)}
                       </span>
                     </span>
                     <span className="wallet-separator"></span>

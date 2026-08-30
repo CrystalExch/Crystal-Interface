@@ -3301,19 +3301,38 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     oneCTWithdrawPending.current = true;
     try {
       const eth = settings.chainConfig[activechain].eth;
+      const httpUrl = settings.chainConfig[activechain].httpurl;
       const prio = BigInt(parseInt(buyPriorityFee || '0') * 1e9);
-      const gasCost = 21000n * (220000000000n + prio);
-      let sweptTotal = 0n;
-      let lastHash: any = null;
+      const gasCost = 21000n * (220000000000n + prio) + 5000000000000000n;
+      const attempts: { address: string; before: bigint; value: bigint; hash: any }[] = [];
       for (const w of subWallets) {
         const bal: bigint = walletTokenBalances[w.address]?.[eth] || 0n;
         const value = bal - gasCost;
         if (value <= 0n) continue;
         const tracked = nonces.current.get(w.address);
-        const nonce = tracked?.nonce ?? 0;
-        if (tracked) tracked.nonce += 1;
+        let nonce: number;
+        if (tracked) {
+          nonce = tracked.nonce;
+          tracked.nonce += 1;
+        } else {
+          try {
+            const res = await fetch(httpUrl, {
+              method: 'POST',
+              headers: RPC_JSON_HEADERS,
+              body: JSON.stringify({
+                jsonrpc: '2.0',
+                id: 1,
+                method: 'eth_getTransactionCount',
+                params: [w.address, 'pending'],
+              }),
+            });
+            nonce = parseInt((await res.json())?.result || '0x0', 16);
+          } catch {
+            nonce = 0;
+          }
+        }
         try {
-          lastHash = await sendUserOperationAsync(
+          const sent: any = await sendUserOperationAsync(
             { uo: sendeth(scaAddress as `0x${string}`, value) },
             21000n,
             0n,
@@ -3322,26 +3341,74 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             nonce,
             true,
           );
-          sweptTotal += value;
+          attempts.push({ address: w.address, before: bal, value, hash: sent?.hash ?? null });
         } catch (e: any) {
-          if (!String(e?.message || '').includes('timeout')) {
+          if (String(e?.message || '').includes('timeout')) {
+            attempts.push({ address: w.address, before: bal, value, hash: null });
+          } else {
             if (tracked) tracked.nonce -= 1;
             console.error('1ct withdraw failed for', w.address, e);
-          } else {
-            sweptTotal += value;
           }
         }
       }
+      if (attempts.length === 0) return;
+
+      let pending = [...attempts];
+      let sweptTotal = 0n;
+      let lastHash: any = null;
+      for (let round = 0; round < 8 && pending.length > 0; round++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        try {
+          const res = await fetch(httpUrl, {
+            method: 'POST',
+            headers: RPC_JSON_HEADERS,
+            body: JSON.stringify(
+              pending.map((a, i) => ({
+                jsonrpc: '2.0',
+                id: i,
+                method: 'eth_getBalance',
+                params: [a.address, 'latest'],
+              })),
+            ),
+          });
+          const json = await res.json();
+          const rows = Array.isArray(json) ? json : [json];
+          const still: typeof pending = [];
+          pending.forEach((a, i) => {
+            const raw = rows.find((r: any) => r?.id === i)?.result;
+            if (raw && a.before - BigInt(raw) >= a.value) {
+              sweptTotal += a.value;
+              if (a.hash) lastHash = a.hash;
+            } else {
+              still.push(a);
+            }
+          });
+          pending = still;
+        } catch {
+        }
+      }
+
+      refetch();
       if (sweptTotal > 0n) {
         newTxPopup(
-          lastHash,
+          lastHash ?? attempts[attempts.length - 1]?.hash ?? '',
           'send',
           settings.chainConfig[activechain].eth,
           '',
           customRound(Number(sweptTotal) / 1e18, 4),
           '',
         );
-        refetch();
+      }
+      if (pending.length > 0) {
+        newTxPopup(
+          pending[pending.length - 1]?.hash ?? '',
+          'sendFailed',
+          settings.chainConfig[activechain].eth,
+          '',
+          0,
+          '',
+        );
+        console.error('1ct withdraw unconfirmed for', pending.map((p) => p.address));
       }
     } finally {
       oneCTWithdrawPending.current = false;
