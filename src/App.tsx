@@ -28998,6 +28998,23 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           isOpen={isTrackerWidgetOpen}
           onClose={() => setIsTrackerWidgetOpen(false)}
           onSnapChange={handleTrackerWidgetSnapChange}
+          monUsdPrice={monUsdPrice}
+          sendUserOperationAsync={sendUserOperationAsync}
+          showLoadingPopup={showLoadingPopup}
+          updatePopup={updatePopup}
+          selectedWallets={selectedWallets}
+          subWallets={subWallets}
+          walletTokenBalances={walletTokenBalances}
+          activeWalletPrivateKey={oneCTSigner}
+          tokenList={memoizedTokenList}
+          activechain={activechain}
+          nonces={nonces}
+          account={{
+            connected: connected,
+            address: address,
+            chainId: userchain,
+          }}
+          terminalRefetch={terminalRefetch}
         />
         <SpectraWidget
           isOpen={isSpectraWidgetOpen}

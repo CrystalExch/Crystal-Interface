@@ -1,14 +1,16 @@
 import { useLanguage } from '../../contexts/LanguageContext';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search } from 'lucide-react';
 import { settings } from '../../settings';
-import { tokenImageUrl } from '../../utils/tokenImage';
 import { useSignMessage } from 'wagmi';
 import { ensureTrackerKey, readStoredTrackerKey } from '../../utils/trackerKey';
-import { TwitterHover } from '../TwitterHover/TwitterHover';
-import telegram from '../../assets/telegram.png';
-import discord from '../../assets/discord1.svg';
+import { TokenCardBase, DisplaySettings } from '../SpectraWidget/SpectraWidget';
+import { CrystalRouterAbi } from '../../abis/CrystalRouterAbi';
+import { NadFunAbi } from '../../abis/NadFun';
+import { zeroXAbi } from '../../abis/zeroXAbi';
+import { zeroXActionsAbi } from '../../abis/zeroXActionsAbi';
+import { encodeFunctionData } from 'viem';
+import { loadBuyPresets } from '../../utils/presetManager';
 
 
 export const trackApiUrl = () => `${settings.backend.replace(/\/+$/, '')}/x/track`;
@@ -27,12 +29,31 @@ export interface AlertToken {
   symbol: string;
   name: string;
   image: string;
+  dev: string;
+  status: 'new' | 'graduating' | 'graduated';
+  source: 'crystal' | 'nadfun';
+  nadfunVersion: number;
   created: number;
-  marketCapUsd: number;
-  twitter: string;
+  price: number;
+  marketCap: number;
+  volume24h: number;
+  holders: number;
+  proTraders: number;
+  change24h: number;
+  devHolding: number;
+  top10Holding: number;
+  sniperHolding: number;
+  insiderHolding: number;
+  buyTransactions: number;
+  sellTransactions: number;
+  globalFeesPaid: number;
+  graduatedTokens: number;
+  launchedTokens: number;
+  bondingPercentage: number;
+  twitterHandle: string;
   website: string;
-  telegram: string;
-  discord: string;
+  telegramHandle: string;
+  discordHandle: string;
 }
 
 export interface AlertItem {
@@ -288,13 +309,13 @@ export const useTweetTracker = (enabled: boolean) => {
         const res = await fetch(tokensApiUrl());
         if (!res.ok) return;
         const data = await res.json();
-        const rows = [
-          ...(data?.recent_created || []),
-          ...(data?.recent_approaching || []),
-          ...(data?.recent_graduated || []),
-        ].sort((a, b) => Number(b.migrated_at ?? b.created_ts ?? 0) - Number(a.migrated_at ?? a.created_ts ?? 0));
+        const rows: Array<{ m: any; status: AlertToken['status'] }> = [
+          ...(data?.recent_created || []).map((m: any) => ({ m, status: 'new' as const })),
+          ...(data?.recent_approaching || []).map((m: any) => ({ m, status: 'graduating' as const })),
+          ...(data?.recent_graduated || []).map((m: any) => ({ m, status: 'graduated' as const })),
+        ].sort((a, b) => Number(b.m.migrated_at ?? b.m.created_ts ?? 0) - Number(a.m.migrated_at ?? a.m.created_ts ?? 0));
         const map: Record<string, AlertToken> = {};
-        for (const m of rows) {
+        for (const { m, status } of rows) {
           const raw = [m.social1, m.social2, m.social3, m.social4];
           const handle = raw.map(twitterHandleFromUrl).find(Boolean);
           if (!handle || map[handle.toLowerCase()]) continue;
@@ -306,16 +327,35 @@ export const useTweetTracker = (enabled: boolean) => {
           const discordUrl = socials.find((s) => s?.startsWith('https://discord.gg') || s?.startsWith('https://discord.com'));
           if (discordUrl) socials.splice(socials.indexOf(discordUrl), 1);
           map[handle.toLowerCase()] = {
-            id: m.token,
+            id: (m.token as string).toLowerCase(),
             symbol: m.symbol || '',
             name: m.name || '',
             image: m.metadata_cid || m.imageUrl || '',
+            dev: m.creator || '',
+            status,
+            source: m.source === 1 ? 'nadfun' : 'crystal',
+            nadfunVersion: m.source === 1 ? Number(m.nadfunVersion ?? 1) : 0,
             created: Number(m.migrated_at ?? m.created_ts ?? 0),
-            marketCapUsd: Number(m.marketcap_usd ?? 0),
-            twitter: twitterUrl ?? '',
+            price: Number(m.marketcap_native_raw ?? 0) / 1e9,
+            marketCap: Number(m.marketcap_native_raw ?? 0),
+            volume24h: Number(m.native_volume ?? 0) / 1e18,
+            holders: Number(m.holders ?? 0),
+            proTraders: Number(m.pro_traders ?? 0),
+            change24h: m.change_pct_24h === undefined || m.change_pct_24h === null ? NaN : Number(m.change_pct_24h),
+            devHolding: Number(m.developer_holding ?? 0) / 1e25,
+            top10Holding: Number(m.top10_holding ?? 0) / 1e25,
+            sniperHolding: Number(m.snipers?.holdingShare ?? 0),
+            insiderHolding: Number(m.insider_holding ?? 0) / 1e25,
+            buyTransactions: Number(m.tx?.buy ?? 0),
+            sellTransactions: Number(m.tx?.sell ?? 0),
+            globalFeesPaid: Number(m.fees_usd ?? 0),
+            graduatedTokens: Number(m.developer_tokens_graduated ?? 0),
+            launchedTokens: Number(m.developer_tokens_created ?? 0),
+            bondingPercentage: Number(m.graduationPercentageBps ?? (Number(m.circulating_supply || 0) / (m.source === 1 ? 793100000 : 800000000))),
+            twitterHandle: twitterUrl ?? '',
             website: socials.find(Boolean) ?? '',
-            telegram: telegramUrl ?? '',
-            discord: discordUrl ?? '',
+            telegramHandle: telegramUrl ?? '',
+            discordHandle: discordUrl ?? '',
           };
           if (Object.keys(map).length >= ALERT_HANDLES_CAP) break;
         }
@@ -464,182 +504,393 @@ export const useTweetTracker = (enabled: boolean) => {
   return { tweets, kolTweets, alerts, tokenByHandle, trackedUsers: myList, myListUsers, isConnected, addUser, removeUsers };
 };
 
-const formatPrice = (p: number, noDecimals = false) => {
-  if (p >= 1e6) return `$${(p / 1e6).toFixed(noDecimals ? 0 : 1)}M`;
-  if (p >= 1e3) return `$${(p / 1e3).toFixed(noDecimals ? 0 : 1)}K`;
-  return `$${p.toFixed(noDecimals ? 0 : 2)}`;
+export interface QuickBuyDeps {
+  sendUserOperationAsync?: any;
+  selectedWallets?: Set<string>;
+  subWallets?: Array<{ address: string; privateKey: string }>;
+  walletTokenBalances?: { [address: string]: any };
+  activeWalletPrivateKey?: string;
+  tokenList?: any[];
+  activechain?: string | number;
+  nonces?: any;
+  account?: { connected: boolean; address?: string; chainId?: number };
+  terminalRefetch?: any;
+  showLoadingPopup?: any;
+  updatePopup?: any;
+}
+
+export const useQuickBuy = ({
+  sendUserOperationAsync,
+  selectedWallets = new Set(),
+  subWallets = [],
+  walletTokenBalances = {},
+  activeWalletPrivateKey,
+  tokenList = [],
+  activechain = 0,
+  nonces,
+  account,
+  terminalRefetch,
+  showLoadingPopup,
+  updatePopup,
+}: QuickBuyDeps) => {
+  const [loadingTokens, setLoadingTokens] = useState<Set<string>>(new Set());
+  const [buyPresets, setBuyPresets] = useState(() => loadBuyPresets());
+  useEffect(() => {
+    const handleBuyPresetsUpdate = (event: CustomEvent) => setBuyPresets(event.detail);
+    window.addEventListener('buyPresetsUpdated', handleBuyPresetsUpdate as EventListener);
+    return () => window.removeEventListener('buyPresetsUpdated', handleBuyPresetsUpdate as EventListener);
+  }, []);
+  const [quickAmounts] = useState<Record<AlertToken['status'], string>>(() => ({
+    new: localStorage.getItem('spectra-quickbuy-new') ?? '1000',
+    graduating: localStorage.getItem('spectra-quickbuy-graduating') ?? '1000',
+    graduated: localStorage.getItem('spectra-quickbuy-graduated') ?? '1000',
+  }));
+  const [quickAmountsSecond, setQuickAmountsSecond] = useState<Record<AlertToken['status'], string>>(() => ({
+    new: localStorage.getItem('spectra-quickbuy-second-new') ?? '1000',
+    graduating: localStorage.getItem('spectra-quickbuy-second-graduating') ?? '1000',
+    graduated: localStorage.getItem('spectra-quickbuy-second-graduated') ?? '1000',
+  }));
+  const setQuickAmountSecond = useCallback((s: AlertToken['status'], v: string) => {
+    const clean = v.replace(/[^0-9.]/g, '');
+    setQuickAmountsSecond((p) => ({ ...p, [s]: clean }));
+    localStorage.setItem(`spectra-quickbuy-second-${s}`, clean);
+  }, []);
+  const [activePresets] = useState<Record<AlertToken['status'], number>>(() => ({
+    new: parseInt(localStorage.getItem('spectra-preset-new') ?? '1'),
+    graduating: parseInt(localStorage.getItem('spectra-preset-graduating') ?? '1'),
+    graduated: parseInt(localStorage.getItem('spectra-preset-graduated') ?? '1'),
+  }));
+  const [activePresetsSecond, setActivePresetsSecond] = useState<Record<AlertToken['status'], number>>(() => ({
+    new: parseInt(localStorage.getItem('spectra-preset-second-new') ?? '1'),
+    graduating: parseInt(localStorage.getItem('spectra-preset-second-graduating') ?? '1'),
+    graduated: parseInt(localStorage.getItem('spectra-preset-second-graduated') ?? '1'),
+  }));
+  const setActivePresetSecond = useCallback((status: AlertToken['status'], preset: number) => {
+    setActivePresetsSecond((p) => ({ ...p, [status]: preset }));
+    localStorage.setItem(`spectra-preset-second-${status}`, preset.toString());
+  }, []);
+
+  const getMaxSpendableWei = useCallback(
+    (addr: string): bigint => {
+      const balances = walletTokenBalances[addr];
+      if (!balances) return 0n;
+
+      const ethToken = tokenList.find(
+        (t) => t.address === settings.chainConfig[activechain]?.eth,
+      );
+      if (!ethToken || !balances[ethToken.address]) return 0n;
+
+      let raw = balances[ethToken.address];
+      if (raw <= 0n) return 0n;
+
+      const gasReserve = BigInt(settings.chainConfig[activechain]?.gasamount ?? 0);
+      const safe = raw > gasReserve ? raw - gasReserve : 0n;
+
+      return safe;
+    },
+    [walletTokenBalances, tokenList, activechain],
+  );
+
+  const handleQuickBuy = useCallback(
+    async (token: AlertToken, amt: string, buttonType: 'primary' | 'secondary') => {
+      const val = BigInt(amt || '0') * 10n ** 18n;
+      if (val === 0n) return;
+
+      const targets: string[] = Array.from(selectedWallets);
+      const txId = `spectra-quickbuy-batch-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+      setLoadingTokens((prev) => new Set(prev).add(`${token.id}-${buttonType}`));
+
+      try {
+        if (showLoadingPopup) {
+          showLoadingPopup(txId, {
+            title: 'Sending batch buy...',
+            subtitle: `Buying ${amt} MON of ${token.symbol} across ${targets.length} wallet${targets.length > 1 ? 's' : ''}`,
+            amount: amt,
+            amountUnit: 'MON',
+            tokenImage: token.image,
+          });
+        }
+
+        const isNadFun = token.source === 'nadfun';
+        const isV2 = isNadFun && token.nadfunVersion === 2;
+        const contractAddress = isNadFun
+          ? isV2
+            ? settings.chainConfig[activechain].nadFunV2Router
+            : token.status == 'graduated'
+              ? settings.chainConfig[activechain].nadFunDexRouter
+              : settings.chainConfig[activechain].nadFunRouter
+          : settings.chainConfig[activechain].router;
+
+        const nadFunUo = (wei: bigint, recipient: string) => {
+          const minOutput = BigInt(Math.floor(Number(wei) / (token.price || 1) * (1 - Number(buyPresets[buttonType == 'primary' ? (token.status == 'new' ? activePresets.new : token.status == 'graduating' ? activePresets.graduating : activePresets.graduated) : (token.status == 'new' ? activePresetsSecond.new : token.status == 'graduating' ? activePresetsSecond.graduating : activePresetsSecond.graduated)]?.slippage || 0) / 100)));
+          return {
+            target: settings.chainConfig[activechain].zeroXSettler as `0x${string}`,
+            data: encodeFunctionData({
+              abi: zeroXAbi,
+              functionName: 'execute',
+              args: [
+                { recipient: recipient as `0x${string}`, buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`, minAmountOut: BigInt(0n) },
+                [
+                  encodeFunctionData({
+                    abi: zeroXActionsAbi,
+                    functionName: 'BASIC',
+                    args: [settings.chainConfig[activechain].eth, 9900n, contractAddress as `0x${string}`, 100n, encodeFunctionData({
+                      abi: NadFunAbi,
+                      functionName: isV2 ? 'buyWithNative' : 'buy',
+                      args: [{
+                        amountOutMin: BigInt(minOutput == 0n ? 1n : minOutput),
+                        token: token.id as `0x${string}`,
+                        to: recipient as `0x${string}`,
+                        deadline: 0n,
+                      }],
+                    })],
+                  }),
+                  encodeFunctionData({
+                    abi: zeroXActionsAbi,
+                    functionName: 'BASIC',
+                    args: [settings.chainConfig[activechain].eth, 10000n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+                  }),
+                ],
+                '0x0000000000000000000000000000000000000000000000000000000000000000',
+              ],
+            }),
+            value: wei,
+          };
+        };
+
+        let remaining = val;
+        const plan: { addr: string; amount: bigint }[] = [];
+        const transferPromises = [];
+
+        if (targets.length > 0) {
+          for (const addr of targets) {
+            const maxWei = getMaxSpendableWei(addr);
+            const fairShare = val / BigInt(targets.length);
+            const allocation = fairShare > maxWei ? maxWei : fairShare;
+            if (allocation > 0n) {
+              plan.push({ addr, amount: allocation });
+              remaining -= allocation;
+            } else {
+              plan.push({ addr, amount: 0n });
+            }
+          }
+          for (const entry of plan) {
+            if (remaining <= 0n) break;
+            const maxWei = getMaxSpendableWei(entry.addr);
+            const room = maxWei - entry.amount;
+            if (room > 0n) {
+              const add = remaining > room ? room : remaining;
+              entry.amount += add;
+              remaining -= add;
+            }
+          }
+
+          if (remaining > 0n) {
+            if (updatePopup) {
+              updatePopup(txId, {
+                title: 'Batch buy failed',
+                subtitle: 'Not enough MON balance across selected wallets',
+                variant: 'error',
+                isLoading: false,
+              });
+            }
+            setLoadingTokens((prev) => {
+              const newSet = new Set(prev);
+              newSet.delete(`${token.id}-${buttonType}`);
+              return newSet;
+            });
+            return;
+          }
+          for (const { addr, amount: partWei } of plan) {
+            if (partWei <= 0n) continue;
+            const wally = subWallets.find((w) => w.address === addr);
+            const pk = wally?.privateKey ?? activeWalletPrivateKey;
+            if (!pk) continue;
+
+            let uo;
+
+            if (isNadFun) {
+              uo = nadFunUo(partWei, addr);
+            } else {
+              uo = {
+                target: contractAddress as `0x${string}`,
+                data: encodeFunctionData({
+                  abi: CrystalRouterAbi,
+                  functionName: 'buy',
+                  args: [true, token.id as `0x${string}`, partWei, BigInt(0)],
+                }),
+                value: partWei,
+              };
+            }
+
+            const wallet = nonces.current.get(addr);
+            const params = [{ uo }, 0n, 0n, false, pk, wallet?.nonce, false, false, 1, addr];
+            if (wallet) wallet.nonce += 1;
+            wallet?.pendingtxs.push(params);
+
+            const transferPromise = sendUserOperationAsync(...params)
+              .then(() => {
+                if (wallet)
+                  wallet.pendingtxs = wallet.pendingtxs.filter(
+                    (p: any) => p[5] != params[5],
+                  );
+                return true;
+              })
+              .catch(() => {
+                if (wallet)
+                  wallet.pendingtxs = wallet.pendingtxs.filter(
+                    (p: any) => p[5] != params[5],
+                  );
+                return false;
+              });
+            transferPromises.push(transferPromise);
+          }
+        } else {
+          if (account?.address) {
+            let uo;
+
+            if (isNadFun) {
+              uo = nadFunUo(val, account.address);
+            } else {
+              uo = {
+                target: contractAddress as `0x${string}`,
+                data: encodeFunctionData({
+                  abi: CrystalRouterAbi,
+                  functionName: 'buy',
+                  args: [true, token.id as `0x${string}`, val, 0n],
+                }),
+                value: val,
+              };
+            }
+
+            const transferPromise = sendUserOperationAsync({ uo })
+              .then(() => true)
+              .catch(() => false);
+            transferPromises.push(transferPromise);
+          }
+        }
+
+        const results = await Promise.allSettled(transferPromises);
+        const successfulTransfers = results.filter(
+          (result) => result.status === 'fulfilled' && result.value === true,
+        ).length;
+
+        terminalRefetch();
+
+        if (updatePopup) {
+          updatePopup(txId, {
+            title: `Bought ${amt} MON Worth`,
+            subtitle: `Distributed across ${successfulTransfers} wallet${successfulTransfers !== 1 ? 's' : ''}`,
+            variant: 'success',
+            confirmed: true,
+            isLoading: false,
+            tokenImage: token.image,
+          });
+        }
+      } catch (e: any) {
+        console.error('Quick buy failed', e);
+        const msg = String(e?.message ?? '');
+        if (updatePopup) {
+          updatePopup(txId, {
+            title: msg.toLowerCase().includes('insufficient')
+              ? 'Insufficient Balance'
+              : 'Buy Failed',
+            subtitle: msg || 'Transaction failed',
+            variant: 'error',
+            confirmed: true,
+            isLoading: false,
+            tokenImage: token.image,
+          });
+        }
+      } finally {
+        setLoadingTokens((prev) => {
+          const newSet = new Set(prev);
+          newSet.delete(`${token.id}-${buttonType}`);
+          return newSet;
+        });
+      }
+    },
+    [
+      sendUserOperationAsync,
+      selectedWallets,
+      subWallets,
+      activeWalletPrivateKey,
+      getMaxSpendableWei,
+      account,
+      nonces,
+      activechain,
+      buyPresets,
+      activePresets,
+      activePresetsSecond,
+    ],
+  );
+
+  return { loadingTokens, handleQuickBuy, quickAmounts, quickAmountsSecond, setQuickAmountSecond, activePresetsSecond, setActivePresetSecond };
 };
 
-export const AlertTokenRow: React.FC<{ token: AlertToken; tweet: TweetData }> = ({ token, tweet }) => {
+const EMPTY_SET = new Set<string>();
+const noop = () => {};
+
+export const AlertTokenRow: React.FC<{
+  token: AlertToken;
+  tweet: TweetData;
+  displaySettings: DisplaySettings;
+  monUsdPrice: number;
+  quickbuyAmount: string;
+  quickbuyAmountSecond: string;
+  loadingTokens: Set<string>;
+  handleQuickBuy: (token: any, amount: string, buttonType: 'primary' | 'secondary') => void;
+}> = ({ token, tweet, displaySettings, monUsdPrice, quickbuyAmount, quickbuyAmountSecond, loadingTokens, handleQuickBuy }) => {
   const { t } = useLanguage();
   const navigate = useNavigate();
-  const [imageError, setImageError] = useState(false);
-  const copyAddress = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    navigator.clipboard.writeText(token.id);
-  };
+  const [hoveredImage, setHoveredImage] = useState<string | null>(null);
+  const [hoveredToken, setHoveredToken] = useState<string | null>(null);
 
   return (
-    <div className="spectra-market-row alert-token-row" onClick={() => navigate(`/meme/${token.id}`)}>
-      <div className="spectra-market-left" style={{ marginTop: '-3px' }}>
-        <div className="spectra-market-image-container no-progress-ring" style={{ position: 'relative' }}>
-          <div className="spectra-progress-spacer">
-            <div className="spectra-image-wrapper">
-              {token.image && !imageError ? (
-                <img
-                  src={tokenImageUrl(token.image, 100)}
-                  className="spectra-market-image"
-                  alt={token.symbol}
-                  loading="lazy"
-                  decoding="async"
-                  onError={() => setImageError(true)}
-                />
-              ) : (
-                <div
-                  className="spectra-market-letter"
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    backgroundColor: 'rgb(6,6,6)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: token.symbol?.length <= 3 ? '34px' : '28px',
-                    fontWeight: '200',
-                    color: '#ffffff',
-                    letterSpacing: token.symbol?.length > 3 ? '-1px' : '0',
-                    borderRadius: '8px',
-                  }}
-                >
-                  {token.symbol?.slice(0, 2).toUpperCase() || '?'}
-                </div>
-              )}
-            </div>
-          </div>
+    <TokenCardBase
+      token={token}
+      idx={0}
+      hiddenTokens={EMPTY_SET}
+      blacklistedDevs={EMPTY_SET}
+      loadingTokens={loadingTokens}
+      quickbuyAmount={quickbuyAmount}
+      quickbuyAmountSecond={quickbuyAmountSecond}
+      isLoadingPrimary={loadingTokens.has(`${token.id}-primary`)}
+      isLoadingSecondary={loadingTokens.has(`${token.id}-secondary`)}
+      monUsdPrice={monUsdPrice}
+      handleHideToken={noop}
+      handleBlacklistDev={noop}
+      handleQuickBuy={handleQuickBuy}
+      hoveredImage={hoveredImage}
+      hoveredToken={hoveredToken}
+      onImageHover={setHoveredImage}
+      onImageLeave={() => setHoveredImage(null)}
+      onTokenHover={setHoveredToken}
+      onTokenLeave={() => setHoveredToken(null)}
+      displaySettings={displaySettings}
+      onCopyToClipboard={(text) => navigator.clipboard.writeText(text)}
+      isBlacklisted={false}
+      onBlacklistToken={noop}
+      onTokenClick={(tk: any) => navigate(`/meme/${tk.id}`)}
+      hideActions
+      alertExtra={
+        <div className="alert-tweeted-row">
+          <span className="alert-tweeted-time" style={{ color: getTimeAgoColor(tweet.tweet.created_at) }}>
+            {formatTimeAgo(tweet.tweet.created_at)}
+          </span>
+          <a
+            className="alert-tweeted-pill"
+            href={tweet.tweet.url}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {t('tweeted')}
+          </a>
         </div>
-        <span className="spectra-contract-address">
-          {token.id?.slice(0, 6)}…{token.id?.slice(-4)}
-        </span>
-      </div>
-
-      <div className="spectra-market-details">
-        <div className="spectra-detail-section">
-          <div className="spectra-top-row">
-            <div className="spectra-market-info">
-              <h3 className="spectra-market-symbol">{token.symbol || 'TKN'}</h3>
-              <div className="spectra-market-name-copy-container">
-                <div className="spectra-market-name-container" onClick={copyAddress} style={{ cursor: 'pointer' }}>
-                  <p className="spectra-market-name">{token.name || 'Token'}</p>
-                </div>
-                <button className="explorer-copy-btn" onClick={copyAddress}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M4 2c-1.1 0-2 .9-2 2v14h2V4h14V2H4zm4 4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2H8zm0 2h14v14H8V8z" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="spectra-second-row">
-            <div className="spectra-price-section">
-              <span
-                className="spectra-time-created"
-                style={{
-                  color: (Math.floor(Date.now() / 1000) - token.created) > 21600
-                    ? '#f77f7d'
-                    : 'rgb(67, 254, 154)',
-                }}
-              >
-                {formatTimeAgo(new Date(token.created * 1000).toISOString())}
-              </span>
-              <a
-                className="spectra-telegram-btn"
-                href={`https://twitter.com/search?q=${token.id}`}
-                target="_blank"
-                rel="noreferrer"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <Search size={14} />
-              </a>
-              {!!token.twitter && (
-                <TwitterHover url={token.twitter}>
-                  <a
-                    className="spectra-avatar-btn"
-                    href={token.twitter}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <svg className="spectra-avatar-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                    </svg>
-                  </a>
-                </TwitterHover>
-              )}
-              {!!token.website && (
-                <a
-                  className="spectra-website-btn"
-                  href={token.website}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.94-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
-                  </svg>
-                </a>
-              )}
-              {!!token.telegram && (
-                <a
-                  className="spectra-telegram-btn"
-                  href={token.telegram}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <img src={telegram} alt={t('telegram')} />
-                </a>
-              )}
-              {!!token.discord && (
-                <a
-                  className="spectra-discord-btn"
-                  href={token.discord}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <img src={discord} alt={t('discord')} />
-                </a>
-              )}
-            </div>
-          </div>
-
-          <div className="alert-tweeted-row">
-            <span className="alert-tweeted-time" style={{ color: getTimeAgoColor(tweet.tweet.created_at) }}>
-              {formatTimeAgo(tweet.tweet.created_at)}
-            </span>
-            <a
-              className="alert-tweeted-pill"
-              href={tweet.tweet.url}
-              target="_blank"
-              rel="noreferrer"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {t('tweeted')}
-            </a>
-          </div>
-        </div>
-      </div>
-
-      <div className="spectra-third-row">
-        <div className="spectra-metrics-container">
-          <div className="spectra-market-cap">
-            <span className="spectra-mc-label">MC</span>
-            <span className="spectra-mc-value">{formatPrice(token.marketCapUsd)}</span>
-          </div>
-        </div>
-      </div>
-    </div>
+      }
+    />
   );
 };
 

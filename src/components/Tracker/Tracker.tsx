@@ -3,7 +3,8 @@ import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { tokenImageUrl } from '../../utils/tokenImage';
 import { createPortal } from 'react-dom';
 import { Search, X, Edit2, Settings2, MessageCircle, User, UserPlus } from 'lucide-react';
-import { AlertTokenRow, TweetCard, useTweetTracker } from '../TrackerWidget/tweetTracker';
+import { AlertTokenRow, TweetCard, useTweetTracker, useQuickBuy } from '../TrackerWidget/tweetTracker';
+import { loadDisplaySettings } from '../SpectraWidget/SpectraWidget';
 import '../WalletTrackerWidget/WalletTrackerWidget.css';
 import './Tracker.css'
 import monadicon from '../../assets/monadlogo.svg';
@@ -441,6 +442,13 @@ useEffect(() => {
     }
   });
   const { tweets, kolTweets, alerts, tokenByHandle, trackedUsers, myListUsers, addUser, removeUsers } = useTweetTracker(activeTab === 'socials');
+  const [displaySettings] = useState(loadDisplaySettings);
+  const {
+    loadingTokens: alertLoadingTokens,
+    handleQuickBuy: handleAlertQuickBuy,
+    quickAmounts: alertQuickAmounts,
+    quickAmountsSecond: alertQuickAmountsSecond,
+  } = useQuickBuy({ sendUserOperationAsync, selectedWallets, subWallets, walletTokenBalances, activeWalletPrivateKey, tokenList, activechain, nonces, account, terminalRefetch });
   const feedEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -2116,7 +2124,17 @@ const handleTradeQuickBuy = useCallback(
                   <div className="socials-empty">{t('noAlertsYet')}</div>
                 ) : (
                   alerts.map((alert) => (
-                    <AlertTokenRow key={alert.token.id} token={alert.token} tweet={alert.tweet} />
+                    <AlertTokenRow
+                      key={alert.token.id}
+                      token={alert.token}
+                      tweet={alert.tweet}
+                      displaySettings={displaySettings}
+                      monUsdPrice={monUsdPrice}
+                      quickbuyAmount={alertQuickAmounts[alert.token.status]}
+                      quickbuyAmountSecond={alertQuickAmountsSecond[alert.token.status]}
+                      loadingTokens={alertLoadingTokens}
+                      handleQuickBuy={handleAlertQuickBuy}
+                    />
                   ))
                 )}
               </div>

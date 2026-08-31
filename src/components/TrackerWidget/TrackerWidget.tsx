@@ -2,30 +2,35 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './TrackerWidget.css';
 
-import { AlertTokenRow, TweetCard, useTweetTracker } from './tweetTracker';
+import { AlertTokenRow, TweetCard, useTweetTracker, useQuickBuy, QuickBuyDeps } from './tweetTracker';
+import { DisplayDropdown, DisplaySettings, Tooltip, loadDisplaySettings, safeParse } from '../SpectraWidget/SpectraWidget';
+import circle from '../../assets/circle_handle.png';
 
-interface TrackerWidgetProps {
+interface TrackerWidgetProps extends QuickBuyDeps {
   isOpen: boolean;
   onClose: () => void;
   onSnapChange?: (snapSide: 'left' | 'right' | null, width: number) => void;
+  monUsdPrice?: number;
 }
 
 const HEADER_HEIGHT = 53;
 const SIDEBAR_WIDTH = 50;
 const SNAP_THRESHOLD = 10;
 const SNAP_HOVER_TIME = 300;
-const TRACKER_LINK_URL = '';
 
-const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapChange }) => {
+const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapChange, monUsdPrice = 1, ...quickBuyDeps }) => {
   const { t } = useLanguage();
 
   const widgetRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ x: 100, y: 100 });
-  const [size, setSize] = useState({ width: 400, height: 600 });
+  const [position, setPosition] = useState(() => safeParse(localStorage.getItem('tracker-widget-position'), { x: 100, y: 100 }));
+  const [size, setSize] = useState(() => safeParse(localStorage.getItem('tracker-widget-size'), { width: 480, height: 700 }));
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const [resizeDirection, setResizeDirection] = useState('');
-  const [isSnapped, setIsSnapped] = useState<'left' | 'right' | null>(null);
+  const [isSnapped, setIsSnapped] = useState<'left' | 'right' | null>(() => {
+    const saved = localStorage.getItem('tracker-widget-snapped');
+    return saved ? (saved as 'left' | 'right') : null;
+  });
   const [snapZoneHover, setSnapZoneHover] = useState<'left' | 'right' | null>(null);
   const dragStartPos = useRef({ x: 0, y: 0 });
   const resizeStartPos = useRef({ x: 0, y: 0 });
@@ -39,6 +44,23 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
   const [widgetTab, setWidgetTab] = useState<'alerts' | 'tweets'>('alerts');
   const [newUsername, setNewUsername] = useState('');
   const tweetsEndRef = useRef<HTMLDivElement>(null);
+
+  const [displaySettings, setDisplaySettings] = useState<DisplaySettings>(loadDisplaySettings);
+  useEffect(() => {
+    localStorage.setItem('spectra-display-settings', JSON.stringify(displaySettings));
+  }, [displaySettings]);
+  const { loadingTokens, handleQuickBuy, quickAmounts, quickAmountsSecond, setQuickAmountSecond, activePresetsSecond, setActivePresetSecond } = useQuickBuy(quickBuyDeps);
+
+  useEffect(() => {
+    localStorage.setItem('tracker-widget-position', JSON.stringify(position));
+    localStorage.setItem('tracker-widget-size', JSON.stringify(size));
+
+    if (isSnapped) {
+      localStorage.setItem('tracker-widget-snapped', isSnapped);
+    } else {
+      localStorage.removeItem('tracker-widget-snapped');
+    }
+  }, [position, size, isSnapped]);
 
   const scrollToBottom = () => {
     tweetsEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -273,35 +295,58 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
           left: `${position.x}px`,
           top: `${position.y}px`,
           width: `${size.width}px`,
-          height: `${size.height}px`,
+          height: `${size.height - 35}px`,
         }}
       >
-        <div className="widget-tracker-header" onMouseDown={handleDragStart}>
-          <div className="tracker-title-tabs">
+        <div className="spectra-widget-header">
+          <div className="spectra-filters-header" onMouseDown={handleDragStart}>
+          <div className="spectra-status-tabs">
             <button
-              className={`tracker-title-tab ${widgetTab === 'alerts' ? 'active' : ''}`}
-              onClick={() => setWidgetTab('alerts')}
+              className={`spectra-status-tab ${widgetTab === 'alerts' ? 'active' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setWidgetTab('alerts');
+              }}
             >
               {t('alerts')}
             </button>
             <button
-              className={`tracker-title-tab ${widgetTab === 'tweets' ? 'active' : ''}`}
-              onClick={() => setWidgetTab('tweets')}
+              className={`spectra-status-tab ${widgetTab === 'tweets' ? 'active' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setWidgetTab('tweets');
+              }}
             >
               {t('tweets')}
             </button>
           </div>
-          <div className="tracker-header-actions">
+          <div className="spectra-widget-header-right">
+            <div className="spectra-column-title-right">
+              <div className="spectra-filters-button-wrapper">
+                <DisplayDropdown
+                  settings={displaySettings}
+                  onSettingsChange={setDisplaySettings}
+                  quickAmountsSecond={quickAmountsSecond}
+                  setQuickAmountSecond={setQuickAmountSecond}
+                  activePresetsSecond={activePresetsSecond}
+                  setActivePresetSecond={setActivePresetSecond}
+                />
+              </div>
+            </div>
+            <div className="spectra-divider" />
+            <Tooltip content="Open Trackers in a new tab">
+              <button
+                className="spectra-open-new-tab-button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.open(`${window.location.origin}/trackers`, '_blank');
+                }}
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="link-icon"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
+              </button>
+            </Tooltip>
             <button
-              className="tracker-header-button"
-              onClick={() => {
-                if (TRACKER_LINK_URL) window.open(TRACKER_LINK_URL, '_blank');
-              }}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="link-icon"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
-            </button>
-            <button
-              className="tracker-header-button"
+              className="spectra-filters-close-button"
               onClick={() => {
                 if (onSnapChange) {
                   onSnapChange(null, 0);
@@ -314,6 +359,12 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
                 <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
               </svg>
             </button>
+          </div>
+          <div className="quickbuy-drag-handle">
+            <div className="circle-row">
+              <img src={circle} className="circle" />
+            </div>
+          </div>
           </div>
         </div>
 
@@ -356,7 +407,17 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
                 </div>
               ) : (
                 alerts.map((alert) => (
-                  <AlertTokenRow key={alert.token.id} token={alert.token} tweet={alert.tweet} />
+                  <AlertTokenRow
+                    key={alert.token.id}
+                    token={alert.token}
+                    tweet={alert.tweet}
+                    displaySettings={displaySettings}
+                    monUsdPrice={monUsdPrice}
+                    quickbuyAmount={quickAmounts[alert.token.status]}
+                    quickbuyAmountSecond={quickAmountsSecond[alert.token.status]}
+                    loadingTokens={loadingTokens}
+                    handleQuickBuy={handleQuickBuy}
+                  />
                 ))
               )}
             </div>

@@ -87,7 +87,7 @@ interface Token {
 
 type ColumnKey = 'new' | 'graduating' | 'graduated';
 
-interface DisplaySettings {
+export interface DisplaySettings {
   metricSize: 'small' | 'large';
   quickBuySize: 'small' | 'large' | 'mega' | 'ultra';
   quickBuyStyle: 'color' | 'grey';
@@ -129,7 +129,7 @@ interface DisplaySettings {
   };
 }
 
-const DISPLAY_DEFAULTS: DisplaySettings = {
+export const DISPLAY_DEFAULTS: DisplaySettings = {
   metricSize: 'small',
   quickBuySize: 'large',
   quickBuyStyle: 'color',
@@ -170,6 +170,45 @@ const DISPLAY_DEFAULTS: DisplaySettings = {
     holders: { range1: '#ffffff', range2: '#ffffff', range3: '#ffffff' },
   },
 };
+export const loadDisplaySettings = (): DisplaySettings => {
+  const saved = localStorage.getItem('spectra-display-settings');
+  if (!saved) return DISPLAY_DEFAULTS;
+  try {
+    const parsed = JSON.parse(saved);
+    return {
+      ...DISPLAY_DEFAULTS,
+      ...parsed,
+      columnOrder:
+        Array.isArray(parsed?.columnOrder) && parsed.columnOrder.length
+          ? parsed.columnOrder
+          : DISPLAY_DEFAULTS.columnOrder,
+      hiddenColumns: Array.isArray(parsed?.hiddenColumns)
+        ? parsed.hiddenColumns
+        : [],
+      visibleRows: {
+        ...DISPLAY_DEFAULTS.visibleRows,
+        ...(parsed?.visibleRows || {}),
+      },
+      metricColors: {
+        marketCap: {
+          ...DISPLAY_DEFAULTS.metricColors.marketCap,
+          ...(parsed?.metricColors?.marketCap || {}),
+        },
+        volume: {
+          ...DISPLAY_DEFAULTS.metricColors.volume,
+          ...(parsed?.metricColors?.volume || {}),
+        },
+        holders: {
+          ...DISPLAY_DEFAULTS.metricColors.holders,
+          ...(parsed?.metricColors?.holders || {}),
+        },
+      },
+    };
+  } catch {
+    return DISPLAY_DEFAULTS;
+  }
+};
+
 interface TabFilters {
   new: any;
   graduating: any;
@@ -521,7 +560,7 @@ const InteractiveTooltip: React.FC<{
     </div>
   );
 };
-const Tooltip: React.FC<{
+export const Tooltip: React.FC<{
   content: string | React.ReactNode;
   children: React.ReactNode;
   position?: 'top' | 'bottom' | 'left' | 'right';
@@ -676,7 +715,7 @@ const Tooltip: React.FC<{
   );
 };
 
-const TokenCardBase: React.FC<{
+export const TokenCardBase: React.FC<{
   token: any;
   idx: number;
   hiddenTokens: Set<string>;
@@ -701,6 +740,8 @@ const TokenCardBase: React.FC<{
   isBlacklisted: boolean;
   onBlacklistToken: (token: Token) => void;
   onTokenClick: (token: Token) => void;
+  alertExtra?: React.ReactNode;
+  hideActions?: boolean;
 
 }> = ({
   token,
@@ -725,6 +766,8 @@ const TokenCardBase: React.FC<{
   isBlacklisted,
   onBlacklistToken,
   onTokenClick,
+  alertExtra,
+  hideActions,
 }) => {
   const { t } = useLanguage();
 
@@ -886,6 +929,7 @@ const TokenCardBase: React.FC<{
           onMouseLeave={onTokenLeave}
           onClick={() => onTokenClick(token)}
         >
+          {!hideActions && (
           <div className="spectra-token-actions">
             <Tooltip content={isHidden ? 'Show Token' : 'Hide Token'}>
               <button
@@ -919,6 +963,7 @@ const TokenCardBase: React.FC<{
               </button>
             </Tooltip>
           </div>
+          )}
 
           <div className="spectra-market-left"
             style={!displaySettings.progressBar ? { marginTop: '-3px' } : {}}>
@@ -964,6 +1009,7 @@ const TokenCardBase: React.FC<{
                   )}
                 </div>
               </div>
+              {!hideActions && (
               <div
                 className={`spectra-image-overlay ${!displaySettings.squareImages ? 'circle-mode' : ''}`}
                 onMouseEnter={() => onImageHover(tokenId)}
@@ -971,6 +1017,7 @@ const TokenCardBase: React.FC<{
               >
                 <img className="spectra-camera-icon" src={camera} alt={t('preview')} />
               </div>
+              )}
               <div className="spectra-launchpad-logo-container">
                 {token.source === 'nadfun' ? (
                   <Tooltip content="Nad.fun">
@@ -1275,6 +1322,7 @@ const TokenCardBase: React.FC<{
                   )}
                 </div>
               </div>
+              {alertExtra}
             </div>
 
             <div className="spectra-holdings-section">
@@ -1616,7 +1664,7 @@ const TokenCard = React.memo(TokenCardBase, (prev, next) => {
   return true;
 });
 
-const DisplayDropdown: React.FC<{
+export const DisplayDropdown: React.FC<{
   settings: DisplaySettings;
   onSettingsChange: (settings: DisplaySettings) => void;
   quickAmountsSecond: Record<Token['status'], string>;
@@ -2568,7 +2616,7 @@ const DisplayDropdown: React.FC<{
 
 // a corrupt localStorage value thrown from a useState initialiser blanks the whole app
 // with no way back except clearing storage by hand, so every read goes through here
-const safeParse = <T,>(raw: string | null | undefined, fallback: T): T => {
+export const safeParse = <T,>(raw: string | null | undefined, fallback: T): T => {
   if (raw === null || raw === undefined || raw === '') return fallback;
   try {
     const v = JSON.parse(raw);
@@ -2686,46 +2734,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
     ),
   }));
 
-  const [displaySettings, setDisplaySettings] = useState<DisplaySettings>(
-    () => {
-      const saved = localStorage.getItem('spectra-display-settings');
-      if (!saved) return DISPLAY_DEFAULTS;
-      try {
-        const parsed = JSON.parse(saved);
-        return {
-          ...DISPLAY_DEFAULTS,
-          ...parsed,
-          columnOrder:
-            Array.isArray(parsed?.columnOrder) && parsed.columnOrder.length
-              ? parsed.columnOrder
-              : DISPLAY_DEFAULTS.columnOrder,
-          hiddenColumns: Array.isArray(parsed?.hiddenColumns)
-            ? parsed.hiddenColumns
-            : [],
-          visibleRows: {
-            ...DISPLAY_DEFAULTS.visibleRows,
-            ...(parsed?.visibleRows || {}),
-          },
-          metricColors: {
-            marketCap: {
-              ...DISPLAY_DEFAULTS.metricColors.marketCap,
-              ...(parsed?.metricColors?.marketCap || {}),
-            },
-            volume: {
-              ...DISPLAY_DEFAULTS.metricColors.volume,
-              ...(parsed?.metricColors?.volume || {}),
-            },
-            holders: {
-              ...DISPLAY_DEFAULTS.metricColors.holders,
-              ...(parsed?.metricColors?.holders || {}),
-            },
-          },
-        };
-      } catch {
-        return DISPLAY_DEFAULTS;
-      }
-    },
-  );
+  const [displaySettings, setDisplaySettings] = useState<DisplaySettings>(loadDisplaySettings);
 
   useEffect(() => {
     localStorage.setItem(
