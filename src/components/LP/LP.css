@@ -591,6 +591,125 @@
     color: #fff;
 }
 
+.add-liquidity-market-picker {
+    width: 100%;
+    max-width: 920px;
+    border: 1px solid rgba(179, 184, 249, .1);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.add-liquidity-market-search {
+    height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px;
+    color: #8f95b3;
+    border-bottom: 1px solid rgba(179, 184, 249, .1);
+}
+
+.add-liquidity-market-search input {
+    width: 100%;
+    min-width: 0;
+    color: #fff;
+    background: transparent;
+    border: 0;
+    outline: 0;
+    font-size: .9rem;
+    letter-spacing: 0;
+}
+
+.add-liquidity-market-search input::placeholder {
+    color: #8f95b3;
+}
+
+.add-liquidity-market-header,
+.add-liquidity-market-row {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) 130px 130px 20px;
+    align-items: center;
+    gap: 16px;
+    padding: 0 16px;
+}
+
+.add-liquidity-market-header {
+    min-height: 34px;
+    color: #8f95b3;
+    font-size: .72rem;
+    border-bottom: 1px solid rgba(179, 184, 249, .08);
+}
+
+.add-liquidity-market-row {
+    width: 100%;
+    min-height: 62px;
+    color: #d8dcff;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid rgba(179, 184, 249, .08);
+    cursor: pointer;
+    text-align: left;
+    transition: background-color .15s ease;
+}
+
+.add-liquidity-market-row:last-child {
+    border-bottom: 0;
+}
+
+.add-liquidity-market-row:hover,
+.add-liquidity-market-row:focus-visible {
+    background: rgba(255, 255, 255, .035);
+    outline: 0;
+}
+
+.add-liquidity-market-pair {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.add-liquidity-market-pair > span:last-child {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.add-liquidity-market-pair strong {
+    overflow: hidden;
+    color: #fff;
+    font-size: .9rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.add-liquidity-market-pair small {
+    color: #8f95b3;
+    font-size: .72rem;
+}
+
+.add-liquidity-market-metric {
+    color: #d8dcff;
+    font-size: .82rem;
+    text-align: right;
+}
+
+.add-liquidity-market-row > svg {
+    color: #8f95b3;
+}
+
+.add-liquidity-market-empty {
+    min-height: 120px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #8f95b3;
+    font-size: .85rem;
+}
+
 .header-controls {
     display: flex;
     align-items: center;
@@ -1210,6 +1329,19 @@
     
     .token-pair-selection {
         flex-direction: column;
+    }
+
+    .add-liquidity-market-header,
+    .add-liquidity-market-row {
+        grid-template-columns: minmax(0, 1fr) 20px;
+        gap: 10px;
+        padding: 0 12px;
+    }
+
+    .add-liquidity-market-header span:nth-child(2),
+    .add-liquidity-market-header span:nth-child(3),
+    .add-liquidity-market-metric {
+        display: none;
     }
     
     .add-liquidity-content {

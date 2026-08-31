@@ -83,6 +83,7 @@ const Earn: React.FC<EarnProps> = (props) => {
 
   const handleTabChange = (tab: 'liquidity' | 'vaults') => {
     setActiveTab(tab);
+    setShowAddLiquidity(false);
     try {
       localStorage.setItem('crystal_earn_tab', tab);
     } catch { }
@@ -117,6 +118,15 @@ const Earn: React.FC<EarnProps> = (props) => {
             </button>
           </div>
         </div>
+        {activeTab === 'liquidity' && !showAddLiquidity && (
+          <button
+            className="add-liquidity-button"
+            onClick={() => setShowAddLiquidity(true)}
+          >
+            <Plus size={16} />
+            {t('addLiquidity')}
+          </button>
+        )}
         {activeTab === 'vaults' && (
           <button
             className="create-vault-button"

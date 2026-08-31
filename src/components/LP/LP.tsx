@@ -1,6 +1,6 @@
 import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { ChevronDown, ChevronLeft, Plus, Search, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, Star } from 'lucide-react';
 import { XAxis, YAxis, Tooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
 import { encodeFunctionData } from "viem";
 import { maxUint256 as MaxUint256 } from "viem";
@@ -161,20 +161,7 @@ const LP: React.FC<LPProps> = ({
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [selectedTokens, setSelectedTokens] = useState<Token[]>([]);
   const [activeFilter, setActiveFilter] = useState<'All' | 'LSTs' | 'Stables' | 'Unverified' | 'Verified'>('All');
-  const [firstTokenExceedsBalance, setFirstTokenExceedsBalance] = useState(false);
-  const [secondTokenExceedsBalance, setSecondTokenExceedsBalance] = useState(false);
-  const [currentStep, setCurrentStep] = useState(1);
-  const [activeTokenSelection, setActiveTokenSelection] = useState<'first' | 'second' | null>(null);
-  const [addLiquidityTokens, setAddLiquidityTokens] = useState<{ first: string, second: string }>({
-    first: '',
-    second: ''
-  });
-  const [selectedFeeTier, setSelectedFeeTier] = useState('0.05%');
-  const [depositAmounts, setDepositAmounts] = useState<{ first: string, second: string }>({
-    first: '',
-    second: ''
-  });
-  const [duplicateTokenWarning, setDuplicateTokenWarning] = useState('');
+  const [addLiquidityMarketSearch, setAddLiquidityMarketSearch] = useState('');
 
   const [activeVaultDetailTab, setActiveVaultDetailTab] = useState<'deposit' | 'withdraw'>('deposit');
   const [vaultInputStrings, setVaultInputStrings] = useState<{ base: string, quote: string }>({
@@ -194,6 +181,12 @@ const LP: React.FC<LPProps> = ({
   const searchRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const selectedPoolDataRef = useRef<any>(undefined);
+  const poolListFilterStateRef = useRef<{
+    selectedTokens: Token[];
+    searchQuery: string;
+    activeFilter: 'All' | 'LSTs' | 'Stables' | 'Unverified' | 'Verified';
+    activeTab: 'all' | 'deposited';
+  } | null>(null);
 
   const { favorites, toggleFavorite } = useSharedContext();
 
@@ -208,6 +201,10 @@ const LP: React.FC<LPProps> = ({
       address: String(token.address || addr || '').toLowerCase(),
     }));
   }, [tokendict]);
+  const availableTokensRef = useRef<Token[]>(availableTokens);
+  const onSelectTokenRef = useRef(onSelectToken);
+  availableTokensRef.current = availableTokens;
+  onSelectTokenRef.current = onSelectToken;
 
   const tokenImageByLower = useMemo(() => {
     const m: Record<string, string> = {};
@@ -846,14 +843,6 @@ const LP: React.FC<LPProps> = ({
     setWithdrawExceedsBalance(false);
   };
 
-  const getTokenBySymbol = (symbol: string) => {
-    if (availableTokens.length === 0) {
-      return { symbol, icon: '', name: symbol, address: '' };
-    }
-    const token = availableTokens.find(t => t.symbol === symbol);
-    return token || availableTokens[0];
-  };
-
   const getTokenBalance = (symbol: string): bigint => {
     const entry = Object.values(tokendict).find((t: any) => t.ticker === symbol);
     return entry ? balanceForAddress((entry as any).address, symbol) : 0n;
@@ -979,6 +968,18 @@ const LP: React.FC<LPProps> = ({
     );
   }
 
+  const marketSearch = addLiquidityMarketSearch.trim().toLowerCase();
+  const addLiquidityMarketOptions = filteredVaults.filter((market: any) => {
+    if (!marketSearch) return true;
+    return [
+      market.baseAsset,
+      market.quoteAsset,
+      `${market.baseAsset}/${market.quoteAsset}`,
+      market.address,
+      market.market,
+    ].some((value) => String(value || '').toLowerCase().includes(marketSearch));
+  });
+
   if (activeFilter === 'Unverified') {
     filteredVaults = filteredVaults.filter((m: any) => !m.verified);
   } else if (activeFilter === 'Verified') {
@@ -1000,58 +1001,17 @@ const LP: React.FC<LPProps> = ({
     );
   }
 
-  const handleReset = () => {
-    setAddLiquidityTokens({ first: '', second: '' });
-    setSelectedFeeTier('0.05%');
-    setCurrentStep(1);
-    setDepositAmounts({ first: '', second: '' });
-    setDuplicateTokenWarning('');
-    setFirstTokenExceedsBalance(false);
-    setSecondTokenExceedsBalance(false);
+  const handleAddLiquidityMarketSelect = (market: any) => {
+    showVaultDetail(market);
+    setAddLiquidityMarketSearch('');
+    setShowAddLiquidity(false);
   };
 
-  const handleContinue = () => {
-    if (addLiquidityTokens.first && addLiquidityTokens.second) {
-      setSelectedVault(addLiquidityTokens.first + addLiquidityTokens.second);
-      setCurrentStep(2);
-    }
-  };
-
-  const openTokenSelection = (position: 'first' | 'second') => {
-    setActiveTokenSelection(position);
-    setpopup(1);
-  };
-
-  const handleAddLiquidityTokenSelect = (token: { symbol: string; icon: string }) => {
-    if (activeTokenSelection === 'first') {
-      if (addLiquidityTokens.second === token.symbol) {
-        setDuplicateTokenWarning(`Cannot select ${token.symbol} for both tokens`);
-        setTimeout(() => setDuplicateTokenWarning(''), 3000);
-        setpopup(0);
-        return;
-      }
-      setAddLiquidityTokens(prev => ({
-        ...prev,
-        first: token.symbol
-      }));
-      setFirstTokenExceedsBalance(false);
-      setDepositAmounts(prev => ({ ...prev, first: '' }));
-    } else if (activeTokenSelection === 'second') {
-      if (addLiquidityTokens.first === token.symbol) {
-        setDuplicateTokenWarning(`Cannot select ${token.symbol} for both tokens`);
-        setTimeout(() => setDuplicateTokenWarning(''), 3000);
-        setpopup(0);
-        return;
-      }
-      setAddLiquidityTokens(prev => ({
-        ...prev,
-        second: token.symbol
-      }));
-      setSecondTokenExceedsBalance(false);
-      setDepositAmounts(prev => ({ ...prev, second: '' }));
-    }
-    setActiveTokenSelection(null);
-    setpopup(0);
+  const handleAddLiquidityClose = () => {
+    setAddLiquidityMarketSearch('');
+    setSelectedVault('');
+    setSelectedVaultData(undefined);
+    setShowAddLiquidity(false);
   };
 
   const handleVaultDepositAmountChange = (type: 'quote' | 'base', value: string) => {
@@ -1677,28 +1637,44 @@ const LP: React.FC<LPProps> = ({
   }, []);
 
   useEffect(() => {
+    if (showAddLiquidity) {
+      poolListFilterStateRef.current = { selectedTokens, searchQuery, activeFilter, activeTab };
+      setSelectedTokens([]);
+      setSearchQuery('');
+      setIsSearchOpen(false);
+      setActiveFilter('All');
+      setActiveTab('all');
+      setAddLiquidityMarketSearch('');
+      return;
+    }
+    const previous = poolListFilterStateRef.current;
+    if (!previous) return;
+    setSelectedTokens(previous.selectedTokens);
+    setSearchQuery(previous.searchQuery);
+    setActiveFilter(previous.activeFilter);
+    setActiveTab(previous.activeTab);
+    poolListFilterStateRef.current = null;
+  }, [showAddLiquidity]);
+
+  useEffect(() => {
     if (setOnSelectTokenCallback) {
       const tokenSelectCallback = (token: { symbol: string; icon: string }) => {
         try {
-          if (showAddLiquidity && activeTokenSelection) {
-            handleAddLiquidityTokenSelect(token);
+          const fullToken = availableTokensRef.current.find(t => t.symbol === token.symbol);
+          if (fullToken) {
+            onSelectTokenRef.current(fullToken);
           } else {
-            const fullToken = availableTokens.find(t => t.symbol === token.symbol);
-            if (fullToken) {
-              onSelectToken(fullToken);
-            } else {
-              const completeToken = {
-                name: token.symbol,
-                address: '',
-                baseAsset: token.symbol,
-                ...token
-              };
-              onSelectToken(completeToken);
-            }
+            const completeToken = {
+              name: token.symbol,
+              address: '',
+              baseAsset: token.symbol,
+              ...token
+            };
+            onSelectTokenRef.current(completeToken);
           }
         } catch (error) {
           console.error('Error in token selection:', error);
-          onSelectToken(token);
+          onSelectTokenRef.current(token);
         }
       };
 
@@ -1710,7 +1686,103 @@ const LP: React.FC<LPProps> = ({
         setOnSelectTokenCallback(null);
       }
     };
-  }, [showAddLiquidity, activeTokenSelection]);
+  }, [setOnSelectTokenCallback]);
+
+  if (showAddLiquidity) {
+    return (
+      <div className="add-liquidity-container">
+        <div className="add-liquidity-content">
+          <div className="add-liquidity-breadcrumb">
+            <button onClick={handleAddLiquidityClose} className="breadcrumb-link">
+              {t('liquidityPools')}
+            </button>
+            <ChevronLeft size={16} className="earn-breadcrumb-arrow" />
+            <span className="breadcrumb-current">{t('addLiquidity')}</span>
+          </div>
+
+          <div className="add-liquidity-header">
+            <h1>{t('addLiquidity')}</h1>
+          </div>
+
+          <div className="add-liquidity-market-picker">
+            <label className="add-liquidity-market-search">
+              <Search size={16} />
+              <input
+                type="search"
+                value={addLiquidityMarketSearch}
+                onChange={(event) => setAddLiquidityMarketSearch(event.target.value)}
+                placeholder={t('searchMarkets')}
+                autoFocus
+              />
+            </label>
+
+            <div className="add-liquidity-market-header">
+              <span>{t('market')}</span>
+              <span>TVL</span>
+              <span>{t('n24hApyEst')}</span>
+              <span />
+            </div>
+
+            <div className="add-liquidity-market-list">
+              {addLiquidityMarketOptions.length > 0 ? (
+                addLiquidityMarketOptions.map((market: any) => {
+                  const stats =
+                    poolStatsMap[String(market.address || '').toLowerCase()] ||
+                    poolStatsMap[String(market.market || '').toLowerCase()] ||
+                    market;
+                  const tvlUsd = numberFromStats(stats, ['tvlUsd', 'tvl24hUsd', 'tvl', 'liquidityUsd']);
+                  const apy = stats?.apy24hPercent != null
+                    ? Number(stats.apy24hPercent)
+                    : stats?.apy24h != null
+                      ? Number(stats.apy24h) * 100
+                      : 0;
+                  const pair = `${market.baseAsset}/${market.quoteAsset}`;
+                  return (
+                    <button
+                      type="button"
+                      key={market.poolId || market.address || market.market}
+                      className="add-liquidity-market-row"
+                      onClick={() => handleAddLiquidityMarketSelect(market)}
+                    >
+                      <span className="add-liquidity-market-pair">
+                        <span className="lp-token-pair-icons">
+                          <img
+                            src={imgFor(market.baseAddress)}
+                            alt=""
+                            className="lp-token-icon lp-token-icon-first"
+                            onError={(event) => { (event.target as HTMLImageElement).style.visibility = 'hidden'; }}
+                          />
+                          <img
+                            src={imgFor(market.quoteAddress)}
+                            alt=""
+                            className="lp-token-icon lp-token-icon-second"
+                            onError={(event) => { (event.target as HTMLImageElement).style.visibility = 'hidden'; }}
+                          />
+                        </span>
+                        <span>
+                          <strong>{pair}</strong>
+                          <small>{feePctLabel(market?.takerFee)}</small>
+                        </span>
+                      </span>
+                      <span className="add-liquidity-market-metric">{formatUsd(tvlUsd)}</span>
+                      <span className="add-liquidity-market-metric">
+                        {`${customRound(apy, 2).toLocaleString()}%`}
+                      </span>
+                      <ChevronRight size={16} />
+                    </button>
+                  );
+                })
+              ) : (
+                <div className="add-liquidity-market-empty">
+                  {poolsInitialized ? t('noMarkets') : t('loading')}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   /* if (showAddLiquidity) {
     return (
