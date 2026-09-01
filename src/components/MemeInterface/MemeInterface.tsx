@@ -367,23 +367,38 @@ const rpcCall = async (to: string, data: string): Promise<string | null> => {
   return null;
 };
 
-// a graduated token trades on a v2 style pair, so its reserves can be read straight
-// from the pair and ordered by which side token0 is
-const fetchPairReserves = async (
+const fetchPoolReserves = async (
   pool: string,
   token: string,
 ): Promise<{ reserveQuote: bigint; reserveBase: bigint } | null> => {
   if (!isAddr(pool) || !isAddr(token)) return null;
-  const [reservesHex, token0Hex] = await Promise.all([
+  const [reservesHex, token0Hex, slot0Hex, liquidityHex] = await Promise.all([
     rpcCall(pool, '0x0902f1ac'),
     rpcCall(pool, '0x0dfe1681'),
+    rpcCall(pool, '0x3850c7bd'),
+    rpcCall(pool, '0x1a686502'),
   ]);
-  if (!reservesHex || !token0Hex || reservesHex.length < 130 || token0Hex.length < 66) return null;
-  const body = reservesHex.slice(2);
-  const r0 = BigInt('0x' + body.slice(0, 64));
-  const r1 = BigInt('0x' + body.slice(64, 128));
+  if (!token0Hex || token0Hex.length < 66) return null;
   const token0 = ('0x' + token0Hex.slice(26)).toLowerCase();
   const tokenIsZero = token0 === String(token).toLowerCase();
+
+  let r0 = 0n;
+  let r1 = 0n;
+  if (reservesHex && reservesHex.length >= 130) {
+    const body = reservesHex.slice(2);
+    r0 = BigInt('0x' + body.slice(0, 64));
+    r1 = BigInt('0x' + body.slice(64, 128));
+  } else if (slot0Hex && slot0Hex.length >= 66 && liquidityHex && liquidityHex.length >= 66) {
+    const sqrtPriceX96 = BigInt('0x' + slot0Hex.slice(2, 66));
+    const liquidity = BigInt(liquidityHex);
+    if (sqrtPriceX96 <= 0n || liquidity <= 0n) return null;
+    const Q96 = 1n << 96n;
+    r0 = (liquidity * Q96) / sqrtPriceX96;
+    r1 = (liquidity * sqrtPriceX96) / Q96;
+  } else {
+    return null;
+  }
+
   const reserveBase = tokenIsZero ? r0 : r1;
   const reserveQuote = tokenIsZero ? r1 : r0;
   if (reserveBase <= 0n || reserveQuote <= 0n) return null;
@@ -3678,7 +3693,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             };
           } else {
             if (token.migrated) {
-              const live = await fetchPairReserves(String((token as any).pool || ''), String(token.id || ''))
+              const live = await fetchPoolReserves(String((token as any).pool || ''), String(token.id || ''))
                 ?? await fetchLiveReserves(routerAddress as string, String(token.market || ''));
               const poolQuote = live ? live.reserveQuote : token.reserveQuote;
               const poolBase = live ? live.reserveBase : token.reserveBase;
