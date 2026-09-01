@@ -1462,7 +1462,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
     ? [spectatedAddress]
     : (trenchesSelectedWallets.size > 0
       ? Array.from(trenchesSelectedWallets)
-      : [scaAddress, ...subWallets.map(w => w.address)]);
+      : (address ? [address] : []));
 
   const fetchDailyPnl = useCallback(async () => {
     const wallets = dailyPnlWallets.filter(Boolean);
