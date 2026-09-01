@@ -453,6 +453,11 @@ useEffect(() => {
   const queryIsNew = !!queryHandle && !trackedUsers.some((u) => u.toLowerCase() === queryHandle.toLowerCase());
   const feedTweets = kolTweets.filter((tw) => handleToggles[tw.username?.toLowerCase()]?.tweets ?? true);
   const filteredHandles = myListUsers.filter((u) => u.toLowerCase().includes(queryHandle.toLowerCase()));
+  // lastActiveAt on the stored wallet is only ever stamped when the wallet is
+  // added, so the column was showing the age of the tracker entry. the chain
+  // timestamp is the real answer
+  const [chainLastActive, setChainLastActive] = useState<Record<string, number>>({});
+
   const [searchQuery, setSearchQuery] = useState('');
   const [localWallets, setLocalWallets] = useState<TrackedWallet[]>([]);
   const [hasInitiallyLoaded, setHasInitiallyLoaded] = useState(false);
@@ -1077,7 +1082,9 @@ const handleTradeQuickBuy = useCallback(
   const lastTradeCount = useRef(0);
 
   const lastActiveLabel = (w: TrackedWallet) => {
-    const ts = w.lastActiveAt ?? new Date(w.createdAt).getTime();
+    const chain = chainLastActive[String(w.address || '').toLowerCase()];
+    const ts = chain ? chain * 1000 : null;
+    if (!ts) return '—';
     const s = Math.max(0, Math.floor((Date.now() - ts) / 1000));
     if (s < 60) return `${s}s`;
     if (s < 3600) return `${Math.floor(s / 60)}m`;
@@ -1089,6 +1096,42 @@ const handleTradeQuickBuy = useCallback(
     setLocalWallets(externalWallets ?? []);
     setHasInitiallyLoaded(true);
   }, [externalWallets]);
+
+  useEffect(() => {
+    const addrs = [...new Set(
+      (localWallets || []).map((w) => String(w?.address || '').toLowerCase()).filter(Boolean),
+    )];
+    if (addrs.length === 0) { setChainLastActive({}); return; }
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await fetch(`${appSettings.backend}/wallets/last-active?addresses=${addrs.join(',')}`);
+        if (!res.ok) return;
+        const body = await res.json();
+        if (cancelled) return;
+        const next: Record<string, number> = {};
+        Object.entries(body?.lastActive ?? {}).forEach(([a, ts]) => { next[a.toLowerCase()] = Number(ts) || 0; });
+        setChainLastActive(next);
+      } catch { }
+    };
+    load();
+    const id = setInterval(load, 60000);
+    return () => { cancelled = true; clearInterval(id); };
+  }, [(localWallets || []).map((w) => String(w?.address || '').toLowerCase()).sort().join(',')]);
+
+  useEffect(() => {
+    if (!allTrades || allTrades.length === 0) return;
+    setChainLastActive((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      allTrades.forEach((t: any) => {
+        const addr = String(t?.walletAddress || '').toLowerCase();
+        const secs = Math.floor(Number(t?.timestamp ?? 0) / 1000);
+        if (addr && secs > (next[addr] ?? 0)) { next[addr] = secs; changed = true; }
+      });
+      return changed ? next : prev;
+    });
+  }, [allTrades]);
 
   useEffect(() => {
     if (hasInitiallyLoaded) onWalletsChange?.(localWallets);
@@ -1113,8 +1156,8 @@ const handleTradeQuickBuy = useCallback(
         aVal = a.balance || 0;
         bVal = b.balance || 0;
       } else if (sortBy === 'lastActive') {
-        aVal = a.lastActiveAt || 0;
-        bVal = b.lastActiveAt || 0;
+        aVal = chainLastActive[String(a.address || '').toLowerCase()] || 0;
+        bVal = chainLastActive[String(b.address || '').toLowerCase()] || 0;
       } else if (sortBy === 'created') {
         aVal = new Date(a.createdAt).getTime();
         bVal = new Date(b.createdAt).getTime();
@@ -2018,8 +2061,10 @@ const handleTradeQuickBuy = useCallback(
                   {t('myList')}
                 </button>
                 <button
-                  className={`wtw-tab socials-subtab ${socialsTab === 'subs' ? 'active' : ''}`}
-                  onClick={() => setSocialsTab('subs')}
+                  className="wtw-tab socials-subtab"
+                  disabled
+                  title={t('comingSoon')}
+                  style={{ opacity: 0.4, cursor: 'not-allowed' }}
                 >
                   {t('topSubscriptions')}
                 </button>
