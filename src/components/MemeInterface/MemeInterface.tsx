@@ -15,7 +15,6 @@ import {
 } from '../MemeTransactionPopup/useWalletPopup';
 import ToggleSwitch from '../ToggleSwitch/ToggleSwitch';
 import MemeChart from './MemeChart/MemeChart';
-import { MemePositionRow } from '../Portfolio/MemePositionRow';
 import MemeOrderCenter from './MemeOrderCenter/MemeOrderCenter';
 import MemeTradesComponent from './MemeTradesComponent/MemeTradesComponent';
 import QuickBuyWidget from './QuickBuyWidget/QuickBuyWidget';
@@ -3951,25 +3950,6 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               trackedWallets={trackedWallets}
             />
           </div>
-          {(() => {
-            const tid = String(token?.id || '').toLowerCase();
-            if (!tid) return null;
-            const pos = (positions || []).find(
-              (p: any) => String(p?.tokenId || '').toLowerCase() === tid,
-            );
-            if (!pos || !(Number(pos.remainingTokens ?? 0) > 0)) return null;
-            return (
-              <div
-                className={`meme-current-position-row ${mobileActiveView !== 'chart' ? 'mobile-hidden' : ''}`}
-              >
-                <MemePositionRow
-                  p={pos}
-                  monUsdPrice={monUsdPrice}
-                  setpopup={setpopup}
-                />
-              </div>
-            );
-          })()}
           <div
             className={`meme-trades-container ${mobileActiveView !== 'trades' ? 'mobile-hidden' : ''}`}
             style={{ display: isTradesTabVisible ? 'none' : 'flex' }}
