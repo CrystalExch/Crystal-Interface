@@ -7165,7 +7165,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         const key = `${String(r.address ?? '').toLowerCase()}:${String(r.token ?? '').toLowerCase()}`;
         const tok = String(r.token ?? '').toLowerCase();
         const prev = rows.get(key);
-        const moved = prev !== undefined && JSON.stringify(prev) !== JSON.stringify(r);
+        // an open position's row changes on every price tick because its
+        // unrealized pnl is live, so compare only what a trade can move
+        const fingerprint = (x: any) => !x ? '' : [
+          x.trade_count, x.balance_token, x.token_bought, x.token_sold,
+          x.native_spent, x.native_received,
+        ].join('|');
+        const moved = prev !== undefined && fingerprint(prev) !== fingerprint(r);
         const isNew = prev === undefined && positionsPrimedRef.current;
         if (tok && msg.kind !== 'snapshot' && (moved || isNew)) touched[tok] = now;
         rows.set(key, r);
