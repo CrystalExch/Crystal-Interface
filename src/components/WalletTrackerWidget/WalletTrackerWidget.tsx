@@ -1,3 +1,4 @@
+import { parseImportedWallets } from '../../utils/parseImportedWallets';
 import { useLanguage } from '../../contexts/LanguageContext';
 import CopyButton from '../CopyButton/CopyButton';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
@@ -1558,24 +1559,11 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
   };
 
   const handleImportWallets = (walletsText: string, addToSingleGroup: boolean) => {
-    try {
-      const importedWallets = JSON.parse(walletsText);
-      const walletsArray = Array.isArray(importedWallets) ? importedWallets : [importedWallets];
-
-      const newWallets: TrackedWallet[] = walletsArray.map((w) => ({
-        address: w.trackedWalletAddress || w.address,
-        name: w.name || 'Imported Wallet',
-        emoji: w.emoji || '👤',
-        balance: 0,
-        lastActiveAt: null,
-        id: `wallet-${Date.now()}-${Math.random()}`,
-        createdAt: new Date().toISOString(),
-      }));
-
-      setLocalWallets((prev) => [...prev, ...newWallets]);
-      setShowImportPopup(false);
-    } catch (error) {
-    }
+    const newWallets = parseImportedWallets(walletsText, localWallets) as TrackedWallet[];
+    if (newWallets.length === 0) return false;
+    setLocalWallets((prev) => [...prev, ...newWallets]);
+    setShowImportPopup(false);
+    return true;
   };
 
   const handleAddWallet = (wallet: TrackedWallet) => {

@@ -1,4 +1,5 @@
 // import libraries
+import { parseImportedWallets } from './utils/parseImportedWallets';
 import {
   getBlockNumber,
   readContracts,
@@ -5350,26 +5351,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   })
 
   const handleImportWallets = (walletsText: string, addToSingleGroup: boolean) => {
-    try {
-      const lines = walletsText.trim().split('\n');
-      const newWallets = lines.map((line, index) => {
-        const parts = line.split(',');
-        return {
-          id: `wallet-${Date.now()}-${index}-${Math.random().toString(36).substr(2, 9)}`,
-          address: parts[0]?.trim() || '',
-          name: parts[1]?.trim() || `Imported Wallet ${index + 1}`,
-          emoji: parts[2]?.trim() || '😀',
-          balance: 0,
-          lastActiveAt: null,
-          createdAt: new Date().toISOString()
-        };
-      }).filter(w => w.address);
-
-      setTrackedWallets(prev => [...prev, ...newWallets]);
-      setpopup(0);
-    } catch (e) {
-      console.error('Failed to parse wallets:', e);
-    }
+    const newWallets = parseImportedWallets(walletsText, trackedWallets);
+    if (newWallets.length === 0) return false;
+    setTrackedWallets(prev => [...prev, ...newWallets] as any);
+    setpopup(0);
+    return true;
   };
 
   const handleSearchKeyDown = (

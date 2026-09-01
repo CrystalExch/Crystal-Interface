@@ -1362,6 +1362,9 @@ const jp: Record<string, string> = {
   seasonTierPlatinumCut: "上位 10%",
   seasonTierDiamondCut: "上位 1%",
   seasonGoodLuck: "取引し、流動性を提供して、ランキングを駆け上がろう。健闘を祈ります。",
+  copiedToClipboard: "クリップボードにコピーしました！",
+  copyFailed: "コピーに失敗しました",
+  noNewWalletsFound: "そのテキストに新しいウォレットアドレスが見つかりません",
 };
 
 export default jp;

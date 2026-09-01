@@ -1380,6 +1380,9 @@ const en: Record<string, string> = {
   seasonTierPlatinumCut: "Top 10%",
   seasonTierDiamondCut: "Top 1%",
   seasonGoodLuck: "Trade, provide liquidity, and climb the ranks. Good luck.",
+  copiedToClipboard: "Copied to Clipboard!",
+  copyFailed: "Copy failed",
+  noNewWalletsFound: "No new wallet addresses found in that text",
 };
 
 export default en;

@@ -5147,3 +5147,19 @@
   color: rgba(255, 255, 255, 0.4);
   font-size: 13px;
 }
+
+.import-wallets-error {
+  color: rgb(235 112 112);
+  font-size: .75rem;
+  margin-top: .5rem;
+}
+
+.wtw-export-button.wtw-export-copied {
+  color: #43fe9a;
+  border-color: rgb(67 254 154 / 45%);
+}
+
+.wtw-export-button.wtw-export-failed {
+  color: rgb(235 112 112);
+  border-color: rgb(235 112 112 / 45%);
+}

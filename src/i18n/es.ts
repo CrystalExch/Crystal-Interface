@@ -1362,6 +1362,9 @@ const es: Record<string, string> = {
   seasonTierPlatinumCut: "Top 10%",
   seasonTierDiamondCut: "Top 1%",
   seasonGoodLuck: "Opera, aporta liquidez y escala posiciones. ¡Mucha suerte!",
+  copiedToClipboard: "¡Copiado al portapapeles!",
+  copyFailed: "Error al copiar",
+  noNewWalletsFound: "No se encontraron direcciones de cartera nuevas en ese texto",
 };
 
 export default es;

@@ -1,3 +1,4 @@
+import { parseImportedWallets } from '../../utils/parseImportedWallets';
 import { useLanguage } from '../../contexts/LanguageContext';
 import CopyButton from '../CopyButton/CopyButton';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
@@ -1251,7 +1252,14 @@ const handleTradeQuickBuy = useCallback(
     setEditingName('');
   };
 
-  const handleExport = () => {
+  const [exportState, setExportState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const exportCopiedTimer = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (exportCopiedTimer.current) window.clearTimeout(exportCopiedTimer.current);
+  }, []);
+
+  const handleExport = async () => {
     const exportData = localWallets.map(wallet => ({
       trackedWalletAddress: wallet.address,
       name: wallet.name,
@@ -1264,29 +1272,28 @@ const handleTradeQuickBuy = useCallback(
     }));
 
     const jsonString = JSON.stringify(exportData, null, 2);
-    navigator.clipboard.writeText(jsonString);
+    if (exportCopiedTimer.current) window.clearTimeout(exportCopiedTimer.current);
+    try {
+      await navigator.clipboard.writeText(jsonString);
+      setExportState('copied');
+    } catch {
+      setExportState('failed');
+    }
+    exportCopiedTimer.current = window.setTimeout(() => setExportState('idle'), 2000);
   };
 
+  const exportLabel =
+    exportState === 'copied' ? t('copiedToClipboard')
+      : exportState === 'failed' ? t('copyFailed')
+        : t('export');
+
   const handleImportWallets = (walletsText: string, addToSingleGroup: boolean) => {
-    try {
-      const importedWallets = JSON.parse(walletsText);
-      const walletsArray = Array.isArray(importedWallets) ? importedWallets : [importedWallets];
-
-      const newWallets: TrackedWallet[] = walletsArray.map((w) => ({
-        address: w.trackedWalletAddress || w.address,
-        name: w.name || 'Imported Wallet',
-        emoji: w.emoji || '👤',
-        balance: 0,
-        lastActiveAt: null,
-        id: `wallet-${Date.now()}-${Math.random()}`,
-        createdAt: new Date().toISOString(),
-      }));
-
-      setNewWalletNotificationPreferences(newWallets);
-      setLocalWallets((prev) => [...prev, ...newWallets]);
-      setShowImportPopup(false);
-    } catch (error) {
-    }
+    const newWallets = parseImportedWallets(walletsText, localWallets) as TrackedWallet[];
+    if (newWallets.length === 0) return false;
+    setNewWalletNotificationPreferences(newWallets);
+    setLocalWallets((prev) => [...prev, ...newWallets]);
+    setShowImportPopup(false);
+    return true;
   };
 
   const handleAddWallet = (wallet: TrackedWallet) => {
@@ -1671,10 +1678,10 @@ const handleTradeQuickBuy = useCallback(
                 </div>
                 <div className="import-main">
                   <button
-                    className="wtw-export-button"
+                    className={`wtw-export-button ${exportState !== 'idle' ? `wtw-export-${exportState}` : ''}`}
                     onClick={handleExport}
                   >
-                    {t('export')}
+                    {exportLabel}
                   </button>
                 </div>
                 <button
@@ -1811,10 +1818,10 @@ const handleTradeQuickBuy = useCallback(
             {t('import')}
           </button>
           <button
-            className="wtw-export-button"
+            className={`wtw-export-button ${exportState !== 'idle' ? `wtw-export-${exportState}` : ''}`}
             onClick={handleExport}
           >
-            {t('export')}
+            {exportLabel}
           </button>
         </div>
       </div>
@@ -2060,14 +2067,15 @@ const handleTradeQuickBuy = useCallback(
                 >
                   {t('myList')}
                 </button>
-                <button
-                  className="wtw-tab socials-subtab"
-                  disabled
-                  title={t('comingSoon')}
-                  style={{ opacity: 0.4, cursor: 'not-allowed' }}
-                >
-                  {t('topSubscriptions')}
-                </button>
+                <span title={t('comingSoon')} style={{ display: 'inline-flex', cursor: 'not-allowed' }}>
+                  <button
+                    className="wtw-tab socials-subtab"
+                    disabled
+                    style={{ opacity: 0.4, pointerEvents: 'none' }}
+                  >
+                    {t('topSubscriptions')}
+                  </button>
+                </span>
               </div>
               {socialsTab === 'list' && (
                 <div className="socials-list-actions">
@@ -2142,11 +2150,9 @@ const handleTradeQuickBuy = useCallback(
                 <div className="socials-list-header">
                   <div className="socials-col-handle">{t('handle')}</div>
                   <div className="socials-col-toggle">{t('tweets')}</div>
-                  <div className="socials-col-toggle">{t('profileUpdates')}</div>
-                  <div className="socials-col-toggle">{t('follows')}</div>
-                  <div className="socials-col-remove socials-remove-all" onClick={() => removeUsers(myListUsers)}>
-                    {t('removeAll')}
-                  </div>
+                  <div className="socials-col-toggle" title={t('comingSoon')}>{t('profileUpdates')}</div>
+                  <div className="socials-col-toggle" title={t('comingSoon')}>{t('follows')}</div>
+                  <div className="socials-col-remove">{t('remove')}</div>
                 </div>
                 {filteredHandles.map((user) => {
                   const tg = handleToggles[user.toLowerCase()] || { tweets: true, profile: true, follows: true };
@@ -2172,20 +2178,18 @@ const handleTradeQuickBuy = useCallback(
                         </button>
                       </div>
                       <div className="socials-col-toggle">
-                        <button
-                          className={`socials-toggle profile ${tg.profile ? 'on' : ''}`}
-                          onClick={() => toggleHandle(user.toLowerCase(), 'profile')}
-                        >
-                          <User size={13} />
-                        </button>
+                        <span title={t('comingSoon')} style={{ display: 'inline-flex', cursor: 'not-allowed' }}>
+                          <button className="socials-toggle profile" disabled style={{ opacity: 0.3, pointerEvents: 'none' }}>
+                            <User size={13} />
+                          </button>
+                        </span>
                       </div>
                       <div className="socials-col-toggle">
-                        <button
-                          className={`socials-toggle follows ${tg.follows ? 'on' : ''}`}
-                          onClick={() => toggleHandle(user.toLowerCase(), 'follows')}
-                        >
-                          <UserPlus size={13} />
-                        </button>
+                        <span title={t('comingSoon')} style={{ display: 'inline-flex', cursor: 'not-allowed' }}>
+                          <button className="socials-toggle follows" disabled style={{ opacity: 0.3, pointerEvents: 'none' }}>
+                            <UserPlus size={13} />
+                          </button>
+                        </span>
                       </div>
                       <div className="socials-col-remove">
                         <button

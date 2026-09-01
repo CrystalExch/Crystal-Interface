@@ -1362,6 +1362,9 @@ const vn: Record<string, string> = {
   seasonTierPlatinumCut: "Top 10%",
   seasonTierDiamondCut: "Top 1%",
   seasonGoodLuck: "Giao dịch, cung cấp thanh khoản và leo hạng. Chúc may mắn.",
+  copiedToClipboard: "Đã sao chép vào clipboard!",
+  copyFailed: "Sao chép thất bại",
+  noNewWalletsFound: "Không tìm thấy địa chỉ ví mới trong văn bản đó",
 };
 
 export default vn;

@@ -4,7 +4,7 @@ import closebutton from '../../assets/close_button.png';
 
 interface ImportWalletsPopupProps {
   onClose: () => void;
-  onImport: (walletsText: string, addToSingleGroup: boolean) => void;
+  onImport: (walletsText: string, addToSingleGroup: boolean) => boolean;
 }
 
 const ImportWalletsPopup: React.FC<ImportWalletsPopupProps> = ({ onClose, onImport }) => {
@@ -12,12 +12,15 @@ const ImportWalletsPopup: React.FC<ImportWalletsPopupProps> = ({ onClose, onImpo
 
   const [importText, setImportText] = useState('');
   const [addToSingleGroup, setAddToSingleGroup] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const handleImport = () => {
-    if (importText.trim()) {
-      onImport(importText, addToSingleGroup);
+    if (!importText.trim()) return;
+    if (onImport(importText, addToSingleGroup)) {
       onClose();
+      return;
     }
+    setFailed(true);
   };
 
   return (
@@ -35,8 +38,12 @@ const ImportWalletsPopup: React.FC<ImportWalletsPopupProps> = ({ onClose, onImpo
             className="import-wallets-textarea"
             placeholder={t('pasteYourExportedWalletsHere')}
             value={importText}
-            onChange={(e) => setImportText(e.target.value)}
+            onChange={(e) => {
+              setImportText(e.target.value);
+              if (failed) setFailed(false);
+            }}
           />
+          {failed && <div className="import-wallets-error">{t('noNewWalletsFound')}</div>}
           <div className="import-wallets-button-container">
             <button
                 className="import-wallets-button"

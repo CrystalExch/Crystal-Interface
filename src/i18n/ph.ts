@@ -1362,6 +1362,9 @@ const ph: Record<string, string> = {
   seasonTierPlatinumCut: "Top 10%",
   seasonTierDiamondCut: "Top 1%",
   seasonGoodLuck: "Mag-trade, magbigay ng liquidity, at umakyat sa ranggo. Good luck!",
+  copiedToClipboard: "Nakopya sa Clipboard!",
+  copyFailed: "Nabigo ang pagkopya",
+  noNewWalletsFound: "Walang nakitang bagong wallet address sa tekstong iyon",
 };
 
 export default ph;

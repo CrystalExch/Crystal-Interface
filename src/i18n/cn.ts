@@ -1362,6 +1362,9 @@ const cn: Record<string, string> = {
   seasonTierPlatinumCut: "前 10%",
   seasonTierDiamondCut: "前 1%",
   seasonGoodLuck: "交易、提供流动性，攀登排行榜。祝你好运。",
+  copiedToClipboard: "已复制到剪贴板！",
+  copyFailed: "复制失败",
+  noNewWalletsFound: "未在文本中找到新的钱包地址",
 };
 
 export default cn;

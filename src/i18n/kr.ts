@@ -1362,6 +1362,9 @@ const kr: Record<string, string> = {
   seasonTierPlatinumCut: "상위 10%",
   seasonTierDiamondCut: "상위 1%",
   seasonGoodLuck: "거래하고 유동성을 공급하며 순위를 올려보세요. 행운을 빕니다.",
+  copiedToClipboard: "클립보드에 복사되었습니다!",
+  copyFailed: "복사 실패",
+  noNewWalletsFound: "해당 텍스트에서 새 지갑 주소를 찾을 수 없습니다",
 };
 
 export default kr;

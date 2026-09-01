@@ -1366,6 +1366,9 @@ const id: Record<string, string> = {
   seasonTierPlatinumCut: "Top 10%",
   seasonTierDiamondCut: "Top 1%",
   seasonGoodLuck: "Trading, sediakan likuiditas, dan naikkan peringkatmu. Semoga berhasil.",
+  copiedToClipboard: "Disalin ke papan klip!",
+  copyFailed: "Gagal menyalin",
+  noNewWalletsFound: "Tidak ada alamat dompet baru dalam teks tersebut",
 };
 
 export default id;

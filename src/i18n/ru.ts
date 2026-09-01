@@ -1363,6 +1363,9 @@ const ru: Record<string, string> = {
   seasonTierPlatinumCut: "Топ 10%",
   seasonTierDiamondCut: "Топ 1%",
   seasonGoodLuck: "Торгуйте, поставляйте ликвидность и поднимайтесь в рейтинге. Удачи!",
+  copiedToClipboard: "Скопировано в буфер обмена!",
+  copyFailed: "Не удалось скопировать",
+  noNewWalletsFound: "В этом тексте не найдено новых адресов кошельков",
 };
 
 export default ru;
