@@ -80,25 +80,25 @@
 }
 
 .time-period-button.locked[data-tooltip]::after {
-  backdrop-filter: blur(16px);
-  background: rgba(17, 19, 29, 0.94);
-  border-radius: 8px;
-  box-shadow: inset 0 0 14px rgba(130, 135, 177, 0.2), 0 0 0 1px rgba(232, 233, 250, 0.12);
-  color: #d1d4f2;
+  background: rgb(6, 6, 6);
+  border: 1px solid #b5bcf81f;
+  border-radius: 3px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+  color: #ffffffcf;
   content: attr(data-tooltip);
-  font-size: 0.72rem;
-  font-weight: 400;
-  line-height: 1.35;
+  font-size: 0.75rem;
+  font-weight: 300;
+  letter-spacing: -0.2px;
   opacity: 0;
-  padding: 7px 10px;
+  padding: 0.15rem 0.35rem;
   pointer-events: none;
   position: absolute;
   right: 0;
   text-align: left;
-  top: calc(100% + 8px);
-  transition: opacity 140ms ease;
+  top: calc(100% + 6px);
+  transition: opacity 0.3s ease-in-out;
   white-space: nowrap;
-  z-index: 140;
+  z-index: 50;
 }
 
 .time-period-button.locked[data-tooltip]:hover::after {
