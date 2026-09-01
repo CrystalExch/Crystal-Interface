@@ -10,11 +10,11 @@ const SEASON_START = Date.UTC(2026, 8, 16, 7, 0, 0);
 const SEASON_END = Date.UTC(2026, 8, 23, 7, 0, 0);
 
 const TIERS = [
-  { key: 'bronze', img: bronzeBadge, labelKey: 'seasonTierBronze', cutKey: 'seasonTierBronzeCut' },
-  { key: 'silver', img: silverBadge, labelKey: 'seasonTierSilver', cutKey: 'seasonTierSilverCut' },
-  { key: 'gold', img: goldBadge, labelKey: 'seasonTierGold', cutKey: 'seasonTierGoldCut' },
-  { key: 'platinum', img: eliteBadge, labelKey: 'seasonTierPlatinum', cutKey: 'seasonTierPlatinumCut' },
-  { key: 'diamond', img: eliteBadge, labelKey: 'seasonTierDiamond', cutKey: 'seasonTierDiamondCut' },
+  { key: 'bronze', img: bronzeBadge, labelKey: 'seasonTierBronze' },
+  { key: 'silver', img: silverBadge, labelKey: 'seasonTierSilver' },
+  { key: 'gold', img: goldBadge, labelKey: 'seasonTierGold' },
+  { key: 'platinum', img: eliteBadge, labelKey: 'seasonTierPlatinum' },
+  { key: 'diamond', img: eliteBadge, labelKey: 'seasonTierDiamond' },
 ];
 
 const formatWindow = (ms: number): string => {
@@ -37,7 +37,6 @@ const SeasonCard: React.FC = () => {
 
   const live = now >= SEASON_START && now < SEASON_END;
   const ended = now >= SEASON_END;
-  const statusLabel = live ? t('seasonUnderway') : ended ? t('seasonEnded') : t('seasonUpcoming');
 
   const remaining = Math.max(0, (live ? SEASON_END : SEASON_START) - now);
   const days = Math.floor(remaining / 86400000);
@@ -50,28 +49,32 @@ const SeasonCard: React.FC = () => {
       <div className="season-card-glow" aria-hidden="true" />
 
       <div className="season-card-head">
-        <div className="season-status">
-          <span className={`season-dot ${live ? 'live' : ''}`} aria-hidden="true" />
-          <span className="season-status-text">{statusLabel}</span>
+        <div className="season-title-row">
+          <h2 className="season-title">{t('seasonOne')}</h2>
+          {live && (
+            <span className="season-status">
+              <span className="season-dot" aria-hidden="true" />
+              <span className="season-status-text">{t('seasonUnderway')}</span>
+            </span>
+          )}
         </div>
-        <h2 className="season-title">{t('seasonOne')}</h2>
         <p className="season-window">
           {formatWindow(SEASON_START)} <span className="season-window-dash">→</span> {formatWindow(SEASON_END)}
           <span className="season-window-tz">{t('seasonUtc')}</span>
         </p>
       </div>
 
-      <div className="season-meta">
-        <div className="season-pool">
-          <span className="season-meta-label">{t('seasonPrizePool')}</span>
-          <span className="season-pool-value">
-            1,000,000 <span className="season-pool-unit">{t('seasonCrystals')}</span>
+      <div className="season-stats">
+        <div className="season-stat">
+          <span className="season-stat-label">{t('seasonPrizePool')}</span>
+          <span className="season-stat-value">
+            1,000,000 <span className="season-stat-unit">{t('seasonCrystals')}</span>
           </span>
         </div>
         {!ended && (
-          <div className="season-countdown">
-            <span className="season-meta-label">{live ? t('seasonEndsIn') : t('seasonStartsIn')}</span>
-            <span className="season-countdown-value">
+          <div className="season-stat season-stat-countdown">
+            <span className="season-stat-label">{live ? t('seasonEndsIn') : t('seasonStartsIn')}</span>
+            <span className="season-stat-value">
               <span className="season-count-part">{days}<i>d</i></span>
               <span className="season-count-part">{hours}<i>h</i></span>
               <span className="season-count-part">{mins}<i>m</i></span>
@@ -82,7 +85,7 @@ const SeasonCard: React.FC = () => {
       </div>
 
       <div className="season-tiers">
-        <span className="season-meta-label season-tiers-label">{t('seasonBadgesLabel')}</span>
+        <span className="season-stat-label season-tiers-label">{t('seasonBadgesLabel')}</span>
         <div className="season-tier-row">
           {TIERS.map(tier => (
             <div className="season-tier" key={tier.key}>
@@ -90,13 +93,10 @@ const SeasonCard: React.FC = () => {
                 <img src={tier.img} alt="" />
               </div>
               <span className="season-tier-name">{t(tier.labelKey)}</span>
-              <span className="season-tier-cut">{t(tier.cutKey)}</span>
             </div>
           ))}
         </div>
       </div>
-
-      <p className="season-footnote">{t('seasonGoodLuck')}</p>
     </section>
   );
 };

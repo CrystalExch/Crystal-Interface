@@ -5,7 +5,6 @@ import EnterCode from './EnterACode';
 import ReferralResources from './ReferralResources';
 import Leaderboard from './Leaderboard';
 import SeasonCard from './SeasonCard';
-import VolumeTier from '../VolumeTier/VolumeTier';
 import ReferralBackground from '../../assets/referrals_bg.webp';
 import defaultPfp from '../../assets/leaderboard_default.png';
 
@@ -145,8 +144,6 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
           </div>
 
           <SeasonCard />
-
-          <VolumeTier address={address} />
 
           <div className="referral-grid">
             <div className="refer-section">
