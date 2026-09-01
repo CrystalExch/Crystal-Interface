@@ -368,7 +368,7 @@ const rpcCall = async (to: string, data: string): Promise<string | null> => {
 };
 
 const V3_POOL_FEE_NUM = 9900n;
-const V2_PAIR_FEE_NUM = 9840n;
+const V2_PAIR_FEE_NUM = 9832n;
 
 const poolFeeNumFor = (t: any): bigint =>
   Number(t?.sourceRaw) === 2 ? V2_PAIR_FEE_NUM : V3_POOL_FEE_NUM;
