@@ -725,7 +725,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
     const tabParam = urlParams.get('tab');
 
     if (tabParam) {
-      const validTabs: PortfolioTab[] = ['spot', 'Perpetuals', 'wallets', 'trenches', 'predict'];
+      const validTabs: PortfolioTab[] = ['spot', 'Perpetuals', 'trenches', 'predict'];
       if (validTabs.includes(tabParam as PortfolioTab)) {
         setActiveTab(tabParam as PortfolioTab);
       }
@@ -3881,7 +3881,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 </div>
                 <div>
                   <div className="trenches-balance-item">
-                    <div className="trenches-balance-label">{t('totalValue2')}</div>
+                    <div className="trenches-balance-label" title="wallet MON only — token holdings, LP and vaults are not included">MON Value</div>
                     <div className={`trenches-balance-value ${isBlurred ? 'blurred' : ''}`}>
                       <span className="wallet-dropdown-value">
                         {isSpectating ? (
@@ -5200,8 +5200,9 @@ const Portfolio: React.FC<PortfolioProps> = ({
               {t('trenches')}
             </span>
             <span
-              className={`portfolio-tab-title ${activeTab === 'wallets' ? 'active' : 'nonactive'}`}
-              onClick={() => setActiveTab('wallets')}
+              className="portfolio-tab-title nonactive"
+              style={{ opacity: 0.4, cursor: 'not-allowed' }}
+              title="Coming soon"
             >
               {t('wallets')}
             </span>
@@ -5255,8 +5256,9 @@ const Portfolio: React.FC<PortfolioProps> = ({
               {t('trenches')}
             </span>
             <span
-              className={`portfolio-tab-title ${activeTab === 'wallets' ? 'active' : 'nonactive'}`}
-              onClick={() => setActiveTab('wallets')}
+              className="portfolio-tab-title nonactive"
+              style={{ opacity: 0.4, cursor: 'not-allowed' }}
+              title="Coming soon"
             >
               {t('wallets')}
             </span>
