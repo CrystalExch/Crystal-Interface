@@ -17,7 +17,8 @@ export const trackApiUrl = () => `${settings.backend.replace(/\/+$/, '')}/x/trac
 export const myTrackApiUrl = (key: string) => `${settings.backend.replace(/\/+$/, '')}/x/track/${key}`;
 export const trackSocketUrl = () =>
   `${settings.backend.replace(/^http/, 'ws').replace(/\/+$/, '')}/x/ws`;
-const tokensApiUrl = () => `${settings.backend.replace(/\/+$/, '')}/tokens`;
+const heldTokensApiUrl = (address: string) =>
+  `${settings.backend.replace(/\/+$/, '')}/x/held-tokens?address=${encodeURIComponent(address)}`;
 const tweetsApiUrl = (handles: string[], limit = 50) =>
   `${settings.backend.replace(/\/+$/, '')}/x/tweets?usernames=${encodeURIComponent(handles.join(','))}&limit=${limit}`;
 
@@ -314,89 +315,68 @@ export const useTweetTracker = (enabled: boolean, walletAddress?: string | null)
     };
   }, [enabled, trackerKey, normalizedWalletAddress]);
 
+  // alerts follow the tokens this wallet actually holds: the old source was
+  // every recently launched token on the platform, a stranger's firehose with
+  // buy buttons rather than anything the user opted into
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !normalizedWalletAddress) { setTokenByHandle({}); return; }
     let cancelled = false;
-    (async () => {
+    const load = async () => {
       try {
-        const res = await fetch(tokensApiUrl());
+        const res = await fetch(heldTokensApiUrl(normalizedWalletAddress));
         if (!res.ok) return;
         const data = await res.json();
-        const rows: Array<{ m: any; status: AlertToken['status'] }> = [
-          ...(data?.recent_created || []).map((m: any) => ({ m, status: 'new' as const })),
-          ...(data?.recent_approaching || []).map((m: any) => ({ m, status: 'graduating' as const })),
-          ...(data?.recent_graduated || []).map((m: any) => ({ m, status: 'graduated' as const })),
-        ].sort((a, b) => Number(b.m.migrated_at ?? b.m.created_ts ?? 0) - Number(a.m.migrated_at ?? a.m.created_ts ?? 0));
+        const rows: any[] = Array.isArray(data?.tokens) ? data.tokens : [];
+        if (cancelled) return;
         const map: Record<string, AlertToken> = {};
-        for (const { m, status } of rows) {
-          const raw = [m.social1, m.social2, m.social3, m.social4];
-          const handle = raw.map(twitterHandleFromUrl).find(Boolean);
-          if (!handle || map[handle.toLowerCase()]) continue;
-          const socials = raw.map((s) => (s ? (/^https?:\/\//.test(s) ? s : `https://${s}`) : s));
-          const twitterUrl = socials.find((s) => s?.startsWith('https://x.com') || s?.startsWith('https://twitter.com'));
-          if (twitterUrl) socials.splice(socials.indexOf(twitterUrl), 1);
-          const telegramUrl = socials.find((s) => s?.startsWith('https://t.me'));
-          if (telegramUrl) socials.splice(socials.indexOf(telegramUrl), 1);
-          const discordUrl = socials.find((s) => s?.startsWith('https://discord.gg') || s?.startsWith('https://discord.com'));
-          if (discordUrl) socials.splice(socials.indexOf(discordUrl), 1);
-          map[handle.toLowerCase()] = {
-            id: (m.token as string).toLowerCase(),
-            symbol: m.symbol || '',
-            name: m.name || '',
-            image: m.metadata_cid || m.imageUrl || '',
-            dev: m.creator || '',
-            status,
-            source: m.source === 1 ? 'nadfun' : 'crystal',
-            nadfunVersion: m.source === 1 ? Number(m.nadfunVersion ?? 1) : 0,
-            created: Number(m.migrated_at ?? m.created_ts ?? 0),
-            price: Number(m.marketcap_native_raw ?? 0) / 1e9,
-            marketCap: Number(m.marketcap_native_raw ?? 0),
-            volume24h: Number(m.native_volume ?? 0) / 1e18,
-            holders: Number(m.holders ?? 0),
-            proTraders: Number(m.pro_traders ?? 0),
-            change24h: m.change_pct_24h === undefined || m.change_pct_24h === null ? NaN : Number(m.change_pct_24h),
-            devHolding: Number(m.developer_holding ?? 0) / 1e25,
-            top10Holding: Number(m.top10_holding ?? 0) / 1e25,
-            sniperHolding: Number(m.snipers?.holdingShare ?? 0),
-            insiderHolding: Number(m.insider_holding ?? 0) / 1e25,
-            buyTransactions: Number(m.tx?.buy ?? 0),
-            sellTransactions: Number(m.tx?.sell ?? 0),
-            globalFeesPaid: Number(m.fees_usd ?? 0),
-            graduatedTokens: Number(m.developer_tokens_graduated ?? 0),
-            launchedTokens: Number(m.developer_tokens_created ?? 0),
-            bondingPercentage: Number(m.graduationPercentageBps ?? (Number(m.circulating_supply || 0) / (m.source === 1 ? 793100000 : 800000000))),
-            twitterHandle: twitterUrl ?? '',
-            website: socials.find(Boolean) ?? '',
-            telegramHandle: telegramUrl ?? '',
-            discordHandle: discordUrl ?? '',
-          };
+        for (const r of rows) {
+          const handle = String(r.handle || '').toLowerCase();
+          if (!handle || map[handle]) continue;
+          const supply = Number(r.circulating_supply ?? 0);
+          const curveSupply = Number(r.source) === 1 ? 793100000 : 800000000;
+          const bonding = curveSupply > 0 ? supply / curveSupply : 0;
+          map[handle] = {
+            id: String(r.token || '').toLowerCase(),
+            symbol: r.symbol || '',
+            name: r.name || '',
+            image: r.metadata_cid || '',
+            dev: '',
+            status: r.migrated ? 'graduated' : (bonding >= 0.75 ? 'graduating' : 'new'),
+            source: Number(r.source) === 1 ? 'nadfun' : 'crystal',
+            nadfunVersion: Number(r.source) === 1 ? 1 : 0,
+            created: 0,
+            price: Number(r.last_price_native ?? 0),
+            marketCap: Number(r.last_price_native ?? 0) * 1e9,
+            volume24h: 0,
+            holders: 0,
+            proTraders: 0,
+            change24h: NaN,
+            devHolding: 0,
+            top10Holding: 0,
+            sniperHolding: 0,
+            insiderHolding: 0,
+            buyTransactions: 0,
+            sellTransactions: 0,
+            globalFeesPaid: 0,
+            graduatedTokens: 0,
+            launchedTokens: 0,
+            bondingPercentage: bonding,
+            twitterHandle: `https://x.com/${r.handle}`,
+            website: '',
+            telegramHandle: '',
+            discordHandle: '',
+          } as AlertToken;
           if (Object.keys(map).length >= ALERT_HANDLES_CAP) break;
         }
-        if (cancelled) return;
-        setTokenByHandle(map);
-
-        const listRes = await fetch(trackApiUrl());
-        if (!listRes.ok) return;
-        const tracked: string[] = (await listRes.json())?.tracked ?? [];
-        const trackedSet = new Set(tracked.map((u) => u.toLowerCase()));
-        const missing = Object.keys(map).filter((h) => !trackedSet.has(h));
-        if (!missing.length || cancelled) return;
-        const postRes = await fetch(trackApiUrl(), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ usernames: missing }),
-        });
-        if (!postRes.ok) {
-          console.error('Error registering token handles:', await postRes.text());
-        }
+        if (!cancelled) setTokenByHandle(map);
       } catch (error) {
-        console.error('Error loading token alert handles:', error);
+        console.error('Error loading held token handles:', error);
       }
-    })();
-    return () => {
-      cancelled = true;
     };
-  }, [enabled]);
+    load();
+    const id = setInterval(load, 120000);
+    return () => { cancelled = true; clearInterval(id); };
+  }, [enabled, normalizedWalletAddress]);
 
   useEffect(() => {
     if (!enabled) return;
