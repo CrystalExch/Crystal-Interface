@@ -1583,6 +1583,9 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const [_dragStartPoint, setDragStartPoint] = useState<{ x: number; y: number } | null>(null);
   const [isMultiDrag, setIsMultiDrag] = useState(false);
   const [activeHistoryTab, setActiveHistoryTab] = useState<'positions' | 'history' | 'trades' | 'top100'>('positions');
+  const [listVisible, setListVisible] = useState<Record<string, number>>({});
+  const visibleFor = (k: string) => listVisible[k] ?? 50;
+  const showMoreOf = (k: string) => setListVisible((v) => ({ ...v, [k]: (v[k] ?? 50) + 50 }));
 
   // real per-trade history from the backend, merged across the active wallets.
   // per-wallet cursors so load more advances every wallet that has more rows
@@ -3950,7 +3953,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                               </div>
                             );
                           }
-                          return filteredPositions.map((p) => {
+                          const rows = filteredPositions.slice(0, visibleFor('positions')).map((p) => {
                             const tokenShort =
                               p.symbol ||
                               (p.tokenId ? `${p.tokenId.slice(0, 6)}…${p.tokenId.slice(-4)}` : 'Unknown');
@@ -4215,6 +4218,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
                               </div>
                             );
                           }).filter(Boolean);
+                          return (<>
+                            {rows}
+                            {filteredPositions.length > visibleFor('positions') && (
+                              <button className="trenches-activity-tab" style={{ margin: '8px auto', display: 'block' }} onClick={() => showMoreOf('positions')}>Load more</button>
+                            )}
+                          </>);
                         })()
 
                       )}
@@ -4339,7 +4348,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                             );
                           }
 
-                          return filteredHistory.map((p) => {
+                          const rows = filteredHistory.slice(0, visibleFor('history')).map((p) => {
                             const tokenShort =
                               p.symbol ||
                               (p.tokenId ? `${p.tokenId.slice(0, 6)}…${p.tokenId.slice(-4)}` : 'Unknown');
@@ -4526,6 +4535,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
                               </div>
                             );
                           }).filter(Boolean);
+                          return (<>
+                            {rows}
+                            {filteredHistory.length > visibleFor('history') && (
+                              <button className="trenches-activity-tab" style={{ margin: '8px auto', display: 'block' }} onClick={() => showMoreOf('history')}>Load more</button>
+                            )}
+                          </>);
                         })()
                       )}
                     </div>
@@ -4571,7 +4586,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                           );
                         }
 
-                        return top100Positions.map((p, index) => {
+                        const rows = top100Positions.slice(0, visibleFor('top100')).map((p, index) => {
                           const tokenShort = p.symbol || (p.tokenId ? `${p.tokenId.slice(0, 6)}…${p.tokenId.slice(-4)}` : 'Unknown');
                           const tokenImageUrl = p.imageUrl || null;
                           const isHidden = hiddenTokens.has(p.tokenId);
@@ -4757,6 +4772,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
                             </div>
                           );
                         }).filter(Boolean);
+                          return (<>
+                            {rows}
+                            {top100Positions.length > visibleFor('top100') && (
+                              <button className="trenches-activity-tab" style={{ margin: '8px auto', display: 'block' }} onClick={() => showMoreOf('top100')}>Load more</button>
+                            )}
+                          </>);
                       })()}
                     </div>
                   </div>
@@ -4787,11 +4808,10 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       <div className="meme-oc-empty">{t('noRecentActivity')}</div>
                     ) : (
                       activityRows.map((a: any, i: number) => {
-                        const label = a.type === 'buy' ? 'Buy'
-                          : a.type === 'sell' ? 'Sell'
-                            : a.type === 'vault_deposit' ? 'Vault deposit'
-                              : a.type === 'vault_withdraw' ? 'Vault withdraw'
-                                : a.type === 'fee_claim' ? 'Fee claim' : a.type;
+                        const label = String(a.type || '')
+                          .split('_')
+                          .map((w: string) => (w === 'lp' ? 'LP' : w.charAt(0).toUpperCase() + w.slice(1)))
+                          .join(' ');
                         const native = Number(a.amountNative ?? 0) / 1e18;
                         // market cap uses the price from that moment, matching
                         // how the chart derives it from supply
