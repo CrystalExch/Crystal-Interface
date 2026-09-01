@@ -1628,6 +1628,34 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     localStorage.setItem(signerKey, oneCTSigner)
   }, [subWallets, selectedWallets, oneCTSigner]);
 
+  // one click trading and the active wallet checkboxes are two views of the same
+  // thing, so they are kept in step both ways
+  const prevSignerRef = useRef(oneCTSigner);
+  useEffect(() => {
+    const wasOn = !!prevSignerRef.current;
+    const isOn = !!oneCTSigner;
+    prevSignerRef.current = oneCTSigner;
+    // the vault loads asynchronously, and an empty set before it lands is not the
+    // user unchecking anything
+    if (!walletsUnlockedRef.current) return;
+
+    if (isOn && !wasOn) {
+      // turning it on from the header only sets the signer, so check that wallet
+      // or the rule below would switch it straight back off
+      const signerWallet = subWallets.find(w => w.privateKey === oneCTSigner);
+      if (signerWallet && !selectedWallets.has(signerWallet.address)) {
+        setSelectedWallets(new Set([...selectedWallets, signerWallet.address]));
+      }
+      return;
+    }
+
+    if (isOn && subWallets.length > 0 && selectedWallets.size === 0) {
+      setOneCTSigner('');
+    } else if (!isOn && selectedWallets.size > 0) {
+      setSelectedWallets(new Set());
+    }
+  }, [oneCTSigner, selectedWallets, subWallets]);
+
   useEffect(() => {
     if (connected) {
       setCurrentWalletIcon(() => {
