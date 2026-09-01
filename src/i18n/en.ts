@@ -1292,7 +1292,7 @@ const en: Record<string, string> = {
   removeLiquidity: "Remove Liquidity",
   marketCapUsd: "Market Cap (USD)",
   transactionAmountMon: "Transaction Amount (MON)",
-  tokenAgeMinutes: "Token Age (Minutes)",
+  tokenAgeMinutes: "Trade Age (Minutes)",
   applyFilters: "Apply Filters",
   liveTradesSettings: "Live Trades Settings",
   openToastAlertsInNewTab: "Open toast alerts in new tab",

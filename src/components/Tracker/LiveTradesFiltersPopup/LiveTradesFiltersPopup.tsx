@@ -135,17 +135,7 @@ const LiveTradesFiltersPopup: React.FC<LiveTradesFiltersPopupProps> = ({ onClose
                   onChange={() => handleTransactionTypeToggle('buyMore')}
                   className="live-trades-filters-checkbox"
                 />
-                <span className="live-trades-filters-checkbox-text">{t('buyMore')}</span>
-              </label>
-
-              <label className="live-trades-filters-checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={filters.transactionTypes.firstBuy}
-                  onChange={() => handleTransactionTypeToggle('firstBuy')}
-                  className="live-trades-filters-checkbox"
-                />
-                <span className="live-trades-filters-checkbox-text">{t('firstBuy')}</span>
+                <span className="live-trades-filters-checkbox-text">{t('buys')}</span>
               </label>
 
               <label className="live-trades-filters-checkbox-label">
@@ -155,37 +145,7 @@ const LiveTradesFiltersPopup: React.FC<LiveTradesFiltersPopupProps> = ({ onClose
                   onChange={() => handleTransactionTypeToggle('sellPartial')}
                   className="live-trades-filters-checkbox"
                 />
-                <span className="live-trades-filters-checkbox-text">{t('sellPartial')}</span>
-              </label>
-
-              <label className="live-trades-filters-checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={filters.transactionTypes.sellAll}
-                  onChange={() => handleTransactionTypeToggle('sellAll')}
-                  className="live-trades-filters-checkbox"
-                />
-                <span className="live-trades-filters-checkbox-text">{t('sellAll')}</span>
-              </label>
-
-              <label className="live-trades-filters-checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={filters.transactionTypes.addLiquidity}
-                  onChange={() => handleTransactionTypeToggle('addLiquidity')}
-                  className="live-trades-filters-checkbox"
-                />
-                <span className="live-trades-filters-checkbox-text">{t('addLiquidity')}</span>
-              </label>
-
-              <label className="live-trades-filters-checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={filters.transactionTypes.removeLiquidity}
-                  onChange={() => handleTransactionTypeToggle('removeLiquidity')}
-                  className="live-trades-filters-checkbox"
-                />
-                <span className="live-trades-filters-checkbox-text">{t('removeLiquidity')}</span>
+                <span className="live-trades-filters-checkbox-text">{t('sells')}</span>
               </label>
             </div>
           </div>

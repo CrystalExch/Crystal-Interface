@@ -1163,8 +1163,8 @@ const handleTradeQuickBuy = useCallback(
       let aVal: number | string, bVal: number | string;
 
       if (sortBy === 'balance') {
-        aVal = a.balance || 0;
-        bVal = b.balance || 0;
+        aVal = walletBalances[String(a.address || '').toLowerCase()] || 0;
+        bVal = walletBalances[String(b.address || '').toLowerCase()] || 0;
       } else if (sortBy === 'lastActive') {
         aVal = chainLastActive[String(a.address || '').toLowerCase()] || 0;
         bVal = chainLastActive[String(b.address || '').toLowerCase()] || 0;
@@ -1327,17 +1327,19 @@ const handleTradeQuickBuy = useCallback(
       const isBuy = trade.type === 'buy';
       const isSell = trade.type === 'sell';
 
-      if (isBuy && !activeFilters.transactionTypes.buyMore && !activeFilters.transactionTypes.firstBuy) {
+      if (isBuy && !activeFilters.transactionTypes.buyMore) {
         return false;
       }
-      if (isSell && !activeFilters.transactionTypes.sellPartial && !activeFilters.transactionTypes.sellAll) {
+      if (isSell && !activeFilters.transactionTypes.sellPartial) {
         return false;
       }
 
-      if (activeFilters.marketCap.min && trade.marketCap < parseFloat(activeFilters.marketCap.min)) {
+      // the column renders market cap in usd, so the filter has to compare in usd
+      const marketCapUsd = (trade.marketCap ?? 0) * (monUsdPrice || 0);
+      if (activeFilters.marketCap.min && marketCapUsd < parseFloat(activeFilters.marketCap.min)) {
         return false;
       }
-      if (activeFilters.marketCap.max && trade.marketCap > parseFloat(activeFilters.marketCap.max)) {
+      if (activeFilters.marketCap.max && marketCapUsd > parseFloat(activeFilters.marketCap.max)) {
         return false;
       }
 
@@ -1346,6 +1348,16 @@ const handleTradeQuickBuy = useCallback(
       }
       if (activeFilters.transactionAmount.max && trade.amount > parseFloat(activeFilters.transactionAmount.max)) {
         return false;
+      }
+
+      if (activeFilters.tokenAge.min || activeFilters.tokenAge.max) {
+        const ageMins = (Date.now() - Number(trade.timestamp ?? 0)) / 60000;
+        if (activeFilters.tokenAge.min && ageMins < parseFloat(activeFilters.tokenAge.min)) {
+          return false;
+        }
+        if (activeFilters.tokenAge.max && ageMins > parseFloat(activeFilters.tokenAge.max)) {
+          return false;
+        }
       }
 
       return true;
