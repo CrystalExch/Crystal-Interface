@@ -36,9 +36,8 @@ import { hmac } from '@noble/hashes/hmac';
 import { sha256 } from '@noble/hashes/sha256';
 import { useLanguage } from './contexts/LanguageContext';
 import getAddress from './utils/getAddress.ts';
+import { loadWalletsFromVault, saveWalletsToVault } from './utils/walletVault.ts';
 import {
-  loadWalletsFromStorage,
-  saveWalletsToStorage,
   loadSelectedWalletsFromStorage,
   saveSelectedWalletsToStorage,
   deduplicateWallets
@@ -1554,9 +1553,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const address = validOneCT && scaAddress ? onectclient.address as `0x${string}` : (client ? undefined : scaAddress) as `0x${string}`
   const connected = address != undefined
   const [currentWalletIcon, setCurrentWalletIcon] = useState(walleticon);
-  const [subWallets, setSubWallets] = useState<Array<{ address: string, privateKey: string }>>(() =>
-    loadWalletsFromStorage(scaAddress)
-  );
+  const [subWallets, setSubWallets] = useState<Array<{ address: string, privateKey: string }>>([]);
+  // the vault decrypts asynchronously, and the persist effect below runs on mount.
+  // without this gate an empty initial state would be written over the stored keys
+  const walletsUnlockedRef = useRef(false);
   const [selectedWallets, setSelectedWallets] = useState<Set<string>>(() =>
     loadSelectedWalletsFromStorage(scaAddress)
   );
@@ -1564,17 +1564,26 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   useEffect(() => {
     setSelectedWallets(new Set());
 
-    const newSubWallets = loadWalletsFromStorage(scaAddress);
-    setSubWallets(newSubWallets);
+    let cancelled = false;
+    walletsUnlockedRef.current = false;
+    setSubWallets([]);
+    loadWalletsFromVault(scaAddress).then((vault) => {
+      if (cancelled) return;
+      setSubWallets(vault.wallets);
+      // a failed decrypt leaves this false, so the persist effect stays parked and
+      // the unreadable ciphertext is preserved for recovery
+      walletsUnlockedRef.current = vault.ok;
+      if (!vault.ok) {
+        console.error('the encrypted wallet vault could not be opened, refusing to overwrite it');
+      }
 
-    const newSelectedWallets = loadSelectedWalletsFromStorage(scaAddress);
-
-    const validAddresses = new Set(newSubWallets.map(w => w.address));
-    const validSelectedWallets = new Set(
-      Array.from(newSelectedWallets).filter(addr => validAddresses.has(addr))
-    );
-
-    setSelectedWallets(validSelectedWallets.size > 0 ? validSelectedWallets : validAddresses);
+      const newSelectedWallets = loadSelectedWalletsFromStorage(scaAddress);
+      const validAddresses = new Set(vault.wallets.map(w => w.address));
+      const validSelectedWallets = new Set(
+        Array.from(newSelectedWallets).filter(addr => validAddresses.has(addr))
+      );
+      setSelectedWallets(validSelectedWallets.size > 0 ? validSelectedWallets : validAddresses);
+    });
 
     const signerKey = `crystal_active_wallet_private_key_${scaAddress?.toLowerCase() || 'default'}`;
     const savedSigner = localStorage.getItem(signerKey) || '';
@@ -1583,11 +1592,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     const signatureKey = `crystal_onect_signature_${scaAddress?.toLowerCase() || 'default'}`;
     const savedSig = localStorage.getItem(signatureKey) || '';
     setOneCTSig(savedSig);
+
+    return () => {
+      cancelled = true;
+    };
   }, [scaAddress]);
 
   useEffect(() => {
     saveSelectedWalletsToStorage(selectedWallets, scaAddress);
-    saveWalletsToStorage(subWallets, scaAddress);
+    if (walletsUnlockedRef.current) saveWalletsToVault(subWallets, scaAddress);
     subwalletsRef.current = [
       (address || '').toLowerCase(),
       ...(subWallets || []).map(w => (w.address || '').toLowerCase()),
