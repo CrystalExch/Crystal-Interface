@@ -350,11 +350,51 @@ const fetchPermitNonce = async (token: string, owner: string, cached: bigint | u
 // indexer sees activity, so a quiet graduated token can serve reserves days old.
 // pricing a sell off those overstates the output and the min-out check reverts,
 // so the reserves behind a min-out are read from chain right before signing
+const isAddr = (a: any) => /^0x[a-fA-F0-9]{40}$/.test(String(a || ''));
+
+const rpcCall = async (to: string, data: string): Promise<string | null> => {
+  try {
+    const res = await fetch(settings.chainConfig[activechain].httpurl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to, data }, 'latest'] }),
+    });
+    const json = await res.json();
+    if (typeof json?.result === 'string' && json.result.startsWith('0x') && json.result.length > 2) {
+      return json.result;
+    }
+  } catch { void 0; }
+  return null;
+};
+
+// a graduated token trades on a v2 style pair, so its reserves can be read straight
+// from the pair and ordered by which side token0 is
+const fetchPairReserves = async (
+  pool: string,
+  token: string,
+): Promise<{ reserveQuote: bigint; reserveBase: bigint } | null> => {
+  if (!isAddr(pool) || !isAddr(token)) return null;
+  const [reservesHex, token0Hex] = await Promise.all([
+    rpcCall(pool, '0x0902f1ac'),
+    rpcCall(pool, '0x0dfe1681'),
+  ]);
+  if (!reservesHex || !token0Hex || reservesHex.length < 130 || token0Hex.length < 66) return null;
+  const body = reservesHex.slice(2);
+  const r0 = BigInt('0x' + body.slice(0, 64));
+  const r1 = BigInt('0x' + body.slice(64, 128));
+  const token0 = ('0x' + token0Hex.slice(26)).toLowerCase();
+  const tokenIsZero = token0 === String(token).toLowerCase();
+  const reserveBase = tokenIsZero ? r0 : r1;
+  const reserveQuote = tokenIsZero ? r1 : r0;
+  if (reserveBase <= 0n || reserveQuote <= 0n) return null;
+  return { reserveQuote, reserveBase };
+};
+
 const fetchLiveReserves = async (
   router: string,
   market: string,
 ): Promise<{ reserveQuote: bigint; reserveBase: bigint } | null> => {
-  if (!/^0x[a-fA-F0-9]{40}$/.test(String(router || '')) || !/^0x[a-fA-F0-9]{40}$/.test(String(market || ''))) {
+  if (!isAddr(router) || !isAddr(market)) {
     return null;
   }
   try {
@@ -3638,7 +3678,8 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             };
           } else {
             if (token.migrated) {
-              const live = await fetchLiveReserves(routerAddress as string, String(token.market || ''));
+              const live = await fetchPairReserves(String((token as any).pool || ''), String(token.id || ''))
+                ?? await fetchLiveReserves(routerAddress as string, String(token.market || ''));
               const poolQuote = live ? live.reserveQuote : token.reserveQuote;
               const poolBase = live ? live.reserveBase : token.reserveBase;
               if (poolQuote != 0n) {
