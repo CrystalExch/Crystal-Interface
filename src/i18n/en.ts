@@ -1073,6 +1073,7 @@ const en: Record<string, string> = {
   openOrderPositions: "Open Orders",
   lastTrade: "Last Trade",
   closed: "Closed",
+  positionsOpenTotal: "Positions / Total Positions",
   unrealizedPnl24h: "Unrealized PnL (24h)",
   realizedPnl24h: "Realized PnL (24h)",
   amountInvested: "Amount Invested",

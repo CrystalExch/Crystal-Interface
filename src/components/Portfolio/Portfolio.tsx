@@ -4043,9 +4043,9 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         </span>
                       </div>
                       <div className="trenches-performance-stat-row">
-                        <span className="trenches-performance-stat-label">{t('positions')}</span>
+                        <span className="trenches-performance-stat-label">{t('positionsOpenTotal')}</span>
                         <span className={`trenches-performance-stat-value ${isBlurred ? 'blurred' : ''}`}>
-                          {activePositionsCount}/{totalPositions}
+                          {activePositionsCount} / {totalPositions}
                         </span>
                       </div>
                     </div>
