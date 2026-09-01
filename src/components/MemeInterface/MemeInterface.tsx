@@ -367,10 +367,13 @@ const rpcCall = async (to: string, data: string): Promise<string | null> => {
   return null;
 };
 
+const V3_POOL_FEE_NUM = 9900n;
+const V2_PAIR_FEE_NUM = 9840n;
+
 const fetchPoolReserves = async (
   pool: string,
   token: string,
-): Promise<{ reserveQuote: bigint; reserveBase: bigint } | null> => {
+): Promise<{ reserveQuote: bigint; reserveBase: bigint; feeNum: bigint } | null> => {
   if (!isAddr(pool) || !isAddr(token)) return null;
   const [reservesHex, token0Hex, slot0Hex, liquidityHex] = await Promise.all([
     rpcCall(pool, '0x0902f1ac'),
@@ -384,10 +387,12 @@ const fetchPoolReserves = async (
 
   let r0 = 0n;
   let r1 = 0n;
+  let feeNum = V3_POOL_FEE_NUM;
   if (reservesHex && reservesHex.length >= 130) {
     const body = reservesHex.slice(2);
     r0 = BigInt('0x' + body.slice(0, 64));
     r1 = BigInt('0x' + body.slice(64, 128));
+    feeNum = V2_PAIR_FEE_NUM;
   } else if (slot0Hex && slot0Hex.length >= 66 && liquidityHex && liquidityHex.length >= 66) {
     const sqrtPriceX96 = BigInt('0x' + slot0Hex.slice(2, 66));
     const liquidity = BigInt(liquidityHex);
@@ -402,13 +407,13 @@ const fetchPoolReserves = async (
   const reserveBase = tokenIsZero ? r0 : r1;
   const reserveQuote = tokenIsZero ? r1 : r0;
   if (reserveBase <= 0n || reserveQuote <= 0n) return null;
-  return { reserveQuote, reserveBase };
+  return { reserveQuote, reserveBase, feeNum };
 };
 
 const fetchLiveReserves = async (
   router: string,
   market: string,
-): Promise<{ reserveQuote: bigint; reserveBase: bigint } | null> => {
+): Promise<{ reserveQuote: bigint; reserveBase: bigint; feeNum: bigint } | null> => {
   if (!isAddr(router) || !isAddr(market)) {
     return null;
   }
@@ -443,7 +448,7 @@ const fetchLiveReserves = async (
     const reserveQuote = BigInt(decoded?.[0] ?? 0n);
     const reserveBase = BigInt(decoded?.[1] ?? 0n);
     if (reserveQuote <= 0n || reserveBase <= 0n) return null;
-    return { reserveQuote, reserveBase };
+    return { reserveQuote, reserveBase, feeNum: V3_POOL_FEE_NUM };
   } catch {
     return null;
   }
@@ -2177,11 +2182,17 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
         playTradeSound(false);
       }
     } catch (e: any) {
-      console.error(e);
-      walletPopup.updateTransactionError(
-        txId! || `${activeTradeType}-${Date.now()}`,
-        txErrorMessage(e, walletPopup.texts.PLEASE_TRY_AGAIN),
-      );
+      const popupId = txId! || `${activeTradeType}-${Date.now()}`;
+      if (e?.pending === true) {
+        console.warn('trade not seen land yet:', e?.hash);
+        walletPopup.updateTransactionPending(popupId);
+      } else {
+        console.error(e);
+        walletPopup.updateTransactionError(
+          popupId,
+          txErrorMessage(e, walletPopup.texts.PLEASE_TRY_AGAIN),
+        );
+      }
     } finally {
       setIsSigning(false);
     }
@@ -3691,10 +3702,11 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 ?? await fetchLiveReserves(routerAddress as string, String(token.market || ''));
               const poolQuote = live ? live.reserveQuote : token.reserveQuote;
               const poolBase = live ? live.reserveBase : token.reserveBase;
+              const feeNum = live ? live.feeNum : (Number(token.source) === 2 ? V2_PAIR_FEE_NUM : V3_POOL_FEE_NUM);
               if (poolQuote != 0n) {
                 const iva = BigInt(amountTokenWei);
-                const vNative = poolQuote * iva * 9900n;
-                const vToken = (poolBase * 10000n) + (iva * 9900n);
+                const vNative = poolQuote * iva * feeNum;
+                const vToken = (poolBase * 10000n) + (iva * feeNum);
                 inputAmountWei = (vNative / vToken) * 99970n / 100000n * BigInt(Math.max(1, Math.round((1 / (1 + safePct(sellSlippageValue) / 100)) * 1e9))) / 1000000000n;
               }
               else {
@@ -3830,11 +3842,17 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
       setLimitPrice('');
       setSliderPercent(0);
     } catch (e: any) {
-      console.error(e);
-      walletPopup.updateTransactionError(
-        txId! || `${activeTradeType}-${Date.now()}`,
-        txErrorMessage(e, walletPopup.texts.PLEASE_TRY_AGAIN),
-      );
+      const popupId = txId! || `${activeTradeType}-${Date.now()}`;
+      if (e?.pending === true) {
+        console.warn('trade not seen land yet:', e?.hash);
+        walletPopup.updateTransactionPending(popupId);
+      } else {
+        console.error(e);
+        walletPopup.updateTransactionError(
+          popupId,
+          txErrorMessage(e, walletPopup.texts.PLEASE_TRY_AGAIN),
+        );
+      }
     } finally {
       setIsSigning(false);
     }

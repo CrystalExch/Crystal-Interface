@@ -1375,8 +1375,13 @@ const LP: React.FC<LPProps> = ({
       }, 2000);
 
     } catch (e: any) {
-      console.error('Vault deposit error:', e);
-      setDepositVaultError(e?.message || 'An error occurred while depositing. Please try again.');
+      if (e?.pending === true) {
+        console.warn('Vault deposit error:', 'not seen land yet:', e?.hash);
+        setDepositVaultError('Still pending — broadcast, not confirmed yet. Check the explorer before retrying.');
+      } else {
+        console.error('Vault deposit error:', e);
+        setDepositVaultError(e?.message || 'An error occurred while depositing. Please try again.');
+      }
       setDepositVaultStep('idle');
     } finally {
       setIsVaultDepositSigning(false);
@@ -1460,8 +1465,13 @@ const LP: React.FC<LPProps> = ({
       }, 2000);
 
     } catch (e: any) {
-      console.error('Vault withdrawal error:', e);
-      setWithdrawVaultError(e?.message || 'An error occurred while withdrawing. Please try again.');
+      if (e?.pending === true) {
+        console.warn('Vault withdrawal error:', 'not seen land yet:', e?.hash);
+        setWithdrawVaultError('Still pending — broadcast, not confirmed yet. Check the explorer before retrying.');
+      } else {
+        console.error('Vault withdrawal error:', e);
+        setWithdrawVaultError(e?.message || 'An error occurred while withdrawing. Please try again.');
+      }
       setWithdrawVaultStep('idle');
     } finally {
       setIsVaultWithdrawSigning(false);

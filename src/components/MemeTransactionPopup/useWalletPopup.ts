@@ -32,6 +32,8 @@ export const TRANSACTION_TEXTS = {
   SEND_BACK_COMPLETE: 'Send Back Complete',
   
   TRANSACTION_FAILED: 'Transaction failed',
+  TRANSACTION_PENDING: 'Still pending',
+  PENDING_HINT: 'Broadcast but not seen land yet — check the explorer.',
   BUY_FAILED: 'Buy failed',
   SELL_FAILED: 'Sell failed',
   INSUFFICIENT_BALANCE: 'Insufficient Balance',
@@ -94,6 +96,7 @@ interface UseWalletPopupReturn {
   updateTransactionConfirming: (id: string, amount: string, amountUnit: string, tokenSymbol: string) => void;
   updateTransactionSuccess: (id: string, data: { tokenAmount?: number; spentAmount?: number; receivedAmount?: number; tokenSymbol: string; currencyUnit: string }) => void;
   updateTransactionError: (id: string, error: string, isInsufficientBalance?: boolean) => void;
+  updateTransactionPending: (id: string) => void;
   
   showDistributionSuccess: (amount: string, sourceCount: number, destCount: number) => void;
   showDepositSuccess: (amount: string, targetWallet: string) => void;
@@ -231,6 +234,18 @@ export const useWalletPopup = (): UseWalletPopupReturn => {
     }
   }, []);
 
+  // a broadcast that has not been seen land is not a failure: keep it neutral so
+  // the user does not retry a transaction that is about to confirm
+  const updateTransactionPending = useCallback((id: string) => {
+    if (!globalUpdatePopup) return;
+    globalUpdatePopup(id, {
+      title: TRANSACTION_TEXTS.TRANSACTION_PENDING,
+      subtitle: TRANSACTION_TEXTS.PENDING_HINT,
+      variant: 'info',
+      isLoading: false,
+    });
+  }, []);
+
   const showDistributionSuccess = useCallback((amount: string, sourceCount: number, destCount: number) => {
     showPopup({
       type: 'distribution',
@@ -352,6 +367,7 @@ export const useWalletPopup = (): UseWalletPopupReturn => {
     updateTransactionConfirming,
     updateTransactionSuccess,
     updateTransactionError,
+    updateTransactionPending,
     showDistributionSuccess,
     showDepositSuccess,
     showTransferSuccess,
