@@ -6345,7 +6345,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   }, []);
 
   const trackedWalletTradesRef = useRef<any>([]);
-  const [trackedWalletTrades, setTrackedWalletTrades] = useState<any[]>([]);
+  const [trackedWalletTrades, setTrackedWalletTrades] = useState<any[]>(() => {
+    try {
+      const saved = localStorage.getItem('crystal_tracked_wallet_trades');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
   const [memeTrades, setMemeTrades] = useState<LaunchpadTrade[]>([]);
   const chartTradeIdsRef = useRef<Set<string>>(new Set());
   const applyLiveTradeToChart = (tradeId: string, startPrice: number, endPrice: number, volNative: number) => {
@@ -6431,6 +6438,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     setTrackedWalletTrades(prev => {
       if (prev.some((t: any) => normTradeId(t.id) === key)) return prev;
       const kept = [normalized, ...prev].slice(0, 50);
+      try { localStorage.setItem('crystal_tracked_wallet_trades', JSON.stringify(kept)); } catch { }
       const keptIds = new Set(kept.map((t: any) => normTradeId(t.id)));
       processedTradeIds.current = new Set(
         Array.from(processedTradeIds.current).filter((id) => keptIds.has(id)),
