@@ -893,6 +893,10 @@ const VaultSlippageControl = ({ setting, onChange, autoBps }: { setting: string;
 function App({ stateloading, setstateloading, addressinfoloading, setaddressinfoloading }: { stateloading: any, setstateloading: any, addressinfoloading: any, setaddressinfoloading: any }) {
   const lastProcessedTradeId = useRef<string | null>(null);
   const shownTradeIds = useRef<Set<string>>(new Set());
+  // trades restored from storage or pulled in by the tracker backfill are
+  // history, not events: without this watermark every page load and every newly
+  // tracked wallet fired a notification per trade
+  const trackerNotifyFromRef = useRef<number>(Date.now());
   // json-rpc reads go out as a "simple" cross-origin request. application/json is
 // not a cors-safelisted content type, so it forces an OPTIONS preflight before
 // every single call: twice the requests and, measured against the monad rpc,
@@ -8030,6 +8034,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     trackedWalletTrades.forEach((trade: any) => {
       if (shownTradeIds.current.has(trade.id)) {
+        return;
+      }
+
+      if (Number(trade.timestamp ?? 0) < trackerNotifyFromRef.current) {
+        shownTradeIds.current.add(trade.id);
         return;
       }
 
