@@ -214,6 +214,8 @@ interface Position {
   remainingTokens: number;
   remainingPct: number;
   pnlNative: number;
+  realizedNative?: number;
+  unrealizedNative?: number;
   lastPrice?: number;
   source?: 'nadfun' | 'crystal' | string;
   status?: 'new' | 'graduating' | 'graduated';
@@ -791,6 +793,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const spotServerTotal = spotPortfolio?.summary?.totalAccountValue != null
     ? Number(spotPortfolio.summary.totalAccountValue)
     : null;
+  const spotBodyPending = activeTab === 'spot' && !isSpectating && spotPortfolio == null;
   const vaultPositionValue = Number(spotPortfolio?.summary?.vaultsValue ?? 0);
   const liquidityPositionValue = Number(spotPortfolio?.summary?.liquidityValue ?? 0);
   const amountInvested =
@@ -860,6 +863,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
           const pnlNative = p.total_pnl_native != null
             ? Number(p.total_pnl_native) / 1e18
             : (receivedNative - spentNative) + balance * lastPrice;
+          const realizedNative = Number(p.realized_pnl_native ?? 0) / 1e18;
+          const unrealizedNative = Number(p.unrealized_pnl_native ?? 0) / 1e18;
           const remainingPct = boughtTokens > 0 ? (balance / boughtTokens) * 100 : 100;
 
           return {
@@ -876,6 +881,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
             lastPrice,
             remainingPct,
             pnlNative,
+            realizedNative,
+            unrealizedNative,
             source: p.source === 1 ? 'nadfun' : 'crystal'
           };
         });
@@ -2717,12 +2724,16 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const summaryRealizedPnlNative = usingTrenchesSummary
     ? Number(trenchesSummary.realized_pnl_native ?? 0) / 1e18
     : null;
+  const summaryUnrealizedPnlNative = usingTrenchesSummary
+    ? Number(trenchesSummary.unrealized_pnl_native ?? 0) / 1e18
+    : null;
 
-  const totalUnrealizedPnl = summaryTotalPnlNative ?? activePositions.reduce((sum, p) => {
-    return sum + (p.pnlNative || 0)
-  }, 0)
+  const sumUnrealized = (rows: any[]) => rows.reduce((sum, p) =>
+    sum + (p.unrealizedNative ?? ((p.pnlNative || 0) - (p.realizedNative ?? 0))), 0);
 
-  const totalUnrealizedPnlNative = summaryTotalPnlNative ?? activePositions.reduce((sum, p) => sum + (p.pnlNative || 0), 0)
+  const totalUnrealizedPnl = summaryUnrealizedPnlNative ?? sumUnrealized(activePositions)
+
+  const totalUnrealizedPnlNative = summaryUnrealizedPnlNative ?? sumUnrealized(activePositions)
 
   const totalUnrealizedPnlUsd = totalUnrealizedPnlNative * monUsdPrice
 
@@ -2809,14 +2820,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
     };
   };
   const totalRealizedPnlNative = summaryRealizedPnlNative ?? activePositions.reduce((sum, p) => {
-    if (p.remainingTokens > 0 && p.boughtTokens > 0) {
-      const soldPortion = p.soldTokens / p.boughtTokens;
-      const realizedPnl = p.receivedNative - (p.spentNative * soldPortion);
-      return sum + realizedPnl;
-    }
-    if (Number(p.remainingTokens ?? 0) === 0) {
-      return sum + (p.receivedNative - p.spentNative);
-    }
+    if (p.realizedNative !== undefined) return sum + p.realizedNative;
+    if (Number(p.remainingTokens ?? 0) === 0) return sum + ((p.receivedNative || 0) - (p.spentNative || 0));
     return sum;
   }, 0);
 
@@ -2853,7 +2858,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
             <div className="port-top-section">
               <div className="portfolio-left-column">
                 <div className="graph-outer-container">
-                  {portChartLoading ? (
+                  {portChartLoading || spotBodyPending ? (
                     <div className="graph-container">
                       <Overlay isVisible={true} bgcolor={'rgb(6,6,6)'} height={15} maxLogoHeight={100} />
                     </div>
@@ -2963,7 +2968,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   )}
                   <div className="total-value-container">
                     <span className={`total-value ${isBlurred ? 'blurred' : ''}`}>
-                      ${formatCommas((spotServerTotal ?? (typeof totalAccountValue === 'number' ? totalAccountValue : 0)).toFixed(2))}
+                      {spotBodyPending ? (<div className="port-loading" style={{ width: 120, height: 24 }} />) : (`$${formatCommas((spotServerTotal ?? (typeof totalAccountValue === 'number' ? totalAccountValue : 0)).toFixed(2))}`)}
                     </span>
                     <div className="percentage-change-container">
                       <span
@@ -3872,9 +3877,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 <div className="trenches-balance-title-row">
                   <div className="trenches-balance-heading">
                     <h3 className="trenches-balance-title">{t('balance3')}</h3>
-                    <VolumeTierBadge address={isSpectating ? spectatedAddress : address} />
                   </div>
-                  <VolumeTierBadge address={isSpectating ? spectatedAddress : address} showProgress />
                 </div>
                 <div>
                   <div className="trenches-balance-item">
@@ -3888,11 +3891,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                             `$${formatNumberWithCommas(spectatorTotalValue, 2)}`
                           )
                         ) : (
-                          `$${formatNumberWithCommas(
-                            subWallets.reduce((total, wallet) =>
-                              total + (getWalletBalance(wallet.address) * monUsdPrice),
-                              0
-                            ) + getWalletBalance(scaAddress) * monUsdPrice, 2)}`
+                          `$${formatNumberWithCommas(getWalletBalance(address) * monUsdPrice, 2)}`
                         )}
                       </span>
                     </div>
@@ -4028,11 +4027,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         className={`trenches-activity-tab ${activeHistoryTab === tab.key ? 'active' : ''}`}
                         onClick={() => setActiveHistoryTab(tab.key as 'positions' | 'history' | 'trades' | 'top100')}
                       >
-                        {tab.key === 'positions'
-                          ? `${tab.label} · ${trenchesSelectedWallets.size > 0
-                            ? `main + ${trenchesSelectedWallets.size} sub${trenchesSelectedWallets.size === 1 ? '' : 's'}`
-                            : 'main wallet'}`
-                          : tab.label}
+                        {tab.label}
                       </button>
                     ))}
                   </div>

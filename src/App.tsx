@@ -2280,9 +2280,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           const balanceNative = (Number(position.balance_native ?? 0) / 1e18);
 
           const lastPrice = balance > 0 ? balanceNative / balance : existing.lastPrice || 0;
-          const realized = receivedNative - spentNative;
-          const unrealized = balance * lastPrice;
-          const pnlNative = realized + unrealized;
+          const realizedNative = (existing.realizedNative ?? 0) + Number(position.realized_pnl_native ?? 0) / 1e18;
+          const unrealizedNative = (existing.unrealizedNative ?? 0) + Number(position.unrealized_pnl_native ?? 0) / 1e18;
+          const pnlNative = (existing.pnlNative ?? 0) + Number(position.total_pnl_native ?? 0) / 1e18;
           const remainingPct = boughtTokens > 0 ? (balance / boughtTokens) * 100 : 100;
 
           existing.boughtTokens = boughtTokens;
@@ -2292,6 +2292,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           existing.remainingTokens = balance;
           existing.lastPrice = lastPrice;
           existing.pnlNative = pnlNative;
+          existing.realizedNative = realizedNative;
+          existing.unrealizedNative = unrealizedNative;
           existing.remainingPct = remainingPct;
         } else {
           const boughtTokens = Number(position.token_bought ?? 0) / 1e18;
@@ -2302,9 +2304,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           const balanceNative = Number(position.balance_native ?? 0) / 1e18;
 
           const lastPrice = balance > 0 ? balanceNative / balance : 0;
-          const realized = receivedNative - spentNative;
-          const unrealized = balance * lastPrice;
-          const pnlNative = realized + unrealized;
+          const pnlNative = Number(position.total_pnl_native ?? 0) / 1e18;
           const remainingPct = boughtTokens > 0 ? (balance / boughtTokens) * 100 : 100;
 
           positionsMap.set(position.token, {
