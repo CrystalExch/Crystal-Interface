@@ -383,7 +383,7 @@ useEffect(() => {
     left: number;
   } | null>(null);
   const [editingEmojiWalletId, setEditingEmojiWalletId] = useState<string | null>(null);
-  const [walletBalances, setWalletBalances] = useState<{ [address: string]: number }>({});
+  const [walletBalances, setWalletBalances] = useState<{ [address: string]: number | null }>({});
   const [selectedWalletAddress, setSelectedWalletAddress] = useState<string | null>(null);
   const handleEmojiSelect = (emojiData: any) => {
   if (editingEmojiWalletId) {
@@ -433,7 +433,7 @@ useEffect(() => {
     handleQuickBuy: handleAlertQuickBuy,
     quickAmounts: alertQuickAmounts,
     quickAmountsSecond: alertQuickAmountsSecond,
-  } = useQuickBuy({ sendUserOperationAsync, selectedWallets, subWallets, walletTokenBalances, activeWalletPrivateKey, tokenList, activechain, nonces, account, terminalRefetch });
+  } = useQuickBuy({ sendUserOperationAsync, selectedWallets, subWallets, walletTokenBalances, activeWalletPrivateKey, tokenList, activechain, nonces, account, terminalRefetch, showLoadingPopup, updatePopup });
   const feedEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -489,11 +489,7 @@ useEffect(() => {
     setShowPreview(false);
   }, []);
 
-  const [masterNotificationsEnabled, setMasterNotificationsEnabled] = useState<boolean>(() => {
-    const prefs = notificationPrefs;
-    const walletAddresses = localWallets.map(w => w.address.toLowerCase());
-    return !walletAddresses.some(addr => prefs[addr] === false);
-  });
+  const [masterNotificationsEnabled, setMasterNotificationsEnabled] = useState<boolean>(true);
 
   const handleToggleAllNotifications = useCallback(() => {
     const newValue = !masterNotificationsEnabled;
@@ -1044,21 +1040,26 @@ const handleTradeQuickBuy = useCallback(
               balance: Number(balance.value) / 1e18,
             };
           } catch (error) {
+            // a failed rpc read is not an empty wallet: reporting 0 made every
+            // tracked wallet look drained whenever the node was unreachable
             console.error(`Failed to fetch balance for ${wallet.address}:`, error);
             return {
               address: wallet.address.toLowerCase(),
-              balance: 0,
+              balance: null,
             };
           }
         });
 
         const results = await Promise.all(balancePromises);
-        const balancesMap: { [address: string]: number } = {};
-        results.forEach(({ address, balance }) => {
-          balancesMap[address] = balance;
+        // keep the last good reading when a refresh fails so a single bad tick
+        // does not blank every row
+        setWalletBalances((prev) => {
+          const next: { [address: string]: number | null } = { ...prev };
+          results.forEach(({ address, balance }) => {
+            if (balance !== null || next[address] === undefined) next[address] = balance;
+          });
+          return next;
         });
-
-        setWalletBalances(balancesMap);
       } catch (error) {
         console.error('Failed to fetch wallet balances:', error);
       }
@@ -1080,7 +1081,6 @@ const handleTradeQuickBuy = useCallback(
   }, []);
 
   const [pausedTrades, setPausedTrades] = useState(false);
-  const pausedTradesQueue = useRef<any[]>([]);
   const lastTradeCount = useRef(0);
 
   const lastActiveLabel = (w: TrackedWallet) => {
@@ -1098,6 +1098,14 @@ const handleTradeQuickBuy = useCallback(
     setLocalWallets(externalWallets ?? []);
     setHasInitiallyLoaded(true);
   }, [externalWallets]);
+
+  // the wallet list is empty on the first render, so the master bell can only be
+  // resolved once it arrives, otherwise it always painted as enabled
+  useEffect(() => {
+    const addrs = (localWallets || []).map((w) => String(w?.address || '').toLowerCase());
+    if (addrs.length === 0) return;
+    setMasterNotificationsEnabled(!addrs.some((a) => notificationPrefs[a] === false));
+  }, [localWallets, notificationPrefs]);
 
   useEffect(() => {
     const addrs = [...new Set(
@@ -1307,8 +1315,8 @@ const handleTradeQuickBuy = useCallback(
 
     if (pausedTrades) {
       if (allTrades.length > lastTradeCount.current) {
-        const newTrades = allTrades.slice(0, allTrades.length - lastTradeCount.current);
-        pausedTradesQueue.current = [...pausedTradesQueue.current, ...newTrades];
+        // this runs during render, so the old code re-appended the same slice to
+        // a queue nothing ever read, growing it on every paint while paused
         trades = allTrades.slice(allTrades.length - lastTradeCount.current);
       } else {
         trades = allTrades;
@@ -1388,7 +1396,6 @@ const handleTradeQuickBuy = useCallback(
 
   const handleTradesBodyLeave = useCallback(() => {
     setPausedTrades(false);
-    pausedTradesQueue.current = [];
     lastTradeCount.current = allTrades.length;
   }, [allTrades.length]);
 
@@ -1952,7 +1959,9 @@ const handleTradeQuickBuy = useCallback(
                       <div className="wtw-wallet-balance">
                         <img src={monadicon} className="wtw-balance-icon" alt="MON" />
                         <span className="wtw-balance-value">
-                          {(walletBalances[wallet.address.toLowerCase()] || 0).toFixed(2)}
+                          {walletBalances[wallet.address.toLowerCase()] == null
+                            ? '—'
+                            : walletBalances[wallet.address.toLowerCase()]!.toFixed(2)}
                         </span>
                       </div>
                       <div className="wtw-wallet-last-active">

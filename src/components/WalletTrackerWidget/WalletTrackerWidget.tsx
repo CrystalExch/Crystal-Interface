@@ -1417,7 +1417,6 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
     }
   }, [isDragging, isResizing, resizeDirection, size, isSnapped]);
   const [pausedTrades, setPausedTrades] = useState(false);
-  const pausedTradesQueue = useRef<any[]>([]);
   const lastTradeCount = useRef(0);
   const lastActiveLabel = (w: TrackedWallet) => {
     const ts = w.lastActiveAt ?? new Date(w.createdAt).getTime();
@@ -1589,8 +1588,8 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
 
     if (pausedTrades) {
       if (allTrades.length > lastTradeCount.current) {
-        const newTrades = allTrades.slice(0, allTrades.length - lastTradeCount.current);
-        pausedTradesQueue.current = [...pausedTradesQueue.current, ...newTrades];
+        // this runs during render, so the old code re-appended the same slice to
+        // a queue nothing ever read, growing it on every paint while paused
         trades = allTrades.slice(allTrades.length - lastTradeCount.current);
       } else {
         trades = allTrades;
@@ -1668,7 +1667,6 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
 
   const handleTradesBodyLeave = useCallback(() => {
     setPausedTrades(false);
-    pausedTradesQueue.current = [];
     lastTradeCount.current = allTrades.length;
   }, [allTrades.length]);
   const renderLiveTrades = () => {
