@@ -783,6 +783,9 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
 
   const formatTimeAgo = useMemo(() => {
     return (createdTimestamp: number) => {
+      if (!createdTimestamp) {
+        return '—';
+      }
       const now = Math.floor(currentTime / 1000);
       const ageSec = now - createdTimestamp;
 
@@ -1753,9 +1756,11 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                 <span
                   className="meme-interface-token-created"
                   style={{
-                    color: (Math.floor(Date.now() / 1000) - Number(memeTokenData.created)) > 21600
-                      ? '#ef7878'
-                      : 'rgb(67, 254, 154)'
+                    color: !Number(memeTokenData.created)
+                      ? 'rgb(211, 209, 222)'
+                      : (Math.floor(Date.now() / 1000) - Number(memeTokenData.created)) > 21600
+                        ? '#ef7878'
+                        : 'rgb(67, 254, 154)'
                   }}
                 >
                   {formatTimeAgo(Number(memeTokenData.created))}

@@ -8455,7 +8455,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       progress: 0,
       status: "new",
       description: "",
-      created: Math.floor(Date.now() / 1000),
+      created: 0,
       bondingAmount: 0,
       volumeDelta: 0,
       telegramHandle: "",
@@ -8478,9 +8478,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     merged.reserveBase = BigInt(merged.reserveBase || 0)
     merged.reserveQuote = BigInt(merged.reserveQuote || 0)
     merged.id = (tokenAddress || "").toLowerCase();
-    if (!merged.created) {
-      merged.created = Math.floor(Date.now() / 1000);
-    }
     memeRef.current = merged
     return merged;
   }, [tokenAddress, tokenData]);
@@ -9413,7 +9410,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   : staleInterval.slice(0, -1);
         if (mode === 'full') {
           setChartData([[], token.symbol + "MON" + resForChart, true]);
-          setTokenData({ ...token, created: Math.floor(Date.now() / 1000), mini: [{ open: 0.000083878 * 1e9 }] });
+          setTokenData({ ...token, mini: [{ open: 0.000083878 * 1e9 }] });
           setMemeTrades([]);
           setMemeHolders([]);
           setMemeTopTraders([]);
@@ -10989,11 +10986,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           title = 'Perpetuals | Crystal';
         }
         break;
-      case location.pathname.startsWith('/meme'):
-        if (tokenData && tokenData.symbol && tokenData.price !== undefined) {
+      case location.pathname.startsWith('/meme'): {
+        const routeToken = location.pathname.split('/')[2]?.toLowerCase() || '';
+        const loadedToken = String(tokenData?.id || '').toLowerCase();
+        if (tokenData && tokenData.symbol && tokenData.price !== undefined && (!routeToken || loadedToken === routeToken)) {
           title = `${formatUSDDisplay(tokenData.price * TOTAL_SUPPLY * monUsdPrice, true)?.slice(1)} - ${tokenData.symbol} | Crystal`;
         }
         break;
+      }
       case location.pathname.startsWith('/earn/vaults'):
         if (location.pathname === '/earn/vaults') {
           title = 'Vaults | Crystal';
@@ -11030,7 +11030,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }
 
     document.title = title;
-  }, [trades, location.pathname, activeMarket, perpsMarketsData, perpsActiveMarketKey]);
+  }, [trades, location.pathname, activeMarket, perpsMarketsData, perpsActiveMarketKey, tokenData, monUsdPrice]);
 
   // process ob on orders or amountsquote change
   useEffect(() => {
