@@ -2252,86 +2252,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         return;
       }
     } catch (error) {
-      console.error('merged trenches fetch failed, falling back to per-wallet', error);
-    }
-
-    try {
-      const positionsPromises = walletAddresses.map(async (address) => {
-        const response = await fetch(`${settings.backend}/user/${address}`);
-        const data = await response.json();
-        return data.positions || [];
-      });
-
-      const allPositionsArrays = await Promise.all(positionsPromises);
-      const combinedPositions = allPositionsArrays.flat();
-
-      const positionsMap = new Map<string, Position>();
-
-      combinedPositions.forEach(position => {
-        const existing = positionsMap.get(position.token);
-
-        if (existing) {
-          const boughtTokens = existing.boughtTokens + (Number(position.token_bought ?? 0) / 1e18);
-          const soldTokens = existing.soldTokens + (Number(position.token_sold ?? 0) / 1e18);
-          const spentNative = existing.spentNative + (Number(position.native_spent ?? 0) / 1e18);
-          const receivedNative = existing.receivedNative + (Number(position.native_received ?? 0) / 1e18);
-          const balance = existing.remainingTokens + (Number(position.balance_token ?? 0) / 1e18);
-          const balanceNative = (Number(position.balance_native ?? 0) / 1e18);
-
-          const lastPrice = balance > 0 ? balanceNative / balance : existing.lastPrice || 0;
-          const realizedNative = (existing.realizedNative ?? 0) + Number(position.realized_pnl_native ?? 0) / 1e18;
-          const unrealizedNative = (existing.unrealizedNative ?? 0) + Number(position.unrealized_pnl_native ?? 0) / 1e18;
-          const pnlNative = (existing.pnlNative ?? 0) + Number(position.total_pnl_native ?? 0) / 1e18;
-          const remainingPct = boughtTokens > 0 ? (balance / boughtTokens) * 100 : 100;
-
-          existing.boughtTokens = boughtTokens;
-          existing.soldTokens = soldTokens;
-          existing.spentNative = spentNative;
-          existing.receivedNative = receivedNative;
-          existing.remainingTokens = balance;
-          existing.lastPrice = lastPrice;
-          existing.pnlNative = pnlNative;
-          existing.realizedNative = realizedNative;
-          existing.unrealizedNative = unrealizedNative;
-          existing.remainingPct = remainingPct;
-        } else {
-          const boughtTokens = Number(position.token_bought ?? 0) / 1e18;
-          const soldTokens = Number(position.token_sold ?? 0) / 1e18;
-          const spentNative = Number(position.native_spent ?? 0) / 1e18;
-          const receivedNative = Number(position.native_received ?? 0) / 1e18;
-          const balance = Number(position.balance_token ?? 0) / 1e18;
-          const balanceNative = Number(position.balance_native ?? 0) / 1e18;
-
-          const lastPrice = balance > 0 ? balanceNative / balance : 0;
-          const pnlNative = Number(position.total_pnl_native ?? 0) / 1e18;
-          const remainingPct = boughtTokens > 0 ? (balance / boughtTokens) * 100 : 100;
-
-          positionsMap.set(position.token, {
-            tokenId: position.token,
-            symbol: position.symbol,
-            name: position.name,
-            metadataCID: position.metadata_cid,
-            imageUrl: position.metadata_cid || '',
-            boughtTokens,
-            soldTokens,
-            spentNative,
-            receivedNative,
-            remainingTokens: balance,
-            lastPrice,
-            remainingPct,
-            pnlNative,
-            realizedNative: Number(position.realized_pnl_native ?? 0) / 1e18,
-            unrealizedNative: Number(position.unrealized_pnl_native ?? 0) / 1e18,
-            market: position.market ?? '',
-            source: position.source === 1 ? 'nadfun' : 'crystal',
-            nadfunVersion: position.source === 1 ? Number(position.nadfun_version ?? 1) : 0
-          });
-        }
-      });
-
-      setTrenchesPositions(Array.from(positionsMap.values()));
-    } catch (error) {
-      console.error('Error fetching trenches positions:', error);
+      console.error('trenches fetch failed', error);
       setTrenchesPositions([]);
     } finally {
       setTrenchesLoading(false);
@@ -7237,6 +7158,22 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     };
     const walletBody = (msg: any) => msg?.wallets?.[wallet];
 
+    // the rpc socket sees a fill or placement a beat before the indexer does, so
+    // it writes optimistically. reconcile rather than replace: a local row the
+    // backend has not caught up to yet survives until the grace window lapses,
+    // which stops an order blinking out and back on the next authoritative frame
+    const OPTIMISTIC_GRACE_SECONDS = 30;
+    const orderKey = (r: any) => `${r?.[4]}|${r?.[1]}|${r?.[0]}`;
+    const tradeKey = (r: any) => `${r?.[5]}|${r?.[4]}|${r?.[0]}`;
+    const reconcile = (prev: any[], rows: any[], keyOf: (r: any) => string, whenIndex: number) => {
+      const known = new Set(rows.map(keyOf));
+      const nowSeconds = Date.now() / 1000;
+      const pending = (prev ?? []).filter(
+        (r: any) => !known.has(keyOf(r)) && nowSeconds - Number(r?.[whenIndex] ?? 0) < OPTIMISTIC_GRACE_SECONDS,
+      );
+      return pending.length ? [...pending, ...rows] : rows;
+    };
+
     const unsubs = [
       subscribeBackendChannel('portfolio', 'user_orders', (msg: any) => {
         const body = walletBody(msg);
@@ -7251,7 +7188,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         const rows = (body.orders ?? [])
           .map((o: any) => mapOrderRow(o, Number(o.created_ts ?? 0)))
           .filter(Boolean);
-        setorders((orders) => [rows, orders[1], orders[2], orders[3]]);
+        setorders((orders) => [reconcile(orders[0], rows, orderKey, 6), orders[1], orders[2], orders[3]]);
       }, [wallet]),
       subscribeBackendChannel('portfolio', 'user_history', (msg: any) => {
         const body = walletBody(msg);
@@ -7287,7 +7224,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             ];
           })
           .filter(Boolean);
-        setorders((orders) => [orders[0], orders[1], orders[2], rows]);
+        setorders((orders) => [orders[0], orders[1], orders[2], reconcile(orders[3], rows, tradeKey, 6)]);
       }, [wallet]),
     ];
     return () => { unsubs.forEach((fn) => fn()); };
@@ -7995,131 +7932,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           }
         } catch (err: any) {
           if (err?.name === 'AbortError') return;
-        }
-
-        let payloads: any[] = [];
-        try {
-          const batchRes = await fetch(
-            `${settings.backend}/user?addresses=${uniqueAddresses.join(',')}`,
-            { method: 'GET', headers: { 'content-type': 'application/json' }, signal: ac.signal },
-          );
-          if (!batchRes.ok) throw new Error(String(batchRes.status));
-          const batch = await batchRes.json();
-          const users = batch?.users ?? {};
-          payloads = Object.values(users);
-          if (payloads.length === 0) throw new Error('empty');
-        } catch (err: any) {
-          if (err?.name === 'AbortError') return;
-          const responses = await Promise.all(
-            uniqueAddresses.map((addr) =>
-              fetch(`${settings.backend}/user/${addr}`, {
-                method: 'GET',
-                headers: { 'content-type': 'application/json' },
-                signal: ac.signal,
-              }),
-            ),
-          );
-          payloads = await Promise.all(
-            responses.map((res) => (res.ok ? res.json() : null)),
-          );
-        }
-
-        for (const payload of payloads) {
-          if (!payload) continue;
-          const rows: any[] = payload.positions ?? [];
-
-          for (const p of rows) {
-            const tokenId = String(p.token || '').toLowerCase();
-            if (!tokenId) continue;
-
-            const boughtTokens = Number(p.token_bought ?? 0) / 1e18;
-            const soldTokens = Number(p.token_sold ?? 0) / 1e18;
-            const spentNative = Number(p.native_spent ?? 0) / 1e18;
-            const receivedNative = Number(p.native_received ?? 0) / 1e18;
-            const balance = Number(p.balance_token ?? 0) / 1e18;
-            const balanceNative = Number(p.balance_native ?? 0) / 1e18;
-
-            const lastPrice =
-              balance > 0 ? balanceNative / balance : 0;
-
-            if (!aggregatedMap.has(tokenId)) {
-              const imageUrl = p.metadata_cid || '';
-
-              aggregatedMap.set(tokenId, {
-                tokenId: p.token,
-                symbol: p.symbol,
-                name: p.name,
-                metadataCID: p.metadata_cid,
-                imageUrl,
-                boughtTokens: 0,
-                soldTokens: 0,
-                spentNative: 0,
-                receivedNative: 0,
-                remainingTokens: 0n,
-                lastPrice: 0,
-                market: p.market ?? '',
-                source: Number(p.source) === 1 ? 'nadfun' : 'crystal',
-                nadfunVersion: Number(p.nadfun_version ?? 0),
-              });
-            }
-
-            const existing = aggregatedMap.get(tokenId);
-            existing.boughtTokens += boughtTokens;
-            existing.soldTokens += soldTokens;
-            existing.spentNative += spentNative;
-            existing.receivedNative += receivedNative;
-            existing.remainingTokens += BigInt(p.balance_token ?? 0);
-            if (lastPrice) existing.lastPrice = lastPrice;
-
-            if (tokenId === (token.id || '').toLowerCase()) {
-              totals.amountBought += boughtTokens;
-              totals.amountSold += soldTokens;
-              totals.valueBought += spentNative;
-              totals.valueSold += receivedNative;
-              totals.balance += balance;
-              if (lastPrice) totals.lastPriceNative = lastPrice;
-            }
-          }
-        }
-
-        if (cancelled) return;
-
-        const all = Array.from(aggregatedMap.values()).map((pos) => {
-          const realized = pos.receivedNative - pos.spentNative;
-          const unrealized = Number(pos.remainingTokens ?? 0) / 1e18 * pos.lastPrice;
-          const pnlNative = realized + unrealized;
-          const remainingPct =
-            pos.boughtTokens > 0
-              ? ((Number(pos.remainingTokens ?? 0) / 1e18) / pos.boughtTokens) * 100
-              : 100;
-
-          return {
-            ...pos,
-            remainingPct,
-            pnlNative,
-          };
-        });
-
-        const markToMarket = totals.balance * (totals.lastPriceNative || 0);
-        const totalPnL = totals.valueSold + markToMarket - totals.valueBought;
-
-        const sorted = all.sort((a, b) => Number(b.remainingTokens - a.remainingTokens));
-        // skip the state write when nothing changed so the 3 consumers don't
-        // re-render on every poll tick
-        const snap = JSON.stringify(sorted.map((p) => [p.tokenId, String(p.remainingTokens), Math.round((p.pnlNative || 0) * 1e6)]));
-        if (memePositionsSnapRef.current !== snap) {
-          memePositionsSnapRef.current = snap;
-          setMemePositions(sorted);
-        }
-        if (!positionsFromSocketRef.current) {
-          setMemeUserStats({
-            balance: totals.balance,
-            amountBought: totals.amountBought,
-            amountSold: totals.amountSold,
-            valueBought: totals.valueBought,
-            valueSold: totals.valueSold,
-            valueNet: totalPnL,
-          });
+          console.error('aggregated user positions failed', err);
         }
       } catch (e: any) {
         if (e?.name === 'AbortError') return;

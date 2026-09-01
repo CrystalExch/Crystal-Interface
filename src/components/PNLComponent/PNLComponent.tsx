@@ -153,10 +153,10 @@ const usePNLData = (tokenAddress: string, userAddress: string, days: number | nu
       setError(null);
 
       try {
-        const res = await fetch(`${settings.backend}/user?addresses=${userAddress.toLowerCase()}&token=${tokenAddress.toLowerCase()}&merged=1`);
+        const windowParam = days ? `?days=${days}` : '';
+        const res = await fetch(`${settings.backend}/pnl/${tokenAddress.toLowerCase()}/${userAddress.toLowerCase()}${windowParam}`);
         if (!res.ok) throw new Error('portfolio backend unavailable');
-        const body = await res.json();
-        const p = body?.merged?.positions?.[0];
+        const p = await res.json();
 
         if (p) {
           const balance = Number(p.balance_token ?? 0) / 1e18;
@@ -191,7 +191,7 @@ const usePNLData = (tokenAddress: string, userAddress: string, days: number | nu
     };
 
     fetchPNLData();
-  }, [tokenAddress, userAddress]);
+  }, [tokenAddress, userAddress, days]);
 
   return { pnlData, isLoading, error };
 };
