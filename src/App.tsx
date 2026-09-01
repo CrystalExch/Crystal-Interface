@@ -2147,6 +2147,24 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     '0x0000000000000000000000000000000000000000' as `0x${string}`,
   );
   const [simpleView, setSimpleView] = useState(() => location.pathname.slice(1) == 'swap');
+  // an unfocused window is not watching the book, and the chain only produces a
+  // block every 400ms, so polling faster than that re-reads identical state
+  const [windowFocused, setWindowFocused] = useState(() =>
+    typeof document === 'undefined' ? true : document.hasFocus(),
+  );
+  useEffect(() => {
+    const onFocusChange = () => setWindowFocused(document.hasFocus());
+    window.addEventListener('focus', onFocusChange);
+    window.addEventListener('blur', onFocusChange);
+    return () => {
+      window.removeEventListener('focus', onFocusChange);
+      window.removeEventListener('blur', onFocusChange);
+    };
+  }, []);
+  const chainPollInterval = useCallback(
+    (active: boolean) => (!active ? 5000 : windowFocused ? 400 : 2000),
+    [windowFocused],
+  );
   const [hideNotificationPopups, setHideNotificationPopups] = useState(() => {
     return safeParse(localStorage.getItem('crystal_hide_notification_popups'), false);
   });
@@ -5345,7 +5363,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       return { readContractData: groupResults, gasEstimate: gasEstimate }
     },
     enabled: !!activeMarket && !!tokendict && !!markets,
-    refetchInterval: ['market', 'limit', 'send', 'scale'].includes(location.pathname.slice(1)) && !simpleView ? 300 : 5000,
+    refetchInterval: chainPollInterval(['market', 'limit', 'send', 'scale'].includes(location.pathname.slice(1)) && !simpleView),
     refetchIntervalInBackground: false,
     gcTime: 0,
   })
@@ -8457,7 +8475,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     enabled: !!activeMarket && !!tokendict && !!markets,
     // 800ms only where reserve-fresh quotes matter: a token page with a token selected.
     // board/spectra/create fall back to 5s (balances + nonces for quick buy stay fresh enough).
-    refetchInterval: token.id && ['launchpad', 'meme'].includes(location.pathname.split('/')[1]) ? 800 : 5000,
+    refetchInterval: windowFocused ? (token.id && ['launchpad', 'meme'].includes(location.pathname.split('/')[1]) ? 800 : 5000) : 5000,
     refetchIntervalInBackground: false,
     gcTime: 0,
   });

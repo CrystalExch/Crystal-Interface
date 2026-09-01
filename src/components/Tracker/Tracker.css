@@ -5154,12 +5154,39 @@
   margin-top: .5rem;
 }
 
-.wtw-export-button.wtw-export-copied {
-  color: #43fe9a;
-  border-color: rgb(67 254 154 / 45%);
+.wtw-export-wrapper {
+  display: inline-flex;
+  position: relative;
 }
 
-.wtw-export-button.wtw-export-failed {
+.wtw-export-tooltip {
+  background: rgb(6 6 6);
+  border: 1px solid #b5bcf81f;
+  border-radius: 5px;
+  bottom: calc(100% + 7px);
+  box-shadow: 0 4px 8px rgb(0 0 0 / 20%);
+  font-size: .75rem;
+  font-weight: 300;
+  left: 50%;
+  line-height: 1;
+  padding: 5px 8px;
+  pointer-events: none;
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 20;
+  animation: wtw-export-tooltip-in .12s ease-out;
+}
+
+.wtw-export-tooltip.wtw-export-copied {
+  color: #43fe9a;
+}
+
+.wtw-export-tooltip.wtw-export-failed {
   color: rgb(235 112 112);
-  border-color: rgb(235 112 112 / 45%);
+}
+
+@keyframes wtw-export-tooltip-in {
+  from { opacity: 0; transform: translate(-50%, 3px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
 }
