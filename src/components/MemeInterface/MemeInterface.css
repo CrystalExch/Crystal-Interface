@@ -1860,6 +1860,12 @@
   align-items: center;
   display: flex;
   justify-content: space-between;
+  flex: 1;
+}
+
+.meme-advanced-trading-toggle > .tooltip-container {
+  align-self: stretch;
+  display: flex;
 }
 
 .meme-advanced-trading-disabled,
