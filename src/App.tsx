@@ -172,7 +172,6 @@ import './components/WalletTrackerWidget/WalletTrackerWidget.css';
 import './components/Tracker/Tracker.css';
 import './components/Tracker/AddWalletModal.css';
 import './components/Tracker/LiveTradesFiltersPopup/LiveTradesFiltersPopup.css';
-import './components/Tracker/MonitorFiltersPopup/MonitorFiltersPopup.css';
 import './components/LP/LP.css';
 import './components/LPVaults/LPVaults.css';
 import './components/Earn/Earn.css';

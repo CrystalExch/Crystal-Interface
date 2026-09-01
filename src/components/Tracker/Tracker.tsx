@@ -21,7 +21,6 @@ import filter from '../../assets/filter.svg';
 import ImportWalletsPopup from './ImportWalletsPopup';
 import AddWalletModal, { TrackedWallet } from './AddWalletModal';
 import LiveTradesFiltersPopup from './LiveTradesFiltersPopup/LiveTradesFiltersPopup';
-import MonitorFiltersPopup, { MonitorFilterState } from './MonitorFiltersPopup/MonitorFiltersPopup';
 import TraderPortfolioPopup from '../MemeInterface/MemeTradesComponent/TraderPortfolioPopup/TraderPortfolioPopup.tsx';
 import circle from '../../assets/circle_handle.png';
 import lightning from '../../assets/flash.png';
@@ -114,7 +113,7 @@ interface TrackerProps {
   trackedWalletsRef?: any;
 }
 
-type TrackerTab = 'wallets' | 'trades' | 'monitor' | 'socials';
+type TrackerTab = 'wallets' | 'trades' | 'socials';
 
 function chainCfgOf(activechain?: string | number, settings?: any) {
   const cc = settings?.chainConfig;
@@ -470,10 +469,8 @@ useEffect(() => {
   const [showDeleteAllConfirm, setShowDeleteAllConfirm] = useState(false);
   const [sortBy, setSortBy] = useState<'created' | 'name' | 'balance' | 'lastActive' | null>(null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
-  const [walletCurrency, setWalletCurrency] = useState<'USD' | 'MON'>('USD');
   const [tradeAmountCurrency, setTradeAmountCurrency] = useState<'USD' | 'MON'>('USD');
   const [showFiltersPopup, setShowFiltersPopup] = useState(false);
-  const [showMonitorFiltersPopup, setShowMonitorFiltersPopup] = useState(false);
   const [hoveredTradeRow, setHoveredTradeRow] = useState<string | null>(null);
   const [buyingTrade, setBuyingTrade] = useState<string | null>(null);
   const [hoveredImage, setHoveredImage] = useState<string | null>(null);
@@ -557,30 +554,6 @@ useEffect(() => {
     tokenAge: {
       min: '',
       max: '',
-    },
-  });
-
-  const [monitorFilters, setMonitorFilters] = useState<MonitorFilterState>({
-    general: {
-      lastTransaction: '',
-      tokenAgeMin: '',
-      tokenAgeMax: '',
-    },
-    market: {
-      marketCapMin: '',
-      marketCapMax: '',
-      liquidityMin: '',
-      liquidityMax: '',
-      holdersMin: '',
-      holdersMax: '',
-    },
-    transactions: {
-      transactionCountMin: '',
-      transactionCountMax: '',
-      inflowVolumeMin: '',
-      inflowVolumeMax: '',
-      outflowVolumeMin: '',
-      outflowVolumeMax: '',
     },
   });
 
@@ -1194,10 +1167,6 @@ const handleTradeQuickBuy = useCallback(
     )
   );
 
-  const handleCopyAddress = (address: string) => {
-    navigator.clipboard.writeText(address);
-  };
-
   const getDeletePreference = (): boolean => {
     try {
       return localStorage.getItem('tracker_skip_delete_confirmation') === 'true';
@@ -1304,10 +1273,6 @@ const handleTradeQuickBuy = useCallback(
 
   const handleApplyFilters = (filters: FilterState) => {
     setActiveFilters(filters);
-  };
-
-  const handleApplyMonitorFilters = (filters: MonitorFilterState) => {
-    setMonitorFilters(filters);
   };
 
   const getFilteredTrades = () => {

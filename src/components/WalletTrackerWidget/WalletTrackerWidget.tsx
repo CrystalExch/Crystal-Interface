@@ -18,7 +18,6 @@ import ImportWalletsPopup from '../Tracker/ImportWalletsPopup';
 import AddWalletModal, { TrackedWallet } from '../Tracker/AddWalletModal';
 import LiveTradesFiltersPopup from '../Tracker/LiveTradesFiltersPopup/LiveTradesFiltersPopup';
 import { FilterState } from '../Tracker/Tracker';
-import MonitorFiltersPopup, { MonitorFilterState } from '../Tracker/MonitorFiltersPopup/MonitorFiltersPopup';
 import TraderPortfolioPopup from '../MemeInterface/MemeTradesComponent/TraderPortfolioPopup/TraderPortfolioPopup.tsx';
 import circle from '../../assets/circle_handle.png';
 import lightning from '../../assets/flash.png';
@@ -529,7 +528,6 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
   const [walletCurrency, setWalletCurrency] = useState<'USD' | 'MON'>('USD');
   const [tradeAmountCurrency, setTradeAmountCurrency] = useState<'USD' | 'MON'>('USD');
   const [showFiltersPopup, setShowFiltersPopup] = useState(false);
-  const [showMonitorFiltersPopup, setShowMonitorFiltersPopup] = useState(false);
   const [hoveredTradeRow, setHoveredTradeRow] = useState<string | null>(null);
   const [buyingTrade, setBuyingTrade] = useState<string | null>(null);
   const [hoveredImage, setHoveredImage] = useState<string | null>(null);
@@ -603,29 +601,6 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
     tokenAge: {
       min: '',
       max: '',
-    },
-  });
-  const [monitorFilters, setMonitorFilters] = useState<MonitorFilterState>({
-    general: {
-      lastTransaction: '',
-      tokenAgeMin: '',
-      tokenAgeMax: '',
-    },
-    market: {
-      marketCapMin: '',
-      marketCapMax: '',
-      liquidityMin: '',
-      liquidityMax: '',
-      holdersMin: '',
-      holdersMax: '',
-    },
-    transactions: {
-      transactionCountMin: '',
-      transactionCountMax: '',
-      inflowVolumeMin: '',
-      inflowVolumeMax: '',
-      outflowVolumeMin: '',
-      outflowVolumeMax: '',
     },
   });
 
@@ -1577,10 +1552,6 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
 
   const handleApplyFilters = (filters: FilterState) => {
     setActiveFilters(filters);
-  };
-
-  const handleApplyMonitorFilters = (filters: MonitorFilterState) => {
-    setMonitorFilters(filters);
   };
 
   const getFilteredTrades = () => {
