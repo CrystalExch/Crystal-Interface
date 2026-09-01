@@ -407,6 +407,7 @@ const ph: Record<string, string> = {
     mint: "Mint",
     limitFailed: "Limit Order Nabigo",
     txStillPending: "Nakabinbin pa, tingnan sa explorer",
+    noSpendableBalance: "Walang magagamit na balanse",
   cancelFailed: "Nabigo ang Pagkansela",
   editFailed: "Nabigo ang Pag-edit ng Order",
     sendFailed: "Nabigong Padala",

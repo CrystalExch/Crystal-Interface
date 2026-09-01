@@ -407,6 +407,7 @@ const en: Record<string, string> = {
     mint: "Mint",
     limitFailed: 'Limit Order Failed',
     txStillPending: "Still pending, check the explorer",
+    noSpendableBalance: "No spendable balance",
   cancelFailed: 'Cancel Failed',
   editFailed: 'Order Edit Failed',
     sendFailed: 'Send Transaction Failed',

@@ -407,6 +407,7 @@ const kr: Record<string, string> = {
     mint: "민트",
     limitFailed: '지정가 주문 실패',
     txStillPending: "아직 대기 중입니다. 익스플로러에서 확인하세요",
+    noSpendableBalance: "사용 가능한 잔액이 없습니다",
   cancelFailed: '취소 실패',
   editFailed: '주문 수정 실패',
     sendFailed: '전송 거래 실패',

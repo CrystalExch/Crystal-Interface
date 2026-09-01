@@ -407,6 +407,7 @@ const jp: Record<string, string> = {
     mint: "ミント",
     limitFailed: "指値注文失敗",
     txStillPending: "保留中です。エクスプローラーで確認してください",
+    noSpendableBalance: "利用可能な残高がありません",
   cancelFailed: "キャンセル失敗",
   editFailed: "注文編集失敗",
     sendFailed: "送信取引失敗",

@@ -8833,3 +8833,41 @@ input::-webkit-inner-spin-button {
     animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 }
+
+/* styled replacement for native title tooltips: no wrapper element, so it can
+   be dropped onto an existing control without touching its layout */
+[data-tip] {
+  position: relative;
+}
+
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 5px 9px;
+  border-radius: 5px;
+  background: rgb(6, 6, 6);
+  border: 1px solid #b5bcf81f;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+  color: #ebedff;
+  font-size: 0.75rem;
+  font-weight: 300;
+  letter-spacing: -0.2px;
+  animation: data-tip-in 0.12s ease-out;
+}
+
+@keyframes data-tip-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-tip]:hover::after,
+  [data-tip]:focus-visible::after { animation: none; }
+}

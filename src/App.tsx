@@ -368,7 +368,9 @@ const fetchCanonicalMarkets = async (graphurl: string, query: string): Promise<a
             makerRebate: m.params?.makerRebate,
             volume: Number(m.usdVolume24h ?? 0) * 1e6,
             latestPrice: Math.round(Number(m.params?.lastPrice ?? 0) * 10 ** pfExp),
-            metadataCID: '',
+            metadataCID: m.baseImage || '',
+            baseImage: m.baseImage || '',
+            quoteImage: m.quoteImage || '',
             series: [{ intervalSeconds: 3600, klines: m.klines ?? [] }],
             trades: (m.trades ?? []).map((t: any) => ({ trade: {
               id: t.txhash,
@@ -658,7 +660,7 @@ const Loader = () => {
             tokendict[baseAddr0] = {
               address: baseAddr0,
               decimals: BigInt(Number(m.baseDecimals ?? 18)),
-              image: m.metadataCID ?? '',
+              image: m.baseImage ?? m.metadataCID ?? '',
               name: m.baseName,
               ticker: m.baseTicker,
               website: '',
@@ -669,7 +671,7 @@ const Loader = () => {
             tokendict[quoteAddr0] = {
               address: quoteAddr0,
               decimals: BigInt(Number(m.quoteDecimals ?? 18)),
-              image: m.metadataCID ?? '',
+              image: m.quoteImage ?? '',
               name: m.quoteName,
               ticker: m.quoteTicker,
               website: '',
@@ -6375,6 +6377,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const positionsWsAtRef = useRef<number>(0);
   const memePositionsSnapRef = useRef<string>('');
   const monUsdFromBackendRef = useRef(false);
+  const monUsdCacheRef = useRef<{ at: number; usd: number | null }>({ at: 0, usd: null });
+  const MON_USD_TTL_MS = 15000;
   const launchpadSubRef = useRef<string>('');
   const routerSubRef = useRef<string>('');
   const processedTradeIds = useRef<Set<string>>(new Set());
@@ -8322,9 +8326,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }]
       };
 
-      const monUsdPromise = fetch(`${settings.backend.replace(/\/+$/, '')}/price/mon`)
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null);
+      // mon/usd moves on the order of seconds, not on every chain poll: without a
+      // ttl this fired a backend request per tick alongside every rpc batch
+      const monCache = monUsdCacheRef.current;
+      const monUsdPromise =
+        Date.now() - monCache.at < MON_USD_TTL_MS
+          ? Promise.resolve(monCache.usd === null ? null : { usd: monCache.usd })
+          : fetch(`${settings.backend.replace(/\/+$/, '')}/price/mon`)
+              .then((r) => (r.ok ? r.json() : null))
+              .then((body: any) => {
+                const usd = Number(body?.usd);
+                monUsdCacheRef.current = { at: Date.now(), usd: Number.isFinite(usd) && usd > 0 ? usd : null };
+                return body;
+              })
+              .catch(() => null);
 
       const response: any = await fetch(HTTP_URL, {
         method: 'POST',
@@ -20618,7 +20633,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             </div>
             <div
               className={`max-button ${isMaxButtonDisabled ? 'disabled' : ''}`}
-              title={isMaxButtonDisabled ? 'No spendable balance' : t('max')}
+              data-tip={isMaxButtonDisabled ? t('noSpendableBalance') : undefined}
               onClick={() => {
                 if (!isMaxButtonDisabled) {
                   let amount = maxSpendableAmount;
@@ -22456,7 +22471,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             </div>
             <div
               className={`max-button ${isMaxButtonDisabled ? 'disabled' : ''}`}
-              title={isMaxButtonDisabled ? 'No spendable balance' : t('max')}
+              data-tip={isMaxButtonDisabled ? t('noSpendableBalance') : undefined}
               onClick={() => {
                 if (!isMaxButtonDisabled) {
                   let amount = maxSpendableAmount;
@@ -25140,7 +25155,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             </div>
             <div
               className={`max-button ${isMaxButtonDisabled ? 'disabled' : ''}`}
-              title={isMaxButtonDisabled ? 'No spendable balance' : t('max')}
+              data-tip={isMaxButtonDisabled ? t('noSpendableBalance') : undefined}
               onClick={() => {
                 if (!isMaxButtonDisabled) {
                   let amount = maxSpendableAmount;

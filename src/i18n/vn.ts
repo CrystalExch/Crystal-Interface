@@ -407,6 +407,7 @@ const vn: Record<string, string> = {
     mint: 'Đúc',
     limitFailed: 'Lệnh Limit Thất Bại',
     txStillPending: "Vẫn đang chờ, hãy kiểm tra trên explorer",
+    noSpendableBalance: "Không có số dư khả dụng",
   cancelFailed: 'Hủy thất bại',
   editFailed: 'Chỉnh sửa lệnh thất bại',
     sendFailed: 'Giao Dịch Gửi Thất Bại',

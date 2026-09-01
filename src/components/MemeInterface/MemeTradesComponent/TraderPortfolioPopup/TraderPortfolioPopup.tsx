@@ -32,6 +32,8 @@ interface Position {
   realizedNative?: number;
   unrealizedNative?: number;
   lastPrice?: number;
+  source?: 'crystal' | 'nadfun';
+  nadfunVersion?: number;
 }
 
 interface TraderPortfolioPopupProps {
@@ -464,6 +466,8 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
             pnlNative,
             realizedNative: p.realized_pnl_native != null ? Number(p.realized_pnl_native) / 1e18 : undefined,
             unrealizedNative: p.unrealized_pnl_native != null ? Number(p.unrealized_pnl_native) / 1e18 : undefined,
+            source: (Number(p.source) === 1 ? 'nadfun' : 'crystal') as 'crystal' | 'nadfun',
+            nadfunVersion: Number(p.source) === 1 ? Number(p.nadfun_version ?? 1) : 0,
           };
         });
 

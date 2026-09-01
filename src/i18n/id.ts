@@ -407,6 +407,7 @@ const id: Record<string, string> = {
     mint: "Mint",
     limitFailed: "Order Limit Gagal",
     txStillPending: "Masih tertunda, cek di explorer",
+    noSpendableBalance: "Tidak ada saldo yang bisa dipakai",
   cancelFailed: "Pembatalan Gagal",
   editFailed: "Edit Order Gagal",
     sendFailed: "Transaksi Kirim Gagal",

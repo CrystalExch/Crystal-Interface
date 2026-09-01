@@ -407,6 +407,7 @@ const es: Record<string, string> = {
     mint: "Acuñar",
     limitFailed: 'Orden Límite Fallida',
     txStillPending: "Aún pendiente, revísalo en el explorador",
+    noSpendableBalance: "Sin saldo disponible",
   cancelFailed: 'Error al cancelar',
   editFailed: 'Error al editar la orden',
     sendFailed: 'Envío Fallido',
