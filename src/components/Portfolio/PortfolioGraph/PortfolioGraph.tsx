@@ -30,6 +30,7 @@ interface PortfolioGraphProps {
   chartDays: any;
   setChartDays: any;
   isBlurred: boolean;
+  accountAgeDays?: number | null;
 }
 
 export interface GraphHoverReadout {
@@ -212,8 +213,12 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
     chartDays,
     setChartDays,
     isBlurred,
+    accountAgeDays = null,
   }) => {
     const { setHigh, setLow, setDays, setTimeRange } = useSharedContext();
+    const rangeLocked = (days: number) =>
+      accountAgeDays != null && days > 1 && accountAgeDays < days;
+    const lockedTitle = "You haven't been on Crystal for this long yet!";
     const gradientId = `colorValue-${isPopup ? 'popup' : 'main'}`;
     const pinReadout = !isPopup;
 
@@ -313,8 +318,11 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
               <button
                 key={option.value}
                 ref={(el) => (timeButtonsRef.current[index] = el)}
-                className={`time-period-button ${chartDays === option.value ? 'active' : ''}`}
+                className={`time-period-button ${chartDays === option.value ? 'active' : ''} ${rangeLocked(option.value) ? 'locked' : ''}`}
+                disabled={rangeLocked(option.value)}
+                title={rangeLocked(option.value) ? lockedTitle : undefined}
                 onClick={() => {
+                  if (rangeLocked(option.value)) return;
                   setChartDays(option.value);
                   setDays(option.value);
                   setTimeRange(option.label);
@@ -347,8 +355,11 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
             <button
               key={option.value}
               ref={(el) => (timeButtonsRef.current[index] = el)}
-              className={`time-period-button ${chartDays === option.value ? 'active' : ''}`}
+              className={`time-period-button ${chartDays === option.value ? 'active' : ''} ${rangeLocked(option.value) ? 'locked' : ''}`}
+              disabled={rangeLocked(option.value)}
+              title={rangeLocked(option.value) ? lockedTitle : undefined}
               onClick={() => {
+                if (rangeLocked(option.value)) return;
                 setChartDays(option.value);
                 setDays(option.value);
                 setTimeRange(option.label);

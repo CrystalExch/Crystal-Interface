@@ -14,4 +14,5 @@ export interface PortfolioData {
   chartData: ScaledDataPoint[];
   balanceResults: Record<string, any>;
   portChartLoading: boolean;
+  firstActivityTs?: number | null;
 }

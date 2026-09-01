@@ -69,6 +69,15 @@
   cursor: not-allowed;
 }
 
+.time-period-button.locked {
+  color: #ffffff33;
+  cursor: not-allowed;
+}
+
+.time-period-button.locked:hover {
+  opacity: 1;
+}
+
 .time-period-sliding-indicator {
   cursor: pointer;
   border-radius: 3px;

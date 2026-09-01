@@ -18,6 +18,7 @@ export const usePortfolioData = (
   shouldFetchGraph: boolean,
   activeAddress: any,
 ): PortfolioData => {
+  const [firstActivityTs, setFirstActivityTs] = useState<number | null>(null);
   const [state, setState] = useState<PortfolioData>({
     chartData: [],
     balanceResults: {},
@@ -149,6 +150,8 @@ export const usePortfolioData = (
               setState({ chartData: [], balanceResults: {}, portChartLoading: false });
               return;
             }
+            const fa = Number(body?.summary?.firstActivityTs ?? 0);
+            setFirstActivityTs(fa > 0 ? fa : null);
             const points: any[] = body?.graph?.points ?? [];
             const serverChart = resampleServerPoints(points);
             const graphComplete = !!body?.graph?.complete;
@@ -186,5 +189,5 @@ export const usePortfolioData = (
 
   }, [shouldFetchGraph, activeAddress, chartDays, marketsData.length]);
 
-  return state;
+  return { ...state, firstActivityTs };
 };

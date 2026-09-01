@@ -309,6 +309,8 @@ interface PortfolioProps {
 
 type PortfolioTab = 'spot' | 'Perpetuals' | 'wallets' | 'trenches' | 'predict';
 
+const LAUNCHPAD_PRICE_TYPES = new Set(['buy', 'sell', 'token_create', 'token_graduate']);
+
 // hover state lives in its own component so crosshair moves re-render the
 // chart alone instead of the whole portfolio tree
 
@@ -796,9 +798,15 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const spotBodyPending = activeTab === 'spot' && !isSpectating && spotPortfolio == null;
   const vaultPositionValue = Number(spotPortfolio?.summary?.vaultsValue ?? 0);
   const liquidityPositionValue = Number(spotPortfolio?.summary?.liquidityValue ?? 0);
+  const openOrdersValue = Number(spotPortfolio?.summary?.ordersValue ?? 0);
   const amountInvested =
     (Number.isFinite(vaultPositionValue) ? vaultPositionValue : 0) +
-    (Number.isFinite(liquidityPositionValue) ? liquidityPositionValue : 0);
+    (Number.isFinite(liquidityPositionValue) ? liquidityPositionValue : 0) +
+    (Number.isFinite(openOrdersValue) ? openOrdersValue : 0);
+  const firstActivityTs = Number(spotPortfolio?.summary?.firstActivityTs ?? 0);
+  const accountAgeDays = firstActivityTs > 0
+    ? Math.floor((Date.now() / 1000 - firstActivityTs) / 86400)
+    : null;
   const lpPositionValueByMarket = useMemo(() => {
     const values = new Map<string, number>();
     for (const position of spotPortfolio?.liquidity ?? []) {
@@ -2892,6 +2900,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         chartDays={chartDays}
                         setChartDays={setChartDays}
                         isBlurred={isBlurred}
+                        accountAgeDays={accountAgeDays}
                       />
                     </div>
                   )}
@@ -3049,7 +3058,16 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       </span>
                     </div>
                     <div className="stat-row">
-                      {t('amountInvested')}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                        {t('amountUtilized')}
+                        <Tooltip content={t('amountUtilizedInfo')}>
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#e0e3f473" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ cursor: 'help', display: 'block' }}>
+                            <circle cx="12" cy="12" r="10" />
+                            <path d="M12 16v-4" />
+                            <path d="M12 8h.01" />
+                          </svg>
+                        </Tooltip>
+                      </span>
                       <span className={`account-stat-value ${isBlurred ? 'blurred' : ''}`}>
                         {getActiveAddress() && !spotPortfolio ? (
                           <div className="port-loading" style={{ width: 80 }} />
@@ -4836,10 +4854,19 @@ const Portfolio: React.FC<PortfolioProps> = ({
                           .map((w: string) => (w === 'lp' ? 'LP' : w.charAt(0).toUpperCase() + w.slice(1)))
                           .join(' ');
                         const native = Number(a.amountNative ?? 0) / 1e18;
-                        // market cap uses the price from that moment, matching
-                        // how the chart derives it from supply
-                        const mcapNative = Number(a.priceNative ?? 0) * 1_000_000_000;
-                        const mcapUsd = mcapNative * monUsdPrice;
+                        // only launchpad rows carry a native price per token against
+                        // the fixed 1e9 supply. orderbook rows price in raw market
+                        // units scaled by that market's price factor, so multiplying
+                        // them by supply produced the trillion figures
+                        const mcapUsd = LAUNCHPAD_PRICE_TYPES.has(String(a.type || ''))
+                          ? Number(a.priceNative ?? 0) * 1_000_000_000 * monUsdPrice
+                          : 0;
+                        const isOnchainTx = /^0x[0-9a-fA-F]{64}$/.test(String(a.txhash || ''));
+                        const counterparty = String(a.subject || '');
+                        const tokenLabel = a.symbol || a.name
+                          || (a.type === 'referral_use' && counterparty
+                            ? `${counterparty.slice(0, 6)}...${counterparty.slice(-4)}`
+                            : '-');
                         const ageSecs = Math.max(0, Math.floor(Date.now() / 1000) - Number(a.timestamp ?? 0));
                         const age = ageSecs < 60 ? `${ageSecs}s`
                           : ageSecs < 3600 ? `${Math.floor(ageSecs / 60)}m`
@@ -4848,12 +4875,16 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         return (
                           <div className="meme-portfolio-oc-item" key={`${a.txhash}-${i}`}>
                             <div className={`meme-oc-cell ${a.type === 'buy' ? 'positive' : a.type === 'sell' ? 'negative' : ''}`}>{label}</div>
-                            <div className="meme-oc-cell">{a.symbol || a.name || '-'}</div>
+                            <div className="meme-oc-cell">{tokenLabel}</div>
                             <div className="meme-oc-cell">{native.toLocaleString(undefined, { maximumFractionDigits: 4 })} MON</div>
                             <div className="meme-oc-cell">{mcapUsd > 0 ? `$${mcapUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "-"}</div>
                             <div className="meme-oc-cell">{age}</div>
                             <div className="meme-oc-cell activity-explorer">
-                              <a href={`https://monadscan.com/tx/${a.txhash}`} target="_blank" rel="noreferrer">↗</a>
+                              {isOnchainTx ? (
+                                <a href={`https://monadscan.com/tx/${a.txhash}`} target="_blank" rel="noreferrer">↗</a>
+                              ) : (
+                                <span>-</span>
+                              )}
                             </div>
                           </div>
                         );
@@ -5096,19 +5127,21 @@ const Portfolio: React.FC<PortfolioProps> = ({
               Perpetuals
             </span> */}
           </div>
-          <div className="search-wallet-wrapper">
-            <div className="portfolio-wallet-search-container">
-              <Search size={16} className="search-icon" />
-              <input
-                type="text"
-                placeholder={t('viewReadOnlyAddress')}
-                className="portfolio-wallet-search-input"
-                value={searchInput}
-                onChange={handleSearchInputChange}
-                onKeyPress={handleKeyPress}
-              />
+          {activeTab !== 'trenches' && (
+            <div className="search-wallet-wrapper">
+              <div className="portfolio-wallet-search-container">
+                <Search size={16} className="search-icon" />
+                <input
+                  type="text"
+                  placeholder={t('viewReadOnlyAddress')}
+                  className="portfolio-wallet-search-input"
+                  value={searchInput}
+                  onChange={handleSearchInputChange}
+                  onKeyPress={handleKeyPress}
+                />
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         <div className="portfolio-content-container">
@@ -5151,19 +5184,21 @@ const Portfolio: React.FC<PortfolioProps> = ({
               Perpetuals
             </span> */}
           </div>
-          <div className="search-wallet-wrapper">
-            <div className="portfolio-wallet-search-container">
-              <Search size={16} className="search-icon" />
-              <input
-                type="text"
-                placeholder={t('viewReadOnlyAddress')}
-                className="portfolio-wallet-search-input"
-                value={searchInput}
-                onChange={handleSearchInputChange}
-                onKeyPress={handleKeyPress}
-              />
+          {activeTab !== 'trenches' && (
+            <div className="search-wallet-wrapper">
+              <div className="portfolio-wallet-search-container">
+                <Search size={16} className="search-icon" />
+                <input
+                  type="text"
+                  placeholder={t('viewReadOnlyAddress')}
+                  className="portfolio-wallet-search-input"
+                  value={searchInput}
+                  onChange={handleSearchInputChange}
+                  onKeyPress={handleKeyPress}
+                />
+              </div>
             </div>
-          </div>
+          )}
         </div>
         <div className="portfolio-content-container">
           {renderTabContent()}
