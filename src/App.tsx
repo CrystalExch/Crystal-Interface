@@ -6443,6 +6443,50 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const wsPendingLogsRef = useRef(new Map());
   const transferPendingLogsRef = useRef(new Map());
   const [memeTrades, setMemeTrades] = useState<LaunchpadTrade[]>([]);
+  const chartTradeIdsRef = useRef<Set<string>>(new Set());
+  const applyLiveTradeToChart = (tradeId: string, startPrice: number, endPrice: number, volNative: number) => {
+    const key = normTradeId(tradeId);
+    const seen = chartTradeIdsRef.current;
+    if (seen.has(key)) return;
+    seen.add(key);
+    if (seen.size > 3000) {
+      const it = seen.values();
+      for (let k = 0; k < 1500; k++) seen.delete(it.next().value as string);
+    }
+    setChartData((prev: any) => {
+      if (!prev || !Array.isArray(prev) || prev.length < 2) return prev;
+      const [bars, barKey, flag] = prev;
+      const resSecs = chartResolutionSeconds(barKey);
+      const now = Date.now();
+      const bucket = Math.floor(now / (resSecs * 1000)) * resSecs * 1000;
+      const updated = [...bars];
+      const last = updated[updated.length - 1];
+      if (!last || last.time < bucket) {
+        const prevClose = last?.close ?? startPrice;
+        const open = prevClose;
+        const newBar = {
+          time: bucket,
+          open,
+          high: Math.max(open, Math.max(startPrice, endPrice)),
+          low: Math.min(open, Math.min(startPrice, endPrice)),
+          close: endPrice,
+          volume: volNative || 0,
+        };
+        updated.push(newBar);
+        emitChartBar(memeRealtimeCallbackRef.current?.[barKey], newBar);
+      } else {
+        const cur = { ...last };
+        cur.high = Math.max(cur.high, Math.max(startPrice, endPrice));
+        cur.low = Math.min(cur.low, Math.min(startPrice, endPrice));
+        cur.close = endPrice;
+        cur.volume = (cur.volume || 0) + (volNative || 0);
+        updated[updated.length - 1] = cur;
+        emitChartBar(memeRealtimeCallbackRef.current?.[barKey], cur);
+      }
+      if (updated.length > 1200) updated.splice(0, updated.length - 1200);
+      return [updated, barKey, flag];
+    });
+  };
   const [memeHolders, setMemeHolders] = useState<Holder[]>([]);
   const [memeTopTraders, setMemeTopTraders] = useState<Holder[]>([]);
   const [memePositions, setMemePositions] = useState<any[]>([]);
@@ -6870,46 +6914,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               ]);
             }
 
-            setChartData((prev: any) => {
-              if (!prev || !Array.isArray(prev) || prev.length < 2) return prev;
-              const [bars, key, flag] = prev;
-              const resSecs = chartResolutionSeconds(key);
-              const now = Date.now();
-              const bucket = Math.floor(now / (resSecs * 1000)) * resSecs * 1000;
-              const volNative = isBuy ? amountIn : amountOut;
-              const updated = [...bars];
-              const last = updated[updated.length - 1];
-              if (!last || last.time < bucket) {
-                const prevClose = last?.close ?? startPrice;
-                const open = prevClose;
-                const high = Math.max(open, Math.max(startPrice, endPrice));
-                const low = Math.min(open, Math.min(startPrice, endPrice));
-                const newBar = {
-                  time: bucket,
-                  open,
-                  high,
-                  low,
-                  close: endPrice,
-                  volume: volNative || 0,
-                };
-                updated.push(newBar);
-                const cb =
-                  memeRealtimeCallbackRef.current?.[key];
-                emitChartBar(cb, newBar);
-              } else {
-                const cur = { ...last };
-                cur.high = Math.max(cur.high, Math.max(startPrice, endPrice));
-                cur.low = Math.min(cur.low, Math.min(startPrice, endPrice));
-                cur.close = endPrice;
-                cur.volume = (cur.volume || 0) + (volNative || 0);
-                updated[updated.length - 1] = cur;
-                const cb =
-                  memeRealtimeCallbackRef.current?.[key];
-                emitChartBar(cb, cur);
-              }
-              if (updated.length > 1200) updated.splice(0, updated.length - 1200);
-              return [updated, key, flag];
-            });
+            applyLiveTradeToChart(
+              `${log.transactionHash}-${log.logIndex}`,
+              startPrice,
+              endPrice,
+              isBuy ? amountIn : amountOut,
+            );
 
             setMemeHolders(prev => {
               const arr = prev.slice();
@@ -8608,12 +8618,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }));
 
     unsubs.push(subscribeBackendChannel(id, 'trades', (msg: any) => {
-      if (msg.kind === 'snapshot') setIsLoadingTrades(false);
+      if (msg.kind === 'snapshot' && trackedAddressesRef.current.length === 0) setIsLoadingTrades(false);
       if (!noteSeq('trades', msg.seq)) requestRebaseline();
       const added: any[] = Array.isArray(msg.added) ? msg.added : [];
       const removed: string[] = Array.isArray(msg.removed) ? msg.removed : [];
       if (added.length === 0 && removed.length === 0) return;
       const trackedNow = trackedAddressesRef.current.map((a) => a.toLowerCase());
+      if (msg.kind !== 'snapshot') {
+        [...added]
+          .sort((a: any, b: any) => num(a.time) - num(b.time))
+          .forEach((t: any) => {
+            const px = num(t.price) / 1e9;
+            applyLiveTradeToChart(String(t.id ?? ''), px, px, wei(t.nativeAmount));
+          });
+      }
       const mapped = added.map((t: any) => ({
         id: String(t.id ?? ''),
         timestamp: num(t.time),
@@ -9067,6 +9085,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       valueNet: 0,
     });
     memeDevTokenIdsRef.current = new Set();
+    chartTradeIdsRef.current = new Set();
     setChartData([[], '', true]);
 
     // 'full' = everything (token change, rebaseline), 'poll' = no series, ws-guarded
@@ -9444,7 +9463,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           setMemeSimilarTokens([]);
         }
       } finally {
-        if (!isCancelled) {
+        if (!isCancelled && !ac.signal.aborted) {
           setIsLoadingTrades(false);
         }
       }
