@@ -2702,13 +2702,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
   const activePositions = isSpectating
     ? spectatorPositions
-    : (activeTab === 'trenches' && trenchesSelectedWallets.size > 0 && trenchesPositions?.length
+    : (activeTab === 'trenches' && trenchesPositions?.length
       ? trenchesPositions
       : positions || []);
 
   const usingTrenchesSummary = !isSpectating
     && activeTab === 'trenches'
-    && trenchesSelectedWallets.size > 0
     && !!trenchesPositions?.length
     && !!trenchesSummary;
 
@@ -3689,17 +3688,17 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   </button>
 
                   <div className={`wallet-dropdown-panel ${isTrenchesWalletDropdownOpen ? 'visible' : ''}`} style={{ right: 'auto' }}>
-                    {activeWalletPrivateKey && (<div className="footer-wallet-dropdown-header">
+                    {subWallets.length > 0 && (<div className="footer-wallet-dropdown-header">
                       <div className="footer-wallet-dropdown-actions">
                         <button
                           className="wallet-action-btn"
                           onClick={
-                            trenchesSelectedWallets.size === (subWallets.length + 1)
+                            trenchesSelectedWallets.size === subWallets.length
                               ? unselectAllTrenchesWallets
                               : selectAllTrenchesWallets
                           }
                         >
-                          {trenchesSelectedWallets.size === (subWallets.length + 1)
+                          {trenchesSelectedWallets.size === subWallets.length
                             ? 'Unselect All'
                             : 'Select All'}
                         </button>
@@ -3714,7 +3713,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
                     <div className="wallet-dropdown-list">
                       <div>
-                        {(activeWalletPrivateKey ? subWallets : []).map((wallet, index) => {
+                        {subWallets.map((wallet, index) => {
                           const balance = getWalletBalance(wallet.address);
                           const isSelected = trenchesSelectedWallets.has(wallet.address);
                           return (
@@ -4031,8 +4030,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       >
                         {tab.key === 'positions'
                           ? `${tab.label} · ${trenchesSelectedWallets.size > 0
-                            ? `${trenchesSelectedWallets.size} wallet${trenchesSelectedWallets.size === 1 ? '' : 's'}`
-                            : 'all wallets'}`
+                            ? `main + ${trenchesSelectedWallets.size} sub${trenchesSelectedWallets.size === 1 ? '' : 's'}`
+                            : 'main wallet'}`
                           : tab.label}
                       </button>
                     ))}

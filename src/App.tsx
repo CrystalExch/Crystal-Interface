@@ -2326,10 +2326,17 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }
   }, []);
 
+  const trenchesScope = useCallback((wallets: string[]) => {
+    return [...new Set([
+      ...(scaAddress ? [String(scaAddress).toLowerCase()] : []),
+      ...wallets.map((w) => String(w || '').toLowerCase()),
+    ])].filter(Boolean);
+  }, [scaAddress]);
+
   const handleTrenchesWalletsChange = useCallback((wallets: string[]) => {
     setTrenchesSelectedWallets(wallets);
-    fetchTrenchesPositions(wallets);
-  }, [fetchTrenchesPositions]);
+    fetchTrenchesPositions(trenchesScope(wallets));
+  }, [fetchTrenchesPositions, trenchesScope]);
 
   const updateNotificationPosition = (position: string) => {
     if (previewTimer) {
@@ -28817,7 +28824,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 trenchesPositions={trenchesPositions}
                 trenchesLoading={trenchesLoading}
                 trenchesSummary={trenchesSummary}
-                refreshTrenchesData={() => fetchTrenchesPositions(trenchesSelectedWallets)}
+                refreshTrenchesData={() => fetchTrenchesPositions(trenchesScope(trenchesSelectedWallets))}
                 setOneCTSigner={setOneCTSigner}
                 activeWalletPrivateKey={oneCTSigner}
               />
