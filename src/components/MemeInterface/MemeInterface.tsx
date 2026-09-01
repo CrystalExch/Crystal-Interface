@@ -43,6 +43,8 @@ import './MemeInterface.css';
 import { tokenImageUrl } from '../../utils/tokenImage';
 import { buildNadFunV2SellActions } from '../../utils/nadfunV2';
 
+const NO_MATCH_FILTER = ['0x0000000000000000000000000000000000000000'];
+
 interface Trade {
   id: string;
   timestamp: number;
@@ -2227,13 +2229,16 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
   const setTrackedToDev = useCallback(() => {
     const d = (token.dev || '').toLowerCase();
     setIsLoadingTrades(true);
-    setTrackedAddresses(d ? [d] : []);
+    setTrackedAddresses(d ? [d] : NO_MATCH_FILTER);
   }, [token.dev]);
 
   const setTrackedToSet = useCallback(() => {
     setIsLoadingTrades(true);
-    setTrackedAddresses(trackedWallets.map((w: any) => (w.address || '').toLowerCase()));
-  }, []);
+    const list = trackedWallets
+      .map((w: any) => (w.address || '').toLowerCase())
+      .filter(Boolean);
+    setTrackedAddresses(list.length > 0 ? list : NO_MATCH_FILTER);
+  }, [trackedWallets]);
 
   const setTrackedToYou = useCallback(() => {
     const allYouAddresses = [
@@ -2242,7 +2247,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
     ].filter(Boolean);
 
     setIsLoadingTrades(true);
-    setTrackedAddresses(allYouAddresses);
+    setTrackedAddresses(allYouAddresses.length > 0 ? allYouAddresses : NO_MATCH_FILTER);
   }, [userAddr, subWallets]);
 
   const clearTracked = useCallback(() => {
