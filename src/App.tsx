@@ -2862,7 +2862,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       setIsEditingSizeSigning(false);
     }
   };
-  const { chartData: portGraph, portChartLoading, firstActivityTs: portFirstActivityTs } = usePortfolioData(
+  const { chartData: portGraphRaw, portChartLoading, firstActivityTs: portFirstActivityTs, serverTotal: portServerTotal } = usePortfolioData(
     address,
     Object.values(tokendict),
     chartDays,
@@ -2873,6 +2873,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     (popup == 4 && connected) || location.pathname.slice(1) == 'portfolio',
     balanceAddress
   );
+  // the trailing bucket is up to half an hour old, so pin it to the live total
+  // the same way the spot tab does, or the two graphs disagree with each other
+  const portGraph = useMemo(() => {
+    if (!portGraphRaw.length || portServerTotal == null || !Number.isFinite(portServerTotal)) return portGraphRaw;
+    return [
+      ...portGraphRaw.slice(0, -1),
+      { ...portGraphRaw[portGraphRaw.length - 1], value: portServerTotal },
+    ];
+  }, [portGraphRaw, portServerTotal]);
   const [tokenData, setTokenData] = useState<Partial<Token>>();
   const [isVertDragging, setIsVertDragging] = useState(false);
   const [trades, setTrades] = useState<

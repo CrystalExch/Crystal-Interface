@@ -15,4 +15,5 @@ export interface PortfolioData {
   balanceResults: Record<string, any>;
   portChartLoading: boolean;
   firstActivityTs?: number | null;
+  serverTotal?: number | null;
 }

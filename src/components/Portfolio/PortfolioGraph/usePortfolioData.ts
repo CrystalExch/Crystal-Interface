@@ -19,6 +19,7 @@ export const usePortfolioData = (
   activeAddress: any,
 ): PortfolioData => {
   const [firstActivityTs, setFirstActivityTs] = useState<number | null>(null);
+  const [serverTotal, setServerTotal] = useState<number | null>(null);
   const [state, setState] = useState<PortfolioData>({
     chartData: [],
     balanceResults: {},
@@ -157,6 +158,8 @@ export const usePortfolioData = (
             }
             const fa = Number(body?.summary?.firstActivityTs ?? 0);
             setFirstActivityTs(fa > 0 ? fa : null);
+            const tot = body?.summary?.totalAccountValue;
+            setServerTotal(tot != null && Number.isFinite(Number(tot)) ? Number(tot) : null);
             const points: any[] = body?.graph?.points ?? [];
             // the newest bucket is sampled up to a resolution ago and priced at that
             // time, while the summary total is computed now off the same components.
@@ -202,5 +205,5 @@ export const usePortfolioData = (
 
   }, [shouldFetchGraph, activeAddress, chartDays, marketsData.length]);
 
-  return { ...state, firstActivityTs };
+  return { ...state, firstActivityTs, serverTotal };
 };
