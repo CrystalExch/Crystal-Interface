@@ -8,6 +8,12 @@
   width: 100%;
 }
 
+.wallet-popup-container:has(.wallet-popup-notification-toggle) .wallet-popup-emoji-avatar:not(:has(img)) {
+  background: rgba(179, 184, 249, 0.08);
+  border: 1px solid rgba(179, 184, 249, 0.15);
+  border-radius: 4px;
+}
+
 .meme-transaction-popup-manager[data-position="top-center"] .wallet-popup-overlay,
 .meme-transaction-popup-manager[data-position="bottom-center"] .wallet-popup-overlay {
   justify-content: center;
