@@ -6385,6 +6385,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   // the ws positions frame carries no trade time, so hold the one the rest
   // payload gave us instead of blanking the column on every push
   const lastTradeTsRef = useRef<Record<string, number>>({});
+  const [lastTradeTs, setLastTradeTs] = useState<Record<string, number>>({});
   const monUsdFromBackendRef = useRef(false);
   const monUsdCacheRef = useRef<{ at: number; usd: number | null }>({ at: 0, usd: null });
   const MON_USD_TTL_MS = 30000;
@@ -7120,6 +7121,25 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   // wallet scoped positions push on the "portfolio" pseudo token: one
   // subscription covers every token for the wallet set, so the merged rest
   // poll becomes the fallback rather than the source
+  // one read on wallet change for the history that already happened; every
+  // trade after that arrives as a position delta above, so no polling
+  useEffect(() => {
+    if (!address) { lastTradeTsRef.current = {}; setLastTradeTs({}); return; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${settings.backend}/portfolio/${String(address).toLowerCase()}/last-trades`);
+        if (!res.ok) return;
+        const body = await res.json();
+        if (cancelled) return;
+        const next: Record<string, number> = {};
+        Object.entries(body?.lastTrades ?? {}).forEach(([t, ts]) => { next[t.toLowerCase()] = Number(ts) || 0; });
+        lastTradeTsRef.current = { ...next, ...lastTradeTsRef.current };
+        setLastTradeTs(lastTradeTsRef.current);
+      } catch { }
+    })();
+    return () => { cancelled = true; };
+  }, [address]);
   useEffect(() => {
     const wallets = address ? [String(address).toLowerCase()] : [];
     if (wallets.length === 0) return;
@@ -7132,6 +7152,19 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       const gone: string[] = Array.isArray(msg.removed) ? msg.removed : [];
       if (msg.kind === 'snapshot') rows.clear();
       else if (upserts.length === 0 && gone.length === 0) return;
+
+      if (msg.kind !== 'snapshot' && upserts.length > 0) {
+        const now = Math.floor(Date.now() / 1000);
+        const touched: Record<string, number> = {};
+        upserts.forEach((r: any) => {
+          const tok = String(r.token ?? '').toLowerCase();
+          if (tok) touched[tok] = now;
+        });
+        if (Object.keys(touched).length > 0) {
+          lastTradeTsRef.current = { ...lastTradeTsRef.current, ...touched };
+          setLastTradeTs(lastTradeTsRef.current);
+        }
+      }
 
       upserts.forEach((r: any) => {
         const key = `${String(r.address ?? '').toLowerCase()}:${String(r.token ?? '').toLowerCase()}`;
@@ -27162,6 +27195,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 nonces={nonces}
                 setOneCTDepositAddress={setOneCTDepositAddress}
                 positions={memePositions}
+                lastTradeTs={lastTradeTs}
                 monUsdPrice={monUsdPrice}
                 selectedWallets={selectedWallets}
                 setSelectedWallets={setSelectedWallets}
