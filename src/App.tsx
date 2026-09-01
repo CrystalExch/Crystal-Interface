@@ -557,6 +557,8 @@ interface Position {
   remainingTokens: number;
   remainingPct: number;
   pnlNative: number;
+  realizedNative?: number;
+  unrealizedNative?: number;
   lastPrice?: number;
   market?: string;
   migrated?: boolean;
@@ -2239,6 +2241,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             lastPrice: Number(p.last_price_native ?? 0),
             remainingPct: boughtTokens > 0 ? (balance / boughtTokens) * 100 : 100,
             pnlNative: Number(p.total_pnl_native ?? 0) / 1e18,
+            realizedNative: Number(p.realized_pnl_native ?? 0) / 1e18,
+            unrealizedNative: Number(p.unrealized_pnl_native ?? 0) / 1e18,
             market: p.market ?? '',
             source: p.source === 1 ? 'nadfun' : 'crystal',
             nadfunVersion: p.source === 1 ? Number(p.nadfun_version ?? 1) : 0
@@ -2317,6 +2321,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             lastPrice,
             remainingPct,
             pnlNative,
+            realizedNative: Number(position.realized_pnl_native ?? 0) / 1e18,
+            unrealizedNative: Number(position.unrealized_pnl_native ?? 0) / 1e18,
             market: position.market ?? '',
             source: position.source === 1 ? 'nadfun' : 'crystal',
             nadfunVersion: position.source === 1 ? Number(position.nadfun_version ?? 1) : 0
@@ -8672,6 +8678,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       const added: any[] = Array.isArray(msg.added) ? msg.added : [];
       const removed: string[] = Array.isArray(msg.removed) ? msg.removed : [];
       if (added.length === 0 && removed.length === 0) return;
+      added.forEach((t: any) => {
+        const idStr = String(t.id ?? '');
+        const cut = idStr.lastIndexOf('-');
+        const txh = (cut === -1 ? idStr : idStr.slice(0, cut)).toLowerCase();
+        const resolveReceipt = txReceiptResolvers.current.get(txh);
+        if (resolveReceipt) {
+          resolveReceipt();
+          txReceiptResolvers.current.delete(txh);
+        }
+      });
       const trackedNow = trackedAddressesRef.current.map((a) => a.toLowerCase());
       if (msg.kind !== 'snapshot') {
         [...added]
@@ -8837,6 +8853,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             source: r.source === 1 ? 'nadfun' : 'crystal',
             nadfunVersion: r.source === 1 ? Number(r.nadfunVersion ?? 1) : 0,
             pnlNative: 0,
+            realizedNative: 0,
+            unrealizedNative: 0,
           });
         }
         const agg = byToken.get(tokenId);
@@ -8846,6 +8864,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         agg.receivedNative += Number(r.native_received ?? 0) / 1e18;
         agg.remainingTokens += BigInt(r.balance_token ?? 0);
         agg.pnlNative += Number(r.total_pnl_native ?? 0) / 1e18;
+        agg.realizedNative += Number(r.realized_pnl_native ?? 0) / 1e18;
+        agg.unrealizedNative += Number(r.unrealized_pnl_native ?? 0) / 1e18;
         const lp = Number(r.last_price_native ?? 0);
         if (lp) agg.lastPrice = lp;
         if (r.market) agg.market = r.market;
@@ -9653,6 +9673,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 market: p.market ?? '',
                 remainingPct: boughtTokens > 0 ? (balanceTokens / boughtTokens) * 100 : 100,
                 pnlNative: Number(p.total_pnl_native ?? 0) / 1e18,
+                realizedNative: Number(p.realized_pnl_native ?? 0) / 1e18,
+                unrealizedNative: Number(p.unrealized_pnl_native ?? 0) / 1e18,
                 source: Number(p.source) === 1 ? 'nadfun' : 'crystal',
                 nadfunVersion: Number(p.nadfun_version ?? 0),
               };
