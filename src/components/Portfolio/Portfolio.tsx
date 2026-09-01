@@ -1467,9 +1467,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
   const dailyPnlWallets = isSpectating && spectatedAddress
     ? [spectatedAddress]
-    : (trenchesSelectedWallets.size > 0
-      ? Array.from(trenchesSelectedWallets)
-      : (address ? [address] : []));
+    : (address ? [address] : []);
 
   const fetchDailyPnl = useCallback(async () => {
     const wallets = dailyPnlWallets.filter(Boolean);
@@ -1729,13 +1727,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
     return count;
   };
   const totalTrenchesTokenCount = useMemo(() => {
-    if (trenchesSelectedWallets.size === 0) {
-      return 0;
-    }
-    return Array.from(trenchesSelectedWallets).reduce((total, address) => {
-      return total + getWalletTokenCount(address);
-    }, 0);
-  }, [trenchesSelectedWallets, getWalletTokenCount]);
+    return (positions || []).filter((p: any) => Number(p.remainingTokens ?? 0) > 0).length;
+  }, [positions]);
   const startSelection = (e: React.MouseEvent, containerKey: 'main' | 'source' | 'destination') => {
     if (e.button !== 0) return;
 
@@ -2709,14 +2702,9 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
   const activePositions = isSpectating
     ? spectatorPositions
-    : (activeTab === 'trenches' && trenchesPositions?.length
-      ? trenchesPositions
-      : positions || []);
+    : positions || [];
 
-  const usingTrenchesSummary = !isSpectating
-    && activeTab === 'trenches'
-    && !!trenchesPositions?.length
-    && !!trenchesSummary;
+  const usingTrenchesSummary = false;
 
   const summaryTotalPnlNative = usingTrenchesSummary
     ? Number(trenchesSummary.total_pnl_native ?? 0) / 1e18
@@ -3660,149 +3648,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
           <div className="trenches-container">
             <div className="trenches-second-row">
               <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-                <div ref={trenchesDropdownRef} style={{ position: 'relative' }} className="trenches-dropdown">
-                  <button
-                    className="footer-transparent-button"
-                    style={{ height: '30px' }}
-                    disabled={!activeWalletPrivateKey}
-                    onClick={() => setIsTrenchesWalletDropdownOpen(!isTrenchesWalletDropdownOpen)}
-                  >
-                    <span
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        width: '100%',
-                      }}
-                    >
-                      <span style={{ fontSize: '0.85rem', fontWeight: '300' }}>
-                        {!activeWalletPrivateKey ? 'Main' : trenchesSelectedWallets.size} {!activeWalletPrivateKey || trenchesSelectedWallets.size === 1 ? 'wallet' : 'wallets'}
-                      </span>
-                      <svg
-                        className={`footer-wallet-dropdown-arrow ${isTrenchesWalletDropdownOpen ? 'open' : ''}`}
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                      >
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                      </svg>
-                    </span>
-                  </button>
-
-                  <div className={`wallet-dropdown-panel ${isTrenchesWalletDropdownOpen ? 'visible' : ''}`} style={{ right: 'auto' }}>
-                    {subWallets.length > 0 && (<div className="footer-wallet-dropdown-header">
-                      <div className="footer-wallet-dropdown-actions">
-                        <button
-                          className="wallet-action-btn"
-                          onClick={
-                            trenchesSelectedWallets.size === subWallets.length
-                              ? unselectAllTrenchesWallets
-                              : selectAllTrenchesWallets
-                          }
-                        >
-                          {trenchesSelectedWallets.size === subWallets.length
-                            ? 'Unselect All'
-                            : 'Select All'}
-                        </button>
-                        <button
-                          className="wallet-action-btn"
-                          onClick={selectAllTrenchesWithBalance}
-                        >
-                          {t('selectAllWithBalance')}
-                        </button>
-                      </div>
-                    </div>)}
-
-                    <div className="wallet-dropdown-list">
-                      <div>
-                        {subWallets.map((wallet, index) => {
-                          const balance = getWalletBalance(wallet.address);
-                          const isSelected = trenchesSelectedWallets.has(wallet.address);
-                          return (
-                            <div
-                              key={wallet.address}
-                              className={`footer-wallet-item ${isSelected ? 'selected' : ''}`}
-                              onClick={() => toggleTrenchesWalletSelection(wallet.address)}
-                            >
-                              <div className="quickbuy-wallet-checkbox-container">
-                                <input
-                                  type="checkbox"
-                                  className="quickbuy-wallet-checkbox selection"
-                                  checked={isSelected}
-                                  readOnly
-                                />
-                              </div>
-                              <div className="wallet-dropdown-info">
-                                <div className="quickbuy-wallet-name">
-                                  {getWalletName(wallet.address, index)}
-                                </div>
-                                <div
-                                  className="wallet-dropdown-address"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    copyToClipboard(wallet.address, 'Wallet address copied');
-                                  }}
-                                  style={{ cursor: 'pointer' }}
-                                >
-                                  {wallet.address.slice(0, 6)}...{wallet.address.slice(-4)}
-                                  <svg
-                                    className="wallet-dropdown-address-copy-icon"
-                                    width="11"
-                                    height="11"
-                                    viewBox="0 0 24 24"
-                                    fill="currentColor"
-                                    style={{ marginLeft: '2px' }}
-                                  >
-                                    <path d="M4 2c-1.1 0-2 .9-2 2v14h2V4h14V2H4zm4 4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2H8zm0 2h14v14H8V8z" />
-                                  </svg>
-                                </div>
-                              </div>
-                              <div className="wallet-dropdown-balance">
-                                {(() => {
-                                  const gasReserve = BigInt(settings.chainConfig[activechain].gasamount ?? 0);
-                                  const balanceWei = walletTokenBalances[wallet.address]?.[
-                                    settings.chainConfig[activechain]?.eth
-                                  ] || 0n;
-                                  const hasInsufficientGas = balanceWei > 0n && balanceWei <= gasReserve;
-
-                                  return (
-                                    <Tooltip content={hasInsufficientGas ? "Not enough for gas, transactions will revert" : "MON Balance"}>
-                                      <div
-                                        className={`wallet-dropdown-balance-amount ${hasInsufficientGas ? 'insufficient-gas' : ''}`}
-                                      >
-                                        <img
-                                          src={monadicon}
-                                          className="wallet-dropdown-mon-icon"
-                                          alt="MON"
-                                        />
-                                        {formatBalanceCompact(balance)}
-                                      </div>
-                                    </Tooltip>
-                                  );
-                                })()}
-                              </div>
-                              <div className="wallet-drag-tokens">
-                                <div className="wallet-token-count">
-                                  <div className="wallet-token-structure-icons">
-                                    <div className="token1"></div>
-                                    <div className="token2"></div>
-                                    <div className="token3"></div>
-                                  </div>
-                                  <span className="wallet-total-tokens">
-                                    {getWalletTokenCount(wallet.address)}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                </div>
                 <div className="trenches-balance-display">
                   <img
                     src={monadicon}
@@ -3814,7 +3659,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     alt="MON"
                   />
                   <span style={{ fontSize: '1rem', color: "white" }}>
-                    {formatBalanceCompact(totalTrenchesSelectedBalance)}
+                    {formatBalanceCompact(Number(tokenBalances?.[settings.chainConfig[activechain].eth] ?? 0) / 1e18)}
                   </span>
                 </div>
 
@@ -3831,13 +3676,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
               <div className="trenches-time-controls">
                 <div className="trenches-icon-buttons">
-                  <Tooltip content="View top wallet on explorer">
+                  <Tooltip content="View wallet on explorer">
                   <button
                     className="trenches-icon-button"
                     onClick={() => {
-                      const topWallet = getWalletWithMostMon();
-                      if (topWallet) {
-                        window.open(`https://monadscan.com/address/${topWallet}`, '_blank');
+                      if (address) {
+                        window.open(`https://monadscan.com/address/${address}`, '_blank');
                       }
                     }}
                   >
@@ -3848,13 +3692,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     </svg>
                   </button>
                   </Tooltip>
-                  <Tooltip content="Search top wallet on Twitter">
+                  <Tooltip content="Search wallet on Twitter">
                   <button
                     className="trenches-icon-button"
                     onClick={() => {
-                      const topWallet = getWalletWithMostMon();
-                      if (topWallet) {
-                        window.open(`https://x.com/search?q=${topWallet}&src=typed_query&f=live`, '_blank');
+                      if (address) {
+                        window.open(`https://x.com/search?q=${address}&src=typed_query&f=live`, '_blank');
                       }
                     }}
                   >
@@ -3865,10 +3708,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   </button>
                   </Tooltip>
                 </div>
-                <div className="trenches-time-button">1d</div>
-                <div className="trenches-time-button">7d</div>
-                <div className="trenches-time-button">30d</div>
-                <div className="trenches-time-button-active">{t('boardMax')}</div>
+
               </div>
             </div>
             <div className="trenches-top-section">
@@ -3939,11 +3779,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
               <div className="trenches-performance-section">
                 <div className="trenches-performance-header">
                   <h3 className="trenches-performance-title">{t('performance')}</h3>
-                  <button
-                    className="trenches-pnl-button"
-                    onClick={() => setpopup(27)}
-                  >
-                    <svg fill="#cfcfdfff" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="16" height="16"><path d="M 31.964844 2.0078125 A 2 2 0 0 0 30.589844 2.5898438 L 20.349609 12.820312 A 2.57 2.57 0 0 0 19.910156 13.470703 A 2 2 0 0 0 21.759766 16.240234 L 30 16.240234 L 30 39.779297 A 2 2 0 0 0 34 39.779297 L 34 16.240234 L 42.25 16.240234 A 2 2 0 0 0 43.660156 12.820312 L 33.410156 2.5898438 A 2 2 0 0 0 31.964844 2.0078125 z M 4 21.619141 A 2 2 0 0 0 2 23.619141 L 2 56 A 2 2 0 0 0 4 58 L 60 58 A 2 2 0 0 0 62 56 L 62 23.619141 A 2 2 0 0 0 60 21.619141 L 44.269531 21.619141 A 2 2 0 0 0 44.269531 25.619141 L 58 25.619141 L 58 54 L 6 54 L 6 25.619141 L 19.730469 25.619141 A 2 2 0 0 0 19.730469 21.619141 L 4 21.619141 z" /></svg>                  </button>
+
                 </div>
                 {(() => {
                   const oneDayAgo = Date.now() / 1000 - 24 * 60 * 60;
