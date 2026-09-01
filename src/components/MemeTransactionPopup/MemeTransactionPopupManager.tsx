@@ -75,7 +75,6 @@ export const toggleWalletNotifications = (address: string): boolean => {
 
   return newValue;
 };
-const TRACKED_WALLETS_KEY = 'tracked_wallets_data';
 interface AudioGroups {
   swap: boolean;
   order: boolean;

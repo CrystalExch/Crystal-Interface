@@ -1,6 +1,6 @@
 import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, Search, Star } from 'lucide-react';
+import { ChevronLeft, Search, Star } from 'lucide-react';
 import { XAxis, YAxis, Tooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
 import { encodeFunctionData } from "viem";
 import { maxUint256 as MaxUint256 } from "viem";
@@ -38,8 +38,6 @@ interface LPProps {
   setChain: () => void;
   address: string;
   refetch?: () => void;
-  showAddLiquidity: any;
-  setShowAddLiquidity: any;
 }
 
 const feePctLabel = (takerFee: any): string => {
@@ -121,8 +119,6 @@ const LP: React.FC<LPProps> = ({
   setChain,
   address,
   refetch,
-  showAddLiquidity,
-  setShowAddLiquidity
 }) => {
   const { t } = useLanguage();
 
@@ -161,7 +157,6 @@ const LP: React.FC<LPProps> = ({
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [selectedTokens, setSelectedTokens] = useState<Token[]>([]);
   const [activeFilter, setActiveFilter] = useState<'All' | 'LSTs' | 'Stables' | 'Unverified' | 'Verified'>('All');
-  const [addLiquidityMarketSearch, setAddLiquidityMarketSearch] = useState('');
 
   const [activeVaultDetailTab, setActiveVaultDetailTab] = useState<'deposit' | 'withdraw'>('deposit');
   const [vaultInputStrings, setVaultInputStrings] = useState<{ base: string, quote: string }>({
@@ -181,12 +176,6 @@ const LP: React.FC<LPProps> = ({
   const searchRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const selectedPoolDataRef = useRef<any>(undefined);
-  const poolListFilterStateRef = useRef<{
-    selectedTokens: Token[];
-    searchQuery: string;
-    activeFilter: 'All' | 'LSTs' | 'Stables' | 'Unverified' | 'Verified';
-    activeTab: 'all' | 'deposited';
-  } | null>(null);
 
   const { favorites, toggleFavorite } = useSharedContext();
 
@@ -968,18 +957,6 @@ const LP: React.FC<LPProps> = ({
     );
   }
 
-  const marketSearch = addLiquidityMarketSearch.trim().toLowerCase();
-  const addLiquidityMarketOptions = filteredVaults.filter((market: any) => {
-    if (!marketSearch) return true;
-    return [
-      market.baseAsset,
-      market.quoteAsset,
-      `${market.baseAsset}/${market.quoteAsset}`,
-      market.address,
-      market.market,
-    ].some((value) => String(value || '').toLowerCase().includes(marketSearch));
-  });
-
   if (activeFilter === 'Unverified') {
     filteredVaults = filteredVaults.filter((m: any) => !m.verified);
   } else if (activeFilter === 'Verified') {
@@ -1000,19 +977,6 @@ const LP: React.FC<LPProps> = ({
       (m: any) => (lpBalances[String(m.address || '').toLowerCase()] ?? 0n) > 0n,
     );
   }
-
-  const handleAddLiquidityMarketSelect = (market: any) => {
-    showVaultDetail(market);
-    setAddLiquidityMarketSearch('');
-    setShowAddLiquidity(false);
-  };
-
-  const handleAddLiquidityClose = () => {
-    setAddLiquidityMarketSearch('');
-    setSelectedVault('');
-    setSelectedVaultData(undefined);
-    setShowAddLiquidity(false);
-  };
 
   const handleVaultDepositAmountChange = (type: 'quote' | 'base', value: string) => {
     if (/^\d*\.?\d{0,18}$/.test(value) && selectedVaultData) {
@@ -1637,26 +1601,6 @@ const LP: React.FC<LPProps> = ({
   }, []);
 
   useEffect(() => {
-    if (showAddLiquidity) {
-      poolListFilterStateRef.current = { selectedTokens, searchQuery, activeFilter, activeTab };
-      setSelectedTokens([]);
-      setSearchQuery('');
-      setIsSearchOpen(false);
-      setActiveFilter('All');
-      setActiveTab('all');
-      setAddLiquidityMarketSearch('');
-      return;
-    }
-    const previous = poolListFilterStateRef.current;
-    if (!previous) return;
-    setSelectedTokens(previous.selectedTokens);
-    setSearchQuery(previous.searchQuery);
-    setActiveFilter(previous.activeFilter);
-    setActiveTab(previous.activeTab);
-    poolListFilterStateRef.current = null;
-  }, [showAddLiquidity]);
-
-  useEffect(() => {
     if (setOnSelectTokenCallback) {
       const tokenSelectCallback = (token: { symbol: string; icon: string }) => {
         try {
@@ -1688,348 +1632,6 @@ const LP: React.FC<LPProps> = ({
     };
   }, [setOnSelectTokenCallback]);
 
-  if (showAddLiquidity) {
-    return (
-      <div className="add-liquidity-container">
-        <div className="add-liquidity-content">
-          <div className="add-liquidity-breadcrumb">
-            <button onClick={handleAddLiquidityClose} className="breadcrumb-link">
-              {t('liquidityPools')}
-            </button>
-            <ChevronLeft size={16} className="earn-breadcrumb-arrow" />
-            <span className="breadcrumb-current">{t('addLiquidity')}</span>
-          </div>
-
-          <div className="add-liquidity-header">
-            <h1>{t('addLiquidity')}</h1>
-          </div>
-
-          <div className="add-liquidity-market-picker">
-            <label className="add-liquidity-market-search">
-              <Search size={16} />
-              <input
-                type="search"
-                value={addLiquidityMarketSearch}
-                onChange={(event) => setAddLiquidityMarketSearch(event.target.value)}
-                placeholder={t('searchMarkets')}
-                autoFocus
-              />
-            </label>
-
-            <div className="add-liquidity-market-header">
-              <span>{t('market')}</span>
-              <span>TVL</span>
-              <span>{t('n24hApyEst')}</span>
-              <span />
-            </div>
-
-            <div className="add-liquidity-market-list">
-              {addLiquidityMarketOptions.length > 0 ? (
-                addLiquidityMarketOptions.map((market: any) => {
-                  const stats =
-                    poolStatsMap[String(market.address || '').toLowerCase()] ||
-                    poolStatsMap[String(market.market || '').toLowerCase()] ||
-                    market;
-                  const tvlUsd = numberFromStats(stats, ['tvlUsd', 'tvl24hUsd', 'tvl', 'liquidityUsd']);
-                  const apy = stats?.apy24hPercent != null
-                    ? Number(stats.apy24hPercent)
-                    : stats?.apy24h != null
-                      ? Number(stats.apy24h) * 100
-                      : 0;
-                  const pair = `${market.baseAsset}/${market.quoteAsset}`;
-                  return (
-                    <button
-                      type="button"
-                      key={market.poolId || market.address || market.market}
-                      className="add-liquidity-market-row"
-                      onClick={() => handleAddLiquidityMarketSelect(market)}
-                    >
-                      <span className="add-liquidity-market-pair">
-                        <span className="lp-token-pair-icons">
-                          <img
-                            src={imgFor(market.baseAddress)}
-                            alt=""
-                            className="lp-token-icon lp-token-icon-first"
-                            onError={(event) => { (event.target as HTMLImageElement).style.visibility = 'hidden'; }}
-                          />
-                          <img
-                            src={imgFor(market.quoteAddress)}
-                            alt=""
-                            className="lp-token-icon lp-token-icon-second"
-                            onError={(event) => { (event.target as HTMLImageElement).style.visibility = 'hidden'; }}
-                          />
-                        </span>
-                        <span>
-                          <strong>{pair}</strong>
-                          <small>{feePctLabel(market?.takerFee)}</small>
-                        </span>
-                      </span>
-                      <span className="add-liquidity-market-metric">{formatUsd(tvlUsd)}</span>
-                      <span className="add-liquidity-market-metric">
-                        {`${customRound(apy, 2).toLocaleString()}%`}
-                      </span>
-                      <ChevronRight size={16} />
-                    </button>
-                  );
-                })
-              ) : (
-                <div className="add-liquidity-market-empty">
-                  {poolsInitialized ? t('noMarkets') : t('loading')}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  /* if (showAddLiquidity) {
-    return (
-      <div className="add-liquidity-container">
-        <div className="add-liquidity-content">
-          <div className="add-liquidity-breadcrumb">
-            <button onClick={() => setShowAddLiquidity(false)} className="breadcrumb-link">Liquidity Pools</button>
-            <ChevronLeft size={16} className="earn-breadcrumb-arrow" />
-            <span className="breadcrumb-current">New position</span>
-          </div>
-
-          <div className="add-liquidity-header">
-            <h1>New position</h1>
-            <div className="header-controls">
-              <button className="reset-button" onClick={handleReset}>
-                Reset
-              </button>
-            </div>
-          </div>
-
-          <div className="add-liquidity-main">
-            <div className="steps-sidebar">
-              <div
-                className={`step ${currentStep === 1 ? 'active' : ''}`}
-                onClick={() => setCurrentStep(1)}
-                style={{ cursor: 'pointer' }}
-              >
-                <div className="step-number">1</div>
-                <div className="step-content">
-                  <h3>Step 1</h3>
-                  <p>Select token pair</p>
-                </div>
-              </div>
-              <div
-                className={`step ${currentStep === 2 ? 'active' : ''}`}
-                onClick={() => {
-                  if (addLiquidityTokens.first && addLiquidityTokens.second) {
-                    setCurrentStep(2);
-                  }
-                }}
-                style={{
-                  cursor: (addLiquidityTokens.first && addLiquidityTokens.second) ? 'pointer' : 'not-allowed',
-                  opacity: (addLiquidityTokens.first && addLiquidityTokens.second) ? 1 : 0.6
-                }}
-              >
-                <div className="step-number">2</div>
-                <div className="step-content">
-                  <h3>Step 2</h3>
-                  <p>Enter deposit amounts</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="add-liquidity-form">
-              {currentStep === 1 ? (
-                <>
-                  <div className="form-section">
-                    <h2>Select pair</h2>
-                    <p className="section-description">
-                      Choose the tokens you want to provide liquidity for. You can select tokens on all supported networks.
-                    </p>
-
-                    <div className="token-pair-selection">
-                      <div className="lp-token-dropdown-wrapper">
-                        <button
-                          className="lp-token-dropdown"
-                          onClick={() => openTokenSelection('first')}
-                        >
-                          {addLiquidityTokens.first ? (
-                            <>
-                              <div className="lp-token-icon-wrapper">
-                                <img
-                                  src={getTokenBySymbol(addLiquidityTokens.first).icon}
-                                  alt=""
-                                  className="liquidity-token-icon"
-                                />
-                                <span>{addLiquidityTokens.first}</span>
-                              </div>
-                              <ChevronDown size={16} />
-                            </>
-                          ) : (
-                            <>
-                              <span>Select a Token</span>
-                              <ChevronDown size={16} />
-                            </>
-                          )}
-                        </button>
-                      </div>
-
-                      <div className="lp-token-dropdown-wrapper">
-                        <button
-                          className="lp-token-dropdown"
-                          onClick={() => openTokenSelection('second')}
-                        >
-                          {addLiquidityTokens.second ? (
-                            <>
-                              <div className="lp-token-icon-wrapper">
-                                <img
-                                  src={getTokenBySymbol(addLiquidityTokens.second).icon}
-                                  alt=""
-                                  className="liquidity-token-icon"
-                                />
-                                <span>{addLiquidityTokens.second}</span>
-                              </div>
-                              <ChevronDown size={16} />
-                            </>
-                          ) : (
-                            <>
-                              <span>Select a Token</span>
-                              <ChevronDown size={16} />
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </div>
-
-                    {duplicateTokenWarning && (
-                      <div className="duplicate-token-warning">
-                        <div className="duplicate-token-warning-text">
-                          {duplicateTokenWarning}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <button
-                    className={`continue-button ${addLiquidityTokens.first && addLiquidityTokens.second ? 'enabled' : ''}`}
-                    disabled={!addLiquidityTokens.first || !addLiquidityTokens.second}
-                    onClick={handleContinue}
-                  >
-                    Continue
-                  </button>
-                </>
-              ) : selectedVaultData && (
-                <div className="vault-deposit-form">
-
-                  <div className="deposit-amounts-section">
-                    <div className={`deposit-input-group ${vaultFirstTokenExceedsBalance ? 'lp-input-container-balance-error' : ''}`}>
-                      <div className="deposit-input-wrapper">
-                        <input
-                          type="text"
-                          placeholder="0.0"
-                          className={`deposit-amount-input ${vaultFirstTokenExceedsBalance ? 'lp-input-balance-error' : ''}`}
-                          value={vaultInputStrings.base}
-                          onChange={(e) => handleVaultDepositAmountChange('base', e.target.value)}
-                        />
-                        <div className="deposit-token-badge">
-                          <img src={imgFor(selectedVaultData.baseAddress)} className="deposit-token-icon" />
-                          <span>{selectedVaultData.baseAsset}</span>
-                        </div>
-                      </div>
-                      <div className="lp-deposit-balance-wrapper">
-                        <div className={`lp-deposit-usd-value ${vaultFirstTokenExceedsBalance ? 'lp-usd-value-balance-error' : ''}`}>
-                          {calculateUSD(vaultInputStrings.base, selectedVaultData.baseAsset)}
-                        </div>
-                        <div className="deposit-balance">
-                          <div className="deposit-balance-value">
-                            Balance: {formatDisplayValue(
-                              getTokenBalance(selectedVaultData.baseAsset),
-                              Number(
-                                (Object.values(tokendict).find(t => t.ticker === selectedVaultData.baseAsset)?.decimals) || 18
-                              )
-                            )}
-                          </div>
-                          <button
-                            className="vault-max-button"
-                            onClick={() => handleVaultDepositMax('base')}
-                          >
-                            Max
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className={`deposit-input-group ${vaultSecondTokenExceedsBalance ? 'lp-input-container-balance-error' : ''}`}>
-                      <div className="deposit-input-wrapper">
-                        <input
-                          type="text"
-                          placeholder="0.0"
-                          className={`deposit-amount-input ${vaultSecondTokenExceedsBalance ? 'lp-input-balance-error' : ''}`}
-                          value={vaultInputStrings.quote}
-                          onChange={(e) => handleVaultDepositAmountChange('quote', e.target.value)}
-                        />
-                        <div className="deposit-token-badge">
-                          <img src={imgFor(selectedVaultData.quoteAddress)} className="deposit-token-icon" />
-                          <span>{selectedVaultData.quoteAsset}</span>
-                        </div>
-                      </div>
-                      <div className="lp-deposit-balance-wrapper">
-                        <div className={`lp-deposit-usd-value ${vaultSecondTokenExceedsBalance ? 'lp-usd-value-balance-error' : ''}`}>
-                          {calculateUSD(vaultInputStrings.quote, selectedVaultData.quoteAsset)}
-                        </div>
-                        <div className="deposit-balance">
-                          <div className="deposit-balance-value">
-                            Balance: {formatDisplayValue(
-                              getTokenBalance(selectedVaultData.quoteAsset),
-                              Number(
-                                (Object.values(tokendict).find(t => t.ticker === selectedVaultData.quoteAsset)?.decimals) || 18
-                              )
-                            )}
-                          </div>
-                          <button
-                            className="vault-max-button"
-                            onClick={() => handleVaultDepositMax('quote')}
-                          >
-                            Max
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="deposit-summary">
-                    <div className="deposit-summary-row">
-                      <span>Pool Share:</span>
-                      <span>~{expectedPoolSharePercent()}%</span>
-                    </div>
-                    <div className="deposit-summary-row">
-                      <span>Total Value:</span>
-                      <span>
-                        {(() => {
-                          const firstUSD = calculateUSD(vaultInputStrings.base, selectedVaultData.baseAsset);
-                          const secondUSD = calculateUSD(vaultInputStrings.quote, selectedVaultData.quoteAsset);
-                          const firstValue = parseFloat(firstUSD.replace('$', '')) || 0;
-                          const secondValue = parseFloat(secondUSD.replace('$', '')) || 0;
-                          const total = firstValue + secondValue;
-                          return `${total.toFixed(2)}`;
-                        })()}
-                      </span>
-                    </div>
-                  </div>
-
-                  <button
-                    className={`continue-button ${isVaultDepositEnabled() ? 'enabled' : ''} ${(vaultFirstTokenExceedsBalance || vaultSecondTokenExceedsBalance) ? 'lp-button-balance-error' : ''}`}
-                    disabled={!isVaultDepositEnabled()}
-                    onClick={handleVaultDeposit}
-                  >
-                    {getVaultDepositButtonText()}
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  } */
 
   return (
     <div className="lp-content-wrapper">

@@ -9,6 +9,7 @@ import circle from '../../assets/circle_handle.png';
 interface TrackerWidgetProps extends QuickBuyDeps {
   isOpen: boolean;
   onClose: () => void;
+  ownerAddress?: string;
   onSnapChange?: (snapSide: 'left' | 'right' | null, width: number) => void;
   monUsdPrice?: number;
 }
@@ -18,7 +19,7 @@ const SIDEBAR_WIDTH = 50;
 const SNAP_THRESHOLD = 10;
 const SNAP_HOVER_TIME = 300;
 
-const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapChange, monUsdPrice = 1, ...quickBuyDeps }) => {
+const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, ownerAddress, onSnapChange, monUsdPrice = 1, ...quickBuyDeps }) => {
   const { t } = useLanguage();
 
   const widgetRef = useRef<HTMLDivElement>(null);
@@ -40,7 +41,7 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, onSnapCh
   const presnapState = useRef<{ position: { x: number; y: number }; size: { width: number; height: number } } | null>(null);
 
   // Tweet tracking state
-  const { tweets, kolTweets, alerts, tokenByHandle, trackedUsers, isConnected, addUser, removeUsers } = useTweetTracker(isOpen);
+  const { tweets, kolTweets, alerts, tokenByHandle, trackedUsers, isConnected, addUser, removeUsers } = useTweetTracker(isOpen, ownerAddress);
   const [widgetTab, setWidgetTab] = useState<'alerts' | 'tweets'>('alerts');
   const [newUsername, setNewUsername] = useState('');
   const tweetsEndRef = useRef<HTMLDivElement>(null);

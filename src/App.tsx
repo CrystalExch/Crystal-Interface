@@ -461,6 +461,7 @@ import { usePortfolioData } from './components/Portfolio/PortfolioGraph/usePortf
 import { useSharedContext } from './contexts/SharedContext.tsx';
 import CopyButton from './components/CopyButton/CopyButton.tsx';
 import { defaultMetrics } from './components/TokenExplorer/TokenData.ts';
+import { useTrackedWalletStorage } from './hooks/useTrackedWalletStorage.ts';
 
 type LaunchpadTrade = {
   id: string;
@@ -584,16 +585,6 @@ interface AlertSettings {
     migrated: string;
     trade?: string;
   };
-}
-
-interface TrackedWallet {
-  id: string;
-  address: string;
-  name: string;
-  emoji: string;
-  createdAt: string;
-  balance?: number;
-  lastActiveAt?: number | null;
 }
 
 const Loader = () => {
@@ -882,7 +873,6 @@ const VaultSlippageControl = ({ setting, onChange, autoBps }: { setting: string;
 };
 
 function App({ stateloading, setstateloading, addressinfoloading, setaddressinfoloading }: { stateloading: any, setstateloading: any, addressinfoloading: any, setaddressinfoloading: any }) {
-  const [trackedWallets, setTrackedWallets] = useState<TrackedWallet[]>([]);
   const lastProcessedTradeId = useRef<string | null>(null);
   const shownTradeIds = useRef<Set<string>>(new Set());
   // json-rpc reads go out as a "simple" cross-origin request. application/json is
@@ -962,46 +952,6 @@ const NAD_FUN_EVENTS = {
   const handleSavePresets = useCallback((presets: Record<number, any>) => {
     saveBuyPresets(presets);
     setBuyPresets(presets);
-  }, []);
-
-  useEffect(() => {
-    const stored = localStorage.getItem('tracked_wallets_data');
-    try {
-      const v = safeParse(stored, []);
-      trackedWalletsRef.current = v;
-      setTrackedWallets(v);
-    } catch {
-      trackedWalletsRef.current = [];
-      setTrackedWallets([]);
-    }
-
-    const walletEvt = (e: CustomEvent) => {
-      if (e.detail?.wallets) {
-        trackedWalletsRef.current = e.detail.wallets;
-        setTrackedWallets(e.detail.wallets);
-      }
-    };
-
-    const storageEvt = (e: StorageEvent) => {
-      if (e.key === 'tracked_wallets_data') {
-        try {
-          const v = e.newValue ? JSON.parse(e.newValue) : [];
-          trackedWalletsRef.current = v;
-          setTrackedWallets(v);
-        } catch {
-          trackedWalletsRef.current = [];
-          setTrackedWallets([]);
-        }
-      }
-    };
-
-    window.addEventListener('wallets-updated', walletEvt as EventListener);
-    window.addEventListener('storage', storageEvt);
-
-    return () => {
-      window.removeEventListener('wallets-updated', walletEvt as EventListener);
-      window.removeEventListener('storage', storageEvt);
-    };
   }, []);
 
   useEffect(() => {
@@ -1149,6 +1099,12 @@ const NAD_FUN_EVENTS = {
     localStorage.setItem('spectra-widget-open', String(isSpectraWidgetOpen));
   }, [isSpectraWidgetOpen]); const [isPNLWidgetOpen, setIsPNLWidgetOpen] = useState(false);
   const [isWalletTrackerWidgetOpen, setIsWalletTrackerWidgetOpen] = useState(() => getWidgetOpenState());
+  const trackerAccessRequested = location.pathname.startsWith('/trackers') || isTrackerWidgetOpen || isWalletTrackerWidgetOpen;
+  const { trackedWallets, setTrackedWallets, trackedWalletsRef } = useTrackedWalletStorage(
+    scaAddress,
+    signMessageAsync as any,
+    trackerAccessRequested,
+  );
 
   const [trackerWidgetSnap, setTrackerWidgetSnap] = useState<'left' | 'right' | null>(null);
   const [trackerWidgetWidth, setTrackerWidgetWidth] = useState(400);
@@ -4454,6 +4410,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             return;
           }
         } catch (backendErr) {
+          if (cancelled || listAbort.signal.aborted) return;
           console.log('backend vault list fetch failed, falling back to subgraph', backendErr);
         }
 
@@ -4565,7 +4522,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           setVaultList(vaultListWithShares);
         }
       } catch (err: any) {
-        if (err?.name === 'AbortError') return;
+        if (cancelled || listAbort.signal.aborted || err?.name === 'AbortError') return;
         console.error('backend vaults fetch failed', err);
         if (!cancelled) setVaultList([]);
       } finally {
@@ -6441,15 +6398,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     };
   }, []);
 
-  const trackedWalletsRef = useRef<any>(
-    (() => {
-      try {
-        return safeParse(localStorage.getItem('tracked_wallets_data'), []);
-      } catch {
-        return [];
-      }
-    })()
-  );
   const trackedWalletTradesRef = useRef<any>([]);
   const [trackedWalletTrades, setTrackedWalletTrades] = useState<any[]>([]);
   const wsPendingLogsRef = useRef(new Map());
@@ -7030,6 +6978,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   remainingPct: 0,
                   pnlNative: 0,
                   lastPrice: endPrice,
+                  source: memeRef.current?.source === 'nadfun' || Number(memeRef.current?.source) === 1 ? 'nadfun' : 'crystal',
+                  nadfunVersion: Number(memeRef.current?.nadfunVersion ?? 0),
                 };
                 copy.push(newPos);
                 idx = copy.length - 1;
@@ -7340,6 +7290,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     remainingPct: 0,
                     pnlNative: 0,
                     lastPrice: price,
+                    source: memeRef.current?.source === 'nadfun' || Number(memeRef.current?.source) === 1 ? 'nadfun' : 'crystal',
+                    nadfunVersion: Number(memeRef.current?.nadfunVersion ?? 0),
                   };
                   copy.push(newPos);
                   idx = copy.length - 1;
@@ -7670,6 +7622,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     remainingPct: 0,
                     pnlNative: 0,
                     lastPrice: price,
+                    source: tokenInfo?.source === 'nadfun' || Number(tokenInfo?.source) === 1 ? 'nadfun' : 'crystal',
+                    nadfunVersion: Number(tokenInfo?.nadfunVersion ?? 0),
                   };
                   copy.push(newPos);
                   idx = copy.length - 1;
@@ -8153,6 +8107,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     remainingPct: 0,
                     pnlNative: 0,
                     lastPrice: price,
+                    source: tokenInfo?.source === 'nadfun' || Number(tokenInfo?.source) === 1 ? 'nadfun' : 'crystal',
+                    nadfunVersion: Number(tokenInfo?.nadfunVersion ?? 0),
                   };
                   copy.push(newPos);
                   idx = copy.length - 1;
@@ -8498,7 +8454,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       circulatingSupply: 0,
     };
 
-    const snapshot: Partial<Token> = (tokenData ?? {}) as Partial<Token>;
+    const routeTokenId = String(tokenAddress || '').toLowerCase();
+    const snapshotTokenId = String(tokenData?.id || '').toLowerCase();
+    const snapshot: Partial<Token> = snapshotTokenId === routeTokenId
+      ? (tokenData ?? {}) as Partial<Token>
+      : {};
     const merged = {
       ...baseDefaults,
       ...snapshot,
@@ -9576,6 +9536,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 market: p.market ?? '',
                 remainingPct: boughtTokens > 0 ? (balanceTokens / boughtTokens) * 100 : 100,
                 pnlNative: Number(p.total_pnl_native ?? 0) / 1e18,
+                source: Number(p.source) === 1 ? 'nadfun' : 'crystal',
+                nadfunVersion: Number(p.nadfun_version ?? 0),
               };
             });
 
@@ -9675,6 +9637,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 remainingTokens: 0n,
                 lastPrice: 0,
                 market: p.market ?? '',
+                source: Number(p.source) === 1 ? 'nadfun' : 'crystal',
+                nadfunVersion: Number(p.nadfun_version ?? 0),
               });
             }
 
@@ -28775,6 +28739,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           <Route path="/trackers"
             element={
               <Tracker
+                trackedWallets={trackedWallets}
+                onWalletsChange={setTrackedWallets}
+                ownerAddress={scaAddress}
                 monUsdPrice={monUsdPrice}
                 walletTokenBalances={walletTokenBalances}
                 activechain={activechain}
@@ -28993,6 +28960,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         <TrackerWidget
           isOpen={isTrackerWidgetOpen}
           onClose={() => setIsTrackerWidgetOpen(false)}
+          ownerAddress={scaAddress}
           onSnapChange={handleTrackerWidgetSnapChange}
           monUsdPrice={monUsdPrice}
           sendUserOperationAsync={sendUserOperationAsync}
@@ -29063,6 +29031,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           isOpen={isWalletTrackerWidgetOpen}
           onClose={() => setIsWalletTrackerWidgetOpen(false)}
           onSnapChange={handleWalletTrackerWidgetSnapChange}
+          trackedWallets={trackedWallets}
+          onWalletsChange={setTrackedWallets}
           monUsdPrice={monUsdPrice}
           walletTokenBalances={walletTokenBalances}
           activechain={activechain}

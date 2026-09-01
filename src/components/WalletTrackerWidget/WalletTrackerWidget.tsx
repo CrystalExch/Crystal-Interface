@@ -92,7 +92,6 @@ interface WalletTrackerWidgetProps {
 
 type TrackerTab = 'wallets' | 'trades' | 'monitor';
 
-const STORAGE_KEY = 'tracked_wallets_data';
 const WIDGET_STATE_KEY = 'wallet_tracker_widget_state';
 interface WidgetState {
   position: { x: number; y: number };
@@ -129,24 +128,6 @@ function chainCfgOf(activechain?: string | number, settings?: any) {
     null
   );
 }
-
-const loadWalletsFromStorage = (): TrackedWallet[] => {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      return JSON.parse(stored);
-    }
-  } catch (error) {
-  }
-  return [];
-};
-
-const saveWalletsToStorage = (wallets: TrackedWallet[]) => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(wallets));
-  } catch (error) {
-  }
-};
 
 const formatAddress = (addr: string) => {
   if (!addr) return '';
@@ -1440,61 +1421,12 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
     return `${Math.floor(s / 86400)}d`;
   };
   useEffect(() => {
-    if (externalWallets) {
-      setLocalWallets(externalWallets);
-    } else {
-      setLocalWallets(loadWalletsFromStorage());
-    }
+    setLocalWallets(externalWallets ?? []);
     setHasInitiallyLoaded(true);
   }, [externalWallets]);
   useEffect(() => {
-    if (!externalWallets && hasInitiallyLoaded) {
-      saveWalletsToStorage(localWallets);
-      window.dispatchEvent(new CustomEvent('wallets-updated', { detail: { wallets: localWallets, source: 'widget' } }));
-    }
-    if (onWalletsChange) {
-      onWalletsChange(localWallets);
-    }
-  }, [localWallets, externalWallets, onWalletsChange, hasInitiallyLoaded]);
-  useEffect(() => {
-    if (!externalWallets && hasInitiallyLoaded) {
-      saveWalletsToStorage(localWallets);
-      window.dispatchEvent(new CustomEvent('wallets-updated', { detail: { wallets: localWallets, source: 'widget' } }));
-      window.dispatchEvent(new CustomEvent('trackedWalletsUpdated'));
-    }
-    if (onWalletsChange) {
-      onWalletsChange(localWallets);
-    }
-  }, [localWallets, externalWallets, onWalletsChange, hasInitiallyLoaded]);
-
-  useEffect(() => {
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY && e.newValue) {
-        try {
-          const updatedWallets = JSON.parse(e.newValue);
-          setLocalWallets(updatedWallets);
-        } catch (error) {
-        }
-      }
-    };
-
-    const handleCustomWalletUpdate = (e: CustomEvent) => {
-      if (e.detail && e.detail.source !== 'widget' && !externalWallets) {
-        const updatedWallets = e.detail.wallets;
-        if (JSON.stringify(updatedWallets) !== JSON.stringify(localWallets)) {
-          setLocalWallets(updatedWallets);
-        }
-      }
-    };
-
-    window.addEventListener('storage', handleStorageChange as EventListener);
-    window.addEventListener('wallets-updated', handleCustomWalletUpdate as EventListener);
-
-    return () => {
-      window.removeEventListener('storage', handleStorageChange as EventListener);
-      window.removeEventListener('wallets-updated', handleCustomWalletUpdate as EventListener);
-    };
-  }, [externalWallets, localWallets]);
+    if (hasInitiallyLoaded) onWalletsChange?.(localWallets);
+  }, [localWallets, onWalletsChange, hasInitiallyLoaded]);
 
   const handleSort = (field: 'created' | 'name' | 'balance' | 'lastActive') => {
     if (sortBy === field) {

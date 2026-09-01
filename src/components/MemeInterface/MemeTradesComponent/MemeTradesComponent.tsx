@@ -989,18 +989,19 @@ export default function MemeTradesComponent({
           monUsdPrice={monUsdPrice}
           trackedWallets={trackedWallets}
           onAddTrackedWallet={(wallet) => {
-            const existing = trackedWallets.findIndex(
+            const nextWallets = [...trackedWallets];
+            const existing = nextWallets.findIndex(
               (w: any) => w.address.toLowerCase() === wallet.address.toLowerCase()
             );
 
             if (existing >= 0) {
-              trackedWallets[existing] = {
-                ...trackedWallets[existing],
+              nextWallets[existing] = {
+                ...nextWallets[existing],
                 name: wallet.name,
                 emoji: wallet.emoji,
               };
             } else {
-              trackedWallets.push({
+              nextWallets.push({
                 id: `tracked-${Date.now()}`,
                 address: wallet.address,
                 name: wallet.name,
@@ -1010,7 +1011,7 @@ export default function MemeTradesComponent({
                 createdAt: new Date().toISOString(),
               });
             }
-            localStorage.setItem('tracked_wallets_data', JSON.stringify(trackedWallets));
+            window.dispatchEvent(new CustomEvent('wallets-updated', { detail: { wallets: nextWallets } }));
             setTrackedWalletsVersion(prev => prev + 1);
           }}
           logout={() => {}}

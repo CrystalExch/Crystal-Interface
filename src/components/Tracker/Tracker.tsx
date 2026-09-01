@@ -81,6 +81,7 @@ export interface FilterState {
 interface TrackerProps {
   trackedWallets?: TrackedWallet[];
   onWalletsChange?: (wallets: TrackedWallet[]) => void;
+  ownerAddress?: string;
   monUsdPrice?: number;
   walletTokenBalances?: { [address: string]: any };
   activechain?: string | number;
@@ -112,8 +113,6 @@ interface TrackerProps {
 
 type TrackerTab = 'wallets' | 'trades' | 'monitor' | 'socials';
 
-const STORAGE_KEY = 'tracked_wallets_data';
-
 function chainCfgOf(activechain?: string | number, settings?: any) {
   const cc = settings?.chainConfig;
   return (
@@ -123,24 +122,6 @@ function chainCfgOf(activechain?: string | number, settings?: any) {
     null
   );
 }
-
-const loadWalletsFromStorage = (): TrackedWallet[] => {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      return JSON.parse(stored);
-    }
-  } catch (error) {
-  }
-  return [];
-};
-
-const saveWalletsToStorage = (wallets: TrackedWallet[]) => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(wallets));
-  } catch (error) {
-  }
-};
 
 const formatAddress = (addr: string) => {
   if (!addr) return '';
@@ -333,6 +314,7 @@ const Tooltip: React.FC<{
 const Tracker: React.FC<TrackerProps> = ({
   trackedWallets: externalWallets,
   onWalletsChange,
+  ownerAddress,
   monUsdPrice = 0,
   walletTokenBalances = {},
   activechain = 'monad',
@@ -441,7 +423,7 @@ useEffect(() => {
       return {};
     }
   });
-  const { tweets, kolTweets, alerts, tokenByHandle, trackedUsers, myListUsers, addUser, removeUsers } = useTweetTracker(activeTab === 'socials');
+  const { tweets, kolTweets, alerts, tokenByHandle, trackedUsers, myListUsers, addUser, removeUsers } = useTweetTracker(activeTab === 'socials', ownerAddress || account?.address);
   const [displaySettings] = useState(loadDisplaySettings);
   const {
     loadingTokens: alertLoadingTokens,
@@ -1103,52 +1085,13 @@ const handleTradeQuickBuy = useCallback(
   };
 
   useEffect(() => {
-    if (externalWallets) {
-      setLocalWallets(externalWallets);
-    } else {
-      setLocalWallets(loadWalletsFromStorage());
-    }
+    setLocalWallets(externalWallets ?? []);
     setHasInitiallyLoaded(true);
   }, [externalWallets]);
 
   useEffect(() => {
-    if (!externalWallets && hasInitiallyLoaded) {
-      saveWalletsToStorage(localWallets);
-      window.dispatchEvent(new CustomEvent('wallets-updated', { detail: { wallets: localWallets, source: 'tracker' } }));
-    }
-    if (onWalletsChange) {
-      onWalletsChange(localWallets);
-    }
-  }, [localWallets, externalWallets, onWalletsChange, hasInitiallyLoaded]);
-
-  useEffect(() => {
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY && e.newValue) {
-        try {
-          const updatedWallets = JSON.parse(e.newValue);
-          setLocalWallets(updatedWallets);
-        } catch (error) {
-        }
-      }
-    };
-
-    const handleCustomWalletUpdate = (e: CustomEvent) => {
-      if (e.detail && e.detail.source !== 'tracker' && !externalWallets) {
-        const updatedWallets = e.detail.wallets;
-        if (JSON.stringify(updatedWallets) !== JSON.stringify(localWallets)) {
-          setLocalWallets(updatedWallets);
-        }
-      }
-    };
-
-    window.addEventListener('storage', handleStorageChange as EventListener);
-    window.addEventListener('wallets-updated', handleCustomWalletUpdate as EventListener);
-
-    return () => {
-      window.removeEventListener('storage', handleStorageChange as EventListener);
-      window.removeEventListener('wallets-updated', handleCustomWalletUpdate as EventListener);
-    };
-  }, [externalWallets, localWallets]);
+    if (hasInitiallyLoaded) onWalletsChange?.(localWallets);
+  }, [localWallets, onWalletsChange, hasInitiallyLoaded]);
 
   const handleSort = (field: 'created' | 'name' | 'balance' | 'lastActive') => {
     if (sortBy === field) {

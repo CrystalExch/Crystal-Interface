@@ -69,7 +69,6 @@ const Earn: React.FC<EarnProps> = (props) => {
 
   const location = useLocation();
   const navigate = useNavigate();
-  const [showAddLiquidity, setShowAddLiquidity] = useState(false);
   const initialTab = location.pathname.includes('/earn/vaults') ? 'vaults' : 'liquidity';
   const [activeTab, setActiveTab] = useState<'liquidity' | 'vaults'>(initialTab);
 
@@ -83,7 +82,6 @@ const Earn: React.FC<EarnProps> = (props) => {
 
   const handleTabChange = (tab: 'liquidity' | 'vaults') => {
     setActiveTab(tab);
-    setShowAddLiquidity(false);
     try {
       localStorage.setItem('crystal_earn_tab', tab);
     } catch { }
@@ -118,15 +116,6 @@ const Earn: React.FC<EarnProps> = (props) => {
             </button>
           </div>
         </div>
-        {activeTab === 'liquidity' && !showAddLiquidity && (
-          <button
-            className="add-liquidity-button"
-            onClick={() => setShowAddLiquidity(true)}
-          >
-            <Plus size={16} />
-            {t('addLiquidity')}
-          </button>
-        )}
         {activeTab === 'vaults' && (
           <button
             className="create-vault-button"
@@ -160,8 +149,6 @@ const Earn: React.FC<EarnProps> = (props) => {
             setChain={props.setChain}
             address={props.address}
             refetch={props.refetch}
-            showAddLiquidity={showAddLiquidity}
-            setShowAddLiquidity={setShowAddLiquidity}
           />
         ) : (
           <LPVaults

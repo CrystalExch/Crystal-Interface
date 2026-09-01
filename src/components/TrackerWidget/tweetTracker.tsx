@@ -263,24 +263,37 @@ export const getTimeAgoColor = (timestamp: string): string => {
   return '#ff9500';
 };
 
-export const useTweetTracker = (enabled: boolean) => {
+export const useTweetTracker = (enabled: boolean, walletAddress?: string | null) => {
   const [tweets, setTweets] = useState<TweetData[]>([]);
   const [tokenByHandle, setTokenByHandle] = useState<Record<string, AlertToken>>({});
   const [isConnected, setIsConnected] = useState(false);
   const [myList, setMyList] = useState<string[]>([]);
-  const [trackerKey, setTrackerKey] = useState<string | null>(() => readStoredTrackerKey());
+  const normalizedWalletAddress = String(walletAddress || '').toLowerCase();
+  const [trackerKey, setTrackerKey] = useState<string | null>(null);
   const { signMessageAsync } = useSignMessage();
   const wsRef = useRef<WebSocket | null>(null);
 
   const resolveKey = async (): Promise<string> => {
-    const key = await ensureTrackerKey(signMessageAsync as any);
+    const key = await ensureTrackerKey(normalizedWalletAddress, signMessageAsync as any);
     setTrackerKey(key);
     return key;
   };
 
   useEffect(() => {
+    setTrackerKey(readStoredTrackerKey(normalizedWalletAddress));
+    setMyList([]);
+    const handleKeyUpdate = (event: CustomEvent<{ walletAddress?: string; key?: string }>) => {
+      if (event.detail?.walletAddress?.toLowerCase() === normalizedWalletAddress) {
+        setTrackerKey(event.detail.key ?? readStoredTrackerKey(normalizedWalletAddress));
+      }
+    };
+    window.addEventListener('tracker-key-updated', handleKeyUpdate as EventListener);
+    return () => window.removeEventListener('tracker-key-updated', handleKeyUpdate as EventListener);
+  }, [normalizedWalletAddress]);
+
+  useEffect(() => {
     if (!enabled) return;
-    const key = trackerKey ?? readStoredTrackerKey();
+    const key = trackerKey ?? readStoredTrackerKey(normalizedWalletAddress);
     if (!key) {
       setMyList([]);
       return;
@@ -299,7 +312,7 @@ export const useTweetTracker = (enabled: boolean) => {
     return () => {
       cancelled = true;
     };
-  }, [enabled, trackerKey]);
+  }, [enabled, trackerKey, normalizedWalletAddress]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -472,7 +485,7 @@ export const useTweetTracker = (enabled: boolean) => {
   const removeUsers = async (usernames: string[]) => {
     if (!usernames.length) return;
     try {
-      const key = trackerKey ?? readStoredTrackerKey();
+      const key = trackerKey ?? readStoredTrackerKey(normalizedWalletAddress);
       if (!key) return;
       const response = await fetch(myTrackApiUrl(key), {
         method: 'DELETE',

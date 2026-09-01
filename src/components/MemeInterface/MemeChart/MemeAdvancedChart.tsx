@@ -571,8 +571,12 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
     });
   }, [data]);
 
+  const chartTokenId = token.id && token.symbol && token.symbol !== 'TKN'
+    ? String(token.id).toLowerCase()
+    : '';
+
   useEffect(() => {
-    if (!token.id) return;
+    if (!chartTokenId) return;
     localAdapterRef.current = new LocalStorageSaveLoadAdapter();
     widgetRef.current = new (window as any).TradingView.widget({
       container: chartRef.current,
@@ -1194,7 +1198,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
     // deliberately NOT keyed on the denomination toggles. recreating the widget
     // replayed interval events that upstream reacts to by refetching the whole
     // token payload; toggles re-symbol the living widget below instead
-  }, [!!token.id]);
+  }, [chartTokenId]);
 
   useEffect(() => {
     try {
