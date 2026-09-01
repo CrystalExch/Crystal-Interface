@@ -57,11 +57,11 @@ const SeasonCard: React.FC = () => {
               <span className="season-status-text">{t('seasonUnderway')}</span>
             </span>
           )}
+          <p className="season-window">
+            {formatWindow(SEASON_START)} <span className="season-window-dash">→</span> {formatWindow(SEASON_END)}
+            <span className="season-window-tz">{t('seasonUtc')}</span>
+          </p>
         </div>
-        <p className="season-window">
-          {formatWindow(SEASON_START)} <span className="season-window-dash">→</span> {formatWindow(SEASON_END)}
-          <span className="season-window-tz">{t('seasonUtc')}</span>
-        </p>
       </div>
 
       <div className="season-stats">
