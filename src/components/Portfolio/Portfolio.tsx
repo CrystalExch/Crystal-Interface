@@ -13,6 +13,7 @@ import cheveron from '../../assets/chevron_arrow.png'
 import { useSharedContext } from '../../contexts/SharedContext';
 import { privateKeyToAccount } from 'viem/accounts';
 import { formatCommas } from '../../utils/numberDisplayFormat';
+import txErrorMessage from '../../utils/txErrorMessage';
 import { settings } from '../../settings';
 import './Portfolio.css';
 import { TrenchesPnlChart } from './TrenchesPnlChart';
@@ -632,6 +633,38 @@ const Portfolio: React.FC<PortfolioProps> = ({
       });
     }
   }, []);
+
+  const showDistributionOutcome = useCallback((
+    sent: number,
+    landed: number,
+    attempted: number,
+    sourceCount: number,
+    destCount: number,
+    reason?: string,
+  ) => {
+    if (landed > 0 && landed === attempted) {
+      showDistributionSuccess(sent.toFixed(6), sourceCount, destCount);
+      return;
+    }
+    const txId = `distribution-${Date.now()}`;
+    const partial = landed > 0;
+    const title = partial ? 'Distribution Partially Complete' : 'Distribution Failed';
+    const subtitle = partial
+      ? `${landed} of ${attempted} transfers landed — ${sent.toFixed(2)} MON sent across ${destCount} wallets`
+      : reason || `None of the ${attempted} transfers landed, no funds moved`;
+    if (showLoadingPopup) {
+      showLoadingPopup(txId, { title, subtitle });
+    }
+    if (updatePopup) {
+      updatePopup(txId, {
+        title,
+        subtitle,
+        variant: 'error',
+        confirmed: true,
+        isLoading: false,
+      });
+    }
+  }, [showDistributionSuccess]);
   const showWalletImported = useCallback((walletAddress: string) => {
     const txId = `wallet-imported-${Date.now()}`;
     if (showLoadingPopup) {
@@ -947,6 +980,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
   };
 
   const handleSingleMainDrop = (dragData: any, targetZone: 'source' | 'destination') => {
+    // the main wallet signs through the connected wallet, so this flow has no key
+    // to send from. it used to land in the zone and get dropped silently later
+    if (targetZone === 'source' && (dragData?.type === 'mainWallet' || !dragData?.privateKey)) {
+      showDistributionOutcome(0, 0, 0, 0, 0, 'The main wallet cannot be a distribution source, use Transfer instead');
+      return;
+    }
 
     const targetArray = targetZone === 'source' ? sourceWallets : destinationWallets;
     const isAlreadyInZone = targetArray.some(w => w.address === dragData.address);
@@ -1151,8 +1190,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
         if (balances) {
           const ethToken = tokenList.find(t => t.address === settings.chainConfig[activechain].eth);
           if (ethToken && balances[ethToken.address]) {
-            const amount = balances[ethToken.address] - (settings.chainConfig[activechain].gasamount + BigInt(10000000000000000000)) > BigInt(0)
-              ? balances[ethToken.address] - (settings.chainConfig[activechain].gasamount + BigInt(10000000000000000000))
+            const amount = balances[ethToken.address] - settings.chainConfig[activechain].gasamount > BigInt(0)
+              ? balances[ethToken.address] - settings.chainConfig[activechain].gasamount
               : BigInt(0);
 
             availableBalance = Number(amount) / 10 ** Number(ethToken.decimals);
@@ -1167,7 +1206,14 @@ const Portfolio: React.FC<PortfolioProps> = ({
       }).filter(item => item.walletData && item.availableBalance > 0);
 
       if (sourceWalletCapacities.length === 0) {
-        alert('No source wallets have sufficient balance to send');
+        showDistributionOutcome(
+          0,
+          0,
+          0,
+          sourceWallets.length,
+          destinationWallets.length,
+          'No source wallet has enough MON left after the gas reserve',
+        );
         return;
       }
 
@@ -1272,6 +1318,35 @@ const Portfolio: React.FC<PortfolioProps> = ({
         return gasLimit;
       };
 
+      const chainNonces = new Map<string, number>();
+      const nextNonce = async (from: string) => {
+        const tracked = nonces.current.get(from);
+        if (tracked) {
+          const n = tracked.nonce;
+          tracked.nonce += 1;
+          return n;
+        }
+        // the nonce poll runs every ~9.5s, so a distribution fired before its
+        // first pass would otherwise fall through to nonce 0 and be rejected
+        if (!chainNonces.has(from)) {
+          let fetched = 0;
+          try {
+            const res = await fetch(settings.chainConfig[activechain].httpurl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                jsonrpc: '2.0', id: 1, method: 'eth_getTransactionCount', params: [from, 'pending'],
+              }),
+            });
+            fetched = parseInt((await res.json())?.result || '0x0', 16) || 0;
+          } catch { void 0; }
+          chainNonces.set(from, fetched);
+        }
+        const n = chainNonces.get(from) as number;
+        chainNonces.set(from, n + 1);
+        return n;
+      };
+
       const transferPromises = [];
 
       for (const [walletAddress, transfers] of walletTransfers.entries()) {
@@ -1280,22 +1355,23 @@ const Portfolio: React.FC<PortfolioProps> = ({
           const wallet = nonces.current.get(walletAddress)
           const amountInWei = BigInt(Math.round(transfer.amount * 10 ** 18));
           const gasLimit = await estimateGasFor(walletAddress, transfer.toAddress);
+          const useNonce = await nextNonce(walletAddress);
           const params = [{
             uo: {
               target: transfer.toAddress as `0x${string}`,
               value: amountInWei,
               data: '0x'
             }
-          }, gasLimit, 0n, false, transfer.fromPrivateKey, wallet?.nonce]
-          if (wallet) wallet.nonce += 1
+          }, gasLimit, 0n, false, transfer.fromPrivateKey, useNonce]
           wallet?.pendingtxs.push(params);
+          const sentAmount = transfer.amount;
           const transferPromise = sendUserOperationAsync(...params)
             .then(() => {
               if (wallet) wallet.pendingtxs = wallet.pendingtxs.filter((p: any) => p[5] != params[5])
-              return true;
+              return sentAmount;
             }).catch(() => {
               if (wallet) wallet.pendingtxs = wallet.pendingtxs.filter((p: any) => p[5] != params[5])
-              return false
+              return 0
             })
           transferPromises.push(transferPromise);
         }
@@ -1303,22 +1379,39 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
 
       const results = await Promise.allSettled(transferPromises);
-      const successfulTransfers = results.filter(result =>
-        result.status === 'fulfilled' && result.value === true
-      ).length;
-
-      const actualAmountSent = allTransfers.reduce((sum, t) => sum + t.amount, 0);
+      const landedAmounts = results.map((r) =>
+        r.status === 'fulfilled' ? Number(r.value) || 0 : 0,
+      );
+      const successfulTransfers = landedAmounts.filter((a) => a > 0).length;
+      const actualAmountSent = landedAmounts.reduce((sum, a) => sum + a, 0);
 
       setTimeout(() => {
         terminalRefetch();
         refetch();
       }, 500);
 
-      showDistributionSuccess(actualAmountSent.toFixed(6), sourceWalletCapacities.length, destinationWallets.length);
-      clearAllZones();
-      setDistributionAmount('');
+      showDistributionOutcome(
+        actualAmountSent,
+        successfulTransfers,
+        allTransfers.length,
+        sourceWalletCapacities.length,
+        destinationWallets.length,
+      );
+      if (successfulTransfers > 0) {
+        clearAllZones();
+        setDistributionAmount('');
+      }
 
     } catch (error) {
+      console.error('distribution failed', error);
+      showDistributionOutcome(
+        0,
+        0,
+        0,
+        sourceWallets.length,
+        destinationWallets.length,
+        txErrorMessage(error, 'Distribution failed'),
+      );
     } finally {
       setIsVaultDepositSigning(false);
     }
