@@ -3,7 +3,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { encodeFunctionData, http } from 'viem';
+import { decodeFunctionResult, encodeFunctionData, http } from 'viem';
 import { NadFunAbi } from '../../abis/NadFun.ts';
 import {
   showLoadingPopup,
@@ -344,6 +344,54 @@ const fetchPermitNonce = async (token: string, owner: string, cached: bigint | u
     }
   } catch { void 0; }
   return cached ?? 0n;
+};
+
+// the cached reserves ride the backend's pool sync, which only advances when the
+// indexer sees activity, so a quiet graduated token can serve reserves days old.
+// pricing a sell off those overstates the output and the min-out check reverts,
+// so the reserves behind a min-out are read from chain right before signing
+const fetchLiveReserves = async (
+  router: string,
+  market: string,
+): Promise<{ reserveQuote: bigint; reserveBase: bigint } | null> => {
+  if (!/^0x[a-fA-F0-9]{40}$/.test(String(router || '')) || !/^0x[a-fA-F0-9]{40}$/.test(String(market || ''))) {
+    return null;
+  }
+  try {
+    const res = await fetch(settings.chainConfig[activechain].httpurl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'eth_call',
+        params: [
+          {
+            to: router,
+            data: encodeFunctionData({
+              abi: CrystalRouterAbi,
+              functionName: 'getReserves',
+              args: [market as `0x${string}`],
+            }),
+          },
+          'latest',
+        ],
+      }),
+    });
+    const json = await res.json();
+    if (typeof json?.result !== 'string' || !json.result.startsWith('0x') || json.result.length < 4) return null;
+    const decoded = decodeFunctionResult({
+      abi: CrystalRouterAbi,
+      functionName: 'getReserves',
+      data: json.result as `0x${string}`,
+    }) as unknown as [bigint, bigint];
+    const reserveQuote = BigInt(decoded?.[0] ?? 0n);
+    const reserveBase = BigInt(decoded?.[1] ?? 0n);
+    if (reserveQuote <= 0n || reserveBase <= 0n) return null;
+    return { reserveQuote, reserveBase };
+  } catch {
+    return null;
+  }
 };
 
 const MemeInterface: React.FC<MemeInterfaceProps> = ({
@@ -3590,10 +3638,13 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             };
           } else {
             if (token.migrated) {
-              if (token.reserveQuote != 0n) {
+              const live = await fetchLiveReserves(routerAddress as string, String(token.market || ''));
+              const poolQuote = live ? live.reserveQuote : token.reserveQuote;
+              const poolBase = live ? live.reserveBase : token.reserveBase;
+              if (poolQuote != 0n) {
                 const iva = BigInt(amountTokenWei);
-                const vNative = token.reserveQuote * iva * 9900n;
-                const vToken = (token.reserveBase * 10000n) + (iva * 9900n);
+                const vNative = poolQuote * iva * 9900n;
+                const vToken = (poolBase * 10000n) + (iva * 9900n);
                 inputAmountWei = (vNative / vToken) * 99970n / 100000n * BigInt(Math.max(1, Math.round((1 / (1 + safePct(sellSlippageValue) / 100)) * 1e9))) / 1000000000n;
               }
               else {
