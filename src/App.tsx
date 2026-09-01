@@ -6369,11 +6369,68 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     });
   };
 
+  // the tracked_trades socket is live only: it seeds a cursor on connect and
+  // sends nothing for what already happened, so a freshly tracked wallet showed
+  // an empty feed until its next trade. backfill the recent history once per
+  // wallet set change, then let the socket append
+  const seedTrackedTrades = useCallback(async (addrs: string[]) => {
+    if (addrs.length === 0) return;
+    try {
+      const res = await fetch(`${settings.backend}/trades/${addrs.join(',')}`);
+      if (!res.ok) return;
+      const body = await res.json();
+      const rows: any[] = Array.isArray(body?.trades) ? body.trades : [];
+      if (rows.length === 0) return;
+      const wallets = trackedWalletsRef.current;
+      const tracked = new Set(
+        wallets.map((w: any) => String(w?.address || '').toLowerCase()).filter(Boolean),
+      );
+      const normalized = rows
+        .map((row: any) => {
+          const t = row?.trade ?? row;
+          const caller = String(t?.account?.id || '').toLowerCase();
+          if (!tracked.has(caller)) return null;
+          const isBuy = !!t.isBuy;
+          const native = Number(isBuy ? t.amountIn : t.amountOut) / 1e18;
+          const tokens = Number(isBuy ? t.amountOut : t.amountIn) / 1e18;
+          return normalizeTrade({
+            caller,
+            id: normTradeId(String(t.id || '')),
+            isBuy,
+            price: Number(t.priceNativePerTokenWad ?? 0) / 1e9,
+            symbol: t.symbol || 'TKN',
+            name: t.name || t.symbol || 'Token',
+            tokenAddress: String(t.token || '').toLowerCase(),
+            tokenIcon: t.metadataCid || undefined,
+            amountIn: isBuy ? native : tokens,
+            amountOut: isBuy ? tokens : native,
+            timestamp: Number(t.time ?? t.block ?? 0) * 1000 || Date.now(),
+          }, wallets);
+        })
+        .filter(Boolean);
+      if (normalized.length === 0) return;
+      setTrackedWalletTrades((prev: any[]) => {
+        const byId = new Map<string, any>();
+        [...normalized, ...prev].forEach((t: any) => {
+          const key = normTradeId(t.id);
+          if (!byId.has(key)) byId.set(key, t);
+        });
+        const merged = Array.from(byId.values())
+          .sort((a: any, b: any) => Number(b.timestamp ?? 0) - Number(a.timestamp ?? 0))
+          .slice(0, 50);
+        try { localStorage.setItem('crystal_tracked_wallet_trades', JSON.stringify(merged)); } catch { }
+        processedTradeIds.current = new Set(merged.map((t: any) => normTradeId(t.id)));
+        return merged;
+      });
+    } catch { }
+  }, [normalizeTrade]);
+
   useEffect(() => {
     const addrs = [...new Set(
       trackedWallets.map((w: any) => String(w?.address || '').toLowerCase()).filter(Boolean),
     )];
     if (addrs.length === 0) return;
+    seedTrackedTrades(addrs);
     const unsub = subscribeBackendChannel('portfolio', 'tracked_trades', (msg: any) => {
       if (msg.kind === 'snapshot') return;
       const added: any[] = Array.isArray(msg.added) ? msg.added : [];
