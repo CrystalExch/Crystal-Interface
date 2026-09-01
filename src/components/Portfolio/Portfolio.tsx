@@ -2043,7 +2043,22 @@ const Portfolio: React.FC<PortfolioProps> = ({
         const data = JSON.parse(jsonData);
 
         if (data.type === 'multi-drag' && data.wallets && data.wallets.length > 0) {
-          const { wallets, sourceContainer } = data;
+          const { sourceContainer } = data;
+          let wallets = data.wallets;
+
+          // same rule as the single drop: nothing without a key can be a source
+          if (targetZone === 'source') {
+            const signable = wallets.filter((w: any) => w?.type !== 'mainWallet' && !!w?.privateKey);
+            if (signable.length !== wallets.length) {
+              showDistributionOutcome(0, 0, 0, 0, 0, 'The main wallet cannot be a distribution source, use Transfer instead');
+            }
+            wallets = signable;
+            if (wallets.length === 0) {
+              setSelectedWalletsPerContainer({ main: new Set(), source: new Set(), destination: new Set() });
+              setIsMultiDrag(false);
+              return;
+            }
+          }
 
           if (sourceContainer !== targetZone) {
             if (sourceContainer === 'source') {
@@ -3283,7 +3298,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                               <span className="positive">
                                 ${formatNumberWithCommas(o.buyUsd, 2)}
                               </span>
-                              <span className="open-order-side-split"> / </span>
+                              <span className="open-order-side-split">/</span>
                               <span className="negative">
                                 ${formatNumberWithCommas(o.sellUsd, 2)}
                               </span>
