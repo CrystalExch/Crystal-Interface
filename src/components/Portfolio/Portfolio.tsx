@@ -1386,8 +1386,11 @@ const Portfolio: React.FC<PortfolioProps> = ({
           wallet?.pendingtxs.push(params);
           const sentAmount = transfer.amount;
           const transferPromise = sendUserOperationAsync(...params)
-            .then(() => {
+            .then((res: any) => {
               if (wallet) wallet.pendingtxs = wallet.pendingtxs.filter((p: any) => p[5] != params[5])
+              // a mined but reverted transfer still resolves here, so an out of gas
+              // send would otherwise be counted as landed
+              if (res?.receipt && res.receipt.status !== 'success') return 0;
               return sentAmount;
             }).catch(() => {
               if (wallet) wallet.pendingtxs = wallet.pendingtxs.filter((p: any) => p[5] != params[5])
