@@ -6386,6 +6386,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   // payload gave us instead of blanking the column on every push
   const lastTradeTsRef = useRef<Record<string, number>>({});
   const [lastTradeTs, setLastTradeTs] = useState<Record<string, number>>({});
+  // the server labels its first user_positions push a "delta" too, even though
+  // it is the whole position set, so arrival alone cannot mean "just traded"
+  const positionsPrimedRef = useRef(false);
   const monUsdFromBackendRef = useRef(false);
   const monUsdCacheRef = useRef<{ at: number; usd: number | null }>({ at: 0, usd: null });
   const MON_USD_TTL_MS = 30000;
@@ -7146,6 +7149,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     const rows = userPositionsRowsRef.current;
     rows.clear();
+    positionsPrimedRef.current = false;
 
     const unsub = subscribeBackendChannel('portfolio', 'user_positions', (msg: any) => {
       const upserts: any[] = Array.isArray(msg.upserts) ? msg.upserts : [];
@@ -7153,23 +7157,24 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       if (msg.kind === 'snapshot') rows.clear();
       else if (upserts.length === 0 && gone.length === 0) return;
 
-      if (msg.kind !== 'snapshot' && upserts.length > 0) {
-        const now = Math.floor(Date.now() / 1000);
-        const touched: Record<string, number> = {};
-        upserts.forEach((r: any) => {
-          const tok = String(r.token ?? '').toLowerCase();
-          if (tok) touched[tok] = now;
-        });
-        if (Object.keys(touched).length > 0) {
-          lastTradeTsRef.current = { ...lastTradeTsRef.current, ...touched };
-          setLastTradeTs(lastTradeTsRef.current);
-        }
-      }
-
+      // only a row that actually moved means a trade landed. the first frame is
+      // the baseline, and a reconnect re-sends rows we already hold unchanged
+      const now = Math.floor(Date.now() / 1000);
+      const touched: Record<string, number> = {};
       upserts.forEach((r: any) => {
         const key = `${String(r.address ?? '').toLowerCase()}:${String(r.token ?? '').toLowerCase()}`;
+        const tok = String(r.token ?? '').toLowerCase();
+        const prev = rows.get(key);
+        const moved = prev !== undefined && JSON.stringify(prev) !== JSON.stringify(r);
+        const isNew = prev === undefined && positionsPrimedRef.current;
+        if (tok && msg.kind !== 'snapshot' && (moved || isNew)) touched[tok] = now;
         rows.set(key, r);
       });
+      positionsPrimedRef.current = true;
+      if (Object.keys(touched).length > 0) {
+        lastTradeTsRef.current = { ...lastTradeTsRef.current, ...touched };
+        setLastTradeTs(lastTradeTsRef.current);
+      }
       gone.forEach((k: any) => rows.delete(String(k ?? '').toLowerCase()));
 
       const byToken = new Map<string, any>();
