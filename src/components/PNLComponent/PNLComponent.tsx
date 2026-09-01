@@ -614,15 +614,6 @@ const loadImages = useCallback(async () => {
     ctx.fillText('@CrystalExch', 240, bottomY + 30);
     clearShadow(ctx);
 
-    ctx.textAlign = 'right';
-    ctx.font = '24px Funnel Display, Arial, sans-serif';
-    applyShadow(ctx);
-    ctx.fillText(`@${refLink}`, 688, bottomY - 10);
-    clearShadow(ctx);
-    ctx.font = '16px Funnel Display, Arial, sans-serif';
-    applyShadow(ctx);
-    ctx.fillText('Save 25% on Fees', 688, bottomY + 25);
-    clearShadow(ctx);
   }, [imagesLoaded, images, selectedBg, uploadedBg, displayData, customizationSettings, isUSD, tokenSymbol, tokenName, applyShadow, clearShadow]);
   useEffect(() => {
     if (imagesLoaded) {
@@ -958,6 +949,15 @@ const loadImages = useCallback(async () => {
                       border: selectedBg === uploadedBg ? '1px solid #d8dcff' : '1px solid transparent',
                     }}
                   />
+                  <button
+                    type="button"
+                    className="pnl-remove-bg"
+                    onClick={clearUploadedBg}
+                    aria-label="Remove uploaded background"
+                    title="Remove uploaded background"
+                  >
+                    ×
+                  </button>
                 </div>
               )}
             </div>
