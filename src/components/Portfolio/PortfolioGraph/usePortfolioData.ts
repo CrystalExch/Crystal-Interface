@@ -27,7 +27,7 @@ export const usePortfolioData = (
   const cache = PortfolioCache.getInstance();
   // the raw hourly server series, kept so a range switch resamples locally with
   // zero latency and zero loading state instead of refetching
-  const rawPointsRef = useRef<{ addr: string; points: any[]; at: number; complete: boolean } | null>(null);
+  const rawPointsRef = useRef<{ addr: string; points: any[]; at: number; complete: boolean; total?: number } | null>(null);
 
   const marketDataMap = useMemo(() => {
     const map: Record<string, any> = {};
@@ -113,11 +113,16 @@ export const usePortfolioData = (
           });
       };
 
+      const pinTail = (chart: any[], total: number | undefined) =>
+        Number.isFinite(total) && chart.length > 0
+          ? [...chart.slice(0, -1), { ...chart[chart.length - 1], value: total as number }]
+          : chart;
+
       // a fresh raw series serves every range instantly with no loading state
       const addrKey = String(address).toLowerCase();
       const raw = rawPointsRef.current;
       if (raw && raw.addr === addrKey && raw.complete && raw.points.length > 0 && Date.now() - raw.at < 60_000) {
-        setState({ chartData: resampleServerPoints(raw.points), balanceResults: {}, portChartLoading: false });
+        setState({ chartData: pinTail(resampleServerPoints(raw.points), raw.total), balanceResults: {}, portChartLoading: false });
         return;
       }
 
@@ -153,7 +158,14 @@ export const usePortfolioData = (
             const fa = Number(body?.summary?.firstActivityTs ?? 0);
             setFirstActivityTs(fa > 0 ? fa : null);
             const points: any[] = body?.graph?.points ?? [];
-            const serverChart = resampleServerPoints(points);
+            // the newest bucket is sampled up to a resolution ago and priced at that
+            // time, while the summary total is computed now off the same components.
+            // pin the tail to the live number so the curve ends where the headline
+            // account value says it does, on every surface that draws this series
+            const serverTotal = Number(body?.summary?.totalAccountValue);
+            const hasServerTotal = Number.isFinite(serverTotal);
+            const serverChart = pinTail(resampleServerPoints(points), hasServerTotal ? serverTotal : undefined);
+            if (hasServerTotal) setTotalAccountValue(serverTotal);
             const graphComplete = !!body?.graph?.complete;
             if (serverChart.length > 0) {
               rawPointsRef.current = {
@@ -161,6 +173,7 @@ export const usePortfolioData = (
                 points,
                 at: Date.now(),
                 complete: graphComplete,
+                total: hasServerTotal ? serverTotal : undefined,
               };
               setState({ chartData: serverChart, balanceResults: {}, portChartLoading: false });
               if (graphComplete) {
