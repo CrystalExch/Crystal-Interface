@@ -2155,7 +2155,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     typeof document === 'undefined' ? true : document.hasFocus(),
   );
   useEffect(() => {
-    const onFocusChange = () => setWindowFocused(document.hasFocus());
+    const onFocusChange = () => {
+      const focused = document.hasFocus();
+      // a usd amount box converts to a native order size against this rate, so
+      // do not let someone return to a stale tab and type against an old one
+      if (focused) monUsdCacheRef.current = { at: 0, usd: monUsdCacheRef.current.usd };
+      setWindowFocused(focused);
+    };
     window.addEventListener('focus', onFocusChange);
     window.addEventListener('blur', onFocusChange);
     return () => {
@@ -6376,9 +6382,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const tokenWsAtRef = useRef<number>(0);
   const positionsWsAtRef = useRef<number>(0);
   const memePositionsSnapRef = useRef<string>('');
+  // the ws positions frame carries no trade time, so hold the one the rest
+  // payload gave us instead of blanking the column on every push
+  const lastTradeTsRef = useRef<Record<string, number>>({});
   const monUsdFromBackendRef = useRef(false);
   const monUsdCacheRef = useRef<{ at: number; usd: number | null }>({ at: 0, usd: null });
-  const MON_USD_TTL_MS = 15000;
+  const MON_USD_TTL_MS = 30000;
   const launchpadSubRef = useRef<string>('');
   const routerSubRef = useRef<string>('');
   const processedTradeIds = useRef<Set<string>>(new Set());
@@ -7163,6 +7172,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         agg.remainingTokens += BigInt(r.balance_token ?? 0);
         agg.pnlNative += Number(r.total_pnl_native ?? 0) / 1e18;
         agg.realizedNative += Number(r.realized_pnl_native ?? 0) / 1e18;
+        agg.lastTradeTs = lastTradeTsRef.current[tokenId] ?? 0;
         agg.unrealizedNative += Number(r.unrealized_pnl_native ?? 0) / 1e18;
         const lp = Number(r.last_price_native ?? 0);
         if (lp) agg.lastPrice = lp;
@@ -7989,6 +7999,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 pnlNative: Number(p.total_pnl_native ?? 0) / 1e18,
                 realizedNative: Number(p.realized_pnl_native ?? 0) / 1e18,
                 unrealizedNative: Number(p.unrealized_pnl_native ?? 0) / 1e18,
+                lastTradeTs: (() => {
+                  const ts = Number(p.last_trade_ts ?? 0);
+                  if (ts) lastTradeTsRef.current[String(p.token || '').toLowerCase()] = ts;
+                  return ts;
+                })(),
                 source: Number(p.source) === 1 ? 'nadfun' : 'crystal',
                 nadfunVersion: Number(p.nadfun_version ?? 0),
               };
