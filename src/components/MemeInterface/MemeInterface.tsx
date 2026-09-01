@@ -370,6 +370,9 @@ const rpcCall = async (to: string, data: string): Promise<string | null> => {
 const V3_POOL_FEE_NUM = 9900n;
 const V2_PAIR_FEE_NUM = 9840n;
 
+const poolFeeNumFor = (t: any): bigint =>
+  Number(t?.sourceRaw) === 2 ? V2_PAIR_FEE_NUM : V3_POOL_FEE_NUM;
+
 const fetchPoolReserves = async (
   pool: string,
   token: string,
@@ -2953,9 +2956,10 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           } else {
             if (token.migrated) {
               if (token.reserveQuote != 0n) {
+                const feeNum = poolFeeNumFor(token);
                 const iva = BigInt(value * 9900n / 10000n) * 99970n / 100000n;
-                const vNative = token.reserveBase * iva * 9900n;
-                const vToken = (token.reserveQuote * 10000n) + (iva * 9900n);
+                const vNative = token.reserveBase * iva * feeNum;
+                const vToken = (token.reserveQuote * 10000n) + (iva * feeNum);
                 minOutput = (vNative / vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
               }
               else {
@@ -3576,9 +3580,10 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               }
               // delete this
               if (token.reserveQuote != 0n) {
+                const feeNum = poolFeeNumFor(token);
                 const iva = BigInt(amountTokenWei) * 99970n / 100000n;
-                const vNative = token.reserveQuote * iva * 9900n;
-                const vToken = (token.reserveBase * 10000n) + (iva * 9900n);
+                const vNative = token.reserveQuote * iva * feeNum;
+                const vToken = (token.reserveBase * 10000n) + (iva * feeNum);
                 inputAmountWei = (vNative / vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(sellSlippageValue) / 100)) * 1e9))) / 1000000000n;
               }
               else {
