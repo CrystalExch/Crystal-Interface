@@ -3537,20 +3537,13 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  width: 55%;
+  width: 100%;
   background-color: rgb(6, 6, 6);
   border-top: 1px solid rgba(179, 184, 249, 0.1);
-  border-right: 1px solid rgba(179, 184, 249, 0.1);
 }
 
 .trenches-activity-feed {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-  width: 45%;
-  background-color: rgb(6, 6, 6);
-  border-top: 1px solid rgba(179, 184, 249, 0.1);
+  display: none;
 }
 
 .meme-portfolio-token-icon {
@@ -3753,7 +3746,16 @@
   width: 100%;
 }
 
-.meme-oc-section-content[data-section="positions"] .meme-oc-header,
+/* MemeOrderCenter.css pins the shared .meme-oc-header to its own 6 column
+   layout at the same specificity, so the portfolio header needs the extra
+   ancestor to win — otherwise the 7th heading wraps onto a second row */
+.trenches-activity-section .meme-oc-section-content[data-section="activity"] .meme-oc-header,
+.trenches-activity-section .meme-oc-section-content[data-section="activity"] .meme-portfolio-oc-item {
+  gap: 15px;
+  grid-template-columns: 0.7fr 1fr 0.8fr 0.8fr 0.5fr 50px;
+}
+
+.trenches-activity-section .meme-oc-section-content[data-section="positions"] .meme-oc-header,
 .meme-oc-section-content[data-section="positions"] .meme-portfolio-oc-item {
   gap: 15px;
   grid-template-columns: 1fr 0.8fr 0.8fr 1fr 0.8fr 0.5fr 50px;

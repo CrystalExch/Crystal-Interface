@@ -1770,7 +1770,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const [selectionRect, setSelectionRect] = useState<SelectionRect | null>(null);
   const [_dragStartPoint, setDragStartPoint] = useState<{ x: number; y: number } | null>(null);
   const [isMultiDrag, setIsMultiDrag] = useState(false);
-  const [activeHistoryTab, setActiveHistoryTab] = useState<'positions' | 'history' | 'top100'>('positions');
+  const [activeHistoryTab, setActiveHistoryTab] = useState<'positions' | 'history' | 'top100' | 'activity'>('positions');
   const [listVisible, setListVisible] = useState<Record<string, number>>({});
   const visibleFor = (k: string) => listVisible[k] ?? 50;
   const showMoreOf = (k: string) => setListVisible((v) => ({ ...v, [k]: (v[k] ?? 50) + 50 }));
@@ -4086,12 +4086,13 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     {[
                       { key: 'positions', label: 'Active Positions' },
                       { key: 'history', label: 'History' },
-                      { key: 'top100', label: 'Top 100' }
+                      { key: 'top100', label: 'Top 100' },
+                      { key: 'activity', label: t('activity') }
                     ].map(tab => (
                       <button
                         key={tab.key}
                         className={`trenches-activity-tab ${activeHistoryTab === tab.key ? 'active' : ''}`}
-                        onClick={() => setActiveHistoryTab(tab.key as 'positions' | 'history' | 'top100')}
+                        onClick={() => setActiveHistoryTab(tab.key as 'positions' | 'history' | 'top100' | 'activity')}
                       >
                         {tab.label}
                       </button>
@@ -4701,6 +4702,90 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   </div>
                 )}
 
+                {activeHistoryTab === 'activity' && (
+                <div className="meme-oc-section-content" data-section="activity">
+                  <div className="meme-oc-header">
+                    <div className="meme-oc-header-cell">{t('boardType')}</div>
+                    <div className="meme-oc-header-cell">{t('token')}</div>
+                    <div className="meme-oc-header-cell">{t('boardAmount')}</div>
+                    <div className="meme-oc-header-cell">{t('boardMarketCap')}</div>
+                    <div className="meme-oc-header-cell">{t('age')}</div>
+                    <div className="meme-oc-header-cell">{t('explorer')}</div>
+                  </div>
+                  <div className="portfolio-meme-oc-items">
+                    {activityLoading && activityRows.length === 0 ? (
+                      <div className="meme-oc-empty">{t('loadingActivity')}</div>
+                    ) : activityRows.length === 0 ? (
+                      <div className="meme-oc-empty">{t('noRecentActivity')}</div>
+                    ) : (
+                      activityRows.map((a: any, i: number) => {
+                        const label = String(a.type || '')
+                          .split('_')
+                          .map((w: string) => (w === 'lp' ? 'LP' : w.charAt(0).toUpperCase() + w.slice(1)))
+                          .join(' ');
+                        const native = Number(a.amountNative ?? 0) / 1e18;
+                        // only launchpad rows carry a native price per token against
+                        // the fixed 1e9 supply. orderbook rows price in raw market
+                        // units scaled by that market's price factor, so multiplying
+                        // them by supply produced the trillion figures
+                        // market cap is a launchpad concept: price against the fixed
+                        // 1e9 supply. orderbook rows have no such supply and their
+                        // price is in raw market units, so they carry no market cap
+                        const hasMarketCap = LAUNCHPAD_PRICE_TYPES.has(String(a.type || ''));
+                        const mcapUsd = hasMarketCap
+                          ? Number(a.priceNative ?? 0) * 1_000_000_000 * monUsdPrice
+                          : 0;
+                        const isOnchainTx = /^0x[0-9a-fA-F]{64}$/.test(String(a.txhash || ''));
+                        const counterparty = String(a.subject || '');
+                        const rawLabel = a.symbol || a.name || '';
+                        const tokenLabel = rawLabel
+                          ? normalizeTicker(rawLabel, activechain)
+                          : (a.type === 'referral_use' && counterparty
+                            ? `${counterparty.slice(0, 6)}...${counterparty.slice(-4)}`
+                            : '-');
+                        // rows that carry no native value, like a fee claim paid in a
+                        // token or an order event sized in base units, were rendering a
+                        // meaningless 0 MON
+                        const amountLabel = native > 0
+                          ? `${native.toLocaleString(undefined, { maximumFractionDigits: 4 })} MON`
+                          : '-';
+                        const ageSecs = Math.max(0, Math.floor(Date.now() / 1000) - Number(a.timestamp ?? 0));
+                        const age = ageSecs < 60 ? `${ageSecs}s`
+                          : ageSecs < 3600 ? `${Math.floor(ageSecs / 60)}m`
+                            : ageSecs < 86400 ? `${Math.floor(ageSecs / 3600)}h`
+                              : `${Math.floor(ageSecs / 86400)}d`;
+                        return (
+                          <div className="meme-portfolio-oc-item" key={`${a.txhash}-${i}`}>
+                            <div className={`meme-oc-cell ${a.type === 'buy' ? 'positive' : a.type === 'sell' ? 'negative' : ''}`}>{label}</div>
+                            <div className="meme-oc-cell">{tokenLabel}</div>
+                            <div className="meme-oc-cell">{amountLabel}</div>
+                            <div className="meme-oc-cell">{hasMarketCap && mcapUsd > 0 ? `$${mcapUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "-"}</div>
+                            <div className="meme-oc-cell">{age}</div>
+                            <div className="meme-oc-cell activity-explorer">
+                              {isOnchainTx ? (
+                                <a href={`https://monadscan.com/tx/${a.txhash}`} target="_blank" rel="noreferrer">↗</a>
+                              ) : (
+                                <span>-</span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                    {activityCursor !== null && activityRows.length > 0 && (
+                      <button
+                        className="trenches-activity-tab"
+                        style={{ margin: '8px auto', display: 'block' }}
+                        disabled={activityLoading}
+                        onClick={() => fetchActivity(true)}
+                      >
+                        {activityLoading ? 'Loading…' : 'Load more'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                )}
+
                 {activeHistoryTab === 'top100' && (
                   <div className="meme-oc-section-content" data-section="top100">
                     <div className="meme-oc-header meme-oc-header-5-col">
@@ -4936,97 +5021,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     </div>
                   </div>
                 )}
-              </div>
-              <div className="trenches-activity-feed">
-                <div className="trenches-activity-header">
-                  <div className="trenches-activity-tabs">
-                    <button className="trenches-activity-tab active">
-                      {t('activity')}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="meme-oc-section-content" data-section="activity">
-                  <div className="meme-oc-header">
-                    <div className="meme-oc-header-cell">{t('boardType')}</div>
-                    <div className="meme-oc-header-cell">{t('token')}</div>
-                    <div className="meme-oc-header-cell">{t('boardAmount')}</div>
-                    <div className="meme-oc-header-cell">{t('boardMarketCap')}</div>
-                    <div className="meme-oc-header-cell">{t('age')}</div>
-                    <div className="meme-oc-header-cell">{t('explorer')}</div>
-                  </div>
-                  <div className="portfolio-meme-oc-items">
-                    {activityLoading && activityRows.length === 0 ? (
-                      <div className="meme-oc-empty">{t('loadingActivity')}</div>
-                    ) : activityRows.length === 0 ? (
-                      <div className="meme-oc-empty">{t('noRecentActivity')}</div>
-                    ) : (
-                      activityRows.map((a: any, i: number) => {
-                        const label = String(a.type || '')
-                          .split('_')
-                          .map((w: string) => (w === 'lp' ? 'LP' : w.charAt(0).toUpperCase() + w.slice(1)))
-                          .join(' ');
-                        const native = Number(a.amountNative ?? 0) / 1e18;
-                        // only launchpad rows carry a native price per token against
-                        // the fixed 1e9 supply. orderbook rows price in raw market
-                        // units scaled by that market's price factor, so multiplying
-                        // them by supply produced the trillion figures
-                        // market cap is a launchpad concept: price against the fixed
-                        // 1e9 supply. orderbook rows have no such supply and their
-                        // price is in raw market units, so they carry no market cap
-                        const hasMarketCap = LAUNCHPAD_PRICE_TYPES.has(String(a.type || ''));
-                        const mcapUsd = hasMarketCap
-                          ? Number(a.priceNative ?? 0) * 1_000_000_000 * monUsdPrice
-                          : 0;
-                        const isOnchainTx = /^0x[0-9a-fA-F]{64}$/.test(String(a.txhash || ''));
-                        const counterparty = String(a.subject || '');
-                        const rawLabel = a.symbol || a.name || '';
-                        const tokenLabel = rawLabel
-                          ? normalizeTicker(rawLabel, activechain)
-                          : (a.type === 'referral_use' && counterparty
-                            ? `${counterparty.slice(0, 6)}...${counterparty.slice(-4)}`
-                            : '-');
-                        // rows that carry no native value, like a fee claim paid in a
-                        // token or an order event sized in base units, were rendering a
-                        // meaningless 0 MON
-                        const amountLabel = native > 0
-                          ? `${native.toLocaleString(undefined, { maximumFractionDigits: 4 })} MON`
-                          : '-';
-                        const ageSecs = Math.max(0, Math.floor(Date.now() / 1000) - Number(a.timestamp ?? 0));
-                        const age = ageSecs < 60 ? `${ageSecs}s`
-                          : ageSecs < 3600 ? `${Math.floor(ageSecs / 60)}m`
-                            : ageSecs < 86400 ? `${Math.floor(ageSecs / 3600)}h`
-                              : `${Math.floor(ageSecs / 86400)}d`;
-                        return (
-                          <div className="meme-portfolio-oc-item" key={`${a.txhash}-${i}`}>
-                            <div className={`meme-oc-cell ${a.type === 'buy' ? 'positive' : a.type === 'sell' ? 'negative' : ''}`}>{label}</div>
-                            <div className="meme-oc-cell">{tokenLabel}</div>
-                            <div className="meme-oc-cell">{amountLabel}</div>
-                            <div className="meme-oc-cell">{hasMarketCap && mcapUsd > 0 ? `$${mcapUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "-"}</div>
-                            <div className="meme-oc-cell">{age}</div>
-                            <div className="meme-oc-cell activity-explorer">
-                              {isOnchainTx ? (
-                                <a href={`https://monadscan.com/tx/${a.txhash}`} target="_blank" rel="noreferrer">↗</a>
-                              ) : (
-                                <span>-</span>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
-                    {activityCursor !== null && activityRows.length > 0 && (
-                      <button
-                        className="trenches-activity-tab"
-                        style={{ margin: '8px auto', display: 'block' }}
-                        disabled={activityLoading}
-                        onClick={() => fetchActivity(true)}
-                      >
-                        {activityLoading ? 'Loading…' : 'Load more'}
-                      </button>
-                    )}
-                  </div>
-                </div>
               </div>
             </div>
 
