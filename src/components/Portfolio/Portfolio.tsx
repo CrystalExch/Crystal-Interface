@@ -785,7 +785,10 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const deleteWallet = (address: string) => {
     const walletToDelete = subWallets.find(w => w.address === address);
     if (walletToDelete && walletToDelete.privateKey == activeWalletPrivateKey) {
-      setOneCTSigner(subWallets[0].privateKey)
+      // subWallets[0] is often the wallet being deleted, which left the signer
+      // pointing at a key no longer in the list
+      const replacement = subWallets.find(w => w.address !== address);
+      setOneCTSigner(replacement ? replacement.privateKey : '')
     }
     if (selectedWallets.has(address)) {
       setSelectedWallets(new Set([...selectedWallets].filter(w => w !== address)));
@@ -3857,6 +3860,11 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       <div className="delete-confirmation-warning-text">
                         <h4>{t('areYouSureYouWantToDeleteThis')}</h4>
                         <p>{t('thisActionCannotBeUndoneThePrivateKey')}</p>
+                        {getWalletBalance(walletToDelete) > 0 && (
+                          <p className="negative">
+                            {`This wallet still holds ${formatNumberWithCommas(getWalletBalance(walletToDelete), 4)} MON. Deleting it destroys the only key to those funds — move them out or export the key first.`}
+                          </p>
+                        )}
                       </div>
                     </div>
                     <div className="delete-confirmation-actions">
