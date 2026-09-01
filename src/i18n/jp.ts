@@ -405,6 +405,7 @@ const jp: Record<string, string> = {
     viewYourPosition: "あなたの位置を表示",
     mint: "ミント",
     limitFailed: "指値注文失敗",
+    txStillPending: "保留中です。エクスプローラーで確認してください",
   cancelFailed: "キャンセル失敗",
   editFailed: "注文編集失敗",
     sendFailed: "送信取引失敗",

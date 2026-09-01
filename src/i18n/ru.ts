@@ -405,6 +405,7 @@ const ru: Record<string, string> = {
     viewYourPosition: 'Ваше положение',
     mint: 'Минт',
     limitFailed: 'Лимит-ордер не выполнен',
+    txStillPending: "Ещё в обработке, проверьте в обозревателе",
   cancelFailed: 'Отмена не удалась',
   editFailed: 'Не удалось изменить ордер',
     sendFailed: 'Отправка не удалась',

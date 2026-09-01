@@ -405,6 +405,7 @@ const ph: Record<string, string> = {
     viewYourPosition: "Tingnan ang Posisyon",
     mint: "Mint",
     limitFailed: "Limit Order Nabigo",
+    txStillPending: "Nakabinbin pa, tingnan sa explorer",
   cancelFailed: "Nabigo ang Pagkansela",
   editFailed: "Nabigo ang Pag-edit ng Order",
     sendFailed: "Nabigong Padala",

@@ -405,6 +405,7 @@ const cn: Record<string, string> = {
     viewYourPosition: "查看您的位置",
     mint: "铸造",
     limitFailed: "限价订单失败",
+    txStillPending: "仍在等待中，请查看浏览器",
   cancelFailed: "取消失败",
   editFailed: "修改订单失败",
     sendFailed: "发送交易失败",

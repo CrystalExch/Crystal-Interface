@@ -405,6 +405,7 @@ const es: Record<string, string> = {
     viewYourPosition: "Ver Tu Posición",
     mint: "Acuñar",
     limitFailed: 'Orden Límite Fallida',
+    txStillPending: "Aún pendiente, revísalo en el explorador",
   cancelFailed: 'Error al cancelar',
   editFailed: 'Error al editar la orden',
     sendFailed: 'Envío Fallido',

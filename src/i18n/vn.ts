@@ -405,6 +405,7 @@ const vn: Record<string, string> = {
     viewYourPosition: 'Xem Vị Thế Của Bạn',
     mint: 'Đúc',
     limitFailed: 'Lệnh Limit Thất Bại',
+    txStillPending: "Vẫn đang chờ, hãy kiểm tra trên explorer",
   cancelFailed: 'Hủy thất bại',
   editFailed: 'Chỉnh sửa lệnh thất bại',
     sendFailed: 'Giao Dịch Gửi Thất Bại',

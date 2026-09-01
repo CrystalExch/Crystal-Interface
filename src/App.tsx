@@ -3451,7 +3451,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     _price: any = 0,
     _address: any = '',
   ) => {
-    const shouldPlay = isAudioEnabled && audioGroups[getGroupForAction(_currentAction)];
+    const shouldPlay = isAudioEnabled && !String(_currentAction).endsWith('Pending') && audioGroups[getGroupForAction(_currentAction)];
     if (shouldPlay) {
       audio.currentTime = 0;
       audio.play().catch(console.error);

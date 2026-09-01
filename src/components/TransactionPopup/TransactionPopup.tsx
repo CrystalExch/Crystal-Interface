@@ -124,6 +124,12 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
     </div>
   );
   
+  const renderPendingRing = () => (
+    <div className="txpopup-error-x-container">
+      <div className="txpopup-pending-ring"></div>
+    </div>
+  );
+
   const renderTransactionDetails = () => {
     if (currentAction === 'preview') {
       return (
@@ -554,6 +560,27 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
             >
               {t('viewOnExplorer')}
             </a>
+          </div>
+        </div>
+      );
+    }
+
+    if (currentAction.endsWith('Pending')) {
+      return (
+        <div className="txpopup-inner-failed">
+          {renderPendingRing()}
+          <div className="txpopup-failed-content">
+            <div className="txpopup-title-pending">{t('txStillPending')}</div>
+            {!explorerLink.endsWith('/tx/') && (
+              <a
+                className="view-transaction"
+                href={explorerLink}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t('viewOnExplorer')}
+              </a>
+            )}
           </div>
         </div>
       );
