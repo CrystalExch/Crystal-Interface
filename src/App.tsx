@@ -8500,9 +8500,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     const id = (token?.id || '').toLowerCase();
     if (!id) return;
 
-    const wallets = validOneCT
-      ? [...new Set(subWallets.map((w: any) => w.address).filter(Boolean).map((a: string) => a.toLowerCase()))]
-      : (scaAddress ? [String(scaAddress).toLowerCase()] : []);
+    const wallets = address ? [String(address).toLowerCase()] : [];
 
     const num = (v: any) => Number(v ?? 0);
     const wei = (v: any) => num(v) / 1e18;
@@ -8709,15 +8707,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       if (rebaselineTimer) clearTimeout(rebaselineTimer);
       unsubs.forEach((fn) => fn());
     };
-  }, [token?.id, validOneCT, scaAddress, subWallets.map((w: any) => String(w?.address ?? '').toLowerCase()).sort().join(',')]);
+  }, [token?.id, address]);
 
   // wallet scoped positions push on the "portfolio" pseudo token: one
   // subscription covers every token for the wallet set, so the merged rest
   // poll becomes the fallback rather than the source
   useEffect(() => {
-    const wallets = [scaAddress, ...subWallets.map((w: any) => String(w?.address ?? ''))]
-      .map((a) => String(a || '').toLowerCase())
-      .filter(Boolean);
+    const wallets = address ? [String(address).toLowerCase()] : [];
     if (wallets.length === 0) return;
 
     const rows = userPositionsRowsRef.current;
@@ -8786,7 +8782,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }, wallets);
 
     return unsub;
-  }, [scaAddress, subWallets.map((w: any) => String(w?.address ?? '').toLowerCase()).sort().join(',')]);
+  }, [address]);
 
   // ordercenter push: the backend recomputes open orders, order history and
   // trade history per block commit and pushes only when they changed, so the
@@ -9473,7 +9469,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   // positions aggregated across all wallets
   useEffect(() => {
     if (!['launchpad', 'spectra', 'meme', 'portfolio', 'trackers'].includes(location.pathname.split('/')[1])) return;
-    const allAddresses = validOneCT ? [...new Set(subWallets.map(w => w.address).filter(Boolean).map(a => a.toLowerCase()))] : [scaAddress];
+    const allAddresses = address ? [String(address).toLowerCase()] : [];
 
     if (allAddresses.length === 0) return;
 
@@ -9741,7 +9737,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       runAbort?.abort();
       clearInterval(pollId);
     };
-  }, [scaAddress, subWallets.map((w: any) => String(w?.address ?? '').toLowerCase()).sort().join(','), validOneCT, token.id, location.pathname.split('/')[1]]);
+  }, [address, token.id, location.pathname.split('/')[1]]);
 
   useEffect(() => {
     if (!trackedWalletTrades || trackedWalletTrades.length === 0 || trackedWallets.length === 0) {
