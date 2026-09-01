@@ -8305,6 +8305,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         shouldFetchNonce = true;
       }
 
+      // once the backend has answered, the oracle is never consulted again, so
+      // stop paying for its eth_call on every poll
+      const includeStork = !monUsdFromBackendRef.current;
       const storkCall = {
         jsonrpc: '2.0',
         id: 1,
@@ -8336,7 +8339,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           id: 1,
           method: 'eth_getTransactionCount',
           params: [w.address, 'pending']
-        })) : []), storkCall])
+        })) : []), ...(includeStork ? [storkCall] : [])])
       })
 
       const json: any = await response.json()
@@ -8412,7 +8415,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       if (Number.isFinite(backendMonUsd) && backendMonUsd > 0) {
         monUsdFromBackendRef.current = true;
         setMonUsdPrice(prev => prev === backendMonUsd ? prev : backendMonUsd);
-      } else if (!monUsdFromBackendRef.current) {
+      } else if (includeStork) {
         const storkResult = json[json.length - 1]?.result;
         if (storkResult && storkResult.length > 66) {
           const price = Number('0x' + storkResult.slice(66)) / 1e18;
