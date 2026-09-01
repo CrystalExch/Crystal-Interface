@@ -13561,7 +13561,46 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             }
           }
         `;
-        const list = await fetchCanonicalMarkets(settings.chainConfig[activechain].graphurl, query);
+        let list: any[] = [];
+        try {
+          const res = await fetch(`${settings.backend}/markets/list`);
+          if (!res.ok) throw new Error('markets backend unavailable');
+          const body = await res.json();
+          list = (body.markets ?? []).filter((m: any) => m.isCanonical).map((m: any) => ({
+            id: m.market,
+            baseAsset: m.base.address,
+            quoteAsset: m.quote.address,
+            baseDecimals: m.base.decimals,
+            quoteDecimals: m.quote.decimals,
+            baseTicker: m.base.ticker,
+            quoteTicker: m.quote.ticker,
+            baseName: m.base.name,
+            quoteName: m.quote.name,
+            marketType: Number(m.params.marketType ?? 0),
+            scaleFactor: Number(m.params.scaleFactor ?? 0),
+            tickSize: m.params.tickSize,
+            minSize: m.params.minSize,
+            maxPrice: m.params.maxPrice,
+            takerFee: m.params.takerFee,
+            makerRebate: m.params.makerRebate,
+            volume: Number(m.usdVolume24h ?? 0) * 1e6,
+            latestPrice: Math.round(Number(m.params.lastPrice ?? 0) * 10 ** Math.max(0, Number(m.quote.decimals ?? 18) + Number(m.params.scaleFactor ?? 0) - Number(m.base.decimals ?? 18))),
+            series: [{ intervalSeconds: 3600, klines: m.klines ?? [] }],
+            trades: (m.trades ?? []).map((t: any) => ({ trade: {
+              id: t.txhash,
+              amountIn: t.amountIn,
+              amountOut: t.amountOut,
+              isBuy: t.isBuy,
+              timestamp: t.timestamp,
+              tx: t.txhash,
+              endPrice: t.endPrice,
+            }})),
+          }));
+          if (list.length === 0) throw new Error('markets backend empty');
+          if (list.every((m: any) => !(m.series?.[0]?.klines?.length) && !(m.trades?.length))) throw new Error('markets backend has no market data');
+        } catch {
+          list = await fetchCanonicalMarkets(settings.chainConfig[activechain].graphurl, query);
+        }
 
         const ETH_ADDR = settings.chainConfig[activechain].eth;
         const WETH_ADDR = settings.chainConfig[activechain].weth;
