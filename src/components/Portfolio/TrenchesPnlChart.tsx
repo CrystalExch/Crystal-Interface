@@ -40,11 +40,15 @@ export const TrenchesPnlChart: React.FC<{ dailyPnl: Record<string, any>; monUsdP
   });
 
   const vals = points.map((p) => p.cum);
-  const min = Math.min(0, ...vals);
-  const max = Math.max(0, ...vals);
-  const range = max - min || 1;
+  // symmetric around zero so the zero line always sits dead centre: an all
+  // negative window used to pin zero to the top edge and read as a chart with
+  // no baseline at all
+  const bound = Math.max(Math.abs(Math.min(0, ...vals)), Math.abs(Math.max(0, ...vals))) || 1;
+  const min = -bound;
+  const range = 2 * bound;
   const xPct = (i: number) => (i / (points.length - 1)) * 100;
   const ySvg = (v: number) => 38 - ((v - min) / range) * 34;
+  const yZero = ySvg(0);
   const pts = vals.map((v, i) => `${xPct(i).toFixed(2)},${ySvg(v).toFixed(2)}`);
   const line = `M${pts.join(' L')}`;
   const net = vals[vals.length - 1] >= 0;
@@ -79,7 +83,17 @@ export const TrenchesPnlChart: React.FC<{ dailyPnl: Record<string, any>; monUsdP
         preserveAspectRatio="none"
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}
       >
-        <path d={`${line} L100,40 L0,40 Z`} fill={fill} stroke="none" />
+        <path d={`${line} L100,${yZero.toFixed(2)} L0,${yZero.toFixed(2)} Z`} fill={fill} stroke="none" />
+        <line
+          x1="0"
+          y1={yZero.toFixed(2)}
+          x2="100"
+          y2={yZero.toFixed(2)}
+          stroke="rgba(255,255,255,0.22)"
+          strokeWidth="1"
+          strokeDasharray="2 2"
+          vectorEffect="non-scaling-stroke"
+        />
         <path d={line} fill="none" stroke={color} strokeWidth="1.3" vectorEffect="non-scaling-stroke" />
       </svg>
       {hover && (
