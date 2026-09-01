@@ -2147,8 +2147,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     '0x0000000000000000000000000000000000000000' as `0x${string}`,
   );
   const [simpleView, setSimpleView] = useState(() => location.pathname.slice(1) == 'swap');
-  // an unfocused window is not watching the book, and the chain only produces a
-  // block every 400ms, so polling faster than that re-reads identical state
+  // an unfocused window is not watching the book, so the chain reads back off
+  // there; the focused cadence tracks block time, which is heading to 300ms
   const [windowFocused, setWindowFocused] = useState(() =>
     typeof document === 'undefined' ? true : document.hasFocus(),
   );
@@ -2162,7 +2162,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     };
   }, []);
   const chainPollInterval = useCallback(
-    (active: boolean) => (!active ? 5000 : windowFocused ? 400 : 2000),
+    (active: boolean) => (!active ? 5000 : windowFocused ? 300 : 2000),
     [windowFocused],
   );
   const [hideNotificationPopups, setHideNotificationPopups] = useState(() => {

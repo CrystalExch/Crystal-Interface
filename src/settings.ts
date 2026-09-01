@@ -65,7 +65,7 @@ export const settings: any = {
     143: {
       name: 'Monad',
       httpurl: DEFAULT_RPC_URL,
-      wssurl: `wss://rpc-mainnet.monadinfra.com`,
+      wssurl: `wss://monad-mainnet.g.alchemy.com/v2/SqJPlMJRSODWXbVjwNyzt6-uY9RMFGng`,
       graphurl: DEFAULT_GRAPH_URL,
       eth: '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',
       weth: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A',
