@@ -57,44 +57,44 @@ const SeasonCard: React.FC = () => {
               <span className="season-status-text">{t('seasonUnderway')}</span>
             </span>
           )}
+        </div>
+
+        <div className="season-timing">
           <p className="season-window">
             {formatWindow(SEASON_START)} <span className="season-window-dash">→</span> {formatWindow(SEASON_END)}
             <span className="season-window-tz">{t('seasonUtc')}</span>
           </p>
-        </div>
-      </div>
-
-      <div className="season-stats">
-        <div className="season-stat">
-          <span className="season-stat-label">{t('seasonPrizePool')}</span>
-          <span className="season-stat-value">
-            1,000,000 <span className="season-stat-unit">{t('seasonCrystals')}</span>
-          </span>
-        </div>
-        {!ended && (
-          <div className="season-stat season-stat-countdown">
-            <span className="season-stat-label">{live ? t('seasonEndsIn') : t('seasonStartsIn')}</span>
-            <span className="season-stat-value">
+          {!ended && (
+            <p className="season-countdown">
               <span className="season-count-part">{days}<i>d</i></span>
               <span className="season-count-part">{hours}<i>h</i></span>
               <span className="season-count-part">{mins}<i>m</i></span>
               <span className="season-count-part">{secs}<i>s</i></span>
-            </span>
-          </div>
-        )}
+            </p>
+          )}
+        </div>
       </div>
 
-      <div className="season-tiers">
-        <span className="season-stat-label season-tiers-label">{t('seasonBadgesLabel')}</span>
-        <div className="season-tier-row">
-          {TIERS.map(tier => (
-            <div className="season-tier" key={tier.key}>
-              <div className={`season-tier-orb ${tier.key}`}>
-                <img src={tier.img} alt="" />
+      <div className="season-body">
+        <div className="season-rewards">
+          <span className="season-stat-label">{t('seasonPrizePool')}</span>
+          <span className="season-rewards-value">
+            1,000,000 <span className="season-rewards-unit">{t('seasonCrystals')}</span>
+          </span>
+        </div>
+
+        <div className="season-tiers">
+          <span className="season-stat-label season-tiers-label">{t('seasonBadgesLabel')}</span>
+          <div className="season-tier-row">
+            {TIERS.map(tier => (
+              <div className="season-tier" key={tier.key}>
+                <div className={`season-tier-orb ${tier.key}`}>
+                  <img src={tier.img} alt="" />
+                </div>
+                <span className="season-tier-name">{t(tier.labelKey)}</span>
               </div>
-              <span className="season-tier-name">{t(tier.labelKey)}</span>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
     </section>
