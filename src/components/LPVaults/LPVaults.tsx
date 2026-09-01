@@ -375,6 +375,20 @@ const TooltipLabel: React.FC<{
 };
 
 
+const apyWindowLabel = (secs: any): string => {
+  const s = Number(secs || 0);
+  if (!s) return '';
+  const days = s / 86400;
+  return days >= 2 ? `${Math.round(days)}d` : `${Math.max(1, Math.round(s / 3600))}h`;
+};
+
+const apyDisplay = (pct: any): string => {
+  const n = Number(pct);
+  if (!Number.isFinite(n)) return '—';
+  if (n > 999) return '>+999%';
+  return `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`;
+};
+
 const vaultPnlUsd = (pnl: any): number => {
   if (!pnl) return 0;
   const open = pnl.entryNav != null;
@@ -1242,12 +1256,14 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     </span>
                   </div>
                   <div className="vault-metric">
-                    <span className="vault-metric-label">APY</span>
+                    <span className="vault-metric-label">
+                      {`APY${apyWindowLabel(stableSelectedVault.apyWindowSecs) ? ` (${apyWindowLabel(stableSelectedVault.apyWindowSecs)})` : ''}`}
+                    </span>
                     <span
-                      className={`vault-metric-value ${stableSelectedVault.apyPct != null ? (Number(stableSelectedVault.apyPct) >= 0 ? 'metric-positive' : 'metric-negative') : ''}`}
+                      className={`vault-metric-value ${stableSelectedVault.apyPct != null && Number.isFinite(Number(stableSelectedVault.apyPct)) ? (Number(stableSelectedVault.apyPct) >= 0 ? 'metric-positive' : 'metric-negative') : ''}`}
                     >
-                      {stableSelectedVault.apyPct != null && Number.isFinite(Number(stableSelectedVault.apyPct))
-                        ? `${Number(stableSelectedVault.apyPct) >= 0 ? '+' : ''}${Number(stableSelectedVault.apyPct).toFixed(2)}%`
+                      {stableSelectedVault.apyPct != null
+                        ? apyDisplay(stableSelectedVault.apyPct)
                         : '—'}
                     </span>
                   </div>
