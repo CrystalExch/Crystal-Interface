@@ -4503,3 +4503,15 @@
   display: flex;
   gap: 0.45rem;
 }
+
+/* the time column was the narrowest of the five and its cell centres text, so a
+   full "Aug 31 22:32" overflowed on both sides and lost its left edge */
+.meme-oc-section-content[data-section="trades"] .meme-oc-header-5-col,
+.meme-oc-section-content[data-section="trades"] .meme-portfolio-oc-item-5-col {
+  grid-template-columns: 1.7fr 1fr 1.2fr 1.2fr 1.3fr;
+}
+
+.meme-oc-section-content[data-section="trades"] .meme-oc-cell:last-child {
+  justify-content: flex-start;
+  text-align: left;
+}
