@@ -4029,7 +4029,11 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         className={`trenches-activity-tab ${activeHistoryTab === tab.key ? 'active' : ''}`}
                         onClick={() => setActiveHistoryTab(tab.key as 'positions' | 'history' | 'trades' | 'top100')}
                       >
-                        {tab.label}
+                        {tab.key === 'positions'
+                          ? `${tab.label} · ${trenchesSelectedWallets.size > 0
+                            ? `${trenchesSelectedWallets.size} wallet${trenchesSelectedWallets.size === 1 ? '' : 's'}`
+                            : 'all wallets'}`
+                          : tab.label}
                       </button>
                     ))}
                   </div>
