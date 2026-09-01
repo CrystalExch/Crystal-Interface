@@ -1619,6 +1619,34 @@ const Portfolio: React.FC<PortfolioProps> = ({
     trades: number; buyCount: number; sellCount: number;
   }>>({});
 
+  // the merged rest payload carries last_trade_ts, but the positions effect
+  // skips that fetch entirely while websocket frames are fresh, so on a live
+  // page it never arrives. fetch it on its own instead
+  const [lastTrades, setLastTrades] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    const addr = (isSpectating && spectatedAddress) ? spectatedAddress : address;
+    if (!addr) { setLastTrades({}); return; }
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await fetch(`${settings.backend}/portfolio/${addr.toLowerCase()}/last-trades`);
+        if (!res.ok) return;
+        const body = await res.json();
+        if (cancelled) return;
+        const next: Record<string, number> = {};
+        Object.entries(body?.lastTrades ?? {}).forEach(([t, ts]) => { next[t.toLowerCase()] = Number(ts) || 0; });
+        setLastTrades(next);
+      } catch { }
+    };
+    load();
+    const id = setInterval(load, 60000);
+    return () => { cancelled = true; clearInterval(id); };
+  }, [address, isSpectating, spectatedAddress]);
+
+  const tradeTsOf = (p: any) =>
+    lastTrades[String(p?.tokenId || '').toLowerCase()] || Number(p?.lastTradeTs ?? 0);
+
   const lastTradeLabel = (ts?: number) => {
     if (!ts) return '—';
     const secs = Math.max(0, Math.floor(Date.now() / 1000 - ts));
@@ -4369,7 +4397,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                 </div>
 
                                 <div className="meme-oc-cell">
-                                  <span className="meme-token-amount">{lastTradeLabel(p.lastTradeTs)}</span>
+                                  <span className="meme-token-amount">{lastTradeLabel(tradeTsOf(p))}</span>
                                 </div>
 
                                 <div className="meme-oc-cell">
@@ -4482,7 +4510,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         (() => {
                           const filteredHistory = [...activePositions
                             .filter(p => p.remainingTokens == 0)]
-                            .sort((a, b) => (b.lastTradeTs ?? 0) - (a.lastTradeTs ?? 0))
+                            .sort((a, b) => tradeTsOf(b) - tradeTsOf(a))
                             .filter(p => {
                               if (!trenchesSearchQuery.trim()) return true;
 
@@ -4627,7 +4655,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                   </div>
                                 </div>
                                 <div className="meme-oc-cell">
-                                  <span className="meme-token-amount">{lastTradeLabel(p.lastTradeTs)}</span>
+                                  <span className="meme-token-amount">{lastTradeLabel(tradeTsOf(p))}</span>
                                 </div>
                                 <div className="meme-oc-cell">
                                   <div className="meme-portfolio-actions">
