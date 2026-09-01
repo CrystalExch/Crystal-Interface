@@ -12712,6 +12712,17 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     tx
                   }}}
                 }
+                fillMap {
+                  shards(first: 1000) { batches(first: 1000) { fills(first: 1000) {
+                    id
+                    market { id baseAsset quoteAsset }
+                    price
+                    nativeId
+                    fillAmount
+                    receivedAmount
+                    tx
+                  }}}
+                }
               }
             }
           `;
@@ -12728,7 +12739,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
           if (!isAddressInfoFetching) return;
 
-          const flatten = (map: any, key: "orders" | "trades") =>
+          const flatten = (map: any, key: "orders" | "trades" | "fills") =>
             (map?.shards ?? [])
               .flatMap((s: any) => s?.batches ?? [])
               .flatMap((b: any) => b?.[key] ?? []);
@@ -12812,6 +12823,36 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 ]);
               }
             }
+
+            const orderSide = new Map<string, { isBuy: boolean; at: number }>();
+            for (const o of allOrders) {
+              const idParts = (o.id ?? "").split(":");
+              const tail = parseInt(idParts[idParts.length - 1] ?? "0", 10) || 0;
+              orderSide.set(
+                `${String(o.market?.id ?? "").toLowerCase()}|${Number(o.price)}|${tail}`,
+                { isBuy: !!o.isBuy, at: Number(o.updatedAt ?? o.placedAt ?? 0) },
+              );
+            }
+
+            const fills = flatten(acct.fillMap, "fills") || [];
+            for (const f of fills) {
+              const marketKey = getMarketKey(f.market);
+              if (!marketKey) continue;
+              const side = orderSide.get(
+                `${String(f.market?.id ?? "").toLowerCase()}|${Number(f.price)}|${Number(f.nativeId ?? 0)}`,
+              );
+              temptradehistory.push([
+                Number(f.fillAmount ?? 0),
+                Number(f.receivedAmount ?? 0),
+                side?.isBuy ? 1 : 0,
+                Number(f.price ?? 0),
+                marketKey,
+                f.tx,
+                side?.at ?? 0,
+                0,
+              ]);
+            }
+            temptradehistory.sort((a, b) => Number(b[6]) - Number(a[6]));
           }
 
           setorders((orders) => {

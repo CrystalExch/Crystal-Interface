@@ -1,4 +1,5 @@
 import { useLanguage } from '../../contexts/LanguageContext';
+import CopyButton from '../CopyButton/CopyButton';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { tokenImageUrl } from '../../utils/tokenImage';
 import { createPortal } from 'react-dom';
@@ -1890,12 +1891,7 @@ const handleTradeQuickBuy = useCallback(
                               <span className="address">
                                 {formatAddress(wallet.address)}
                               </span>
-                              <button
-                                className="wtw-copy-address"
-                                onClick={() => handleCopyAddress(wallet.address)}
-                              >
-                                <img src={copy} alt={t('copy2')} />
-                              </button>
+                              <CopyButton textToCopy={wallet.address} />
                             </div>
                           </div>
                         </div>

@@ -3414,14 +3414,21 @@
 }
 
 .vault-skeleton::before {
-  animation: shimmer 1.5s ease-in-out infinite;
+  animation: vault-skeleton-sweep 1.5s ease-in-out infinite;
   background: linear-gradient(90deg, transparent, var(--vault-skeleton-shimmer), transparent);
   content: '';
   height: 100%;
   left: 0;
   position: absolute;
   top: 0;
+  transform: translateX(-100%);
   width: 100%
+}
+
+@keyframes vault-skeleton-sweep {
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 .vault-skeleton-name {
@@ -4901,7 +4908,8 @@
   border-color: rgba(239, 81, 81, 0.65);
 }
 
-.form-input-error {
+.form-input-error,
+.form-group small.form-input-error {
   color: #ef5151;
   font-size: 0.75rem;
   margin-top: 4px;
