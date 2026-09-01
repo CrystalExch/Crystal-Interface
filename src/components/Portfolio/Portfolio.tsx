@@ -1241,6 +1241,28 @@ const Portfolio: React.FC<PortfolioProps> = ({
         walletTransfers.get(transfer.fromAddress)!.push(transfer);
       }
 
+      const gasLimits = new Map<string, bigint>();
+      const estimateGasFor = async (from: string, to: string) => {
+        const key = to.toLowerCase();
+        const hit = gasLimits.get(key);
+        if (hit) return hit;
+        let gasLimit = 21000n;
+        try {
+          const res = await fetch(settings.chainConfig[activechain].httpurl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_estimateGas', params: [{ from, to, value: '0x1' }] }),
+          });
+          const est = (await res.json())?.result;
+          if (est) {
+            const padded = BigInt(est) * 2n;
+            gasLimit = padded > 21000n ? padded : 21000n;
+          }
+        } catch { void 0; }
+        gasLimits.set(key, gasLimit);
+        return gasLimit;
+      };
+
       const transferPromises = [];
 
       for (const [walletAddress, transfers] of walletTransfers.entries()) {
@@ -1248,13 +1270,14 @@ const Portfolio: React.FC<PortfolioProps> = ({
         for (const transfer of transfers) {
           const wallet = nonces.current.get(walletAddress)
           const amountInWei = BigInt(Math.round(transfer.amount * 10 ** 18));
+          const gasLimit = await estimateGasFor(walletAddress, transfer.toAddress);
           const params = [{
             uo: {
               target: transfer.toAddress as `0x${string}`,
               value: amountInWei,
               data: '0x'
             }
-          }, 21000n, 0n, false, transfer.fromPrivateKey, wallet?.nonce]
+          }, gasLimit, 0n, false, transfer.fromPrivateKey, wallet?.nonce]
           if (wallet) wallet.nonce += 1
           wallet?.pendingtxs.push(params);
           const transferPromise = sendUserOperationAsync(...params)
@@ -5056,9 +5079,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
               {t('trenches')}
             </span>
             <span
-              className="portfolio-tab-title nonactive"
-              style={{ opacity: 0.4, cursor: 'not-allowed' }}
-              title="Coming soon"
+              className={`portfolio-tab-title ${activeTab === 'wallets' ? 'active' : 'nonactive'}`}
+              onClick={() => setActiveTab('wallets')}
             >
               {t('wallets')}
             </span>
@@ -5112,9 +5134,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
               {t('trenches')}
             </span>
             <span
-              className="portfolio-tab-title nonactive"
-              style={{ opacity: 0.4, cursor: 'not-allowed' }}
-              title="Coming soon"
+              className={`portfolio-tab-title ${activeTab === 'wallets' ? 'active' : 'nonactive'}`}
+              onClick={() => setActiveTab('wallets')}
             >
               {t('wallets')}
             </span>
