@@ -4,6 +4,7 @@ import { Share2 } from 'lucide-react';
 import EnterCode from './EnterACode';
 import ReferralResources from './ReferralResources';
 import Leaderboard from './Leaderboard';
+import SeasonCard from './SeasonCard';
 import VolumeTier from '../VolumeTier/VolumeTier';
 import ReferralBackground from '../../assets/referrals_bg.webp';
 import defaultPfp from '../../assets/leaderboard_default.png';
@@ -96,24 +97,15 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
                 <h2 className="earnings-title">{t('earningsDashboard')}</h2>
                 <p className="earnings-subtitle">{t('trackYourReferralEarnings')}</p>
               </div>
-              <div className="referred-count">
-                <div className="referral-user-right-side">
-                  {/* both values are derived locally, so they never wait on the backend fetch */}
-                  <span className="referral-username">
-                    {address ? `${address.slice(0, 6)}...${address.slice(-4)}` : displayName}
-                  </span>
-                  <div className="user-points-subtitle">
-                    {client && usedRefLink
-                      ? 1.375
-                      : client
-                      ? 1.25
-                      : usedRefLink
-                      ? 1.1
-                      : 1}
-                    {t('xCrystals')}
+              {(address || displayName) && (
+                <div className="referred-count">
+                  <div className="referral-user-right-side">
+                    <span className="referral-username">
+                      {address ? `${address.slice(0, 6)}...${address.slice(-4)}` : displayName}
+                    </span>
                   </div>
                 </div>
-              </div>
+              )}
 
 
 
@@ -151,6 +143,8 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
               </div>
             </div>
           </div>
+
+          <SeasonCard />
 
           <VolumeTier address={address} />
 
