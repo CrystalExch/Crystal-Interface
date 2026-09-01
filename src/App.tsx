@@ -1161,7 +1161,24 @@ const NAD_FUN_EVENTS = {
   }, []);
 
   const [windowWidth, setWindowWidth] = useState(window.innerWidth);
-  const normTradeId = (raw: any): string => {
+  const sprayRawTransaction = (urls: any[], signedTx: string): Promise<string | null> => {
+  const body = JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'eth_sendRawTransaction', params: [signedTx] });
+  // the primary endpoint is read for its json-rpc error: the rest stay opaque
+  // fire-and-forget for propagation. without this a rejected broadcast was
+  // invisible and surfaced only as the receipt wait timing out
+  const readable = urls.slice(0, 1).map((url: any) =>
+    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+      .then((r) => r.json())
+      .then((j: any) => (j?.error?.message ? String(j.error.message) : null))
+      .catch(() => null),
+  );
+  urls.slice(1).forEach((url: any) => {
+    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, mode: 'no-cors', body }).catch(() => { });
+  });
+  return readable[0] ?? Promise.resolve(null);
+};
+
+const normTradeId = (raw: any): string => {
   const v = String(raw ?? '');
   const cut = v.lastIndexOf('-');
   if (cut === -1) return v.toLowerCase();
@@ -1781,6 +1798,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       let hash: `0x${string}`;
       let receipt: any;
       let err: any;
+      let broadcastError: Promise<string | null> | null = null;
       if (!!pk) {
         gasLimit = gasLimit > 0n ? gasLimit : 1000000n;
         const tx = {
@@ -1797,19 +1815,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         hash = keccak256(signedTx as `0x${string}`);
 
         const RPC_URLS = settings.chainConfig[activechain].RPC_URLS;
-        RPC_URLS.forEach((url: any) => {
-          fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            mode: 'no-cors',
-            body: JSON.stringify({
-              jsonrpc: '2.0',
-              id: 0,
-              method: 'eth_sendRawTransaction',
-              params: [signedTx]
-            })
-          }).catch();
-        });
+        broadcastError = sprayRawTransaction(RPC_URLS, signedTx);
       }
       else if (validOneCT && !mainWallet) {
         gasLimit = gasLimit > 0n ? gasLimit : 1000000n;
@@ -1831,19 +1837,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         hash = keccak256(signedTx as `0x${string}`);
 
         const RPC_URLS = settings.chainConfig[activechain].RPC_URLS;
-        RPC_URLS.forEach((url: any) => {
-          fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            mode: 'no-cors',
-            body: JSON.stringify({
-              jsonrpc: '2.0',
-              id: 0,
-              method: 'eth_sendRawTransaction',
-              params: [signedTx]
-            })
-          }).catch();
-        });
+        broadcastError = sprayRawTransaction(RPC_URLS, signedTx);
       }
       else {
         hash = await rawSendUserOperationAsync(params)
@@ -1868,6 +1862,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       }
       catch (e: any) {
         err = e
+        if (broadcastError) {
+          const rejected = await broadcastError;
+          if (rejected) err = new Error(rejected);
+        }
         if (retryCount > 0 && e?.message.includes("execution reverted")) {
           const wallet = nonces.current.get(addr);
           const retryParams = [params, gasLimit * 5n, prioFee, mainWallet, pk, wallet.nonce, noReceipt, returnReceipt, retryCount - 1, addr] as [
@@ -9209,15 +9207,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
 
-      const overlay = document.getElementById('global-drag-overlay');
-      if (overlay) {
-        document.body.removeChild(overlay);
-      }
+      document.getElementById('app-vertical-drag-overlay')?.remove();
     };
 
     if (isVertDragging) {
       const overlay = document.createElement('div');
-      overlay.id = 'global-drag-overlay';
+      overlay.id = 'app-vertical-drag-overlay';
       overlay.style.position = 'fixed';
       overlay.style.top = '0';
       overlay.style.left = '0';
@@ -9237,10 +9232,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       });
       window.removeEventListener('mouseup', handleMouseUp, { capture: true });
 
-      const overlay = document.getElementById('global-drag-overlay');
-      if (overlay) {
-        document.body.removeChild(overlay);
-      }
+      document.getElementById('app-vertical-drag-overlay')?.remove();
     };
   }, [isVertDragging]);
 

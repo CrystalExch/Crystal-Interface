@@ -577,15 +577,12 @@ const Perps: React.FC<PerpsProps> = ({
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
 
-      const overlay = document.getElementById('global-drag-overlay');
-      if (overlay) {
-        document.body.removeChild(overlay);
-      }
+      document.getElementById('perps-drag-overlay')?.remove();
     };
 
     if (isDragging2) {
       const overlay = document.createElement('div');
-      overlay.id = 'global-drag-overlay';
+      overlay.id = 'perps-drag-overlay';
       overlay.style.position = 'fixed';
       overlay.style.top = '0';
       overlay.style.left = '0';
@@ -605,10 +602,7 @@ const Perps: React.FC<PerpsProps> = ({
       });
       window.removeEventListener('mouseup', handleMouseUp, { capture: true });
 
-      const overlay = document.getElementById('global-drag-overlay');
-      if (overlay) {
-        document.body.removeChild(overlay);
-      }
+      document.getElementById('perps-drag-overlay')?.remove();
     };
   }, [isDragging2, orderbookPosition]);
 
@@ -681,15 +675,12 @@ const Perps: React.FC<PerpsProps> = ({
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
 
-      const overlay = document.getElementById('global-vert-drag-overlay');
-      if (overlay) {
-        document.body.removeChild(overlay);
-      }
+      document.getElementById('perps-vertical-drag-overlay')?.remove();
     };
 
     if (isVertDragging) {
       const overlay = document.createElement('div');
-      overlay.id = 'global-vert-drag-overlay';
+      overlay.id = 'perps-vertical-drag-overlay';
       overlay.style.position = 'fixed';
       overlay.style.top = '0';
       overlay.style.left = '0';
@@ -707,10 +698,7 @@ const Perps: React.FC<PerpsProps> = ({
       window.removeEventListener('mousemove', handleMouseMove, { capture: true });
       window.removeEventListener('mouseup', handleMouseUp, { capture: true });
 
-      const overlay = document.getElementById('global-vert-drag-overlay');
-      if (overlay) {
-        document.body.removeChild(overlay);
-      }
+      document.getElementById('perps-vertical-drag-overlay')?.remove();
     };
   }, [isVertDragging, setOrderCenterHeight]);
 

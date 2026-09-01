@@ -111,15 +111,12 @@ const ChartOrderbookPanel: React.FC<ChartOrderbookPanelProps> = ({
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
 
-      const overlay = document.getElementById('global-drag-overlay');
-      if (overlay) {
-        document.body.removeChild(overlay);
-      }
+      document.getElementById('chart-panel-drag-overlay')?.remove();
     };
 
     if (isDragging) {
       const overlay = document.createElement('div');
-      overlay.id = 'global-drag-overlay';
+      overlay.id = 'chart-panel-drag-overlay';
       overlay.style.position = 'fixed';
       overlay.style.top = '0';
       overlay.style.left = '0';
@@ -139,10 +136,7 @@ const ChartOrderbookPanel: React.FC<ChartOrderbookPanelProps> = ({
       });
       window.removeEventListener('mouseup', handleMouseUp, { capture: true });
 
-      const overlay = document.getElementById('global-drag-overlay');
-      if (overlay) {
-        document.body.removeChild(overlay);
-      }
+      document.getElementById('chart-panel-drag-overlay')?.remove();
     };
   }, [isDragging, orderbookPosition, layoutMode]); 
 

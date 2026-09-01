@@ -1071,15 +1071,12 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
 
-      const overlay = document.getElementById('global-vert-drag-overlay');
-      if (overlay) {
-        document.body.removeChild(overlay);
-      }
+      document.getElementById('meme-vertical-drag-overlay')?.remove();
     };
 
     if (isVertDragging) {
       const overlay = document.createElement('div');
-      overlay.id = 'global-vert-drag-overlay';
+      overlay.id = 'meme-vertical-drag-overlay';
       overlay.style.position = 'fixed';
       overlay.style.top = '0';
       overlay.style.left = '0';
@@ -1097,10 +1094,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
       window.removeEventListener('mousemove', handleMouseMove, { capture: true });
       window.removeEventListener('mouseup', handleMouseUp, { capture: true });
 
-      const overlay = document.getElementById('global-vert-drag-overlay');
-      if (overlay) {
-        document.body.removeChild(overlay);
-      }
+      document.getElementById('meme-vertical-drag-overlay')?.remove();
     };
   }, [isVertDragging]);
 
