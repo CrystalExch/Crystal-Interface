@@ -1292,11 +1292,20 @@ const handleTradeQuickBuy = useCallback(
       const isBuy = trade.type === 'buy';
       const isSell = trade.type === 'sell';
 
-      if (isBuy && !activeFilters.transactionTypes.buyMore) {
-        return false;
+      // the indexer flags whether a trade opened or closed a position, so each
+      // checkbox filters on its own. rows from before the flag existed leave it
+      // undefined, and those stay visible rather than being silently dropped
+      if (isBuy) {
+        const { firstBuy, buyMore } = activeFilters.transactionTypes;
+        if (!firstBuy && !buyMore) return false;
+        if (trade.openedPosition === true && !firstBuy) return false;
+        if (trade.openedPosition === false && !buyMore) return false;
       }
-      if (isSell && !activeFilters.transactionTypes.sellPartial) {
-        return false;
+      if (isSell) {
+        const { sellAll, sellPartial } = activeFilters.transactionTypes;
+        if (!sellAll && !sellPartial) return false;
+        if (trade.closedPosition === true && !sellAll) return false;
+        if (trade.closedPosition === false && !sellPartial) return false;
       }
 
       // the column renders market cap in usd, so the filter has to compare in usd

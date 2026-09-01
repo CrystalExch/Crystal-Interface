@@ -6158,6 +6158,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       timestamp: timestamp * 1000,
       txHash: trade.transaction?.id || trade.transactionHash || trade.id,
       type: isBuy ? 'buy' : 'sell',
+      // the indexer walks the wallet's running position per token, so these say
+      // whether the trade opened or closed a position rather than just its side.
+      // undefined on older cached rows, which the filters treat as unknown
+      openedPosition: trade.openedPosition,
+      closedPosition: trade.closedPosition,
       launchpad: trade.launchpad || (Number(trade.source) === 1 ? 'nadfun' : 'crystal'),
       status: trade.migrated ? 'graduated' : 'new',
       createdAt: new Date(timestamp * 1000).toISOString(),
@@ -6427,6 +6432,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             tokenIcon: t.metadataCid || undefined,
             source: t.source,
             migrated: t.migrated,
+            openedPosition: t.openedPosition,
+            closedPosition: t.closedPosition,
             amountIn: isBuy ? native : tokens,
             amountOut: isBuy ? tokens : native,
             timestamp: Number(t.time ?? t.block ?? 0) * 1000 || Date.now(),
