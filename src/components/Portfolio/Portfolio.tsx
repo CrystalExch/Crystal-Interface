@@ -4487,7 +4487,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         (() => {
                           const filteredHistory = [...activePositions
                             .filter(p => p.remainingTokens == 0)]
-                            .sort((a, b) => tradeTsOf(b) - tradeTsOf(a))
                             .filter(p => {
                               if (!trenchesSearchQuery.trim()) return true;
 
@@ -4500,7 +4499,9 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                 tokenSymbol.includes(searchLower) ||
                                 tokenAddress.includes(searchLower);
                             })
-                            .sort((a, b) => (b.pnlNative ?? 0) - (a.pnlNative ?? 0));
+                            // most recently closed first. this has to be the last
+                            // sort in the chain or it gets overwritten
+                            .sort((a, b) => tradeTsOf(b) - tradeTsOf(a));
 
                           if (filteredHistory.length === 0) {
                             return (
