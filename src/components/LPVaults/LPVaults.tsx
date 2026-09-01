@@ -409,29 +409,17 @@ const apyDisplay = (pct: any): string => {
   return `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`;
 };
 
-const vaultPnlUsd = (pnl: any): number => {
-  if (!pnl) return 0;
-  const open = pnl.entryNav != null;
-  return open ? Number(pnl.unrealizedPnlUsd ?? 0) : Number(pnl.realizedPnlUsd ?? 0);
-};
-
 const vaultPnlTone = (pnl: any): string => {
-  if (!pnl) return '';
-  const open = pnl.entryNav != null;
-  if (!open && !Number(pnl.realizedPnlUsd ?? 0)) return '';
-  return vaultPnlUsd(pnl) >= 0 ? 'metric-positive' : 'metric-negative';
+  if (!pnl || pnl.entryNav == null) return '';
+  return Number(pnl.unrealizedPnlUsd ?? 0) >= 0 ? 'metric-positive' : 'metric-negative';
 };
 
 const vaultPnlText = (pnl: any): string => {
-  if (!pnl) return '—';
-  const money = (v: number) => `${v >= 0 ? '+' : '-'}$${Math.abs(v).toFixed(2)}`;
-  const realized = Number(pnl.realizedPnlUsd ?? 0);
-  if (pnl.entryNav == null) {
-    return realized ? `${money(realized)} realized` : '—';
-  }
+  if (!pnl || pnl.entryNav == null) return '—';
+  const usd = Number(pnl.unrealizedPnlUsd ?? 0);
   const pct = Number(pnl.unrealizedPnlPct ?? 0);
-  const open = `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}% (${money(Number(pnl.unrealizedPnlUsd ?? 0))})`;
-  return realized ? `${open} · ${money(realized)} realized` : open;
+  const money = `${usd >= 0 ? '+' : '-'}$${Math.abs(usd).toFixed(2)}`;
+  return `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}% (${money})`;
 };
 
 const LPVaults: React.FC<LPVaultsProps> = ({
