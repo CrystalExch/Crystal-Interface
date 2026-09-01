@@ -724,7 +724,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
         });
         break;
     }
-
+    
     await sendUserOperationAsync({ uo: deployUo });
     window.setTimeout(() => {
       try {

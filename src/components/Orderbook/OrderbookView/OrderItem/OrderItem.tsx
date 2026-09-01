@@ -72,9 +72,6 @@ const OrderItem = React.forwardRef<HTMLLIElement, OrderItemProps>(
     const dynamicStyle = {
       height: `calc(var(--order-item-height, 20.5px) + ${extra}px)`,
     };
-    const displayPrice = formatSubscript(formatSig(price.toFixed(Math.floor(Math.log10(priceFactor))), marketType != 0));
-    const displaySize = formatCommas(size.toFixed(maxDecimals));
-    const displayTotalSize = formatCommas(totalSize.toFixed(maxDecimals));
 
     if (isPhantom) {
       return (
@@ -105,16 +102,16 @@ const OrderItem = React.forwardRef<HTMLLIElement, OrderItemProps>(
           <div className="totalSizeBar" style={totalSizeBarStyle} />
           <div className="order-content">
             <span className="order-price" style={{ color }}>
-              {displayPrice}
+              {formatSubscript(formatSig(price.toFixed(Math.floor(Math.log10(priceFactor))), marketType != 0))}
               {hasUserOrder && (
-                <span className="user-order-dot">&bull;</span>
+                <span className="user-order-dot">•</span>
               )}
             </span>
-            <span className="order-size" title={displaySize}>
-              {displaySize}
+            <span className="order-size">
+              {formatCommas(size.toFixed(maxDecimals))}
             </span>
-            <span className="total-size" title={displayTotalSize}>
-              {displayTotalSize}
+            <span className="total-size">
+              {formatCommas(totalSize.toFixed(maxDecimals))}
             </span>
           </div>
         </div>
