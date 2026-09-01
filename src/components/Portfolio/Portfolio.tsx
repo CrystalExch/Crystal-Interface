@@ -841,7 +841,18 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const spotServerTotal = spotPortfolio?.summary?.totalAccountValue != null
     ? Number(spotPortfolio.summary.totalAccountValue)
     : null;
-  const spotBodyPending = activeTab === 'spot' && !isSpectating && spotPortfolio == null;
+  // hold the skeleton only long enough to avoid the wallet-only flash. a slow or
+  // failed /spot must never strand the page in a loading state, so fall back to
+  // the client computed value once the grace window passes
+  const [spotGraceOver, setSpotGraceOver] = useState(false);
+  useEffect(() => {
+    setSpotGraceOver(false);
+    if (activeTab !== 'spot' || isSpectating) return;
+    const id = setTimeout(() => setSpotGraceOver(true), 4000);
+    return () => clearTimeout(id);
+  }, [activeTab, isSpectating, address]);
+  const spotBodyPending =
+    activeTab === 'spot' && !isSpectating && spotPortfolio == null && !spotGraceOver;
   const vaultPositionValue = Number(spotPortfolio?.summary?.vaultsValue ?? 0);
   const liquidityPositionValue = Number(spotPortfolio?.summary?.liquidityValue ?? 0);
   const openOrdersByMarket = useMemo(() => {
