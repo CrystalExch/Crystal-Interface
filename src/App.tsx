@@ -23942,7 +23942,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 await refetch()
                 txPending.current = false
               } catch (error) {
-                console.log(error)
+                console.error('spot order failed:', txErrorMessage(error), error)
                 if (!(error instanceof TransactionExecutionError)) {
                   newTxPopup(
                     hash,
