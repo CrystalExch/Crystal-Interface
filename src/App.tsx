@@ -1854,7 +1854,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           }),
           new Promise((_, reject) =>
             setTimeout(
-              () => reject(new Error('transaction timeout; retry with a higher priority fee')),
+              // a timeout is not a failure: the transaction is signed and broadcast,
+              // it just has not been seen land yet, so carry the hash and let the
+              // caller report it as pending rather than telling the user it failed
+              () => reject(Object.assign(new Error('transaction still pending'), { pending: true, hash })),
               !pk && !(validOneCT && !mainWallet) ? 20000 : 3000,
             )
           ),
@@ -6156,6 +6159,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       timestamp: timestamp * 1000,
       txHash: trade.transaction?.id || trade.transactionHash || trade.id,
       type: isBuy ? 'buy' : 'sell',
+      launchpad: trade.launchpad || (Number(trade.source) === 1 ? 'nadfun' : 'crystal'),
+      status: trade.migrated ? 'graduated' : 'new',
       createdAt: new Date(timestamp * 1000).toISOString(),
     };
   }, [address]);
@@ -6421,6 +6426,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             name: t.name || t.symbol || 'Token',
             tokenAddress: String(t.token || '').toLowerCase(),
             tokenIcon: t.metadataCid || undefined,
+            source: t.source,
+            migrated: t.migrated,
             amountIn: isBuy ? native : tokens,
             amountOut: isBuy ? tokens : native,
             timestamp: Number(t.time ?? t.block ?? 0) * 1000 || Date.now(),
@@ -6468,6 +6475,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             name: r.name || r.symbol || 'Token',
             tokenAddress: String(r.token || '').toLowerCase(),
             tokenIcon: r.metadataCid || undefined,
+            source: r.source,
+            migrated: r.migrated,
             amountIn: isBuy ? native : tokens,
             amountOut: isBuy ? tokens : native,
             timestamp: Number(r.time ?? 0) * 1000 || Date.now(),
@@ -23941,12 +23950,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 }
                 await refetch()
                 txPending.current = false
-              } catch (error) {
-                console.error('spot order failed:', txErrorMessage(error), error)
+              } catch (error: any) {
+                const stillPending = error?.pending === true;
+                if (stillPending) console.warn('spot order not seen land yet:', error?.hash)
+                else console.error('spot order failed:', txErrorMessage(error), error)
                 if (!(error instanceof TransactionExecutionError)) {
                   newTxPopup(
-                    hash,
-                    "limitFailed",
+                    stillPending ? error?.hash : hash,
+                    stillPending ? "limitPending" : "limitFailed",
                     tokenIn == eth ? eth : tokenIn,
                     tokenOut == eth ? eth : tokenOut,
                     customRound(Number(amountIn) / 10 ** Number(tokendict[tokenIn == eth ? eth : tokenIn].decimals), 3),

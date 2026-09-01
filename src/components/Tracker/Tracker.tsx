@@ -1482,7 +1482,9 @@ const handleTradeQuickBuy = useCallback(
                           onMouseLeave={handleImageLeave}
                         >
                           <img src={tokenImageUrl(trade.tokenIcon, 100)} className="wtw-asset-icon" alt={trade.tokenName || trade.token} />
-                          <img src={crystal} className="wtw-launchpad-logo crystal" />
+                          {trade.launchpad !== 'nadfun' && (
+                            <img src={crystal} className="wtw-launchpad-logo crystal" />
+                          )}
                         </div>
                       )}
                       <div className="wtw-asset-details">
