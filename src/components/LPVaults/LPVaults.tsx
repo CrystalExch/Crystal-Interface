@@ -1144,19 +1144,38 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                 </div>
 
                 <div className="vault-detail-action-buttons">
-                  <button
-                    className={`vault-detail-deposit-btn ${!connected || stableSelectedVault.closed ? 'disabled' : ''}`}
-                    onClick={() => {
-                      if (!connected) {
-                        setpopup(4);
-                      } else if (!stableSelectedVault.closed) {
-                        setpopup(22);
-                      }
-                    }}
-                    disabled={!connected || stableSelectedVault.closed}
-                  >
-                    {t('deposit')}
-                  </button>
+                  {(() => {
+                    // every one of these makes the deposit revert on chain, so
+                    // the button must not offer a signature it knows will fail
+                    const depositBlockReason = (() => {
+                      if (stableSelectedVault.closed) return t('vaultClosed');
+                      if (stableSelectedVault.locked) return t('depositsPaused');
+                      try {
+                        const total = BigInt(stableSelectedVault?.totalShares ?? 0);
+                        const eff = BigInt(stableSelectedVault?.effectiveMaxShares ?? 0);
+                        if (eff > 0n && total + 1n >= eff) return t('depositCapReached');
+                        const maxS = BigInt(stableSelectedVault?.maxShares ?? 0);
+                        if (maxS > 0n && total >= maxS) return t('depositCapReached');
+                      } catch { }
+                      return null;
+                    })();
+                    return (
+                      <button
+                        className={`vault-detail-deposit-btn ${!connected || depositBlockReason ? 'disabled' : ''}`}
+                        title={depositBlockReason ?? undefined}
+                        onClick={() => {
+                          if (!connected) {
+                            setpopup(4);
+                          } else if (!depositBlockReason) {
+                            setpopup(22);
+                          }
+                        }}
+                        disabled={!connected || !!depositBlockReason}
+                      >
+                        {depositBlockReason ?? t('deposit')}
+                      </button>
+                    );
+                  })()}
 
                   <div
                     className={`vault-withdraw-lock-wrapper ${stableSelectedVaultWithdrawLocked ? 'locked' : ''}`}

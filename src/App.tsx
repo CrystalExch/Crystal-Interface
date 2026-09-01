@@ -2270,6 +2270,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [withdrawShares, setWithdrawShares] = useState('');
   const [withdrawExceedsBalance, setWithdrawExceedsBalance] = useState(false);
   const [withdrawPreview, setWithdrawPreview] = useState<{ amountQuote: bigint, amountBase: bigint } | null>(null);
+  const ownerCloseArmedRef = useRef(false);
   const [vaultInputStrings, setVaultInputStrings] = useState<{ quote: string, base: string }>({ quote: '', base: '' });
   const [vaultDepositAssetMode, setVaultDepositAssetMode] = useState<{
     quote: 'wrapped' | 'native';
@@ -3898,9 +3899,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   const calculateSharesFromPercentage = (percentage: string, userShares: any) => {
     if (!percentage || !userShares) return '0';
-    const percentageDecimal = parseFloat(percentage) / 100;
-    const sharesToWithdraw = BigInt(Math.floor(Number(userShares) * percentageDecimal));
-    return sharesToWithdraw.toString();
+    const pct = parseFloat(percentage);
+    if (!Number.isFinite(pct) || pct <= 0) return '0';
+    let shares: bigint;
+    try {
+      shares = BigInt(String(userShares));
+    } catch {
+      return '0';
+    }
+    // 100% must burn the exact share balance: routing it through Number() left
+    // float dust behind (or overshot and tripped the balance check) on large
+    // positions, which is also what strands sub-percent share crumbs in vaults
+    if (pct >= 100) return shares.toString();
+    const bps = BigInt(Math.round(pct * 100));
+    return ((shares * bps) / 10000n).toString();
   };
 
   // Display-only: withdraw shares are float-derived, so on Max the withdrawn
@@ -3926,6 +3938,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   };
 
   const handleWithdrawPercentageChange = (value: string) => {
+    ownerCloseArmedRef.current = false;
     const cleanValue = value.replace(/[^\d.]/g, '');
 
     const numericValue = parseFloat(cleanValue);
@@ -4156,8 +4169,47 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       const amountQuoteMin = applyVaultSlippageFloor(amountQuoteDesired, depositSlippageBps);
       const amountBaseMin = applyVaultSlippageFloor(amountBaseDesired, depositSlippageBps);
 
+      // one multicall tells us which approvals are actually needed; on a
+      // failed read fall through to approving both, which is what always
+      // happened before
+      let quoteAllowance = -1n;
+      let baseAllowance = -1n;
+      try {
+        const spender = crystalVaultsAddress as `0x${string}`;
+        const holder = address as `0x${string}`;
+        const erc20AllowanceAbi = [{
+          inputs: [
+            { name: 'owner', type: 'address' },
+            { name: 'spender', type: 'address' },
+          ],
+          name: 'allowance',
+          outputs: [{ name: '', type: 'uint256' }],
+          stateMutability: 'view',
+          type: 'function',
+        }] as const;
+        const reads: any[] = [];
+        if (quoteTokenAddress !== '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE') {
+          reads.push({ abi: erc20AllowanceAbi, address: quoteTokenAddress as `0x${string}`, functionName: 'allowance', args: [holder, spender] });
+        }
+        if (baseTokenAddress !== '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE') {
+          reads.push({ abi: erc20AllowanceAbi, address: baseTokenAddress as `0x${string}`, functionName: 'allowance', args: [holder, spender] });
+        }
+        if (reads.length > 0) {
+          const res = (await readContracts(config, { contracts: reads })) as any[];
+          let i = 0;
+          if (quoteTokenAddress !== '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE') {
+            if (res[i]?.status === 'success') quoteAllowance = BigInt(res[i].result ?? 0);
+            i += 1;
+          }
+          if (baseTokenAddress !== '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE') {
+            if (res[i]?.status === 'success') baseAllowance = BigInt(res[i].result ?? 0);
+          }
+        }
+      } catch { }
+
       // Step 2: Approve Quote Token if needed
-      if (quoteTokenAddress !== '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE' && vaultDepositAmounts.quote > 0n) {
+      if (quoteTokenAddress !== '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE' && vaultDepositAmounts.quote > 0n &&
+        !(quoteAllowance >= 0n && quoteAllowance >= amountQuoteDesired)) {
         setDepositVaultStep('approve-quote');
         const approveQuoteUo = {
           target: quoteTokenAddress as `0x${string}`,
@@ -4181,7 +4233,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       }
 
       // Step 3: Approve Base Token if needed
-      if (baseTokenAddress !== '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE' && vaultDepositAmounts.base > 0n) {
+      if (baseTokenAddress !== '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE' && vaultDepositAmounts.base > 0n &&
+        !(baseAllowance >= 0n && baseAllowance >= amountBaseDesired)) {
         setDepositVaultStep('approve-base');
         const approveBaseUo = {
           target: baseTokenAddress as `0x${string}`,
@@ -4265,6 +4318,33 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const handleVaultWithdraw = async () => {
     if (withdrawShares == '' || parseFloat(withdrawShares) == 0 ||
       withdrawExceedsBalance || !withdrawPreview) return;
+
+    // the contract enforces both owner rules only after signing: a partial
+    // withdraw that drops the leader below 1/20 of supply reverts with
+    // InvalidOwnerShare, and a full withdraw closes the vault for good
+    try {
+      const isOwner = !!address && String(selectedVault?.owner || '').toLowerCase() === address.toLowerCase();
+      if (isOwner && !selectedVault?.closed) {
+        const sharesBI = BigInt(withdrawShares);
+        const ownerBI = BigInt(selectedVault?.userShares || 0);
+        const totalBI = BigInt(selectedVault?.totalShares || 0);
+        if (sharesBI < ownerBI) {
+          if ((ownerBI - sharesBI) * 20n <= totalBI - sharesBI) {
+            setWithdrawVaultError(
+              'As the vault leader you must keep at least 1/20 of total shares. Withdraw less, or withdraw 100% to close the vault.'
+            );
+            return;
+          }
+        } else if (!ownerCloseArmedRef.current) {
+          ownerCloseArmedRef.current = true;
+          setWithdrawVaultError(
+            'Withdrawing everything as the vault leader closes this vault permanently: all orders are cancelled and deposits stop. Press Withdraw again to confirm.'
+          );
+          return;
+        }
+      }
+      ownerCloseArmedRef.current = false;
+    } catch { }
 
     try {
       setIsVaultWithdrawSigning(true);
@@ -4381,6 +4461,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             baseTicker: tokendict[bAddr]?.ticker ?? v?.baseTicker ?? 'BASE',
             totalShares: BigInt(String(v?.totalShares ?? 0)),
             maxShares: BigInt(String(v?.maxShares ?? 0)),
+            effectiveMaxShares: BigInt(String(v?.effectiveMaxShares ?? 0)),
+            ownerShares: BigInt(String(v?.ownerShares ?? 0)),
             quoteBalance: BigInt(String(v?.quoteBalance ?? v?.latestBalance?.quoteBalance ?? 0)),
             baseBalance: BigInt(String(v?.baseBalance ?? v?.latestBalance?.baseBalance ?? 0)),
             lockup: Number(v?.lockup ?? 0),
@@ -4738,6 +4820,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             apyPct: data?.apyPct ?? baseVault?.apyPct ?? null,
             apyWindowSecs: data?.apyWindowSecs ?? baseVault?.apyWindowSecs ?? null,
             apyBasis: data?.apyBasis ?? baseVault?.apyBasis ?? null,
+            effectiveMaxShares: BigInt(String(data?.vault?.params?.effectiveMaxShares ?? baseVault?.effectiveMaxShares ?? 0)),
+            ownerShares: BigInt(String(data?.vault?.params?.ownerShares ?? baseVault?.ownerShares ?? 0)),
             userPnl: data?.userBalance?.pnl ?? null,
           } as any;
 
@@ -4764,6 +4848,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   apyPct: nextSelected.apyPct,
                   apyWindowSecs: nextSelected.apyWindowSecs,
                   apyBasis: nextSelected.apyBasis,
+                  effectiveMaxShares: nextSelected.effectiveMaxShares,
+                  ownerShares: nextSelected.ownerShares,
                   userPnl: nextSelected.userPnl,
                 }
                 : v
