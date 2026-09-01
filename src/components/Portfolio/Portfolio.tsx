@@ -832,6 +832,23 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const spotBodyPending = activeTab === 'spot' && !isSpectating && spotPortfolio == null;
   const vaultPositionValue = Number(spotPortfolio?.summary?.vaultsValue ?? 0);
   const liquidityPositionValue = Number(spotPortfolio?.summary?.liquidityValue ?? 0);
+  const openOrdersByMarket = useMemo(() => {
+    const rows = new Map<string, { market: string; pair: string; buyUsd: number; sellUsd: number }>();
+    ((spotPortfolio?.orders ?? []) as any[]).forEach((o) => {
+      const market = String(o?.market ?? '');
+      if (!market) return;
+      const row = rows.get(market) ?? { market, pair: o?.pair || '', buyUsd: 0, sellUsd: 0 };
+      if (!row.pair && o?.pair) row.pair = o.pair;
+      const value = Number(o?.valueUsd ?? 0);
+      if (Number.isFinite(value)) {
+        if (o?.isBuy) row.buyUsd += value;
+        else row.sellUsd += value;
+      }
+      rows.set(market, row);
+    });
+    return [...rows.values()].sort((a, b) => b.buyUsd + b.sellUsd - (a.buyUsd + a.sellUsd));
+  }, [spotPortfolio?.orders]);
+
   const openOrdersValue = Number(spotPortfolio?.summary?.ordersValue ?? 0);
   const amountInvested =
     (Number.isFinite(vaultPositionValue) ? vaultPositionValue : 0) +
@@ -1424,8 +1441,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
       const ethToken = tokenList.find(t => t.address === settings.chainConfig[activechain].eth);
       if (ethToken && balances[ethToken.address]) {
-        const amount = balances[ethToken.address] - (settings.chainConfig[activechain].gasamount + BigInt(10000000000000000000)) > BigInt(0)
-          ? balances[ethToken.address] - (settings.chainConfig[activechain].gasamount + BigInt(10000000000000000000))
+        const amount = balances[ethToken.address] - settings.chainConfig[activechain].gasamount > BigInt(0)
+          ? balances[ethToken.address] - settings.chainConfig[activechain].gasamount
           : BigInt(0);
 
         const availableBalance = Number(amount) / 10 ** Number(ethToken.decimals);
@@ -3252,22 +3269,24 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         <span style={{ fontSize: '0.75rem', color: '#e0e3f473' }}>{t('value')}</span>
                       </div>
                       <div className="stats-list">
-                        {(spotPortfolio?.orders ?? []).map((o: any) => (
-                          <div key={`${o.market}-${o.isBuy ? 'b' : 's'}`} className="stat-row">
+                        {openOrdersByMarket.map((o) => (
+                          <div key={o.market} className="stat-row">
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                              <span className={o.isBuy ? 'positive' : 'negative'}>{o.isBuy ? 'B' : 'S'}</span>
                               {o.pair || `${(o.market || '').slice(0, 6)}…${(o.market || '').slice(-4)}`}
-                              {o.orderCount > 1 && (
-                                <span style={{ fontSize: '0.7rem', color: '#e0e3f473' }}>×{o.orderCount}</span>
-                              )}
                               <ExternalLink
                                 size={12}
                                 style={{ cursor: 'pointer', color: '#8f95b3' }}
                                 onClick={() => navigate('/limit')}
                               />
                             </span>
-                            <span className={`account-stat-value ${o.isBuy ? 'positive' : 'negative'} ${isBlurred ? 'blurred' : ''}`}>
-                              {o.valueUsd != null ? `$${formatNumberWithCommas(Number(o.valueUsd), 2)}` : '—'}
+                            <span className={`account-stat-value ${isBlurred ? 'blurred' : ''}`}>
+                              <span className="positive">
+                                ${formatNumberWithCommas(o.buyUsd, 2)}
+                              </span>
+                              <span className="open-order-side-split"> / </span>
+                              <span className="negative">
+                                ${formatNumberWithCommas(o.sellUsd, 2)}
+                              </span>
                             </span>
                           </div>
                         ))}
