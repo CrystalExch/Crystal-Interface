@@ -622,7 +622,6 @@ const jp: Record<string, string> = {
   decreaseOnWithdraw: "出金時に減少",
   socials: "ソーシャル",
   accountValue: "口座価値",
-  strategyBasis: "ストラテジー",
   strategyBasisHint: "価格一定でのストラテジー利回り — 資産価格の変動を除く",
   usdBasisHint: "資産価格の変動を含む",
   change: "変動",

@@ -622,7 +622,6 @@ const vn: Record<string, string> = {
   decreaseOnWithdraw: "Giảm khi rút",
   socials: "Mạng xã hội",
   accountValue: "Giá trị tài khoản",
-  strategyBasis: "Chiến lược",
   strategyBasisHint: "Lợi suất chiến lược ở mức giá không đổi — không bao gồm biến động giá tài sản",
   usdBasisHint: "Bao gồm biến động giá tài sản",
   change: "Thay đổi",

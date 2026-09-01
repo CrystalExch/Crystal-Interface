@@ -622,7 +622,6 @@ const kr: Record<string, string> = {
   decreaseOnWithdraw: "출금 시 감소",
   socials: "소셜",
   accountValue: "계정 가치",
-  strategyBasis: "전략",
   strategyBasisHint: "가격 고정 기준 전략 수익 — 자산 가격 변동 제외",
   usdBasisHint: "자산 가격 변동 포함",
   change: "변동",

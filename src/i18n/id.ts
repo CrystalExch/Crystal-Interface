@@ -622,7 +622,6 @@ const id: Record<string, string> = {
   decreaseOnWithdraw: "Kurangi saat Tarik",
   socials: "Media Sosial",
   accountValue: "Nilai Akun",
-  strategyBasis: "Strategi",
   strategyBasisHint: "Imbal hasil strategi pada harga tetap — tidak termasuk pergerakan harga aset",
   usdBasisHint: "Termasuk pergerakan harga aset",
   change: "Perubahan",

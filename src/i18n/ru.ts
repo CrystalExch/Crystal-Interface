@@ -623,7 +623,6 @@ const ru: Record<string, string> = {
   decreaseOnWithdraw: "Уменьшать при выводе",
   socials: "Соцсети",
   accountValue: "Стоимость счёта",
-  strategyBasis: "Стратегия",
   strategyBasisHint: "Доходность стратегии при постоянных ценах — без изменения цены актива",
   usdBasisHint: "Включает изменение цены актива",
   change: "Изменение",

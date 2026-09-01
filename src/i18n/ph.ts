@@ -622,7 +622,6 @@ const ph: Record<string, string> = {
   decreaseOnWithdraw: "Bawasan sa Withdraw",
   socials: "Socials",
   accountValue: "Halaga ng Account",
-  strategyBasis: "Estratehiya",
   strategyBasisHint: "Ani ng estratehiya sa palagiang presyo — hindi kasama ang paggalaw ng presyo ng asset",
   usdBasisHint: "Kasama ang paggalaw ng presyo ng asset",
   change: "Pagbabago",

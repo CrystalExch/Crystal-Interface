@@ -622,7 +622,6 @@ const es: Record<string, string> = {
   decreaseOnWithdraw: "Disminuir al retirar",
   socials: "Redes sociales",
   accountValue: "Valor de la cuenta",
-  strategyBasis: "Estrategia",
   strategyBasisHint: "Rendimiento de la estrategia a precios constantes: excluye los movimientos de precio del activo",
   usdBasisHint: "Incluye los movimientos de precio del activo",
   change: "Cambio",

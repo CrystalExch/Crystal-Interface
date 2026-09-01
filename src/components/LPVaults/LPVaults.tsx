@@ -1308,9 +1308,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                         : t('usdBasisHint')}
                     >
                       {`APY${apyWindowLabel(stableSelectedVault.apyWindowSecs) ? ` (${apyWindowLabel(stableSelectedVault.apyWindowSecs)})` : ''}`}
-                      {stableSelectedVault.apyBasis === 'strategy' && (
-                        <span className="vault-basis-tag">{t('strategyBasis')}</span>
-                      )}
                     </span>
                     <span
                       className={`vault-metric-value ${stableSelectedVault.apyPct != null && Number.isFinite(Number(stableSelectedVault.apyPct)) ? (Number(stableSelectedVault.apyPct) >= 0 ? 'metric-positive' : 'metric-negative') : ''}`}

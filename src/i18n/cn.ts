@@ -622,7 +622,6 @@ const cn: Record<string, string> = {
   decreaseOnWithdraw: "提取时减少",
   socials: "社交媒体",
   accountValue: "账户价值",
-  strategyBasis: "策略",
   strategyBasisHint: "恒定价格下的策略收益 — 不含资产价格波动",
   usdBasisHint: "包含资产价格波动",
   change: "涨跌",

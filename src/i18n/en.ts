@@ -633,7 +633,6 @@ const en: Record<string, string> = {
   decreaseOnWithdraw: "Decrease on Withdraw",
   socials: "Socials",
   accountValue: "Account Value",
-  strategyBasis: "Strategy",
   strategyBasisHint: "Strategy yield at constant prices — excludes asset price moves",
   usdBasisHint: "Includes asset price moves",
   change: "Change",
