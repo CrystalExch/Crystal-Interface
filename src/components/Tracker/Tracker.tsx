@@ -1,3 +1,4 @@
+import { copyText } from '../../utils/copyText';
 import { parseImportedWallets } from '../../utils/parseImportedWallets';
 import { useLanguage } from '../../contexts/LanguageContext';
 import CopyButton from '../CopyButton/CopyButton';
@@ -452,7 +453,7 @@ useEffect(() => {
 
   const queryHandle = handleQuery.trim().replace(/^@/, '');
   const queryIsNew = !!queryHandle && !trackedUsers.some((u) => u.toLowerCase() === queryHandle.toLowerCase());
-  const feedTweets = kolTweets.filter((tw) => handleToggles[tw.username?.toLowerCase()]?.tweets ?? true);
+  const feedTweets = kolTweets;
   const filteredHandles = myListUsers.filter((u) => u.toLowerCase().includes(queryHandle.toLowerCase()));
   // lastActiveAt on the stored wallet is only ever stamped when the wallet is
   // added, so the column was showing the age of the tracker entry. the chain
@@ -1273,19 +1274,10 @@ const handleTradeQuickBuy = useCallback(
 
     const jsonString = JSON.stringify(exportData, null, 2);
     if (exportCopiedTimer.current) window.clearTimeout(exportCopiedTimer.current);
-    try {
-      await navigator.clipboard.writeText(jsonString);
-      setExportState('copied');
-    } catch {
-      setExportState('failed');
-    }
+    setExportState((await copyText(jsonString)) ? 'copied' : 'failed');
     exportCopiedTimer.current = window.setTimeout(() => setExportState('idle'), 2000);
   };
 
-  const exportLabel =
-    exportState === 'copied' ? t('copiedToClipboard')
-      : exportState === 'failed' ? t('copyFailed')
-        : t('export');
 
   const handleImportWallets = (walletsText: string, addToSingleGroup: boolean) => {
     const newWallets = parseImportedWallets(walletsText, localWallets) as TrackedWallet[];
@@ -1677,12 +1669,16 @@ const handleTradeQuickBuy = useCallback(
                   </button>
                 </div>
                 <div className="import-main">
-                  <button
-                    className={`wtw-export-button ${exportState !== 'idle' ? `wtw-export-${exportState}` : ''}`}
-                    onClick={handleExport}
-                  >
-                    {exportLabel}
-                  </button>
+                  <div className="wtw-export-wrapper">
+                    <button className="wtw-export-button" onClick={handleExport}>
+                      {t('export')}
+                    </button>
+                    {exportState !== 'idle' && (
+                      <div className={`wtw-export-tooltip wtw-export-${exportState}`} role="status">
+                        {exportState === 'copied' ? t('copiedToClipboard') : t('copyFailed')}
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <button
                   className="wtw-add-button"
@@ -1817,12 +1813,16 @@ const handleTradeQuickBuy = useCallback(
           >
             {t('import')}
           </button>
-          <button
-            className={`wtw-export-button ${exportState !== 'idle' ? `wtw-export-${exportState}` : ''}`}
-            onClick={handleExport}
-          >
-            {exportLabel}
-          </button>
+          <div className="wtw-export-wrapper">
+            <button className="wtw-export-button" onClick={handleExport}>
+              {t('export')}
+            </button>
+            {exportState !== 'idle' && (
+              <div className={`wtw-export-tooltip wtw-export-${exportState}`} role="status">
+                {exportState === 'copied' ? t('copiedToClipboard') : t('copyFailed')}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -2063,6 +2063,7 @@ const handleTradeQuickBuy = useCallback(
                 </button>
                 <button
                   className={`wtw-tab socials-subtab ${socialsTab === 'list' ? 'active' : ''}`}
+                  title={t('myListInfo')}
                   onClick={() => setSocialsTab('list')}
                 >
                   {t('myList')}
@@ -2149,13 +2150,9 @@ const handleTradeQuickBuy = useCallback(
               <div className="socials-list">
                 <div className="socials-list-header">
                   <div className="socials-col-handle">{t('handle')}</div>
-                  <div className="socials-col-toggle">{t('tweets')}</div>
-                  <div className="socials-col-toggle" title={t('comingSoon')}>{t('profileUpdates')}</div>
-                  <div className="socials-col-toggle" title={t('comingSoon')}>{t('follows')}</div>
                   <div className="socials-col-remove">{t('remove')}</div>
                 </div>
                 {filteredHandles.map((user) => {
-                  const tg = handleToggles[user.toLowerCase()] || { tweets: true, profile: true, follows: true };
                   return (
                     <div key={user} className="socials-list-row">
                       <div className="socials-col-handle">
@@ -2168,28 +2165,6 @@ const handleTradeQuickBuy = useCallback(
                         >
                           @{user}
                         </a>
-                      </div>
-                      <div className="socials-col-toggle">
-                        <button
-                          className={`socials-toggle tweets ${tg.tweets ? 'on' : ''}`}
-                          onClick={() => toggleHandle(user.toLowerCase(), 'tweets')}
-                        >
-                          <MessageCircle size={13} />
-                        </button>
-                      </div>
-                      <div className="socials-col-toggle">
-                        <span title={t('comingSoon')} style={{ display: 'inline-flex', cursor: 'not-allowed' }}>
-                          <button className="socials-toggle profile" disabled style={{ opacity: 0.3, pointerEvents: 'none' }}>
-                            <User size={13} />
-                          </button>
-                        </span>
-                      </div>
-                      <div className="socials-col-toggle">
-                        <span title={t('comingSoon')} style={{ display: 'inline-flex', cursor: 'not-allowed' }}>
-                          <button className="socials-toggle follows" disabled style={{ opacity: 0.3, pointerEvents: 'none' }}>
-                            <UserPlus size={13} />
-                          </button>
-                        </span>
                       </div>
                       <div className="socials-col-remove">
                         <button

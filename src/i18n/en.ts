@@ -744,6 +744,7 @@ const en: Record<string, string> = {
   split: "Split",
   advancedTradingStrategy: "Advanced Trading Strategy",
   remove: "Remove",
+  myListInfo: "Handles you add here show up in the Tweets tab",
   sellAmountOnDevSell: "Sell Amount on Dev Sell",
   sellAmountOnMigration: "Sell Amount on Migration",
   add: "Add",
