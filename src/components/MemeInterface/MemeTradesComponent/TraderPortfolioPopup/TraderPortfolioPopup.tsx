@@ -508,6 +508,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
           .sort((a, b) => (b.pnlNative ?? 0) - (a.pnlNative ?? 0))
           .slice(0, 100)
         : [];
+
   const displayedPositions = tabFilteredPositions.filter(p => {
     if (!searchQuery.trim()) return true;
 

@@ -1760,7 +1760,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const [selectionRect, setSelectionRect] = useState<SelectionRect | null>(null);
   const [_dragStartPoint, setDragStartPoint] = useState<{ x: number; y: number } | null>(null);
   const [isMultiDrag, setIsMultiDrag] = useState(false);
-  const [activeHistoryTab, setActiveHistoryTab] = useState<'positions' | 'history' | 'trades' | 'top100'>('positions');
+  const [activeHistoryTab, setActiveHistoryTab] = useState<'positions' | 'history' | 'top100'>('positions');
   const [listVisible, setListVisible] = useState<Record<string, number>>({});
   const visibleFor = (k: string) => listVisible[k] ?? 50;
   const showMoreOf = (k: string) => setListVisible((v) => ({ ...v, [k]: (v[k] ?? 50) + 50 }));
@@ -1880,10 +1880,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(dailyPnlWallets), tradesCursors, tradesRows]);
 
-  useEffect(() => {
-    if (activeHistoryTab === 'trades') fetchTrades(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeHistoryTab, JSON.stringify(dailyPnlWallets)]);
   const [dragReorderState, setDragReorderState] = useState<DragReorderState>({
     draggedIndex: -1,
     dragOverIndex: -1,
@@ -4080,13 +4076,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     {[
                       { key: 'positions', label: 'Active Positions' },
                       { key: 'history', label: 'History' },
-                      { key: 'trades', label: 'Trades' },
                       { key: 'top100', label: 'Top 100' }
                     ].map(tab => (
                       <button
                         key={tab.key}
                         className={`trenches-activity-tab ${activeHistoryTab === tab.key ? 'active' : ''}`}
-                        onClick={() => setActiveHistoryTab(tab.key as 'positions' | 'history' | 'trades' | 'top100')}
+                        onClick={() => setActiveHistoryTab(tab.key as 'positions' | 'history' | 'top100')}
                       >
                         {tab.label}
                       </button>
@@ -4448,84 +4443,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
                           </>);
                         })()
 
-                      )}
-                    </div>
-                  </div>
-                )}
-                {activeHistoryTab === 'trades' && (
-                  <div className="meme-oc-section-content" data-section="trades">
-                    <div className="meme-oc-header meme-oc-header-5-col">
-                      <div className="meme-oc-header-cell">{t('token')}</div>
-                      <div className="meme-oc-header-cell">{t('side')}</div>
-                      <div className="meme-oc-header-cell">{t('boardAmount')}</div>
-                      <div className="meme-oc-header-cell">{t('value')}</div>
-                      <div className="meme-oc-header-cell">{t('boardTime')}</div>
-                    </div>
-                    <div className="portfolio-meme-oc-items">
-                      {tradesRows.length === 0 ? (
-                        <div className="meme-oc-empty">
-                          {tradesLoading ? 'Loading trades…' : 'No trades yet'}
-                        </div>
-                      ) : (
-                        <>
-                          {tradesRows
-                            .filter(t => {
-                              if (!trenchesSearchQuery.trim()) return true;
-                              const q = trenchesSearchQuery.toLowerCase();
-                              return (t.name || '').toLowerCase().includes(q) ||
-                                (t.symbol || '').toLowerCase().includes(q) ||
-                                (t.token || '').toLowerCase().includes(q);
-                            })
-                            .map((t) => (
-                              <div
-                                key={`${t.txhash}-${t.log_index}`}
-                                className="meme-portfolio-oc-item meme-portfolio-oc-item-5-col"
-                              >
-                                <div className="meme-oc-cell">
-                                  <span
-                                    className="portfolio-meme-wallet-address portfolio-meme-clickable-token"
-                                    onClick={() => navigate(`/meme/${t.token}`)}
-                                  >
-                                    <span className="meme-token-symbol-portfolio">
-                                      {t.symbol ? normalizeTicker(t.symbol, activechain) : `${(t.token || '').slice(0, 6)}…${(t.token || '').slice(-4)}`}
-                                    </span>
-                                  </span>
-                                </div>
-                                <div className="meme-oc-cell">
-                                  <span className={t.is_buy ? 'meme-usd-amount buy' : 'meme-usd-amount sell'}>
-                                    {t.is_buy ? 'Buy' : 'Sell'}
-                                  </span>
-                                </div>
-                                <div className="meme-oc-cell">
-                                  <span className={`meme-usd-amount ${isBlurred ? 'blurred' : ''}`}>
-                                    {formatNumberWithCommas(Number(t.token_amount ?? 0) / 1e18, 2)}
-                                  </span>
-                                </div>
-                                <div className="meme-oc-cell">
-                                  <span className={`meme-usd-amount ${isBlurred ? 'blurred' : ''}`}>
-                                    {amountMode === 'MON'
-                                      ? `${formatNumberWithCommas(Number(t.native_amount ?? 0) / 1e18, 4)} MON`
-                                      : `$${formatNumberWithCommas(Number(t.usd_amount ?? 0), 2)}`}
-                                  </span>
-                                </div>
-                                <div className="meme-oc-cell">
-                                  <span className="meme-usd-amount">
-                                    {`${new Date((t.timestamp || 0) * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })} ${new Date((t.timestamp || 0) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}`}
-                                  </span>
-                                </div>
-                              </div>
-                            ))}
-                          {Object.values(tradesCursors).some(c => c) && (
-                            <button
-                              className="trenches-activity-tab"
-                              style={{ margin: '8px auto', display: 'block' }}
-                              disabled={tradesLoading}
-                              onClick={() => fetchTrades(true)}
-                            >
-                              {tradesLoading ? 'Loading…' : 'Load more'}
-                            </button>
-                          )}
-                        </>
                       )}
                     </div>
                   </div>

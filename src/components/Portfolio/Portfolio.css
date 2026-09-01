@@ -3756,7 +3756,7 @@
 .meme-oc-section-content[data-section="positions"] .meme-oc-header,
 .meme-oc-section-content[data-section="positions"] .meme-portfolio-oc-item {
   gap: 15px;
-  grid-template-columns: 1.3fr 1fr 1fr 1fr 1.4fr 80px;
+  grid-template-columns: 1fr 0.8fr 0.8fr 1fr 0.8fr 50px;
 }
 
 .meme-oc-section-content[data-section="history"] .meme-oc-header,

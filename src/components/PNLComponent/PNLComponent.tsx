@@ -232,7 +232,8 @@ const PNLComponent: React.FC<PNLComponentProps> = ({
       return localStorage.getItem('pnl-uploaded-bg') || null;
     }
     return null;
-  }); const [isUSD, setIsUSD] = useState<boolean>(false);
+  });
+  const [isUSD, setIsUSD] = useState<boolean>(false);
   const [showRightPanel, setShowRightPanel] = useState<boolean>(false);
   const [selectedTimePeriod, setSelectedTimePeriod] = useState<TimePeriod>({ label: 'MAX', days: null });
   const [activePicker, setActivePicker] = useState<string | null>(null);

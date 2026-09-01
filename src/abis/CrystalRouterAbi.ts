@@ -94,11 +94,6 @@ export const CrystalRouterAbi = [
       "type": "error"
     },
     {
-      "inputs": [],
-      "name": "InvalidCloseWindow",
-      "type": "error"
-    },
-    {
       "inputs": [
         {
           "internalType": "address",
@@ -305,6 +300,55 @@ export const CrystalRouterAbi = [
       "anonymous": false,
       "inputs": [
         {
+          "indexed": false,
+          "internalType": "uint112",
+          "name": "launchpadInitialNativeSupply",
+          "type": "uint112"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "launchpadFee",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "launchpadCreatorFeeSplit",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "graduatedMinSize",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "graduatedTakerFee",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "graduatedMakerRebate",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "graduatedCreatorFeeSplit",
+          "type": "uint256"
+        }
+      ],
+      "name": "LaunchpadParamsChanged",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
           "indexed": true,
           "internalType": "address",
           "name": "token",
@@ -375,6 +419,12 @@ export const CrystalRouterAbi = [
           "indexed": false,
           "internalType": "address",
           "name": "market",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "address",
+          "name": "creator",
           "type": "address"
         },
         {
@@ -496,6 +546,12 @@ export const CrystalRouterAbi = [
         },
         {
           "indexed": false,
+          "internalType": "address",
+          "name": "creator",
+          "type": "address"
+        },
+        {
+          "indexed": false,
           "internalType": "uint256",
           "name": "minSize",
           "type": "uint256"
@@ -514,25 +570,24 @@ export const CrystalRouterAbi = [
         },
         {
           "indexed": false,
+          "internalType": "uint8",
+          "name": "creatorFee",
+          "type": "uint8"
+        },
+        {
+          "indexed": false,
           "internalType": "bool",
           "name": "isAMMEnabled",
+          "type": "bool"
+        },
+        {
+          "indexed": false,
+          "internalType": "bool",
+          "name": "isCanonical",
           "type": "bool"
         }
       ],
       "name": "MarketParamsChanged",
-      "type": "event"
-    },
-    {
-      "anonymous": false,
-      "inputs": [
-        {
-          "indexed": true,
-          "internalType": "address",
-          "name": "token",
-          "type": "address"
-        }
-      ],
-      "name": "Migrated",
       "type": "event"
     },
     {
@@ -760,12 +815,6 @@ export const CrystalRouterAbi = [
     {
       "anonymous": false,
       "inputs": [
-        {
-          "indexed": true,
-          "internalType": "bool",
-          "name": "isMargin",
-          "type": "bool"
-        },
         {
           "indexed": true,
           "internalType": "address",
@@ -1382,6 +1431,25 @@ export const CrystalRouterAbi = [
       "inputs": [
         {
           "internalType": "address",
+          "name": "market",
+          "type": "address"
+        }
+      ],
+      "name": "claimLockedReserves",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
           "name": "",
           "type": "address"
         },
@@ -1392,6 +1460,25 @@ export const CrystalRouterAbi = [
         }
       ],
       "name": "claimableRewards",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "name": "claimedLockedReserve",
       "outputs": [
         {
           "internalType": "uint256",
@@ -1589,30 +1676,6 @@ export const CrystalRouterAbi = [
           "internalType": "uint256[]",
           "name": "amounts",
           "type": "uint256[]"
-        }
-      ],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "token",
-          "type": "address"
-        }
-      ],
-      "name": "executeCloseInactiveMarket",
-      "outputs": [
-        {
-          "internalType": "uint256",
-          "name": "amountQuote",
-          "type": "uint256"
-        },
-        {
-          "internalType": "uint256",
-          "name": "amountBase",
-          "type": "uint256"
         }
       ],
       "stateMutability": "nonpayable",
@@ -2454,11 +2517,6 @@ export const CrystalRouterAbi = [
           "internalType": "address",
           "name": "market",
           "type": "address"
-        },
-        {
-          "internalType": "uint88",
-          "name": "createTimestamp",
-          "type": "uint88"
         }
       ],
       "stateMutability": "view",
@@ -2505,19 +2563,6 @@ export const CrystalRouterAbi = [
           "type": "uint256"
         }
       ],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "market",
-          "type": "address"
-        }
-      ],
-      "name": "lockZeroAddressLiquidity",
-      "outputs": [],
       "stateMutability": "nonpayable",
       "type": "function"
     },
@@ -2714,24 +2759,10 @@ export const CrystalRouterAbi = [
           "internalType": "uint256",
           "name": "maxPrice",
           "type": "uint256"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "",
-          "type": "address"
-        }
-      ],
-      "name": "pendingClosedMarkets",
-      "outputs": [
+        },
         {
           "internalType": "uint256",
-          "name": "",
+          "name": "ammPrice",
           "type": "uint256"
         }
       ],
@@ -2810,19 +2841,6 @@ export const CrystalRouterAbi = [
         }
       ],
       "name": "queueClaimExpiredFees",
-      "outputs": [],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "token",
-          "type": "address"
-        }
-      ],
-      "name": "queueCloseInactiveMarket",
       "outputs": [],
       "stateMutability": "nonpayable",
       "type": "function"
@@ -3562,19 +3580,6 @@ export const CrystalRouterAbi = [
     {
       "inputs": [
         {
-          "internalType": "address",
-          "name": "token",
-          "type": "address"
-        }
-      ],
-      "name": "unqueueCloseInactiveMarket",
-      "outputs": [],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
           "internalType": "uint256",
           "name": "",
           "type": "uint256"
@@ -3586,6 +3591,25 @@ export const CrystalRouterAbi = [
           "internalType": "address",
           "name": "",
           "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "name": "wasLaunchpad",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
         }
       ],
       "stateMutability": "view",
