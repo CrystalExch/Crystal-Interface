@@ -18,6 +18,7 @@ interface AddWalletModalProps {
   onClose: () => void;
   onAdd: (wallet: TrackedWallet) => void;
   existingWallets: TrackedWallet[];
+  ownAddresses?: string[];
 }
 
 const isValidAddress = (addr: string): boolean => {
@@ -28,6 +29,7 @@ const AddWalletModal: React.FC<AddWalletModalProps> = ({
   onClose,
   onAdd,
   existingWallets,
+  ownAddresses = [],
 }) => {
   const { t } = useLanguage();
 
@@ -60,6 +62,11 @@ const AddWalletModal: React.FC<AddWalletModalProps> = ({
       )
     ) {
       setAddWalletError('This wallet is already being tracked');
+      return;
+    }
+
+    if (ownAddresses.some((a) => a.toLowerCase() === newWalletAddress.trim().toLowerCase())) {
+      setAddWalletError('You cannot track your own wallet');
       return;
     }
 

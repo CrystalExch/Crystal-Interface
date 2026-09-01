@@ -1071,6 +1071,7 @@ const en: Record<string, string> = {
   lpPositions: "LP Positions",
   vaultPositions: "Vault Positions",
   openOrderPositions: "Open Orders",
+  lastTrade: "Last Trade",
   unrealizedPnl24h: "Unrealized PnL (24h)",
   realizedPnl24h: "Realized PnL (24h)",
   amountInvested: "Amount Invested",

@@ -218,6 +218,7 @@ interface Position {
   pnlNative: number;
   realizedNative?: number;
   unrealizedNative?: number;
+  lastTradeTs?: number;
   lastPrice?: number;
   source?: 'nadfun' | 'crystal' | string;
   status?: 'new' | 'graduating' | 'graduated';
@@ -1617,6 +1618,15 @@ const Portfolio: React.FC<PortfolioProps> = ({
     realized: number; buyVolume: number; sellVolume: number;
     trades: number; buyCount: number; sellCount: number;
   }>>({});
+
+  const lastTradeLabel = (ts?: number) => {
+    if (!ts) return '—';
+    const secs = Math.max(0, Math.floor(Date.now() / 1000 - ts));
+    if (secs < 60) return `${secs}s`;
+    if (secs < 3600) return `${Math.floor(secs / 60)}m`;
+    if (secs < 86400) return `${Math.floor(secs / 3600)}h`;
+    return `${Math.floor(secs / 86400)}d`;
+  };
 
   const dailyPnlWallets = isSpectating && spectatedAddress
     ? [spectatedAddress]
@@ -4138,6 +4148,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       <div className="meme-oc-header-cell">{t('boardSold')}</div>
                       <div className="meme-oc-header-cell">{t('remaining')}</div>
                       <div className="meme-oc-header-cell">PnL</div>
+                      <div className="meme-oc-header-cell">{t('lastTrade')}</div>
                       <div className="meme-oc-header-cell">{t('actions')}</div>
                     </div>
                     <div className="portfolio-meme-oc-items">
@@ -4354,6 +4365,10 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                       </span>
                                     </div>
                                   </div>
+                                </div>
+
+                                <div className="meme-oc-cell">
+                                  <span className="meme-token-amount">{lastTradeLabel(p.lastTradeTs)}</span>
                                 </div>
 
                                 <div className="meme-oc-cell">

@@ -2,7 +2,7 @@ import { copyText } from '../../utils/copyText';
 import { parseImportedWallets } from '../../utils/parseImportedWallets';
 import { useLanguage } from '../../contexts/LanguageContext';
 import CopyButton from '../CopyButton/CopyButton';
-import React, { useCallback, useEffect, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { tokenImageUrl } from '../../utils/tokenImage';
 import { createPortal } from 'react-dom';
 import { Search, X, Edit2, Settings2, MessageCircle, User, UserPlus } from 'lucide-react';
@@ -1257,7 +1257,8 @@ const handleTradeQuickBuy = useCallback(
 
 
   const handleImportWallets = (walletsText: string, addToSingleGroup: boolean) => {
-    const newWallets = parseImportedWallets(walletsText, localWallets) as TrackedWallet[];
+    const parsed = parseImportedWallets(walletsText, localWallets) as TrackedWallet[];
+    const newWallets = parsed.filter((w) => !isOwnAddress(w.address));
     if (newWallets.length === 0) return false;
     setNewWalletNotificationPreferences(newWallets);
     setLocalWallets((prev) => [...prev, ...newWallets]);
@@ -1265,7 +1266,20 @@ const handleTradeQuickBuy = useCallback(
     return true;
   };
 
+  // tracking your own wallet just mirrors your own activity back at you, and it
+  // makes every trade in the feed look like a signal from someone else
+  const ownAddresses = useMemo(() => {
+    const list = [
+      String(account?.address || ''),
+      String(ownerAddress || ''),
+      ...(subWallets || []).map((w: any) => String(w?.address || '')),
+    ];
+    return list.map((a) => a.toLowerCase()).filter(Boolean);
+  }, [account?.address, ownerAddress, subWallets]);
+  const isOwnAddress = (addr: string) => ownAddresses.includes(String(addr || '').toLowerCase());
+
   const handleAddWallet = (wallet: TrackedWallet) => {
+    if (isOwnAddress(wallet.address)) return;
     setNewWalletNotificationPreferences([wallet]);
     setLocalWallets((prev) => [...prev, wallet]);
     setShowAddWalletModal(false);
@@ -2274,6 +2288,7 @@ const handleTradeQuickBuy = useCallback(
 
       {showAddWalletModal && (
         <AddWalletModal
+          ownAddresses={ownAddresses}
           onClose={() => setShowAddWalletModal(false)}
           onAdd={handleAddWallet}
           existingWallets={localWallets}
@@ -2303,7 +2318,7 @@ const handleTradeQuickBuy = useCallback(
               setLocalWallets(prev => prev.map((w, i) =>
                 i === existing ? { ...w, name: wallet.name, emoji: wallet.emoji } : w
               ));
-            } else {
+            } else if (!isOwnAddress(wallet.address)) {
               const newWallet: TrackedWallet = {
                 id: `wallet-${Date.now()}-${Math.random()}`,
                 address: wallet.address,
