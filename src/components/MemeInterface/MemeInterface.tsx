@@ -3702,7 +3702,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 ?? await fetchLiveReserves(routerAddress as string, String(token.market || ''));
               const poolQuote = live ? live.reserveQuote : token.reserveQuote;
               const poolBase = live ? live.reserveBase : token.reserveBase;
-              const feeNum = live ? live.feeNum : (Number(token.source) === 2 ? V2_PAIR_FEE_NUM : V3_POOL_FEE_NUM);
+              const feeNum = live ? live.feeNum : (Number((token as any).sourceRaw) === 2 ? V2_PAIR_FEE_NUM : V3_POOL_FEE_NUM);
               if (poolQuote != 0n) {
                 const iva = BigInt(amountTokenWei);
                 const vNative = poolQuote * iva * feeNum;
