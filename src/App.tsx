@@ -1630,6 +1630,18 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     marketSearchTerm: ''
   });
 
+  const vaultAmountExceedsBalance = (asset: string, amountStr: string) => {
+    if (!asset || !amountStr) return false;
+    const meta: any = Object.values(tokendict).find(
+      (tk: any) => String(tk.address || '').toLowerCase() === asset.toLowerCase(),
+    );
+    if (!meta) return false;
+    const parsed = parseFloat(amountStr);
+    if (!Number.isFinite(parsed) || parsed <= 0) return false;
+    const scaled = BigInt(Math.round(parsed * 10 ** Number(meta.decimals || 18)));
+    return (tokenBalances[asset] ?? BigInt(0)) < scaled;
+  };
+
   const createSubWallet = async (setMain: boolean = false, isEnable: boolean = false) => {
     try {
       // only the fast-reactivate path when a derived wallet still exists; after a full
@@ -14472,6 +14484,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return () => clearInterval(interval);
   }, []);
 
+  const forcedOneCTRef = useRef(false);
+  useEffect(() => {
+    const embedded = !!user && (user as any).type !== 'eoa';
+    if (!embedded || !scaAddress || validOneCT || popup === 11 || forcedOneCTRef.current) return;
+    forcedOneCTRef.current = true;
+    (async () => {
+      try {
+        await createSubWallet(true);
+      } catch (error) {
+        console.error('failed to force 1ct for embedded wallet', error);
+      }
+    })();
+  }, [user, scaAddress, validOneCT, popup]);
+
   // popup
   useEffect(() => {
     if (user && !(scaAddress != undefined)) {
@@ -20768,9 +20794,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           type="number"
                           value={createVaultForm.amountQuote}
                           onChange={(e) => setCreateVaultForm(prev => ({ ...prev, amountQuote: e.target.value }))}
-                          className="form-input"
+                          className={`form-input${vaultAmountExceedsBalance(createVaultForm.quoteAsset, createVaultForm.amountQuote) ? ' insufficient' : ''}`}
                           placeholder="0.0"
                         />
+                        {vaultAmountExceedsBalance(createVaultForm.quoteAsset, createVaultForm.amountQuote) && (
+                          <small className="form-input-error">{t('insufficient')}{tokendict[createVaultForm.quoteAsset]?.ticker || ''}</small>
+                        )}
                         {/* {createVaultForm.quoteAsset && tokendict[createVaultForm.quoteAsset] && (
                   <small className="token-label">
                     {tokendict[createVaultForm.quoteAsset].ticker} ({tokendict[createVaultForm.quoteAsset].name})
@@ -20783,9 +20812,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           type="number"
                           value={createVaultForm.amountBase}
                           onChange={(e) => setCreateVaultForm(prev => ({ ...prev, amountBase: e.target.value }))}
-                          className="form-input"
+                          className={`form-input${vaultAmountExceedsBalance(createVaultForm.baseAsset, createVaultForm.amountBase) ? ' insufficient' : ''}`}
                           placeholder="0.0"
                         />
+                        {vaultAmountExceedsBalance(createVaultForm.baseAsset, createVaultForm.amountBase) && (
+                          <small className="form-input-error">{t('insufficient')}{tokendict[createVaultForm.baseAsset]?.ticker || ''}</small>
+                        )}
                         {/* {createVaultForm.baseAsset && tokendict[createVaultForm.baseAsset] && (
                   <small className="token-label">
                     {tokendict[createVaultForm.baseAsset].ticker} ({tokendict[createVaultForm.baseAsset].name})
@@ -20934,7 +20966,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     } ${createVaultStep === 'success' ? 'success' : ''}`}
                   disabled={
                     (createVaultStep === 'success' || (!createVaultForm.name || !createVaultForm.selectedMarket || !createVaultForm.amountQuote || !createVaultForm.amountBase)) ||
-                    isVaultDepositSigning
+                    isVaultDepositSigning ||
+                    vaultAmountExceedsBalance(createVaultForm.quoteAsset, createVaultForm.amountQuote) ||
+                    vaultAmountExceedsBalance(createVaultForm.baseAsset, createVaultForm.amountBase)
                   }
                   onClick={async () => {
                     if (!connected || !createVaultForm.name || !createVaultForm.selectedMarket ||
@@ -28380,6 +28414,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         </>
       )}
       <Header
+        forceOneCT={!!user && (user as any).type !== 'eoa'}
         onWithdrawOneCT={withdrawOneCTFunds}
         setTokenIn={setTokenIn}
         setTokenOut={setTokenOut}

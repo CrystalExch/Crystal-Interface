@@ -4896,3 +4896,14 @@
     width: auto;
   }
 }
+
+.form-input.insufficient {
+  border-color: rgba(239, 81, 81, 0.65);
+}
+
+.form-input-error {
+  color: #ef5151;
+  font-size: 0.75rem;
+  margin-top: 4px;
+  display: block;
+}
