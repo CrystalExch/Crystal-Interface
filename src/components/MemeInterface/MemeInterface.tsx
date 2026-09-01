@@ -4931,8 +4931,8 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                   <span className="meme-settings-value">{activeTradeType === 'buy' ? buySlippageValue : sellSlippageValue}%</span>
                 </div>
               </Tooltip>
-              <Tooltip content="Priority Fee">
-                <div className="meme-settings-item">
+              <Tooltip content={t('comingSoon')}>
+                <div className="meme-settings-item meme-coming-soon">
                   <img src={gas} className="meme-settings-icon2" />
                   <span className="meme-settings-value">{activeTradeType === 'buy' ? buyPriorityFee : sellPriorityFee}</span>
                 </div>
@@ -5490,35 +5490,37 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                     </label>
                   </div>
 
-                  <div className="meme-setting-item">
-                    <div className="meme-setting-input-wrapper">
-                      <input
-                        type="decimal"
-                        className="meme-setting-input"
-                        value={
-                          settingsMode === 'buy'
-                            ? buyPriorityFee
-                            : sellPriorityFee
-                        }
-                        onChange={(e) =>
-                          settingsMode === 'buy'
-                            ? setBuyPriorityFee(e.target.value)
-                            : setSellPriorityFee(e.target.value)
-                        }
-                        step="0.001"
-                        min="0"
-                      />
-                      <span className="meme-setting-unit">GWEI</span>
+                  <Tooltip content={t('comingSoon')}>
+                    <div className="meme-setting-item meme-coming-soon">
+                      <div className="meme-setting-input-wrapper">
+                        <input
+                          type="decimal"
+                          className="meme-setting-input"
+                          value={
+                            settingsMode === 'buy'
+                              ? buyPriorityFee
+                              : sellPriorityFee
+                          }
+                          onChange={(e) =>
+                            settingsMode === 'buy'
+                              ? setBuyPriorityFee(e.target.value)
+                              : setSellPriorityFee(e.target.value)
+                          }
+                          step="0.001"
+                          min="0"
+                        />
+                        <span className="meme-setting-unit">GWEI</span>
+                      </div>
+                      <label className="meme-setting-label">
+                        <img
+                          src={gas}
+                          alt={t('priorityFee')}
+                          className="meme-setting-label-icon"
+                        />
+                        {t('priority2')}
+                      </label>
                     </div>
-                    <label className="meme-setting-label">
-                      <img
-                        src={gas}
-                        alt={t('priorityFee')}
-                        className="meme-setting-label-icon"
-                      />
-                      {t('priority2')}
-                    </label>
-                  </div>
+                  </Tooltip>
                 </div>
               </div>
             )}
@@ -6165,7 +6167,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               %
             </span>
           </div>
-          <div className="meme-mobile-settings-item">
+          <div className="meme-mobile-settings-item meme-coming-soon">
             <img
               src={gas}
               alt={t('priorityFee')}

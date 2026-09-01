@@ -1877,6 +1877,20 @@
   pointer-events: none;
 }
 
+.meme-coming-soon,
+.meme-coming-soon * {
+  cursor: not-allowed !important;
+}
+
+.meme-coming-soon {
+  opacity: 0.55;
+}
+
+.meme-coming-soon input,
+.meme-coming-soon button {
+  pointer-events: none;
+}
+
 .meme-advanced-trading-icon-label {
   align-items: center;
   display: flex;
