@@ -218,7 +218,11 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
     const { setHigh, setLow, setDays, setTimeRange } = useSharedContext();
     const rangeLocked = (days: number) =>
       accountAgeDays != null && days > 1 && accountAgeDays < days;
-    const lockedTitle = "You haven't been on Crystal for this long yet!";
+    const lockedTitle = (days: number) => {
+      const age = Math.max(0, Math.floor(Number(accountAgeDays ?? 0)));
+      const plural = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+      return `Needs ${plural(days)} of history — you've been on Crystal ${age < 1 ? 'less than a day' : plural(age)}`;
+    };
     const gradientId = `colorValue-${isPopup ? 'popup' : 'main'}`;
     const pinReadout = !isPopup;
 
@@ -319,8 +323,8 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
                 key={option.value}
                 ref={(el) => (timeButtonsRef.current[index] = el)}
                 className={`time-period-button ${chartDays === option.value ? 'active' : ''} ${rangeLocked(option.value) ? 'locked' : ''}`}
-                disabled={rangeLocked(option.value)}
-                title={rangeLocked(option.value) ? lockedTitle : undefined}
+                aria-disabled={rangeLocked(option.value)}
+                data-tooltip={rangeLocked(option.value) ? lockedTitle(option.value) : undefined}
                 onClick={() => {
                   if (rangeLocked(option.value)) return;
                   setChartDays(option.value);
@@ -356,8 +360,8 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
               key={option.value}
               ref={(el) => (timeButtonsRef.current[index] = el)}
               className={`time-period-button ${chartDays === option.value ? 'active' : ''} ${rangeLocked(option.value) ? 'locked' : ''}`}
-              disabled={rangeLocked(option.value)}
-              title={rangeLocked(option.value) ? lockedTitle : undefined}
+              aria-disabled={rangeLocked(option.value)}
+              data-tooltip={rangeLocked(option.value) ? lockedTitle(option.value) : undefined}
               onClick={() => {
                 if (rangeLocked(option.value)) return;
                 setChartDays(option.value);
