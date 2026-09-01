@@ -3120,6 +3120,38 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       </div>
                     </>
                   )}
+                  {(spotPortfolio?.orders ?? []).length > 0 && (
+                    <>
+                      <div className="trading-stats-header" style={{ marginTop: 14 }}>
+                        <span className="trading-stats-title">{t('openOrderPositions')}</span>
+                      </div>
+                      <div className="stat-row" style={{ fontSize: '0.75rem', color: '#e0e3f473' }}>
+                        {t('market')}
+                        <span style={{ fontSize: '0.75rem', color: '#e0e3f473' }}>{t('value')}</span>
+                      </div>
+                      <div className="stats-list">
+                        {(spotPortfolio?.orders ?? []).map((o: any) => (
+                          <div key={`${o.market}-${o.isBuy ? 'b' : 's'}`} className="stat-row">
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                              <span className={o.isBuy ? 'positive' : 'negative'}>{o.isBuy ? 'B' : 'S'}</span>
+                              {o.pair || `${(o.market || '').slice(0, 6)}…${(o.market || '').slice(-4)}`}
+                              {o.orderCount > 1 && (
+                                <span style={{ fontSize: '0.7rem', color: '#e0e3f473' }}>×{o.orderCount}</span>
+                              )}
+                              <ExternalLink
+                                size={12}
+                                style={{ cursor: 'pointer', color: '#8f95b3' }}
+                                onClick={() => navigate('/limit')}
+                              />
+                            </span>
+                            <span className={`account-stat-value ${o.isBuy ? 'positive' : 'negative'} ${isBlurred ? 'blurred' : ''}`}>
+                              {o.valueUsd != null ? `$${formatNumberWithCommas(Number(o.valueUsd), 2)}` : '—'}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
                   {(spotPortfolio?.vaults ?? []).length > 0 && (
                     <>
                       <div className="trading-stats-header" style={{ marginTop: 14 }}>
@@ -4858,7 +4890,11 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         // the fixed 1e9 supply. orderbook rows price in raw market
                         // units scaled by that market's price factor, so multiplying
                         // them by supply produced the trillion figures
-                        const mcapUsd = LAUNCHPAD_PRICE_TYPES.has(String(a.type || ''))
+                        // market cap is a launchpad concept: price against the fixed
+                        // 1e9 supply. orderbook rows have no such supply and their
+                        // price is in raw market units, so they carry no market cap
+                        const hasMarketCap = LAUNCHPAD_PRICE_TYPES.has(String(a.type || ''));
+                        const mcapUsd = hasMarketCap
                           ? Number(a.priceNative ?? 0) * 1_000_000_000 * monUsdPrice
                           : 0;
                         const isOnchainTx = /^0x[0-9a-fA-F]{64}$/.test(String(a.txhash || ''));
@@ -4877,7 +4913,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                             <div className={`meme-oc-cell ${a.type === 'buy' ? 'positive' : a.type === 'sell' ? 'negative' : ''}`}>{label}</div>
                             <div className="meme-oc-cell">{tokenLabel}</div>
                             <div className="meme-oc-cell">{native.toLocaleString(undefined, { maximumFractionDigits: 4 })} MON</div>
-                            <div className="meme-oc-cell">{mcapUsd > 0 ? `$${mcapUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "-"}</div>
+                            <div className="meme-oc-cell">{hasMarketCap ? (mcapUsd > 0 ? `$${mcapUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "-") : ""}</div>
                             <div className="meme-oc-cell">{age}</div>
                             <div className="meme-oc-cell activity-explorer">
                               {isOnchainTx ? (
