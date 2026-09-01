@@ -375,6 +375,17 @@ const TooltipLabel: React.FC<{
 };
 
 
+const effectiveCapUsd = (vault: any, tvl: number): number | null => {
+  try {
+    const eff = BigInt(vault?.effectiveMaxShares ?? 0);
+    const total = BigInt(vault?.totalShares ?? 0);
+    if (eff <= 0n || total <= 0n || !(tvl > 0)) return null;
+    return tvl * (Number(eff) / Number(total));
+  } catch {
+    return null;
+  }
+};
+
 const apyWindowLabel = (secs: any): string => {
   const s = Number(secs || 0);
   if (!s) return '';
@@ -1038,12 +1049,14 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     </div>
 
                     <div className="col vault-deposits-col" data-label="Deposit Cap">
-                      <span className="deposits-value">
-                        {BigInt(vault.maxShares) === 0n ? (
-                          <span>{t('none')}</span>
-                        ) : (
-                          `${formatDisplayValue(BigInt(vault.maxShares), 0)} shares`
-                        )}
+                      <span className="deposits-value" title="deposits revert once total shares reach 20x the owner's stake">
+                        {(() => {
+                          const cap = effectiveCapUsd(vault, calculateTVL(vault));
+                          if (cap != null) return `≈ ${formatUSDDisplay(cap)}`;
+                          return BigInt(vault.maxShares) === 0n
+                            ? t('none')
+                            : `${formatDisplayValue(BigInt(vault.maxShares), 0)} shares`;
+                        })()}
                       </span>
                     </div>
 
@@ -1247,16 +1260,23 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                   </div>
                   <div className="vault-metric">
                     <span className="vault-metric-label">{t('depositCap')}</span>
-                    <span className="vault-metric-value">
-                      {BigInt(stableSelectedVault.maxShares) === 0n ? (
-                        <span>{t('none')}</span>
-                      ) : (
-                        `${formatDisplayValue(BigInt(stableSelectedVault.maxShares), 0)} shares`
-                      )}
+                    <span className="vault-metric-value" title="deposits revert once total shares reach 20x the owner's stake">
+                      {(() => {
+                        const cap = effectiveCapUsd(stableSelectedVault, calculateTVL(stableSelectedVault));
+                        if (cap != null) return `≈ ${formatUSDDisplay(cap)}`;
+                        return BigInt(stableSelectedVault.maxShares) === 0n
+                          ? t('none')
+                          : `${formatDisplayValue(BigInt(stableSelectedVault.maxShares), 0)} shares`;
+                      })()}
                     </span>
                   </div>
                   <div className="vault-metric">
-                    <span className="vault-metric-label">
+                    <span
+                      className="vault-metric-label"
+                      title={stableSelectedVault.apyBasis === 'strategy'
+                        ? 'strategy yield at constant prices — excludes asset price moves'
+                        : 'includes asset price moves'}
+                    >
                       {`APY${apyWindowLabel(stableSelectedVault.apyWindowSecs) ? ` (${apyWindowLabel(stableSelectedVault.apyWindowSecs)})` : ''}`}
                     </span>
                     <span
@@ -1327,7 +1347,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     <>
                       <span className="vault-description">{t('lockup')}</span>
                       <p className="description-text vault-lockup-description-text">
-                        {formatLockupDuration(Number(stableSelectedVault?.lockup ?? 0))}
+                        {`${formatLockupDuration(Number(stableSelectedVault?.lockup ?? 0))} — every new deposit re-locks your entire position for the full period`}
                       </p>
                     </>
                   )}
