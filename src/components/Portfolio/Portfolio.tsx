@@ -4073,21 +4073,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     </div>
                   ))}
                 </div>
-                {(() => {
-                  const { buyPercent, sellPercent } = calculateBuySellRatio();
-                  return (
-                    <div className="pnl-calendar-ratio-container">
-                      <div
-                        className="pnl-calendar-ratio-buy"
-                        style={{ width: `${buyPercent}%` }}
-                      ></div>
-                      <div
-                        className="pnl-calendar-ratio-sell"
-                        style={{ width: `${sellPercent}%` }}
-                      ></div>
-                    </div>
-                  );
-                })()}
               </div>
             </div>
             <div className="trenches-main-content">
