@@ -157,10 +157,15 @@ export const loadWalletsFromVault = async (scaAddress: string | undefined): Prom
   return { wallets: [], ok: true, migrated: false };
 };
 
+// encrypting is asynchronous, so two quick saves can finish out of order and leave
+// the older list on disk. only the newest save is allowed to write
+let saveRevision = 0;
+
 export const saveWalletsToVault = async (
   wallets: SubWallet[],
   scaAddress: string | undefined,
 ): Promise<SubWallet[]> => {
+  const revision = ++saveRevision;
   const deduplicated = deduplicateWallets(wallets);
   const key = await vaultKey();
 
@@ -168,7 +173,9 @@ export const saveWalletsToVault = async (
     // no webcrypto or no indexeddb: keep the previous plaintext behaviour rather
     // than dropping the user's wallets on the floor
     try {
-      localStorage.setItem(legacyWalletsKey(scaAddress), JSON.stringify(deduplicated));
+      if (revision === saveRevision) {
+        localStorage.setItem(legacyWalletsKey(scaAddress), JSON.stringify(deduplicated));
+      }
     } catch {
       void 0;
     }
@@ -183,6 +190,7 @@ export const saveWalletsToVault = async (
     if (JSON.stringify(verified) !== JSON.stringify(deduplicated)) {
       throw new Error('vault round trip mismatch');
     }
+    if (revision !== saveRevision) return deduplicated;
     localStorage.setItem(encryptedWalletsKey(scaAddress), serialized);
     localStorage.removeItem(legacyWalletsKey(scaAddress));
   } catch (error) {
