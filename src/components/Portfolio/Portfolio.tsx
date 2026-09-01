@@ -4465,11 +4465,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 )}
                 {activeHistoryTab === 'history' && (
                   <div className="meme-oc-section-content" data-section="history">
-                    <div className="meme-oc-header meme-oc-header-5-col">
+                    <div className="meme-oc-header">
                       <div className="meme-oc-header-cell">{t('token')}</div>
                       <div className="meme-oc-header-cell">{t('boardBought')}</div>
                       <div className="meme-oc-header-cell">{t('boardSold')}</div>
                       <div className="meme-oc-header-cell">PnL</div>
+                      <div className="meme-oc-header-cell">{t('closed')}</div>
                       <div className="meme-oc-header-cell">{t('actions')}</div>
                     </div>
                     <div className="portfolio-meme-oc-items">
@@ -4481,6 +4482,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         (() => {
                           const filteredHistory = [...activePositions
                             .filter(p => p.remainingTokens == 0)]
+                            .sort((a, b) => (b.lastTradeTs ?? 0) - (a.lastTradeTs ?? 0))
                             .filter(p => {
                               if (!trenchesSearchQuery.trim()) return true;
 
@@ -4516,7 +4518,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                             return (
                               <div
                                 key={p.tokenId}
-                                className={`meme-portfolio-oc-item meme-portfolio-oc-item-5-col ${isHidden ? 'hidden-token' : ''}`}
+                                className={`meme-portfolio-oc-item ${isHidden ? 'hidden-token' : ''}`}
                                 style={{ opacity: isHidden && showHiddenTokens ? 0.6 : 1 }}
                               >
                                 <div className="meme-oc-cell">
@@ -4623,6 +4625,9 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                       </span>
                                     </div>
                                   </div>
+                                </div>
+                                <div className="meme-oc-cell">
+                                  <span className="meme-token-amount">{lastTradeLabel(p.lastTradeTs)}</span>
                                 </div>
                                 <div className="meme-oc-cell">
                                   <div className="meme-portfolio-actions">
