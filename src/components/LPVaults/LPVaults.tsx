@@ -88,7 +88,15 @@ interface VaultSnapshotProps {
   vaultId: string;
   snapshot?: {
     tvl?: Array<[number, number]>;
-    stats?: { pctChange?: number; lastUsd?: number; min?: number; max?: number };
+    pnl?: Array<[number, number]>;
+    stats?: {
+      pctChange?: number;
+      pctChangeUsd?: number;
+      basis?: string;
+      lastUsd?: number;
+      min?: number;
+      max?: number;
+    };
     timeframe?: number;
   };
   className?: string;
@@ -100,8 +108,11 @@ const VaultSnapshot: React.FC<VaultSnapshotProps> = ({
   className = '',
 }) => {
   const pts = useMemo(() => {
-    const arr = Array.isArray(snapshot?.tvl)
-      ? snapshot!.tvl
+    const series = Array.isArray(snapshot?.pnl) && snapshot!.pnl!.length > 0
+      ? snapshot!.pnl!
+      : snapshot?.tvl;
+    const arr = Array.isArray(series)
+      ? series
         .map(([ts, usd]) => ({ ts: Number(ts), value: Number(usd) }))
         .filter(p => Number.isFinite(p.ts) && Number.isFinite(p.value))
         .sort((a, b) => a.ts - b.ts)
@@ -1293,10 +1304,13 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     <span
                       className="vault-metric-label"
                       title={stableSelectedVault.apyBasis === 'strategy'
-                        ? 'strategy yield at constant prices — excludes asset price moves'
-                        : 'includes asset price moves'}
+                        ? t('strategyBasisHint')
+                        : t('usdBasisHint')}
                     >
                       {`APY${apyWindowLabel(stableSelectedVault.apyWindowSecs) ? ` (${apyWindowLabel(stableSelectedVault.apyWindowSecs)})` : ''}`}
+                      {stableSelectedVault.apyBasis === 'strategy' && (
+                        <span className="vault-basis-tag">{t('strategyBasis')}</span>
+                      )}
                     </span>
                     <span
                       className={`vault-metric-value ${stableSelectedVault.apyPct != null && Number.isFinite(Number(stableSelectedVault.apyPct)) ? (Number(stableSelectedVault.apyPct) >= 0 ? 'metric-positive' : 'metric-negative') : ''}`}
@@ -1419,7 +1433,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                           className={`chart-type-btn ${vaultStrategyChartType === 'pnl' ? 'active' : ''}`}
                           onClick={() => setVaultStrategyChartType('pnl')}
                         >
-                          {t('change')}
+                          {t('pnl')}
                         </button>
                       </div>
                       <div

@@ -2099,6 +2099,21 @@
   letter-spacing: -0.2px;
 }
 
+.vault-basis-tag {
+  display: inline-block;
+  margin-left: .3rem;
+  padding: 0 .25rem;
+  border: 1px solid #aaaecf40;
+  border-radius: 3px;
+  color: #aaaecf;
+  font-size: .6rem;
+  line-height: 1.15;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
 .vault-metric-value {
   color: #fff;
   font-size: 1.1rem;
