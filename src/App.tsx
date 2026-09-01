@@ -2869,7 +2869,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       setIsEditingSizeSigning(false);
     }
   };
-  const { chartData: portGraph, portChartLoading } = usePortfolioData(
+  const { chartData: portGraph, portChartLoading, firstActivityTs: portFirstActivityTs } = usePortfolioData(
     address,
     Object.values(tokendict),
     chartDays,
@@ -6425,6 +6425,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const tokenWsAtRef = useRef<number>(0);
   const positionsWsAtRef = useRef<number>(0);
   const memePositionsSnapRef = useRef<string>('');
+  const monUsdFromBackendRef = useRef(false);
   const launchpadSubRef = useRef<string>('');
   const routerSubRef = useRef<string>('');
   const processedTradeIds = useRef<Set<string>>(new Set());
@@ -8500,8 +8501,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       const monUsdBody = await monUsdPromise;
       const backendMonUsd = Number(monUsdBody?.usd);
       if (Number.isFinite(backendMonUsd) && backendMonUsd > 0) {
+        monUsdFromBackendRef.current = true;
         setMonUsdPrice(prev => prev === backendMonUsd ? prev : backendMonUsd);
-      } else {
+      } else if (!monUsdFromBackendRef.current) {
         const storkResult = json[json.length - 1]?.result;
         if (storkResult && storkResult.length > 66) {
           const price = Number('0x' + storkResult.slice(66)) / 1e18;
@@ -15677,6 +15679,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       chartDays={chartDays}
                       setChartDays={setChartDays}
                       isBlurred={isBlurred}
+                      accountAgeDays={portFirstActivityTs ? Math.floor((Date.now() / 1000 - portFirstActivityTs) / 86400) : null}
                     />
                   </div>
                 </>
