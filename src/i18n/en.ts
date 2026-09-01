@@ -64,6 +64,7 @@ const en: Record<string, string> = {
     boardBuying: 'Buying',
     boardSelling: 'Selling',
     boardSellingFor: 'Selling for',
+    boardNoLiquidity: 'No liquidity',
     boardBought: 'Bought',
     boardSold: 'Sold',
     boardSpent: 'Spent',

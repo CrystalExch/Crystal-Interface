@@ -64,6 +64,7 @@ const vn: Record<string, string> = {
     boardBuying: 'Đang mua',
     boardSelling: 'Đang bán',
     boardSellingFor: 'Bán lấy',
+    boardNoLiquidity: 'Không có thanh khoản',
     boardBought: 'Đã mua',
     boardSold: 'Đã bán',
     boardSpent: 'Đã chi',

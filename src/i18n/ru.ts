@@ -64,6 +64,7 @@ const ru: Record<string, string> = {
     boardBuying: 'Покупка',
     boardSelling: 'Продажа',
     boardSellingFor: 'Продажа за',
+    boardNoLiquidity: 'Нет ликвидности',
     boardBought: 'Куплено',
     boardSold: 'Продано',
     boardSpent: 'Потрачено',

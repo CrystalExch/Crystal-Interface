@@ -64,6 +64,7 @@ const jp: Record<string, string> = {
     boardBuying: '買い',
     boardSelling: '売り',
     boardSellingFor: '売却額',
+    boardNoLiquidity: '流動性なし',
     boardBought: '購入完了',
     boardSold: '売却完了',
     boardSpent: '支払額',

@@ -64,6 +64,7 @@ const ph: Record<string, string> = {
     boardBuying: 'Binibili',
     boardSelling: 'Ibinebenta',
     boardSellingFor: 'Ibinebenta para sa',
+    boardNoLiquidity: 'Walang liquidity',
     boardBought: 'Nabili',
     boardSold: 'Naibenta',
     boardSpent: 'Nagastos',

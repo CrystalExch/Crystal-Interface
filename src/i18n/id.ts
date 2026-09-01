@@ -64,6 +64,7 @@ const id: Record<string, string> = {
     boardBuying: 'Membeli',
     boardSelling: 'Menjual',
     boardSellingFor: 'Menjual seharga',
+    boardNoLiquidity: 'Tidak ada likuiditas',
     boardBought: 'Dibeli',
     boardSold: 'Terjual',
     boardSpent: 'Terpakai',

@@ -64,6 +64,7 @@ const kr: Record<string, string> = {
     boardBuying: '매수',
     boardSelling: '매도',
     boardSellingFor: '매도 금액',
+    boardNoLiquidity: '유동성 없음',
     boardBought: '매수 완료',
     boardSold: '매도 완료',
     boardSpent: '지출',

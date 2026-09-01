@@ -3858,12 +3858,18 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
     }
   };
 
+  const hasNoLiquidity =
+    Boolean(token?.migrated) &&
+    BigInt(token?.reserveQuote ?? 0n) === 0n &&
+    BigInt(token?.reserveBase ?? 0n) === 0n;
+
   const getButtonText = () => {
     if (!account.connected) return walletPopup.texts.CONNECT_WALLET;
     const targetChainId =
       settings.chainConfig[activechain]?.chainId || activechain;
     if (account.chainId !== targetChainId)
       return `${walletPopup.texts.SWITCH_CHAIN} to ${settings.chainConfig[activechain]?.name || 'Monad'}`;
+    if (hasNoLiquidity) return t('boardNoLiquidity');
     if (activeOrderType === 'market')
       return `${activeTradeType === 'buy' ? 'Buy' : 'Sell'} ${token.symbol}`;
     return `Set ${activeTradeType === 'buy' ? 'Buy' : 'Sell'} Limit`;
@@ -3874,6 +3880,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
     const targetChainId =
       settings.chainConfig[activechain]?.chainId || activechain;
     if (account.chainId !== targetChainId) return false;
+    if (hasNoLiquidity) return true;
     if (isSigning) return true;
     if (!tradeAmount) return true;
     if (activeOrderType === 'Limit' && !limitPrice) return true;

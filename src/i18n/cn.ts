@@ -64,6 +64,7 @@ const cn: Record<string, string> = {
     boardBuying: '买入',
     boardSelling: '卖出',
     boardSellingFor: '卖出获得',
+    boardNoLiquidity: '无流动性',
     boardBought: '已买入',
     boardSold: '已卖出',
     boardSpent: '已花费',
