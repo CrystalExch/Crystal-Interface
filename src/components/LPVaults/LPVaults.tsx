@@ -1347,7 +1347,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     <>
                       <span className="vault-description">{t('lockup')}</span>
                       <p className="description-text vault-lockup-description-text">
-                        {`${formatLockupDuration(Number(stableSelectedVault?.lockup ?? 0))} — every new deposit re-locks your entire position for the full period`}
+                        {formatLockupDuration(Number(stableSelectedVault?.lockup ?? 0))}
                       </p>
                     </>
                   )}
