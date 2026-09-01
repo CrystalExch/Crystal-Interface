@@ -30,6 +30,7 @@ import circle from '../../assets/circle_handle.png'
 import PortfolioBalance from './PortfolioBalance';
 import PredictPortfolio from './PredictPortfolio';
 import useSpotPortfolio from '../../hooks/useSpotPortfolio';
+import normalizeTicker from '../../utils/normalizeTicker';
 import { useNavigate } from 'react-router-dom';
 
 
@@ -1500,6 +1501,31 @@ const Portfolio: React.FC<PortfolioProps> = ({
     ? [spectatedAddress]
     : (address ? [address] : []);
 
+  const [pnl24h, setPnl24h] = useState<{ realized: number; unrealized: number } | null>(null);
+
+  useEffect(() => {
+    if (activeTab !== 'trenches') return;
+    const addr = (isSpectating && spectatedAddress) ? spectatedAddress : address;
+    if (!addr) { setPnl24h(null); return; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${settings.backend}/user?addresses=${addr.toLowerCase()}&merged=1&limit=1`);
+        if (!res.ok) throw new Error('summary unavailable');
+        const body = await res.json();
+        const sum = body?.merged?.summary;
+        if (cancelled || !sum) return;
+        setPnl24h({
+          realized: Number(sum.realized_pnl_24h_native ?? 0) / 1e18,
+          unrealized: Number(sum.unrealized_pnl_24h_native ?? 0) / 1e18,
+        });
+      } catch {
+        if (!cancelled) setPnl24h(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [activeTab, address, isSpectating, spectatedAddress]);
+
   const fetchDailyPnl = useCallback(async () => {
     const wallets = dailyPnlWallets.filter(Boolean);
     if (wallets.length === 0) {
@@ -1760,9 +1786,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
     return count;
   };
-  const totalTrenchesTokenCount = useMemo(() => {
-    return (positions || []).filter((p: any) => Number(p.remainingTokens ?? 0) > 0).length;
-  }, [positions]);
   const startSelection = (e: React.MouseEvent, containerKey: 'main' | 'source' | 'destination') => {
     if (e.button !== 0) return;
 
@@ -2848,6 +2871,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
   }, 0);
 
   const totalRealizedPnlUsd = totalRealizedPnlNative * monUsdPrice;
+  const realized24hUsd = (pnl24h?.realized ?? 0) * monUsdPrice;
+  const unrealized24hUsd = (pnl24h?.unrealized ?? 0) * monUsdPrice;
+  const realized24hClass = realized24hUsd >= 0 ? 'positive' : 'negative';
+  const realized24hSign = realized24hUsd >= 0 ? '+' : '-';
+  const unrealized24hClass = unrealized24hUsd >= 0 ? 'positive' : 'negative';
+  const unrealized24hSign = unrealized24hUsd >= 0 ? '+' : '-';
   const realizedClass = totalRealizedPnlNative >= 0 ? 'positive' : 'negative';
   const realizedSign = totalRealizedPnlNative >= 0 ? '+' : '-';
   const renderTabContent = () => {
@@ -3739,14 +3768,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   </span>
                 </div>
 
-                <div className="trenches-wallet-token-count">
-                  <div className="wallet-token-structure-icons">
-                    <div className="token1"></div>
-                    <div className="token2"></div>
-                    <div className="token3"></div>
-                  </div>
-                  <span className="trenches-wallet-total-tokens">{totalTrenchesTokenCount}</span>
-                </div>
 
               </div>
 
@@ -3765,21 +3786,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       <path d="M15 3h6v6" />
                       <path d="M10 14 21 3" />
                       <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                    </svg>
-                  </button>
-                  </Tooltip>
-                  <Tooltip content="Search wallet on Twitter">
-                  <button
-                    className="trenches-icon-button"
-                    onClick={() => {
-                      if (address) {
-                        window.open(`https://x.com/search?q=${address}&src=typed_query&f=live`, '_blank');
-                      }
-                    }}
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="meme-portfolio-search-icon">
-                      <path d="m21 21-4.34-4.34" />
-                      <circle cx="11" cy="11" r="8" />
                     </svg>
                   </button>
                   </Tooltip>
@@ -3813,21 +3819,21 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     </div>
                   </div>
                   <div className="trenches-balance-item">
-                    <div className="trenches-balance-label">{t('unrealizedPnl')}</div>
+                    <div className="trenches-balance-label">{t('unrealizedPnl24h')}</div>
                     <div
-                      className={`trenches-balance-value-small ${unrealizedClass} ${isBlurred ? 'blurred' : ''}`}
+                      className={`trenches-balance-value-small ${unrealized24hClass} ${isBlurred ? 'blurred' : ''}`}
                     >
-                      {unrealizedSign}${
-                        formatNumberWithCommas(Math.abs(totalUnrealizedPnlUsd), 2)
+                      {unrealized24hSign}${
+                        formatNumberWithCommas(Math.abs(unrealized24hUsd), 2)
                       }
                     </div>
                   </div>
 
 
                   <div className="trenches-balance-item">
-                    <div className="trenches-balance-label">{t('realizedPnl')}</div>
-                    <div className={`trenches-balance-value-small ${realizedClass} ${isBlurred ? 'blurred' : ''}`}>
-                      {realizedSign}${formatNumberWithCommas(Math.abs(totalRealizedPnlUsd), 2)}
+                    <div className="trenches-balance-label">{t('realizedPnl24h')}</div>
+                    <div className={`trenches-balance-value-small ${realized24hClass} ${isBlurred ? 'blurred' : ''}`}>
+                      {realized24hSign}${formatNumberWithCommas(Math.abs(realized24hUsd), 2)}
                     </div>
                   </div>
                 </div>
@@ -4338,7 +4344,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                     onClick={() => navigate(`/meme/${t.token}`)}
                                   >
                                     <span className="meme-token-symbol-portfolio">
-                                      {t.symbol || `${(t.token || '').slice(0, 6)}…${(t.token || '').slice(-4)}`}
+                                      {t.symbol ? normalizeTicker(t.symbol, activechain) : `${(t.token || '').slice(0, 6)}…${(t.token || '').slice(-4)}`}
                                     </span>
                                   </span>
                                 </div>
@@ -4899,10 +4905,18 @@ const Portfolio: React.FC<PortfolioProps> = ({
                           : 0;
                         const isOnchainTx = /^0x[0-9a-fA-F]{64}$/.test(String(a.txhash || ''));
                         const counterparty = String(a.subject || '');
-                        const tokenLabel = a.symbol || a.name
-                          || (a.type === 'referral_use' && counterparty
+                        const rawLabel = a.symbol || a.name || '';
+                        const tokenLabel = rawLabel
+                          ? normalizeTicker(rawLabel, activechain)
+                          : (a.type === 'referral_use' && counterparty
                             ? `${counterparty.slice(0, 6)}...${counterparty.slice(-4)}`
                             : '-');
+                        // rows that carry no native value, like a fee claim paid in a
+                        // token or an order event sized in base units, were rendering a
+                        // meaningless 0 MON
+                        const amountLabel = native > 0
+                          ? `${native.toLocaleString(undefined, { maximumFractionDigits: 4 })} MON`
+                          : '-';
                         const ageSecs = Math.max(0, Math.floor(Date.now() / 1000) - Number(a.timestamp ?? 0));
                         const age = ageSecs < 60 ? `${ageSecs}s`
                           : ageSecs < 3600 ? `${Math.floor(ageSecs / 60)}m`
@@ -4912,8 +4926,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
                           <div className="meme-portfolio-oc-item" key={`${a.txhash}-${i}`}>
                             <div className={`meme-oc-cell ${a.type === 'buy' ? 'positive' : a.type === 'sell' ? 'negative' : ''}`}>{label}</div>
                             <div className="meme-oc-cell">{tokenLabel}</div>
-                            <div className="meme-oc-cell">{native.toLocaleString(undefined, { maximumFractionDigits: 4 })} MON</div>
-                            <div className="meme-oc-cell">{hasMarketCap ? (mcapUsd > 0 ? `$${mcapUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "-") : ""}</div>
+                            <div className="meme-oc-cell">{amountLabel}</div>
+                            <div className="meme-oc-cell">{hasMarketCap && mcapUsd > 0 ? `$${mcapUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "-"}</div>
                             <div className="meme-oc-cell">{age}</div>
                             <div className="meme-oc-cell activity-explorer">
                               {isOnchainTx ? (
