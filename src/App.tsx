@@ -1585,6 +1585,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     let cancelled = false;
     walletsUnlockedRef.current = false;
+    syncArmedRef.current = false;
     setSubWallets([]);
     loadWalletsFromVault(scaAddress).then((vault) => {
       if (cancelled) return;
@@ -1601,7 +1602,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       const validSelectedWallets = new Set(
         Array.from(newSelectedWallets).filter(addr => validAddresses.has(addr))
       );
-      setSelectedWallets(validSelectedWallets.size > 0 ? validSelectedWallets : validAddresses);
+      if (validSelectedWallets.size > 0) {
+        setSelectedWallets(validSelectedWallets);
+      } else {
+        // with nothing saved, every wallet is active only when one click trading
+        // is on. otherwise the checkboxes would come back ticked with 1ct off
+        const signerAtLoad = localStorage.getItem(
+          `crystal_active_wallet_private_key_${scaAddress?.toLowerCase() || 'default'}`,
+        );
+        setSelectedWallets(signerAtLoad ? validAddresses : new Set());
+      }
     });
 
     const signerKey = `crystal_active_wallet_private_key_${scaAddress?.toLowerCase() || 'default'}`;
@@ -1631,13 +1641,23 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   // one click trading and the active wallet checkboxes are two views of the same
   // thing, so they are kept in step both ways
   const prevSignerRef = useRef(oneCTSigner);
+  const prevSelectedSizeRef = useRef(selectedWallets.size);
+  const syncArmedRef = useRef(false);
   useEffect(() => {
     const wasOn = !!prevSignerRef.current;
     const isOn = !!oneCTSigner;
+    const prevSize = prevSelectedSizeRef.current;
     prevSignerRef.current = oneCTSigner;
+    prevSelectedSizeRef.current = selectedWallets.size;
+
     // the vault loads asynchronously, and an empty set before it lands is not the
     // user unchecking anything
     if (!walletsUnlockedRef.current) return;
+    // the first pass after unlocking is restored state, not a user action
+    if (!syncArmedRef.current) {
+      syncArmedRef.current = true;
+      return;
+    }
 
     if (isOn && !wasOn) {
       // turning it on from the header only sets the signer, so check that wallet
@@ -1649,10 +1669,18 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       return;
     }
 
+    if (!isOn && wasOn) {
+      if (selectedWallets.size > 0) setSelectedWallets(new Set());
+      return;
+    }
+
     if (isOn && subWallets.length > 0 && selectedWallets.size === 0) {
       setOneCTSigner('');
-    } else if (!isOn && selectedWallets.size > 0) {
-      setSelectedWallets(new Set());
+    } else if (!isOn && prevSize === 0 && selectedWallets.size > 0) {
+      // activating a wallet while everything was off turns one click trading back
+      // on, with the wallet that was just checked as the signer
+      const checked = subWallets.find(w => selectedWallets.has(w.address));
+      if (checked) setOneCTSigner(checked.privateKey);
     }
   }, [oneCTSigner, selectedWallets, subWallets]);
 
@@ -2862,7 +2890,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       setIsEditingSizeSigning(false);
     }
   };
-  const { chartData: portGraphRaw, portChartLoading, firstActivityTs: portFirstActivityTs, serverTotal: portServerTotal } = usePortfolioData(
+  const { chartData: portGraph, portChartLoading, firstActivityTs: portFirstActivityTs } = usePortfolioData(
     address,
     Object.values(tokendict),
     chartDays,
@@ -2873,15 +2901,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     (popup == 4 && connected) || location.pathname.slice(1) == 'portfolio',
     balanceAddress
   );
-  // the trailing bucket is up to half an hour old, so pin it to the live total
-  // the same way the spot tab does, or the two graphs disagree with each other
-  const portGraph = useMemo(() => {
-    if (!portGraphRaw.length || portServerTotal == null || !Number.isFinite(portServerTotal)) return portGraphRaw;
-    return [
-      ...portGraphRaw.slice(0, -1),
-      { ...portGraphRaw[portGraphRaw.length - 1], value: portServerTotal },
-    ];
-  }, [portGraphRaw, portServerTotal]);
   const [tokenData, setTokenData] = useState<Partial<Token>>();
   const [isVertDragging, setIsVertDragging] = useState(false);
   const [trades, setTrades] = useState<

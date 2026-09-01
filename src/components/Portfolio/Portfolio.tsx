@@ -4178,7 +4178,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                 tokenSymbol.includes(searchLower) ||
                                 tokenAddress.includes(searchLower);
                             })
-                            .sort((a, b) => (b.pnlNative ?? 0) - (a.pnlNative ?? 0));
+                            // biggest remaining bag first, valued in mon
+                            .sort((a, b) => {
+                              const worth = (p: any) =>
+                                (Number(p.remainingTokens ?? 0) / 1e18) * Number(p.lastPrice ?? 0);
+                              return worth(b) - worth(a);
+                            });
 
                           if (filteredPositions.length === 0) {
                             return (
