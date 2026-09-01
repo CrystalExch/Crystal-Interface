@@ -1862,6 +1862,21 @@
   justify-content: space-between;
 }
 
+.meme-advanced-trading-disabled,
+.meme-advanced-trading-disabled * {
+  cursor: not-allowed !important;
+}
+
+.meme-advanced-trading-disabled {
+  opacity: 0.55;
+}
+
+.meme-advanced-trading-disabled .market-toggle-switch-container,
+.meme-advanced-trading-disabled input,
+.meme-advanced-trading-disabled button {
+  pointer-events: none;
+}
+
 .meme-advanced-trading-icon-label {
   align-items: center;
   display: flex;

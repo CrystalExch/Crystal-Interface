@@ -4942,14 +4942,16 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           {activeTradeType === 'buy' && (
             <div className="meme-advanced-trading-section">
               <div className="meme-advanced-trading-toggle">
-                <div className="meme-advanced-trading-header">
-                  <div className="meme-advanced-trading-icon-label">
-                    <span className="meme-advanced-trading-label">
-                      {t('advancedTradingStrategy')}
-                    </span>
+                <Tooltip content={t('comingSoon')}>
+                  <div className="meme-advanced-trading-header meme-advanced-trading-disabled">
+                    <div className="meme-advanced-trading-icon-label">
+                      <span className="meme-advanced-trading-label">
+                        {t('advancedTradingStrategy')}
+                      </span>
+                    </div>
+                    <ToggleSwitch checked={false} onChange={() => { }} />
                   </div>
-                  <ToggleSwitch checked={false} onChange={() => { }} />
-                </div>
+                </Tooltip>
 
                 {advancedTradingEnabled && (
                   <div className="meme-advanced-trading-content">
