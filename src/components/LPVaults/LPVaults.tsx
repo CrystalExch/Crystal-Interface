@@ -1264,6 +1264,16 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       {(() => {
                         const cap = effectiveCapUsd(stableSelectedVault, calculateTVL(stableSelectedVault));
                         if (cap != null) return `≈ ${formatUSDDisplay(cap)}`;
+                        // an owner holding nothing makes owner*20 zero, so every
+                        // deposit reverts: that is closed, not uncapped
+                        try {
+                          if (
+                            stableSelectedVault?.effectiveMaxShares != null &&
+                            BigInt(stableSelectedVault.effectiveMaxShares) === 0n
+                          ) {
+                            return t('none') === 'None' ? 'Deposits closed' : t('none');
+                          }
+                        } catch { }
                         return BigInt(stableSelectedVault.maxShares) === 0n
                           ? t('none')
                           : `${formatDisplayValue(BigInt(stableSelectedVault.maxShares), 0)} shares`;
