@@ -153,91 +153,22 @@ const usePNLData = (tokenAddress: string, userAddress: string, days: number | nu
       setError(null);
 
       try {
-        const currentTime = Math.floor(Date.now() / 1000);
-        const timeFilter = days ? currentTime - (days * 24 * 60 * 60) : 0;
+        const res = await fetch(`${settings.backend}/user?addresses=${userAddress.toLowerCase()}&token=${tokenAddress.toLowerCase()}&merged=1`);
+        if (!res.ok) throw new Error('portfolio backend unavailable');
+        const body = await res.json();
+        const p = body?.merged?.positions?.[0];
 
-        const response = await fetch(settings.chainConfig[activechain].graphurl, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            query: `
-              query ($userAddr: String!, $tokenAddr: String!, $timestamp: Int!) {
-                launchpadPositions(
-                  where: { 
-                    account: $userAddr, 
-                    token: $tokenAddr 
-                  }
-                ) {
-                  tokenBought
-                  tokenSold
-                  nativeSpent
-                  nativeReceived
-                  tokens
-                  token {
-                    lastPriceNativePerTokenWad
-                    symbol
-                    name
-                  }
-                }
-                launchpadBuys(
-                  where: {
-                    account: $userAddr,
-                    token: $tokenAddr,
-                    timestamp_gte: $timestamp
-                  }
-                ) {
-                  tokenAmount
-                  nativeAmount
-                }
-                launchpadSells(
-                  where: {
-                    account: $userAddr,
-                    token: $tokenAddr,
-                    timestamp_gte: $timestamp
-                  }
-                ) {
-                  tokenAmount
-                  nativeAmount
-                }
-              }
-            `,
-            variables: {
-              userAddr: userAddress.toLowerCase(),
-              tokenAddr: tokenAddress.toLowerCase(),
-              timestamp: timeFilter,
-            },
-          }),
-        });
-
-        const { data } = await response.json();
-        const position = data?.launchpadPositions?.[0];
-        const buys = data?.launchpadBuys || [];
-        const sells = data?.launchpadSells || [];
-
-        if (position || buys.length > 0 || sells.length > 0) {
-          const totalBoughtTokens = buys.reduce((sum: number, buy: any) =>
-            sum + (Number(buy.tokenAmount) / 1e18), 0);
-          const totalSoldTokens = sells.reduce((sum: number, sell: any) =>
-            sum + (Number(sell.tokenAmount) / 1e18), 0);
-          const totalSpentNative = buys.reduce((sum: number, buy: any) =>
-            sum + (Number(buy.nativeAmount) / 1e18), 0);
-          const totalReceivedNative = sells.reduce((sum: number, sell: any) =>
-            sum + (Number(sell.nativeAmount) / 1e18), 0);
-
-          const balance = position ? Number(position.tokens) / 1e18 : 0;
-          const lastPrice = position ? Number(position.token.lastPriceNativePerTokenWad) / 1e18 : 0;
-
-          const realized = totalReceivedNative - totalSpentNative;
-          const unrealized = balance * lastPrice;
-          const totalPnL = realized + unrealized;
+        if (p) {
+          const balance = Number(p.balance_token ?? 0) / 1e18;
+          const lastPrice = Number(p.last_price_native ?? 0);
 
           setPnlData({
             balance,
-            amountBought: totalBoughtTokens,
-            amountSold: totalSoldTokens,
-            valueBought: totalSpentNative,
-            valueSold: totalReceivedNative,
-            valueNet: totalPnL,
+            amountBought: Number(p.token_bought ?? 0) / 1e18,
+            amountSold: Number(p.token_sold ?? 0) / 1e18,
+            valueBought: Number(p.native_spent ?? 0) / 1e18,
+            valueSold: Number(p.native_received ?? 0) / 1e18,
+            valueNet: Number(p.total_pnl_native ?? 0) / 1e18,
             lastPrice,
           });
         } else {
@@ -260,7 +191,7 @@ const usePNLData = (tokenAddress: string, userAddress: string, days: number | nu
     };
 
     fetchPNLData();
-  }, [tokenAddress, userAddress, days]);
+  }, [tokenAddress, userAddress]);
 
   return { pnlData, isLoading, error };
 };
