@@ -264,6 +264,21 @@ export const getTimeAgoColor = (timestamp: string): string => {
   return '#ff9500';
 };
 
+// the backlog arrives newest first while live tweets arrive oldest first, so
+// appending either one raw left the feed out of order. keep one ascending list
+// and cap it, since an open widget on a busy feed accumulated tweets forever
+const MAX_TRACKED_TWEETS = 500;
+
+const tweetTime = (t: TweetData): number => {
+  const ms = new Date(t?.tweet?.created_at ?? 0).getTime();
+  return Number.isFinite(ms) ? ms : 0;
+};
+
+const mergeTweets = (prev: TweetData[], incoming: TweetData[]): TweetData[] => {
+  const merged = [...prev, ...incoming].sort((a, b) => tweetTime(a) - tweetTime(b));
+  return merged.length > MAX_TRACKED_TWEETS ? merged.slice(merged.length - MAX_TRACKED_TWEETS) : merged;
+};
+
 export const useTweetTracker = (enabled: boolean, walletAddress?: string | null) => {
   const [tweets, setTweets] = useState<TweetData[]>([]);
   const [tokenByHandle, setTokenByHandle] = useState<Record<string, AlertToken>>({});
@@ -381,39 +396,55 @@ export const useTweetTracker = (enabled: boolean, walletAddress?: string | null)
   useEffect(() => {
     if (!enabled) return;
 
-    console.log('🔌 Connecting WebSocket...');
-    const ws = new WebSocket(trackSocketUrl());
-    wsRef.current = ws;
+    // a dropped socket used to end the live feed for good: onclose only flipped
+    // the badge, so any blip, sleep or backend restart left the widget silently
+    // stale until it was closed and reopened
+    let disposed = false;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    let attempt = 0;
 
-    ws.onopen = () => {
-      console.log('✅ WebSocket connected');
-      setIsConnected(true);
+    const connect = () => {
+      if (disposed) return;
+      const ws = new WebSocket(trackSocketUrl());
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        attempt = 0;
+        setIsConnected(true);
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const tweetData: TweetData = JSON.parse(event.data);
+          if (!tweetData?.tweet?.id) return;
+          setTweets((prev) =>
+            prev.some((p) => p.tweet.id === tweetData.tweet.id) ? prev : mergeTweets(prev, [tweetData])
+          );
+        } catch (error) {
+          console.error('Error parsing tweet:', error);
+        }
+      };
+
+      ws.onerror = () => {
+        setIsConnected(false);
+      };
+
+      ws.onclose = () => {
+        setIsConnected(false);
+        if (disposed) return;
+        const delay = Math.min(30000, 1000 * 2 ** attempt);
+        attempt += 1;
+        retry = setTimeout(connect, delay);
+      };
     };
 
-    ws.onmessage = (event) => {
-      try {
-        const tweetData: TweetData = JSON.parse(event.data);
-        if (!tweetData?.tweet?.id) return;
-        setTweets((prev) =>
-          prev.some((p) => p.tweet.id === tweetData.tweet.id) ? prev : [...prev, tweetData]
-        );
-      } catch (error) {
-        console.error('❌ Error:', error);
-      }
-    };
-
-    ws.onerror = (error) => {
-      console.error('WebSocket error:', error);
-      setIsConnected(false);
-    };
-
-    ws.onclose = () => {
-      console.log('WebSocket disconnected');
-      setIsConnected(false);
-    };
+    connect();
 
     return () => {
-      ws.close();
+      disposed = true;
+      if (retry) clearTimeout(retry);
+      wsRef.current?.close();
+      wsRef.current = null;
     };
   }, [enabled]);
 
@@ -431,7 +462,7 @@ export const useTweetTracker = (enabled: boolean, walletAddress?: string | null)
         setTweets((prev) => {
           const seen = new Set(prev.map((t) => t.tweet?.id));
           const fresh = rows.filter((t: TweetData) => t?.tweet?.id && !seen.has(t.tweet.id));
-          return fresh.length ? [...prev, ...fresh] : prev;
+          return fresh.length ? mergeTweets(prev, fresh) : prev;
         });
       } catch (error) {
         console.error('Error loading tweet backlog:', error);

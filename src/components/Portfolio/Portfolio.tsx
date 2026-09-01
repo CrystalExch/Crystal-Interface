@@ -1264,12 +1264,17 @@ const Portfolio: React.FC<PortfolioProps> = ({
         }
       } else {
         const totalDestValue = destinationWallets.reduce((sum, w) => sum + w.balance, 0);
+        // weighting by balance is undefined when every destination is empty, which
+        // is exactly the case when funding fresh wallets. dividing by a fallback of
+        // 1 made every proportion zero, so the whole distribution silently sent
+        // nothing; an even split is the limit case and matches the intent
+        const evenShare = destinationWallets.length > 0 ? 1 / destinationWallets.length : 0;
 
         for (const sourceItem of sourceWalletCapacities) {
           const sourceContribution = (sourceItem.availableBalance / totalAvailable) * actualDistributionAmount;
 
           for (const destWallet of destinationWallets) {
-            const proportion = destWallet.balance / (totalDestValue || 1);
+            const proportion = totalDestValue > 0 ? destWallet.balance / totalDestValue : evenShare;
             const transferAmount = sourceContribution * proportion;
 
             if (transferAmount > 0.000001) {

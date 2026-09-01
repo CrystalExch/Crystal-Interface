@@ -631,7 +631,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
 
   const [showImportPopup, setShowImportPopup] = useState(false);
   const [showAddWalletModal, setShowAddWalletModal] = useState(false);
-  const [walletBalances, setWalletBalances] = useState<{ [address: string]: number }>({});
+  const [walletBalances, setWalletBalances] = useState<{ [address: string]: number | null }>({});
 
   const chainCfg = chainCfgOf(activechain, settings);
 
@@ -1179,21 +1179,26 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
               balance: Number(balance.value) / 1e18,
             };
           } catch (error) {
+            // a failed rpc read is not an empty wallet: reporting 0 made every
+            // tracked wallet look drained whenever the node was unreachable
             console.error(`Failed to fetch balance for ${wallet.address}:`, error);
             return {
               address: wallet.address.toLowerCase(),
-              balance: 0,
+              balance: null,
             };
           }
         });
 
         const results = await Promise.all(balancePromises);
-        const balancesMap: { [address: string]: number } = {};
-        results.forEach(({ address, balance }) => {
-          balancesMap[address] = balance;
+        // keep the previous reading when a refresh fails so the row does not
+        // flicker to unknown on a single bad tick
+        setWalletBalances((prev) => {
+          const next: { [address: string]: number | null } = { ...prev };
+          results.forEach(({ address, balance }) => {
+            if (balance !== null || next[address] === undefined) next[address] = balance;
+          });
+          return next;
         });
-
-        setWalletBalances(balancesMap);
       } catch (error) {
         console.error('Failed to fetch wallet balances:', error);
       }
@@ -2230,7 +2235,9 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                       <div className="wtw-wallet-balance">
                         <img src={monadicon} className="wtw-balance-icon" alt="MON" />
                         <span className="wtw-balance-value">
-                          {(walletBalances[wallet.address.toLowerCase()] || 0).toFixed(2)}
+                          {walletBalances[wallet.address.toLowerCase()] == null
+                            ? '—'
+                            : walletBalances[wallet.address.toLowerCase()]!.toFixed(2)}
                         </span>
                       </div>
 
