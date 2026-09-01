@@ -132,6 +132,7 @@ const usePNLData = (tokenAddress: string, userAddress: string, days: number | nu
     lastPrice: 0,
   });
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [hasLoaded, setHasLoaded] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -187,13 +188,14 @@ const usePNLData = (tokenAddress: string, userAddress: string, days: number | nu
         setError('Failed to fetch trading data');
       } finally {
         setIsLoading(false);
+        setHasLoaded(true);
       }
     };
 
     fetchPNLData();
   }, [tokenAddress, userAddress, days]);
 
-  return { pnlData, isLoading, error };
+  return { pnlData, isLoading, hasLoaded, error };
 };
 
 const PNLComponent: React.FC<PNLComponentProps> = ({
@@ -243,9 +245,12 @@ const PNLComponent: React.FC<PNLComponentProps> = ({
     { label: 'MAX', days: null }
   ];
 
-  const { pnlData: fetchedPnlData, isLoading, error } = usePNLData(
-    (!demoMode && !externalUserStats) ? (tokenAddress || '') : '',
-    (!demoMode && !externalUserStats) ? (userAddress || '') : '',
+  const windowSelected = selectedTimePeriod.days !== null;
+  const wantsFetch = !demoMode && (!externalUserStats || windowSelected);
+
+  const { pnlData: fetchedPnlData, isLoading, hasLoaded, error } = usePNLData(
+    wantsFetch ? (tokenAddress || '') : '',
+    wantsFetch ? (userAddress || '') : '',
     selectedTimePeriod.days
   );
 
@@ -262,7 +267,7 @@ const PNLComponent: React.FC<PNLComponentProps> = ({
       };
     }
 
-    if (externalUserStats) {
+    if (externalUserStats && !windowSelected) {
       return {
         balance: externalUserStats.balance,
         amountBought: externalUserStats.amountBought,
@@ -275,7 +280,7 @@ const PNLComponent: React.FC<PNLComponentProps> = ({
     }
 
     return fetchedPnlData;
-  }, [demoMode, externalUserStats, fetchedPnlData, currentPrice]);
+  }, [demoMode, externalUserStats, windowSelected, fetchedPnlData, currentPrice]);
 
   const displayData = useMemo<DisplayData>(() => {
     if (demoMode) {
@@ -883,7 +888,7 @@ const loadImages = useCallback(async () => {
           'rectangleTextColor';
   };
 
-  if (isLoading && !demoMode && !externalUserStats) {
+  if (isLoading && !hasLoaded && !demoMode && !externalUserStats) {
     return (
       <div className="pnl-loading">
       </div>
@@ -972,6 +977,19 @@ const loadImages = useCallback(async () => {
 
           <div className="pnl-footer pnl-layer-bottom">
             <div className="pnl-footer-left">
+              <div className="pnl-range-group" role="group" aria-label="Profit and loss time range">
+                {timePeriods.map((period) => (
+                  <button
+                    key={period.label}
+                    type="button"
+                    className={`pnl-range-btn ${selectedTimePeriod.label === period.label ? 'active' : ''}`}
+                    aria-pressed={selectedTimePeriod.label === period.label}
+                    onClick={() => setSelectedTimePeriod(period)}
+                  >
+                    {period.label}
+                  </button>
+                ))}
+              </div>
               <button
                 className={`pnl-footer-btn ${isUSD ? 'active' : ''}`}
                 onClick={() => setIsUSD(!isUSD)}
