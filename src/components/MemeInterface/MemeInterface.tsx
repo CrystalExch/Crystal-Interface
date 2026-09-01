@@ -1437,7 +1437,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
         const isNadFun = position.source === 'nadfun';
         const isV2 = isNadFun && position.nadfunVersion === 2;
         const sellContractAddress = isNadFun
-          ? false ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
+          ? (position.migrated || position.market) ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
           : routerAddress;
 
         txId = `multisell-${Date.now()}`;
@@ -1449,7 +1449,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             subtitle: `${walletsWithTokens.length} wallet${walletsWithTokens.length > 1 ? 's' : ''} • ${formatNumberWithCommas(parseFloat(monAmount), 2)} ${'MON'}`,
             amount: (parseFloat(monAmount)).toString(),
             amountUnit: position.symbol,
-            tokenImage: position.imaageURL,
+            tokenImage: position.imageUrl,
           });
           const totalAmt = BigInt(Math.round(parseFloat(monAmount) * 1e18 / 0.99));
 
@@ -1830,7 +1830,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
         const isNadFun = position.source === 'nadfun';
         const isV2 = isNadFun && position.nadfunVersion === 2;
         const sellContractAddress = isNadFun
-          ? false ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
+          ? (position.migrated || position.market) ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
           : routerAddress;
 
         walletPopup.updateTransactionConfirming(
