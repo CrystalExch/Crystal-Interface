@@ -135,6 +135,15 @@ const VaultSnapshot: React.FC<VaultSnapshotProps> = ({
       yMax += domainPad;
     }
 
+    // without a floor the axis zooms into fractions of a percent and ordinary
+    // noise is drawn as a canyon. keep at least a 2% band around the midpoint
+    const domainMid = (yMin + yMax) / 2;
+    const minSpan = Math.abs(domainMid) * 0.02;
+    if (minSpan > 0 && yMax - yMin < minSpan) {
+      yMin = domainMid - minSpan / 2;
+      yMax = domainMid + minSpan / 2;
+    }
+
     const width = 80;
     const height = 32;
     const pad = 2;
@@ -1542,6 +1551,15 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       if (vaultStrategyChartType === 'pnl') {
                         yMin = Math.min(yMin, 0);
                         yMax = Math.max(yMax, 0);
+                      }
+
+                      // without a floor the axis zooms into fractions of a percent
+                      // and ordinary noise is drawn as a canyon
+                      const domainMid = (yMin + yMax) / 2;
+                      const minSpan = Math.abs(domainMid) * 0.02;
+                      if (minSpan > 0 && yMax - yMin < minSpan) {
+                        yMin = domainMid - minSpan / 2;
+                        yMax = domainMid + minSpan / 2;
                       }
 
                       const xTicks = (() => {

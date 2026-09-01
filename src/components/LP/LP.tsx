@@ -476,6 +476,15 @@ const LP: React.FC<LPProps> = ({
       yMax += pad;
     }
 
+    // without a floor the axis zooms into fractions of a percent and ordinary
+    // noise is drawn as a canyon. keep at least a 2% band around the midpoint
+    const mid = (yMin + yMax) / 2;
+    const minSpan = Math.abs(mid) * 0.02;
+    if (minSpan > 0 && yMax - yMin < minSpan) {
+      yMin = mid - minSpan / 2;
+      yMax = mid + minSpan / 2;
+    }
+
     return [yMin, yMax] as [number, number];
   }, [performanceSeries]);
   const performanceXTicks = useMemo(() => {
