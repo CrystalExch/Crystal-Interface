@@ -720,7 +720,7 @@ const Footer: React.FC<FooterProps> = ({
               <Tooltip content="Coming Soon!">
                 <div
                   className="footer-widget-button"
-                  style={{ cursor: 'pointer' }}
+                  style={{ cursor: 'not-allowed' }}
                 >
                   <img src={discovericon} className="footer-widget-icon" />
                   {t('discover')}
@@ -730,7 +730,7 @@ const Footer: React.FC<FooterProps> = ({
                 <div
                   className={`footer-widget-button ${isPNLWidgetOpen ? 'active' : ''}`}
                   // onClick={() => onTogglePNLWidget?.(!isPNLWidgetOpen)}
-                  style={{ cursor: 'pointer' }}
+                  style={{ cursor: 'not-allowed' }}
                 >
                   <img src={charticon} className="footer-widget-icon" />
                   PnL
