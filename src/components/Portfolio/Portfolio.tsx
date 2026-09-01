@@ -541,9 +541,15 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const [activeSection, setActiveSection] = useState<
     'orders' | 'tradeHistory' | 'orderHistory'
   >('orders');
+  // the wallet zones are drag and drop only, so the tab is desktop width only.
+  // it used to stay on screen and silently bounce the click to trenches
+  const [walletsTabAvailable, setWalletsTabAvailable] = useState(
+    () => typeof window === 'undefined' || window.innerWidth > 1020,
+  );
   useEffect(() => {
     const handleTabOnResize = () => {
       const isMobileView = window.innerWidth <= 1020;
+      setWalletsTabAvailable(!isMobileView);
 
       if (isMobileView && activeTab === 'wallets') {
         setActiveTab('trenches');
@@ -5244,12 +5250,14 @@ const Portfolio: React.FC<PortfolioProps> = ({
             >
               {t('trenches')}
             </span>
-            <span
-              className={`portfolio-tab-title ${activeTab === 'wallets' ? 'active' : 'nonactive'}`}
-              onClick={() => setActiveTab('wallets')}
-            >
-              {t('wallets')}
-            </span>
+            {walletsTabAvailable && (
+              <span
+                className={`portfolio-tab-title ${activeTab === 'wallets' ? 'active' : 'nonactive'}`}
+                onClick={() => setActiveTab('wallets')}
+              >
+                {t('wallets')}
+              </span>
+            )}
             {/* <span
               className={`portfolio-tab-title ${activeTab === 'predict' ? 'active' : 'nonactive'}`}
               onClick={() => setActiveTab('predict')}
@@ -5301,12 +5309,14 @@ const Portfolio: React.FC<PortfolioProps> = ({
             >
               {t('trenches')}
             </span>
-            <span
-              className={`portfolio-tab-title ${activeTab === 'wallets' ? 'active' : 'nonactive'}`}
-              onClick={() => setActiveTab('wallets')}
-            >
-              {t('wallets')}
-            </span>
+            {walletsTabAvailable && (
+              <span
+                className={`portfolio-tab-title ${activeTab === 'wallets' ? 'active' : 'nonactive'}`}
+                onClick={() => setActiveTab('wallets')}
+              >
+                {t('wallets')}
+              </span>
+            )}
             {/* <span
               className={`portfolio-tab-title ${activeTab === 'predict' ? 'active' : 'nonactive'}`}
               onClick={() => setActiveTab('predict')}
