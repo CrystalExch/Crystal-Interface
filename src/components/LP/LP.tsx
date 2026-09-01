@@ -1,6 +1,6 @@
 import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { ChevronLeft, Search, Star } from 'lucide-react';
+import { ChevronDown, ChevronLeft, Search, Star } from 'lucide-react';
 import { XAxis, YAxis, Tooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
 import { encodeFunctionData } from "viem";
 import { maxUint256 as MaxUint256 } from "viem";
@@ -51,6 +51,16 @@ const LST_TICKERS = ['sMON', 'shMON', 'aprMON'];
 const STABLE_TICKERS = ['USDC', 'AUSD'];
 const LP_CHART_MAX_POINTS = 48;
 const LP_CHART_WINDOW_SECONDS = 24 * 3600;
+
+type LpChartRange = '1D' | '1W' | '1M' | 'All';
+
+// all-time asks for a year, which is the widest the pool endpoint accepts
+const LP_RANGE_SECONDS: Record<LpChartRange, number> = {
+  '1D': 24 * 3600,
+  '1W': 7 * 24 * 3600,
+  '1M': 30 * 24 * 3600,
+  All: 365 * 24 * 3600,
+};
 
 const sampleSeriesEvenlyByTime = <T extends { ts: number }>(
   points: T[],
@@ -301,6 +311,8 @@ const LP: React.FC<LPProps> = ({
   };
 
   const [selectedVaultData, setSelectedVaultData] = useState<any>(undefined);
+  const [lpChartRange, setLpChartRange] = useState<LpChartRange>('1D');
+  const [showLpRangeDropdown, setShowLpRangeDropdown] = useState(false);
   const [poolsList, setPoolsList] = useState<any[]>([]);
   // ref mirror so the detail refresher can read the list without the 10s poll's
   // fresh array identity tearing down and rebuilding its interval
@@ -395,14 +407,18 @@ const LP: React.FC<LPProps> = ({
           .filter((p) => Number.isFinite(p.timestamp) && Number.isFinite(p.tvl))
           .sort((a, b) => a.timestamp - b.timestamp);
 
-        return sampleSeriesEvenlyByTime(sorted.map(point => ({
-          ts: point.timestamp,
-          name: new Date(point.timestamp * 1000).toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-          }),
-          value: point.tvl,
-        })));
+        return sampleSeriesEvenlyByTime(
+          sorted.map(point => ({
+            ts: point.timestamp,
+            name: new Date(point.timestamp * 1000).toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+            }),
+            value: point.tvl,
+          })),
+          LP_CHART_MAX_POINTS,
+          lpChartRange === 'All' ? null : LP_RANGE_SECONDS[lpChartRange],
+        );
       }
 
       const history = selectedVaultData.apyHistory as { timestamp: number; apy: number }[] | undefined;
@@ -432,7 +448,7 @@ const LP: React.FC<LPProps> = ({
     } catch {
       return [];
     }
-  }, [selectedVaultData]);
+  }, [selectedVaultData, lpChartRange]);
   const performanceYDomain = useMemo(() => {
     const vals = Array.isArray(performanceSeries)
       ? performanceSeries.map((p: any) => Number(p?.value)).filter((v: number) => Number.isFinite(v))
@@ -589,7 +605,10 @@ const LP: React.FC<LPProps> = ({
 
         let poolStats: any = null;
         try {
-          const res = await fetch(`${BACKEND_BASE_URL}/pools/${poolAddressLower}`);
+          const historySeconds = LP_RANGE_SECONDS[lpChartRange] ?? LP_CHART_WINDOW_SECONDS;
+          const res = await fetch(
+            `${BACKEND_BASE_URL}/pools/${poolAddressLower}?history_seconds=${historySeconds}&history_limit=2000`,
+          );
           if (res.ok) {
             poolStats = await res.json();
           } else {
@@ -769,7 +788,7 @@ const LP: React.FC<LPProps> = ({
         if (!silent) setLoadingVaultDetails(false);
       }
     };
-  }, [selectedVault, markets, account.address]);
+  }, [selectedVault, markets, account.address, lpChartRange]);
 
   useEffect(() => {
     if (!selectedVault) return;
@@ -2096,9 +2115,42 @@ const LP: React.FC<LPProps> = ({
                     </div>
 
                     <div className="lp-performance-chart-container">
-                      <h4 className="lp-performance-chart-header">
-                        {t('performance')}
-                      </h4>
+                      <div className="lp-performance-chart-titlerow">
+                        <h4 className="lp-performance-chart-header">
+                          {t('performance')}
+                        </h4>
+                        <div
+                          className="time-range-selector"
+                          onBlur={(e) => {
+                            if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                              setShowLpRangeDropdown(false);
+                            }
+                          }}
+                          tabIndex={-1}
+                        >
+                          <button
+                            className="time-range-select-button"
+                            onClick={() => setShowLpRangeDropdown(!showLpRangeDropdown)}
+                          >
+                            {lpChartRange}
+                            <ChevronDown size={14} className={showLpRangeDropdown ? 'open' : ''} />
+                          </button>
+                          <div className={`time-range-dropdown-portal ${showLpRangeDropdown ? 'visible' : ''}`}>
+                            {(['1D', '1W', '1M', 'All'] as LpChartRange[]).map((range) => (
+                              <button
+                                key={range}
+                                className={`time-range-option ${lpChartRange === range ? 'active' : ''}`}
+                                onClick={() => {
+                                  setLpChartRange(range);
+                                  setShowLpRangeDropdown(false);
+                                }}
+                              >
+                                {range}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
                       {performanceSeries.length > 0 ? (
                         <ResponsiveContainer width="100%" height="100%">
                           <AreaChart data={performanceSeries} margin={{ top: 5, right: 76, left: 76, bottom: 5 }}>

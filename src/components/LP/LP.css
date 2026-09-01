@@ -1199,6 +1199,14 @@
     color: #e0e8fd90;
 }
 
+.lp-performance-chart-titlerow {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    position: relative;
+    z-index: 2;
+}
+
 .vault-deposit-form,
 .vault-withdraw-form {
     margin-top: .5rem;
