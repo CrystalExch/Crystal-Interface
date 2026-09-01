@@ -1121,6 +1121,24 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             let layout =
               typeof content === 'string' ? JSON.parse(content) : content;
             if (layout) {
+              const tvRes =
+                selectedInterval === '1d'
+                  ? '1D'
+                  : selectedInterval === '4h'
+                    ? '240'
+                    : selectedInterval === '1h'
+                      ? '60'
+                      : selectedInterval.endsWith('s')
+                        ? selectedInterval.slice(0, -1).toUpperCase() + 'S'
+                        : selectedInterval.slice(0, -1);
+              const pinInterval = (node: any) => {
+                if (!node || typeof node !== 'object') return;
+                if (typeof node.interval === 'string' && /^\d+[SDWM]?$/.test(node.interval)) {
+                  node.interval = tvRes;
+                }
+                Object.values(node).forEach(pinInterval);
+              };
+              pinInterval(layout);
               widgetRef.current.load(layout);
             }
           }
@@ -1159,7 +1177,6 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
       });
 
       widgetRef.current.activeChart().onIntervalChanged().subscribe(null, (interval: string) => {
-        setOverlayVisible(true);
         const mapped =
           interval.endsWith('S')
             ? `${interval.slice(0, -1)}s`
@@ -1170,6 +1187,8 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
                 : interval === '60'
                   ? '1h'
                   : interval + 'm';
+        if (mapped === selectedIntervalRef.current) return;
+        setOverlayVisible(true);
         localStorage.setItem('meme_chart_timeframe', mapped);
         setSelectedInterval(mapped);
       });
