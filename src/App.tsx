@@ -1840,7 +1840,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             receipt = r
           }),
           new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('transaction timeout; retry with a higher priority fee')), 3000)
+            setTimeout(
+              () => reject(new Error('transaction timeout; retry with a higher priority fee')),
+              !pk && !(validOneCT && !mainWallet) ? 20000 : 3000,
+            )
           ),
         ]);
       }
@@ -6851,18 +6854,21 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               volume24h: (p?.volume24h || 0) + (isBuy ? amountIn : amountOut),
             }));
 
-            setMemeTrades(prev => [
-              {
-                id: `${log.transactionHash}-${log.logIndex}`,
-                timestamp: Math.floor(Date.now() / 1000),
-                isBuy,
-                price: endPrice,
-                nativeAmount: isBuy ? amountIn : amountOut,
-                tokenAmount: isBuy ? amountOut : amountIn,
-                caller: callerAddr,
-              },
-              ...prev.slice(0, 99),
-            ]);
+            const trackedNow = trackedAddressesRef.current.map((a) => a.toLowerCase());
+            if (trackedNow.length === 0 || trackedNow.includes(String(callerAddr || '').toLowerCase())) {
+              setMemeTrades(prev => [
+                {
+                  id: `${log.transactionHash}-${log.logIndex}`,
+                  timestamp: Math.floor(Date.now() / 1000),
+                  isBuy,
+                  price: endPrice,
+                  nativeAmount: isBuy ? amountIn : amountOut,
+                  tokenAmount: isBuy ? amountOut : amountIn,
+                  caller: callerAddr,
+                },
+                ...prev.slice(0, 99),
+              ]);
+            }
 
             setChartData((prev: any) => {
               if (!prev || !Array.isArray(prev) || prev.length < 2) return prev;
@@ -8607,6 +8613,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       const added: any[] = Array.isArray(msg.added) ? msg.added : [];
       const removed: string[] = Array.isArray(msg.removed) ? msg.removed : [];
       if (added.length === 0 && removed.length === 0) return;
+      const trackedNow = trackedAddressesRef.current.map((a) => a.toLowerCase());
       const mapped = added.map((t: any) => ({
         id: String(t.id ?? ''),
         timestamp: num(t.time),
@@ -8615,9 +8622,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         tokenAmount: wei(t.tokenAmount),
         nativeAmount: wei(t.nativeAmount),
         caller: String(t.caller ?? ''),
-      }));
+      })).filter((t: any) => trackedNow.length === 0 || trackedNow.includes(String(t.caller || '').toLowerCase()));
       setMemeTrades((prev: any) => {
-        const base = msg.kind === 'snapshot' ? [] : (Array.isArray(prev) ? prev : []);
+        const base = msg.kind === 'snapshot' && trackedNow.length === 0 ? [] : (Array.isArray(prev) ? prev : []);
         const drop = new Set(removed.map((x) => normTradeId(x)));
         const byId = new Map<string, any>();
         [...mapped, ...base].forEach((t: any) => {
@@ -9121,10 +9128,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           ? m.trackedTrades
           : (Array.isArray(m.trackedtrades) ? m.trackedtrades : []);
         const allSource = Array.isArray(m.trades) ? m.trades : [];
-        const tradesSource =
-          tracked.length > 0 && trackedSource.length > 0
-            ? trackedSource
-            : allSource;
+        const tradesSource = tracked.length > 0 ? trackedSource : allSource;
 
         if (tradesSource.length) {
           const mapped = tradesSource.map((t: any) => {
