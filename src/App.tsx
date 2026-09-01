@@ -6517,6 +6517,55 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const launchpadSubRef = useRef<string>('');
   const routerSubRef = useRef<string>('');
   const processedTradeIds = useRef<Set<string>>(new Set());
+  const ingestTrackedTrade = (raw: any) => {
+    const caller = String(raw.caller || '').toLowerCase();
+    if (!trackedWalletsRef.current.some((w: any) => (w.address || '').toLowerCase() === caller)) return;
+    const key = normTradeId(raw.id);
+    if (processedTradeIds.current.has(key)) return;
+    processedTradeIds.current.add(key);
+    const normalized = normalizeTrade({ ...raw, id: key }, trackedWalletsRef.current);
+    setTrackedWalletTrades(prev => {
+      if (prev.some((t: any) => normTradeId(t.id) === key)) return prev;
+      const kept = [normalized, ...prev].slice(0, 50);
+      const keptIds = new Set(kept.map((t: any) => normTradeId(t.id)));
+      processedTradeIds.current = new Set(
+        Array.from(processedTradeIds.current).filter((id) => keptIds.has(id)),
+      );
+      return kept;
+    });
+  };
+
+  useEffect(() => {
+    const addrs = [...new Set(
+      trackedWallets.map((w: any) => String(w?.address || '').toLowerCase()).filter(Boolean),
+    )];
+    if (addrs.length === 0) return;
+    const unsub = subscribeBackendChannel('portfolio', 'tracked_trades', (msg: any) => {
+      if (msg.kind === 'snapshot') return;
+      const added: any[] = Array.isArray(msg.added) ? msg.added : [];
+      [...added]
+        .sort((a: any, b: any) => Number(a.time ?? 0) - Number(b.time ?? 0))
+        .forEach((r: any) => {
+          const isBuy = !!r.isBuy;
+          const native = Number(r.nativeAmount ?? 0) / 1e18;
+          const tokens = Number(r.tokenAmount ?? 0) / 1e18;
+          ingestTrackedTrade({
+            caller: String(r.caller || ''),
+            id: String(r.id || ''),
+            isBuy,
+            price: Number(r.price ?? 0) / 1e9,
+            symbol: r.symbol || 'TKN',
+            name: r.name || r.symbol || 'Token',
+            tokenAddress: String(r.token || '').toLowerCase(),
+            tokenIcon: r.metadataCid || undefined,
+            amountIn: isBuy ? native : tokens,
+            amountOut: isBuy ? tokens : native,
+            timestamp: Number(r.time ?? 0) * 1000 || Date.now(),
+          });
+        });
+    }, addrs);
+    return unsub;
+  }, [trackedWallets.map((w: any) => String(w?.address || '').toLowerCase()).sort().join(',')]);
 
   const [page, _setPage] = useState(0);
   const [currentTokenData, setCurrentTokenData] = useState({
@@ -6836,7 +6885,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             if (trackedWalletsRef.current.some((w: any) => w.address.toLowerCase() === callerAddr.toLowerCase())) {
               const mcfg = markets[addresstoMarket[marketAddr]];
 
-              const tradeId = `${log.transactionHash}-${log.logIndex}`;
+              const tradeId = normTradeId(`${log.transactionHash}-${log.logIndex}`);
 
               if (processedTradeIds.current.has(tradeId)) {
                 console.log('[TrackedTrade] Skipping duplicate orderbook trade:', tradeId);
@@ -7115,7 +7164,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             const price = vToken === 0 ? 0 : vNative / vToken;
 
             if (trackedWalletsRef.current.some((w: any) => w.address.toLowerCase() === callerAddr.toLowerCase())) {
-              const tradeId = `${log.transactionHash}-${log.logIndex}`;
+              const tradeId = normTradeId(`${log.transactionHash}-${log.logIndex}`);
 
               if (processedTradeIds.current.has(tradeId)) {
                 return tempset;
@@ -7722,7 +7771,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             });
 
             if (trackedWalletsRef.current.some((w: any) => w.address.toLowerCase() === callerAddr.toLowerCase())) {
-              const tradeId = `${log.transactionHash}-${log.logIndex}`;
+              const tradeId = normTradeId(`${log.transactionHash}-${log.logIndex}`);
 
               if (processedTradeIds.current.has(tradeId)) {
                 return tempset;
@@ -8208,7 +8257,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             });
 
             if (trackedWalletsRef.current.some((w: any) => w.address.toLowerCase() === callerAddr.toLowerCase())) {
-              const tradeId = `${log.transactionHash}-${log.logIndex}`;
+              const tradeId = normTradeId(`${log.transactionHash}-${log.logIndex}`);
 
 
               if (processedTradeIds.current.has(tradeId)) {
@@ -8815,6 +8864,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       if (memePositionsSnapRef.current !== snap) {
         memePositionsSnapRef.current = snap;
         setMemePositions(sorted);
+        const pageToken = String(memeRef.current?.id || '').toLowerCase();
+        if (pageToken) {
+          const cur = sorted.find((p: any) => String(p.tokenId || '').toLowerCase() === pageToken);
+          if (cur) {
+            setMemeUserStats({
+              balance: Number(cur.remainingTokens ?? 0n) / 1e18,
+              amountBought: cur.boughtTokens || 0,
+              amountSold: cur.soldTokens || 0,
+              valueBought: cur.spentNative || 0,
+              valueSold: cur.receivedNative || 0,
+              valueNet: cur.pnlNative || 0,
+            });
+          }
+        }
       }
     }, wallets);
 
