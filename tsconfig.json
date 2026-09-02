@@ -22,5 +22,8 @@
     "noFallthroughCasesInSwitch": true
   },
   "include": ["src", "src/global.d.ts"],
+  // test files run under a separate test runner (vitest), not the production
+  // `tsc && vite build`, so keep them out of the build's typecheck
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

@@ -37,6 +37,7 @@ import { hmac } from '@noble/hashes/hmac';
 import { sha256 } from '@noble/hashes/sha256';
 import { useLanguage } from './contexts/LanguageContext';
 import getAddress from './utils/getAddress.ts';
+import { vaultFactoryCandidates, mergedLegacyFactories, pickVaultFactory } from './utils/vaultFactory';
 import { loadWalletsFromVault, saveWalletsToVault } from './utils/walletVault.ts';
 import {
   loadSelectedWalletsFromStorage,
@@ -1407,24 +1408,29 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   // a vault can belong to a retired factory: withdraw must target the one that deployed it
   const resolveVaultFactory = async (vault: string): Promise<`0x${string}`> => {
-    const primary = settings.chainConfig[activechain]?.crystalVaults as `0x${string}`;
-    const legacy = (settings.chainConfig[activechain] as any)?.crystalVaultsLegacy as `0x${string}` | undefined;
-    if (!legacy || !vault) return primary;
+    const cfg = settings.chainConfig[activechain] as any;
+    const primary = cfg?.crystalVaults as `0x${string}`;
+    // supports both the historic single-legacy field and an arbitrary-length
+    // list, so every past factory generation stays routable
+    const legacies = mergedLegacyFactories(cfg?.crystalVaultsLegacy, cfg?.crystalVaultsLegacyList);
+    const candidates = vaultFactoryCandidates(primary, legacies);
+    if (candidates.length <= 1 || !vault) return primary;
     try {
       const known = await readContracts(config, {
-        contracts: [
-          { address: primary, abi: CrystalVaultsAbi as any, functionName: 'getVault', args: [vault as `0x${string}`] },
-          { address: legacy, abi: CrystalVaultsAbi as any, functionName: 'getVault', args: [vault as `0x${string}`] },
-        ],
+        contracts: candidates.map((address) => ({
+          address: address as `0x${string}`,
+          abi: CrystalVaultsAbi as any,
+          functionName: 'getVault',
+          args: [vault as `0x${string}`],
+        })),
       });
       const quoteOf = (r: any) => {
         const v = r?.result;
         const q = Array.isArray(v) ? v[0] : v?.quoteAsset;
-        return String(q ?? '').toLowerCase();
+        return q == null ? null : String(q);
       };
-      const zero = '0x0000000000000000000000000000000000000000';
-      if (quoteOf(known[0]) && quoteOf(known[0]) !== zero) return primary;
-      if (quoteOf(known[1]) && quoteOf(known[1]) !== zero) return legacy;
+      const picked = pickVaultFactory(candidates, known.map(quoteOf));
+      if (picked) return picked as `0x${string}`;
     } catch (e) {
       console.error('vault factory resolution failed, using the configured factory', e);
     }

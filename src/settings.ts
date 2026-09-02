@@ -75,7 +75,15 @@ export const settings: any = {
       referralManager: '0x1AB7ea187CEe63Cf01bBD8fa8837C748a769F8DF' as `0x${string}`,
       launchpadRouter: '0x6eb2aF5FC575689053Ac9b413220CaBfd01A2F9A' as `0x${string}`,
       crystalVaults: "0xe35937f2c0E01589a9E8E9A2C9223b7B816247E7" as `0x${string}`,
+      // kept for backwards compatibility; superseded by crystalVaultsLegacyList
       crystalVaultsLegacy: "0x3dbf7Da6BeC21F82E75e693cfF1d0BFA0Cd07Db1" as `0x${string}`,
+      // every retired factory generation, so withdrawals from vaults created by
+      // any of them still route correctly. when a new factory becomes primary,
+      // move the outgoing crystalVaults address into this list.
+      crystalVaultsLegacyList: [
+        "0x3dbf7Da6BeC21F82E75e693cfF1d0BFA0Cd07Db1", // gen: legacy
+        "0x69e385b1A78B12beaF30f6fE2Df3c37bde1f1f33", // gen: oldest observed on-chain
+      ] as `0x${string}`[],
       multicall3: '0xcA11bde05977b3631167028862bE2a173976CA11' as `0x${string}`,
       firstblock: 0,
       ethticker: 'MON',
