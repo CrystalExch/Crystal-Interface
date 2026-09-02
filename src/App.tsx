@@ -38,6 +38,7 @@ import { sha256 } from '@noble/hashes/sha256';
 import { useLanguage } from './contexts/LanguageContext';
 import getAddress from './utils/getAddress.ts';
 import { vaultFactoryCandidates, mergedLegacyFactories, pickVaultFactory } from './utils/vaultFactory';
+import VaultSelect from './components/LPVaults/VaultSelect';
 import { loadWalletsFromVault, saveWalletsToVault } from './utils/walletVault.ts';
 import {
   loadSelectedWalletsFromStorage,
@@ -2298,7 +2299,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [withdrawShares, setWithdrawShares] = useState('');
   const [withdrawExceedsBalance, setWithdrawExceedsBalance] = useState(false);
   const [withdrawPreview, setWithdrawPreview] = useState<{ amountQuote: bigint, amountBase: bigint } | null>(null);
-  const ownerCloseArmedRef = useRef(false);
   const [vaultInputStrings, setVaultInputStrings] = useState<{ quote: string, base: string }>({ quote: '', base: '' });
   const [vaultDepositAssetMode, setVaultDepositAssetMode] = useState<{
     quote: 'wrapped' | 'native';
@@ -3264,8 +3264,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [monUsdPrice, setMonUsdPrice] = useState(0.05);
   const [walletTokenBalances, setWalletTokenBalances] = useState<any>({});
   const oneCTWithdrawPending = useRef(false);
-  const [walletsLoading, _setWalletsLoading] = useState(false);
   const [isWithdrawingOneCT, setIsWithdrawingOneCT] = useState(false);
+  const [walletsLoading, _setWalletsLoading] = useState(false);
   const [isTokenExplorerLoading, setIsTokenExplorerLoading] = useState(true);
   const [isUsernameSigning, setIsUsernameSigning] = useState(false);
   // a referral code from the url survives reloads and later visits until it is
@@ -3388,8 +3388,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const withdrawOneCTFunds = useCallback(async () => {
     if (!scaAddress || subWallets.length === 0 || oneCTWithdrawPending.current) return;
     oneCTWithdrawPending.current = true;
-    try {
     setIsWithdrawingOneCT(true);
+    try {
       const eth = settings.chainConfig[activechain].eth;
       const httpUrl = settings.chainConfig[activechain].httpurl;
       const prio = BigInt(parseInt(buyPriorityFee || '0') * 1e9);
@@ -3532,8 +3532,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       }
     } finally {
       oneCTWithdrawPending.current = false;
-    }
       setIsWithdrawingOneCT(false);
+    }
   }, [scaAddress, subWallets, walletTokenBalances, buyPriorityFee, activechain]);
 
   const newTxPopup = useCallback((
@@ -3969,7 +3969,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   };
 
   const handleWithdrawPercentageChange = (value: string) => {
-    ownerCloseArmedRef.current = false;
     const cleanValue = value.replace(/[^\d.]/g, '');
 
     const numericValue = parseFloat(cleanValue);
@@ -4350,33 +4349,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     if (withdrawShares == '' || parseFloat(withdrawShares) == 0 ||
       withdrawExceedsBalance || !withdrawPreview) return;
 
-    // the contract enforces both owner rules only after signing: a partial
-    // withdraw that drops the leader below 1/20 of supply reverts with
-    // InvalidOwnerShare, and a full withdraw closes the vault for good
-    try {
-      const isOwner = !!address && String(selectedVault?.owner || '').toLowerCase() === address.toLowerCase();
-      if (isOwner && !selectedVault?.closed) {
-        const sharesBI = BigInt(withdrawShares);
-        const ownerBI = BigInt(selectedVault?.userShares || 0);
-        const totalBI = BigInt(selectedVault?.totalShares || 0);
-        if (sharesBI < ownerBI) {
-          if ((ownerBI - sharesBI) * 20n <= totalBI - sharesBI) {
-            setWithdrawVaultError(
-              'As the vault leader you must keep at least 1/20 of total shares. Withdraw less, or withdraw 100% to close the vault.'
-            );
-            return;
-          }
-        } else if (!ownerCloseArmedRef.current) {
-          ownerCloseArmedRef.current = true;
-          setWithdrawVaultError(
-            'Withdrawing everything as the vault leader closes this vault permanently: all orders are cancelled and deposits stop. Press Withdraw again to confirm.'
-          );
-          return;
-        }
-      }
-      ownerCloseArmedRef.current = false;
-    } catch { }
-
     try {
       setIsVaultWithdrawSigning(true);
       setWithdrawVaultError('');
@@ -4506,6 +4478,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             social3: v?.social3 ?? '',
             type: v?.type ?? 'Spot',
             userShares: BigInt(String(v?.userShares ?? 0)),
+            userSharePct: Number(v?.userSharePct ?? 0),
             isCreator: !!address && owner === address.toLowerCase(),
             decreaseOnWithdraw: Boolean(v?.decreaseOnWithdraw),
             tvlUsd: Number(v?.tvlUsd ?? v?.latestBalance?.usdValue ?? 0),
@@ -4522,8 +4495,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           const backendRows: any[] = [];
           const serverTopOnly =
             vaultListSortBy === 'tvl' || vaultListSortBy === 'user_position';
-          const backendStatus =
-            vaultListStatusFilter === 'Active'
+          // a closed vault is still withdrawable on-chain, so a connected wallet
+          // must always receive every vault it could hold a position in; the
+          // status filter is then applied client side for display only
+          const backendStatus = address
+            ? 'all'
+            : vaultListStatusFilter === 'Active'
               ? 'active'
               : vaultListStatusFilter === 'Closed'
                 ? 'closed'
@@ -4709,6 +4686,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       } finally {
         if (!cancelled) {
           setIsVaultsLoading(false);
+          // the first completed fetch counts as "loaded" even when the result is
+          // empty (e.g. every vault is closed under the Active filter); otherwise
+          // each 2s refresh re-blanks the empty grid into skeletons and flickers
+          hadVaultsRef.current = true;
         }
       }
     })();
@@ -4832,6 +4813,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             quoteBalance: latestQuote,
             baseBalance: latestBase,
             userShares: userSharesBI,
+            userSharePct: Number(data?.userBalance?.sharePct ?? 0),
             userLastDeposit: Number(data?.userBalance?.lastDeposit ?? 0),
             userLastWithdraw: Number(data?.userBalance?.lastWithdraw ?? 0),
             withdrawLocked: Boolean(data?.userBalance?.withdrawLocked ?? false),
@@ -4865,6 +4847,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   quoteBalance: latestQuote,
                   baseBalance: latestBase,
                   userShares: userSharesBI,
+                  userSharePct: Number(data?.userBalance?.sharePct ?? 0),
                   userLastDeposit: Number(data?.userBalance?.lastDeposit ?? v.userLastDeposit ?? 0),
                   userLastWithdraw: Number(data?.userBalance?.lastWithdraw ?? v.userLastWithdraw ?? 0),
                   withdrawLocked: Boolean(data?.userBalance?.withdrawLocked ?? v.withdrawLocked ?? false),
@@ -18035,17 +18018,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               className="deposit-token-icon"
                             />
                             {isVaultWrappedNativeSide('quote') ? (
-                              <>
-                                <select
-                                  aria-label="Quote deposit asset"
-                                  value={vaultDepositAssetMode.quote}
-                                  onChange={(e) => handleVaultDepositAssetModeChange('quote', e.target.value as 'wrapped' | 'native')}
-                                >
-                                  <option value="wrapped">{wethticker}</option>
-                                  <option value="native">{ethticker}</option>
-                                </select>
-                                <ChevronDown size={14} />
-                              </>
+                              <VaultSelect
+                                compact
+                                ariaLabel="Quote deposit asset"
+                                value={vaultDepositAssetMode.quote}
+                                onChange={(v) => handleVaultDepositAssetModeChange('quote', v as 'wrapped' | 'native')}
+                                options={[
+                                  { value: 'wrapped', label: wethticker },
+                                  { value: 'native', label: ethticker },
+                                ]}
+                              />
                             ) : (
                               <span>{vaultDepositTokenData('quote')?.ticker}</span>
                             )}
@@ -18108,17 +18090,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               className="deposit-token-icon"
                             />
                             {isVaultWrappedNativeSide('base') ? (
-                              <>
-                                <select
-                                  aria-label="Base deposit asset"
-                                  value={vaultDepositAssetMode.base}
-                                  onChange={(e) => handleVaultDepositAssetModeChange('base', e.target.value as 'wrapped' | 'native')}
-                                >
-                                  <option value="wrapped">{wethticker}</option>
-                                  <option value="native">{ethticker}</option>
-                                </select>
-                                <ChevronDown size={14} />
-                              </>
+                              <VaultSelect
+                                compact
+                                ariaLabel="Base deposit asset"
+                                value={vaultDepositAssetMode.base}
+                                onChange={(v) => handleVaultDepositAssetModeChange('base', v as 'wrapped' | 'native')}
+                                options={[
+                                  { value: 'wrapped', label: wethticker },
+                                  { value: 'native', label: ethticker },
+                                ]}
+                              />
                             ) : (
                               <span>{vaultDepositTokenData('base')?.ticker}</span>
                             )}
@@ -19293,10 +19274,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       <label className="market-selector-label">{t('tradingMarket')}</label>
                       <div className="market-selector-container">
                         {(() => {
-                          const selectedMarket = Object.values(markets).find((market) =>
-                            `${market.baseAsset}${market.quoteAsset}` === createVaultForm.selectedMarket
-                          );
-                          return selectedMarket ? (
+                          // only show the icon/label overlay for a real, fully
+                          // labelled selection: without the empty-state guard an
+                          // unselected market rendered a stray icon and a bare
+                          // "/" on top of the placeholder
+                          const selectedMarket = createVaultForm.selectedMarket
+                            ? Object.values(markets).find((market) =>
+                                `${market.baseAsset}${market.quoteAsset}` === createVaultForm.selectedMarket
+                              )
+                            : undefined;
+                          return selectedMarket && selectedMarket.baseAsset && selectedMarket.quoteAsset ? (
                             <div className="selected-token-indicator">
                               <img src={selectedMarket.image || tokendict[selectedMarket.baseAddress]?.image} alt={selectedMarket.baseAsset} className="token-icon-small" />
                               <span className="token-symbol">{selectedMarket.baseAsset}/{selectedMarket.quoteAsset}</span>
@@ -19324,6 +19311,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           <div className="create-vault-token-dropdown">
                             <div className="create-vault-token-list">
                               {Object.values(markets).filter((market) => {
+                                // the runtime subgraph merge can yield markets
+                                // with an empty base or quote ticker (renders as
+                                // "MON/" with no pair); a vault can't be created
+                                // against half a market, so drop them
+                                if (!market.baseAsset || !market.quoteAsset) return false;
                                 const searchTerm = createVaultForm.marketSearchTerm || '';
                                 const marketPair = `${market.baseAsset}/${market.quoteAsset}`;
                                 if (!searchTerm) return true;
@@ -19356,6 +19348,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               })}
 
                               {Object.values(markets).filter((market) => {
+                                if (!market.baseAsset || !market.quoteAsset) return false;
                                 const searchTerm = createVaultForm.marketSearchTerm || '';
                                 const marketPair = `${market.baseAsset}/${market.quoteAsset}`;
                                 if (!searchTerm) return false;
@@ -19435,25 +19428,21 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     <div className="form-row">
                       <div className="form-group">
                         <label>{t('withdrawLockup')}</label>
-                        <select
-                          className="form-input"
+                        <VaultSelect
+                          ariaLabel={t('withdrawLockup')}
                           value={createVaultForm.lockupSecs}
-                          onChange={(e) => setCreateVaultForm(prev => ({ ...prev, lockupSecs: e.target.value }))}
-                        >
-                          {[
+                          onChange={(v) => setCreateVaultForm(prev => ({ ...prev, lockupSecs: v }))}
+                          options={[
                             { secs: 3600, label: `1 ${t('hourUnit')}` },
                             { secs: 86400, label: `1 ${t('dayUnit')}` },
                             { secs: 259200, label: `3 ${t('daysUnit')}` },
                             { secs: 604800, label: `7 ${t('daysUnit')}` },
+                            { secs: 1209600, label: `14 ${t('daysUnit')}` },
+                            { secs: 2592000, label: `30 ${t('daysUnit')}` },
                           ]
                             .filter(o => vaultMaxLockup == null || o.secs <= vaultMaxLockup)
-                            .map(o => (
-                              <option key={o.secs} value={String(o.secs)}>{o.label}</option>
-                            ))}
-                          {vaultMaxLockup != null && vaultMaxLockup < 3600 && (
-                            <option value={String(vaultMaxLockup)}>{`${vaultMaxLockup}s`}</option>
-                          )}
-                        </select>
+                            .map(o => ({ value: String(o.secs), label: o.label }))}
+                        />
                       </div>
                     </div>
                   </>
@@ -27061,6 +27050,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       <Header
         forceOneCT={!!user && (user as any).type !== 'eoa'}
         onWithdrawOneCT={withdrawOneCTFunds}
+        isWithdrawingOneCT={isWithdrawingOneCT}
         setTokenIn={setTokenIn}
         setTokenOut={setTokenOut}
         setpopup={setpopup}
@@ -27068,7 +27058,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         account={{
           connected: connected,
           address: address,
-        isWithdrawingOneCT={isWithdrawingOneCT}
           chainId: userchain,
         }}
         activechain={activechain}

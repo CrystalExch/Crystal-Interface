@@ -108,9 +108,8 @@ const VaultSnapshot: React.FC<VaultSnapshotProps> = ({
   className = '',
 }) => {
   const pts = useMemo(() => {
-    const series = Array.isArray(snapshot?.pnl) && snapshot!.pnl!.length > 0
-      ? snapshot!.pnl!
-      : snapshot?.tvl;
+    // the mini chart shows account value, matching the detail page's default tab
+    const series = snapshot?.tvl;
     const arr = Array.isArray(series)
       ? series
         .map(([ts, usd]) => ({ ts: Number(ts), value: Number(usd) }))
@@ -120,8 +119,11 @@ const VaultSnapshot: React.FC<VaultSnapshotProps> = ({
     return arr;
   }, [snapshot]);
 
-  const pct = Number(snapshot?.stats?.pctChange ?? 0);
-  const stroke = pct >= 0 ? "#aaaecf" : "rgb(235, 112, 112)";
+  // colour the line by what it actually draws (account value), not the
+  // strategy-basis percent, so the two can never disagree
+  const stroke = (pts.length < 2 || pts[pts.length - 1].value >= pts[0].value)
+    ? "#aaaecf"
+    : "rgb(235, 112, 112)";
 
   const spark = useMemo(() => {
     if (pts.length === 0) return null;
@@ -436,13 +438,14 @@ const vaultPnlTone = (pnl: any): string => {
 const vaultPnlText = (pnl: any): string => {
   if (!pnl) return '—';
   const money = (v: number) => `${v >= 0 ? '+' : '-'}$${Math.abs(v).toFixed(2)}`;
-  const realized = Number(pnl.realizedPnlUsd ?? 0);
+  // closed-out position: a single realized number
   if (pnl.entryNav == null) {
+    const realized = Number(pnl.realizedPnlUsd ?? 0);
     return realized ? money(realized) : '—';
   }
+  // open position: one percent and one dollar figure, nothing else
   const pct = Number(pnl.unrealizedPnlPct ?? 0);
-  const open = `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}% (${money(Number(pnl.unrealizedPnlUsd ?? 0))})`;
-  return realized ? `${open} · ${money(realized)}` : open;
+  return `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}% (${money(Number(pnl.unrealizedPnlUsd ?? 0))})`;
 };
 
 const LPVaults: React.FC<LPVaultsProps> = ({
@@ -507,7 +510,12 @@ const LPVaults: React.FC<LPVaultsProps> = ({
   const markets = settings.chainConfig[activechain].markets;
 
   const filteredVaultStrategies = (vaultList || []).filter((vault: any) => {
-    const typeMatch = vaultListStatusFilter === 'All' || (vaultListStatusFilter == 'Active' && vault.closed == false) || (vaultListStatusFilter == 'Closed' && vault.closed == true);
+    // your own position outranks the status filter: a vault that closed still
+    // holds your funds and stays withdrawable, so it must never vanish from view
+    const holdsPosition = (() => {
+      try { return BigInt(vault?.userShares ?? 0) > 0n; } catch { return false; }
+    })();
+    const typeMatch = holdsPosition || vaultListStatusFilter === 'All' || (vaultListStatusFilter == 'Active' && vault.closed == false) || (vaultListStatusFilter == 'Closed' && vault.closed == true);
     const myVaultsMatch =
       activeVaultTab === 'all' || (activeVaultTab === 'deposited' &&
         address &&
@@ -654,13 +662,19 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
   const calculateUserPositionValue = (vault: any) => {
     const tvl = calculateTVL(vault);
+    if (tvl <= 0) return 0;
+
+    // prefer the share of supply the backend computed in the same response the
+    // tvl came from. deriving it here from userShares/totalShares pairs values
+    // that arrive on different fetches, so mid-withdrawal the position briefly
+    // showed a fresh tvl against a stale share count before settling
+    const pct = Number(vault?.userSharePct);
+    if (Number.isFinite(pct) && pct > 0) return tvl * pct;
+
     const user = BigInt(vault?.userShares ?? 0);
     const total = BigInt(vault?.totalShares ?? 0);
-
-    if (total === 0n || tvl <= 0) return 0;
-
-    const ratio = Number(user) / Number(total);
-    return tvl * ratio;
+    if (total === 0n || user === 0n) return 0;
+    return tvl * (Number(user) / Number(total));
   };
 
   const showVaultStrategyDetail = (vaultAddress: string) => {
@@ -842,6 +856,11 @@ const LPVaults: React.FC<LPVaultsProps> = ({
         setSelectedVaultStrategy(v.address);
         setActiveVaultStrategyTab('Balances');
       }
+    } else if (String(selectedVaultStrategy || '').toLowerCase() === String(addr).toLowerCase()) {
+      // already viewing this vault via its own summary fetch. a vault that closes
+      // (or otherwise leaves the active-filtered list) is still valid, so don't
+      // kick the open detail page to "not found"
+      setDeepLinkMissAddr(null);
     } else if (!isLoading) {
       // a direct link to a vault outside the loaded list used to silently render
       // the grid; say so instead
@@ -1071,8 +1090,9 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     <div className="col vault-deposits-col" data-label="Deposit Cap">
                       <span className="deposits-value" title="deposits revert once total shares reach 20x the owner's stake">
                         {(() => {
+                          if (vault?.closed) return '—';
                           const cap = effectiveCapUsd(vault, calculateTVL(vault));
-                          if (cap != null) return `≈ ${formatUSDDisplay(cap)}`;
+                          if (cap != null) return formatUSDDisplay(cap);
                           return BigInt(vault.maxShares) === 0n
                             ? t('none')
                             : `${formatDisplayValue(BigInt(vault.maxShares), 0)} shares`;
@@ -1099,23 +1119,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     </div>
 
                     <div className="col vault-actions-col" data-label="Snapshot">
-                      {vault.snapshot?.stats?.pctChange != null && Number.isFinite(Number(vault.snapshot?.stats?.pctChange)) && (
-                        <span
-                          className="snapshot-pct"
-                          style={{
-                            fontSize: 11,
-                            marginRight: 6,
-                            fontVariantNumeric: 'tabular-nums',
-                            color:
-                              Number(vault.snapshot.stats.pctChange) >= 0
-                                ? '#aaaecf'
-                                : 'rgb(235, 112, 112)',
-                          }}
-                        >
-                          {Number(vault.snapshot.stats.pctChange) >= 0 ? '+' : ''}
-                          {Number(vault.snapshot.stats.pctChange).toFixed(2)}%
-                        </span>
-                      )}
                       <VaultSnapshot vaultId={vault.id} snapshot={vault.snapshot} />
                     </div>
                   </div>
@@ -1301,20 +1304,12 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     <span className="vault-metric-label">{t('depositCap')}</span>
                     <span className="vault-metric-value" title="deposits revert once total shares reach 20x the owner's stake">
                       {(() => {
+                        // a closed vault has no meaningful cap — show a dash like APY
+                        if (stableSelectedVault?.closed) return '—';
                         const cap = effectiveCapUsd(stableSelectedVault, calculateTVL(stableSelectedVault));
-                        if (cap != null) return `≈ ${formatUSDDisplay(cap)}`;
-                        // an owner holding nothing makes owner*20 zero, so every
-                        // deposit reverts: that is closed, not uncapped
-                        try {
-                          if (
-                            stableSelectedVault?.effectiveMaxShares != null &&
-                            BigInt(stableSelectedVault.effectiveMaxShares) === 0n
-                          ) {
-                            return t('none') === 'None' ? 'Deposits closed' : t('none');
-                          }
-                        } catch { }
+                        if (cap != null) return formatUSDDisplay(cap);
                         return BigInt(stableSelectedVault.maxShares) === 0n
-                          ? t('none')
+                          ? '—'
                           : `${formatDisplayValue(BigInt(stableSelectedVault.maxShares), 0)} shares`;
                       })()}
                     </span>
@@ -1347,17 +1342,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     </span>
                   </div>
                   <div className="vault-metric">
-                    <span className="vault-metric-label">
-                      {(() => {
-                        const p = stableSelectedVault.userPnl;
-                        if (p?.entryEstimated && p?.trackedSince) {
-                          const d = new Date(Number(p.trackedSince) * 1000);
-                          const pad = (n: number) => n.toString().padStart(2, '0');
-                          return `Your PnL (since ${pad(d.getMonth() + 1)}/${pad(d.getDate())})`;
-                        }
-                        return 'Your PnL';
-                      })()}
-                    </span>
+                    <span className="vault-metric-label">Your PnL</span>
                     <span
                       className={`vault-metric-value ${vaultPnlTone(stableSelectedVault.userPnl)}`}
                     >
