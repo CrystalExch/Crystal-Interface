@@ -2,7 +2,6 @@ import txErrorMessage from '../../utils/txErrorMessage';
 import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { tokenImageUrl } from '../../utils/tokenImage';
-import VolumeTierBadge from '../VolumeTier/VolumeTierBadge';
 import { useLocation } from 'react-router-dom';
 
 import LanguageSelector from './LanguageSelector/LanguageSelector';
@@ -65,6 +64,7 @@ interface HeaderProps {
   currentWalletIcon?: string;
   subWallets?: Array<{ address: string, privateKey: string }>;
   onWithdrawOneCT?: () => void;
+  isWithdrawingOneCT?: boolean;
   forceOneCT?: boolean;
   onToggleWalletSelected?: (address: string) => void;
   walletTokenBalances?: { [address: string]: any };
@@ -278,6 +278,7 @@ const Header: React.FC<HeaderProps> = ({
   currentWalletIcon,
   subWallets = [],
   onWithdrawOneCT,
+  isWithdrawingOneCT,
   forceOneCT,
   walletTokenBalances = {},
   activeWalletPrivateKey,
@@ -1102,6 +1103,9 @@ const Header: React.FC<HeaderProps> = ({
 
   const currentWallet = getCurrentWalletInfo();
   const displayAddress = currentWallet ? currentWallet.address : account.address;
+  // keyed off the subwallet or the smart account rather than displayAddress, since
+  // those are the addresses walletTokenBalances is actually populated for
+  const currentWalletMon = getWalletBalance(currentWallet ? currentWallet.address : scaAddress);
 
   const shouldShowSpecialButton = isTradeRoute || isMemeRoute || isPerpsRoute || window.innerWidth < 1020;
 
@@ -1352,25 +1356,16 @@ const Header: React.FC<HeaderProps> = ({
               <div className={`wallet-dropdown-panel ${isWalletDropdownOpen ? 'visible' : ''}`}>
                 <div className="wallet-dropdown-header">
                   <div className="wallet-dropdown-header-left-side">
-                    <span className="wallet-dropdown-title">{t('totalMon')}</span>
+                    <span className="wallet-dropdown-title">{t('yourBalance')}</span>
                     <span className="wallet-dropdown-value wallet-dropdown-value-mon">
                       <img src={monadicon} className="wallet-dropdown-value-icon" />
-                      {formatNumberWithCommas(
-                        subWallets.reduce((total, wallet) =>
-                          total + getWalletBalance(wallet.address),
-                          0
-                        ) + getWalletBalance(scaAddress), 2)}
+                      {formatNumberWithCommas(currentWalletMon, 2)}
                       <span className="wallet-dropdown-value-usd">
-                        ${formatNumberWithCommas(
-                          (subWallets.reduce((total, wallet) =>
-                            total + getWalletBalance(wallet.address),
-                            0
-                          ) + getWalletBalance(scaAddress)) * monUsdPrice, 2)}
+                        ${formatNumberWithCommas(currentWalletMon * monUsdPrice, 2)}
                       </span>
                     </span>
                   </div>
                   <div className="header-wallet-dropdown-address-group">
-                    <VolumeTierBadge address={displayAddress} />
                     <div className="header-wallet-dropdown-address"
                       onClick={(e) => {
                         e.stopPropagation();
@@ -1486,14 +1481,20 @@ const Header: React.FC<HeaderProps> = ({
                           )}
                           <Tooltip content="Send all subwallet MON back to your main wallet" position="left">
                             <button
-                              className="wallet-dropdown-action-btn portfolio-btn"
+                              className={`wallet-dropdown-action-btn portfolio-btn ${isWithdrawingOneCT ? 'is-withdrawing' : ''}`}
+                              disabled={isWithdrawingOneCT}
                               onClick={(e) => {
                                 e.stopPropagation();
+                                if (isWithdrawingOneCT) return;
                                 onWithdrawOneCT?.();
                               }}
                             >
-                              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="wallet-dropdown-action-icon"><path d="M12 17V3" /><path d="m6 11 6 6 6-6" /><path d="M19 21H5" /></svg>
-                              {t('withdrawToMain')}
+                              {isWithdrawingOneCT ? (
+                                <span className="wallet-dropdown-action-spinner" />
+                              ) : (
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="wallet-dropdown-action-icon"><path d="M12 17V3" /><path d="m6 11 6 6 6-6" /><path d="M19 21H5" /></svg>
+                              )}
+                              {isWithdrawingOneCT ? t('withdrawingToMain') : t('withdrawToMain')}
                             </button>
                           </Tooltip>
                         </div>

@@ -3265,6 +3265,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [walletTokenBalances, setWalletTokenBalances] = useState<any>({});
   const oneCTWithdrawPending = useRef(false);
   const [walletsLoading, _setWalletsLoading] = useState(false);
+  const [isWithdrawingOneCT, setIsWithdrawingOneCT] = useState(false);
   const [isTokenExplorerLoading, setIsTokenExplorerLoading] = useState(true);
   const [isUsernameSigning, setIsUsernameSigning] = useState(false);
   // a referral code from the url survives reloads and later visits until it is
@@ -3388,6 +3389,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     if (!scaAddress || subWallets.length === 0 || oneCTWithdrawPending.current) return;
     oneCTWithdrawPending.current = true;
     try {
+    setIsWithdrawingOneCT(true);
       const eth = settings.chainConfig[activechain].eth;
       const httpUrl = settings.chainConfig[activechain].httpurl;
       const prio = BigInt(parseInt(buyPriorityFee || '0') * 1e9);
@@ -3531,6 +3533,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     } finally {
       oneCTWithdrawPending.current = false;
     }
+      setIsWithdrawingOneCT(false);
   }, [scaAddress, subWallets, walletTokenBalances, buyPriorityFee, activechain]);
 
   const newTxPopup = useCallback((
@@ -27065,6 +27068,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         account={{
           connected: connected,
           address: address,
+        isWithdrawingOneCT={isWithdrawingOneCT}
           chainId: userchain,
         }}
         activechain={activechain}
