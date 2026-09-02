@@ -1735,9 +1735,31 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     amountBase: '',
     social1: '',
     social2: '',
+    lockupSecs: '3600',
     showMarketDropdown: false,
     marketSearchTerm: ''
   });
+  // the contract turns lockup=0 into the factory's maxLockup, so an unaware
+  // creator gets the harshest lockup available; the form always sends an
+  // explicit choice, clamped to what the factory allows
+  const [vaultMaxLockup, setVaultMaxLockup] = useState<number | null>(null);
+  useEffect(() => {
+    let stale = false;
+    (async () => {
+      try {
+        const res = (await readContracts(config, {
+          contracts: [{
+            abi: [{ inputs: [], name: 'maxLockup', outputs: [{ name: '', type: 'uint40' }], stateMutability: 'view', type: 'function' }] as const,
+            address: crystalVaults as `0x${string}`,
+            functionName: 'maxLockup',
+            args: [],
+          }],
+        })) as any[];
+        if (!stale && res[0]?.status === 'success') setVaultMaxLockup(Number(res[0].result));
+      } catch { }
+    })();
+    return () => { stale = true; };
+  }, [crystalVaults]);
 
   const vaultAmountExceedsBalance = (asset: string, amountStr: string) => {
     if (!asset || !amountStr) return false;
@@ -19209,6 +19231,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       amountBase: '',
                       social1: '',
                       social2: '',
+                      lockupSecs: '3600',
                       showMarketDropdown: false,
                       marketSearchTerm: ''
                     });
@@ -19400,6 +19423,30 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         />
                       </div>
                     </div>
+                    <div className="form-row">
+                      <div className="form-group">
+                        <label>{t('withdrawLockup')}</label>
+                        <select
+                          className="form-input"
+                          value={createVaultForm.lockupSecs}
+                          onChange={(e) => setCreateVaultForm(prev => ({ ...prev, lockupSecs: e.target.value }))}
+                        >
+                          {[
+                            { secs: 3600, label: `1 ${t('hourUnit')}` },
+                            { secs: 86400, label: `1 ${t('dayUnit')}` },
+                            { secs: 259200, label: `3 ${t('daysUnit')}` },
+                            { secs: 604800, label: `7 ${t('daysUnit')}` },
+                          ]
+                            .filter(o => vaultMaxLockup == null || o.secs <= vaultMaxLockup)
+                            .map(o => (
+                              <option key={o.secs} value={String(o.secs)}>{o.label}</option>
+                            ))}
+                          {vaultMaxLockup != null && vaultMaxLockup < 3600 && (
+                            <option value={String(vaultMaxLockup)}>{`${vaultMaxLockup}s`}</option>
+                          )}
+                        </select>
+                      </div>
+                    </div>
                   </>
                 )}
 
@@ -19578,6 +19625,36 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         throw new Error(`Insufficient ${baseAssetData.ticker} balance. Required: ${createVaultForm.amountBase}, Available: ${formatBalance(baseBalance, baseDecimals)}`);
                       }
 
+                      try {
+                        const minAbi = [
+                          { inputs: [], name: 'globalMinDeposit', outputs: [{ name: '', type: 'uint256' }], stateMutability: 'view', type: 'function' },
+                          { inputs: [{ name: '', type: 'address' }], name: 'minDeposit', outputs: [{ name: '', type: 'uint256' }], stateMutability: 'view', type: 'function' },
+                        ] as const;
+                        const qKey = (createVaultForm.quoteAsset.toLowerCase() === eth.toLowerCase() ? weth : createVaultForm.quoteAsset) as `0x${string}`;
+                        const bKey = (createVaultForm.baseAsset.toLowerCase() === eth.toLowerCase() ? weth : createVaultForm.baseAsset) as `0x${string}`;
+                        const minRes = (await readContracts(config, {
+                          contracts: [
+                            { abi: minAbi, address: crystalVaults as `0x${string}`, functionName: 'globalMinDeposit' },
+                            { abi: minAbi, address: crystalVaults as `0x${string}`, functionName: 'minDeposit', args: [qKey] },
+                            { abi: minAbi, address: crystalVaults as `0x${string}`, functionName: 'minDeposit', args: [bKey] },
+                          ],
+                        })) as any[];
+                        if (minRes.every(r => r?.status === 'success')) {
+                          const globalMin = BigInt(minRes[0].result ?? 0);
+                          const qMin = BigInt(minRes[1].result ?? 0) || globalMin;
+                          const bMin = BigInt(minRes[2].result ?? 0) || globalMin;
+                          const fmt = (v: bigint, dec: number) => (Number(v) / 10 ** dec).toString();
+                          if (amountQuote <= qMin) {
+                            throw new Error(`${quoteAssetData.ticker} amount must be greater than ${fmt(qMin, quoteDecimals)} ${quoteAssetData.ticker}.`);
+                          }
+                          if (amountBase <= bMin) {
+                            throw new Error(`${baseAssetData.ticker} amount must be greater than ${fmt(bMin, baseDecimals)} ${baseAssetData.ticker}.`);
+                          }
+                        }
+                      } catch (e: any) {
+                        if (e?.message?.includes('must be greater than')) throw e;
+                      }
+
                       // Step 2: Approve Quote Token
                       if (createVaultForm.quoteAsset.toLowerCase() !== eth.toLowerCase()) {
                         setCreateVaultStep('approve-quote');
@@ -19644,7 +19721,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             amountQuote,
                             amountBase,
                             0n,
-                            0,
+                            (() => {
+                              const chosen = Number(createVaultForm.lockupSecs || 0) || 0;
+                              if (chosen <= 0) return 0;
+                              return vaultMaxLockup != null ? Math.min(chosen, vaultMaxLockup) : chosen;
+                            })(),
                             true,
                             {
                               name: createVaultForm.name || 'Unnamed Vault',
@@ -19682,6 +19763,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           amountBase: '',
                           social1: '',
                           social2: '',
+                          lockupSecs: '3600',
                           showMarketDropdown: false,
                           marketSearchTerm: ''
                         });
