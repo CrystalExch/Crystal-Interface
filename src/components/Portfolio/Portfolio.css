@@ -3767,12 +3767,6 @@
   grid-template-columns: 1.3fr 1fr 1fr 1.2fr 0.5fr 80px;
 }
 
-.meme-oc-section-content[data-section="trades"] .meme-oc-header,
-.meme-oc-section-content[data-section="trades"] .meme-portfolio-oc-item {
-  gap: 15px;
-  grid-template-columns: 1.2fr 0.55fr 0.95fr 1fr 1.7fr;
-}
-
 .meme-oc-section-content[data-section="activity"] .meme-oc-header,
 .meme-oc-section-content[data-section="activity"] .meme-portfolio-oc-item {
   gap: 15px;
@@ -3800,21 +3794,6 @@
 
 .meme-oc-section-content[data-section="activity"] .activity-explorer a:hover {
   color: #aaaecf;
-}
-
-/* trade rows are one-liners, so the 52px position row height reads as padding */
-.meme-oc-section-content[data-section="trades"] .meme-portfolio-oc-item {
-  min-height: 34px;
-  max-height: 34px;
-}
-
-.meme-oc-section-content[data-section="trades"] .meme-oc-cell:last-child {
-  justify-content: flex-end;
-  text-align: right;
-}
-
-.meme-oc-section-content[data-section="trades"] .meme-oc-header-cell:last-child {
-  text-align: right;
 }
 
 .meme-portfolio-token-icon-container {
@@ -4504,18 +4483,6 @@
   align-items: center;
   display: flex;
   gap: 0.45rem;
-}
-
-/* the time column was the narrowest of the five and its cell centres text, so a
-   full "Aug 31 22:32" overflowed on both sides and lost its left edge */
-.meme-oc-section-content[data-section="trades"] .meme-oc-header-5-col,
-.meme-oc-section-content[data-section="trades"] .meme-portfolio-oc-item-5-col {
-  grid-template-columns: 1.7fr 1fr 1.2fr 1.2fr 1.3fr;
-}
-
-.meme-oc-section-content[data-section="trades"] .meme-oc-cell:last-child {
-  justify-content: flex-start;
-  text-align: left;
 }
 
 .open-order-side-split {

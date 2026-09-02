@@ -1797,12 +1797,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const visibleFor = (k: string) => listVisible[k] ?? 50;
   const showMoreOf = (k: string) => setListVisible((v) => ({ ...v, [k]: (v[k] ?? 50) + 50 }));
 
-  // real per-trade history from the backend, merged across the active wallets.
-  // per-wallet cursors so load more advances every wallet that has more rows
-  const [tradesRows, setTradesRows] = useState<any[]>([]);
-  const [tradesCursors, setTradesCursors] = useState<Record<string, string | null>>({});
-  const [tradesLoading, setTradesLoading] = useState(false);
-
   // the activity feed is every kind of thing a wallet did, not just fills: one
   // request across the selected wallets rather than a tab per event type
   const [activityRows, setActivityRows] = useState<any[]>([]);
@@ -1878,39 +1872,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
     if (activeHistoryTab === 'top100') fetchTop100();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeHistoryTab, JSON.stringify(dailyPnlWallets)]);
-
-  const fetchTrades = useCallback(async (loadMore: boolean) => {
-    const wallets = dailyPnlWallets.filter(Boolean).map(a => String(a).toLowerCase());
-    if (wallets.length === 0) return;
-    setTradesLoading(true);
-    try {
-      const targets = loadMore
-        ? wallets.filter(w => tradesCursors[w] !== null && tradesCursors[w] !== undefined)
-        : wallets;
-      const pages = await Promise.all(targets.map(async (addr) => {
-        const cursor = loadMore ? tradesCursors[addr] : null;
-        const url = `${settings.backend}/portfolio/${addr}/history?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
-        const res = await fetch(url);
-        if (!res.ok) return { addr, trades: [], next: null };
-        const body = await res.json();
-        return { addr, trades: body.trades ?? [], next: body.has_more ? body.next_cursor : null };
-      }));
-      const nextCursors: Record<string, string | null> = loadMore ? { ...tradesCursors } : {};
-      let merged = loadMore ? [...tradesRows] : [];
-      for (const page of pages) {
-        nextCursors[page.addr] = page.next;
-        merged = merged.concat(page.trades.map((t: any) => ({ ...t, wallet: page.addr })));
-      }
-      merged.sort((a, b) => (b.timestamp - a.timestamp) || (b.log_index - a.log_index));
-      setTradesRows(merged);
-      setTradesCursors(nextCursors);
-    } catch (error) {
-      console.error('trade history fetch failed', error);
-    } finally {
-      setTradesLoading(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(dailyPnlWallets), tradesCursors, tradesRows]);
 
   const [dragReorderState, setDragReorderState] = useState<DragReorderState>({
     draggedIndex: -1,
