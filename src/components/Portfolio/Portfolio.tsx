@@ -293,7 +293,7 @@ interface PortfolioProps {
   createSubWallet?: any;
   positions?: Position[];
   lastTradeTs?: Record<string, number>;
-  onSellPosition?: (position: Position, monAmount: string) => void;
+  onSellPosition?: any;
   scaAddress: any;
   nonces: any;
   setOneCTDepositAddress: any;
@@ -1641,15 +1641,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const tradeTsOf = (p: any) =>
     (lastTradeTs ?? {})[String(p?.tokenId || '').toLowerCase()] || Number(p?.lastTradeTs ?? 0);
 
-  const lastTradeLabel = (ts?: number) => {
-    if (!ts) return '—';
-    const secs = Math.max(0, Math.floor(Date.now() / 1000 - ts));
-    if (secs < 60) return `${secs}s`;
-    if (secs < 3600) return `${Math.floor(secs / 60)}m`;
-    if (secs < 86400) return `${Math.floor(secs / 3600)}h`;
-    return `${Math.floor(secs / 86400)}d`;
-  };
-
   const dailyPnlWallets = isSpectating && spectatedAddress
     ? [spectatedAddress]
     : (address ? [address] : []);
@@ -1793,6 +1784,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const [_dragStartPoint, setDragStartPoint] = useState<{ x: number; y: number } | null>(null);
   const [isMultiDrag, setIsMultiDrag] = useState(false);
   const [activeHistoryTab, setActiveHistoryTab] = useState<'positions' | 'history' | 'top100' | 'activity'>('positions');
+  const [isActivityCombined, setIsActivityCombined] = useState(window.innerWidth <= 1320);
   const [listVisible, setListVisible] = useState<Record<string, number>>({});
   const visibleFor = (k: string) => listVisible[k] ?? 50;
   const showMoreOf = (k: string) => setListVisible((v) => ({ ...v, [k]: (v[k] ?? 50) + 50 }));
@@ -1804,6 +1796,16 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const [activityCursor, setActivityCursor] = useState<string | null>(null);
   const [top100Rows, setTop100Rows] = useState<any[]>([]);
   const [top100Loading, setTop100Loading] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(max-width: 1320px)');
+    const handleChange = () => {
+      setIsActivityCombined(mediaQuery.matches);
+      if (!mediaQuery.matches) setActiveHistoryTab(tab => tab === 'activity' ? 'positions' : tab);
+    };
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
 
   const fetchActivity = useCallback(async (loadMore: boolean = false) => {
     const wallets = dailyPnlWallets.filter(Boolean).map(a => String(a).toLowerCase());
@@ -1833,6 +1835,80 @@ const Portfolio: React.FC<PortfolioProps> = ({
     fetchActivity(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(dailyPnlWallets)]);
+
+  const renderActivityContent = () => (
+    <div className="meme-oc-section-content" data-section="activity">
+      <div className="meme-oc-header">
+        <div className="meme-oc-header-cell">{t('boardType')}</div>
+        <div className="meme-oc-header-cell">{t('token')}</div>
+        <div className="meme-oc-header-cell">{t('boardAmount')}</div>
+        <div className="meme-oc-header-cell">{t('boardMarketCap')}</div>
+        <div className="meme-oc-header-cell">{t('age')}</div>
+        <div className="meme-oc-header-cell">{t('explorer')}</div>
+      </div>
+      <div className="portfolio-meme-oc-items">
+        {activityLoading && activityRows.length === 0 ? (
+          <div className="meme-oc-empty">{t('loadingActivity')}</div>
+        ) : activityRows.length === 0 ? (
+          <div className="meme-oc-empty">{t('noRecentActivity')}</div>
+        ) : (
+          activityRows.map((a: any, i: number) => {
+            const label = String(a.type || '')
+              .split('_')
+              .map((w: string) => (w === 'lp' ? 'LP' : w.charAt(0).toUpperCase() + w.slice(1)))
+              .join(' ');
+            const native = Number(a.amountNative ?? 0) / 1e18;
+            const hasMarketCap = LAUNCHPAD_PRICE_TYPES.has(String(a.type || ''));
+            const mcapUsd = hasMarketCap
+              ? Number(a.priceNative ?? 0) * 1_000_000_000 * monUsdPrice
+              : 0;
+            const isOnchainTx = /^0x[0-9a-fA-F]{64}$/.test(String(a.txhash || ''));
+            const counterparty = String(a.subject || '');
+            const rawLabel = a.symbol || a.name || '';
+            const tokenLabel = rawLabel
+              ? normalizeTicker(rawLabel, activechain)
+              : (a.type === 'referral_use' && counterparty
+                ? `${counterparty.slice(0, 6)}...${counterparty.slice(-4)}`
+                : '-');
+            const amountLabel = native > 0
+              ? `${native.toLocaleString(undefined, { maximumFractionDigits: 4 })} MON`
+              : '-';
+            const ageSecs = Math.max(0, Math.floor(Date.now() / 1000) - Number(a.timestamp ?? 0));
+            const age = ageSecs < 60 ? `${ageSecs}s`
+              : ageSecs < 3600 ? `${Math.floor(ageSecs / 60)}m`
+                : ageSecs < 86400 ? `${Math.floor(ageSecs / 3600)}h`
+                  : `${Math.floor(ageSecs / 86400)}d`;
+            return (
+              <div className="meme-portfolio-oc-item" key={`${a.txhash}-${i}`}>
+                <div className={`meme-oc-cell ${a.type === 'buy' ? 'positive' : a.type === 'sell' ? 'negative' : ''}`}>{label}</div>
+                <div className="meme-oc-cell">{tokenLabel}</div>
+                <div className="meme-oc-cell">{amountLabel}</div>
+                <div className="meme-oc-cell">{hasMarketCap && mcapUsd > 0 ? `$${mcapUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "-"}</div>
+                <div className="meme-oc-cell">{age}</div>
+                <div className="meme-oc-cell activity-explorer">
+                  {isOnchainTx ? (
+                    <a href={`https://monadscan.com/tx/${a.txhash}`} target="_blank" rel="noreferrer">↗</a>
+                  ) : (
+                    <span>-</span>
+                  )}
+                </div>
+              </div>
+            );
+          })
+        )}
+        {activityCursor !== null && activityRows.length > 0 && (
+          <button
+            className="trenches-activity-tab"
+            style={{ margin: '8px auto', display: 'block' }}
+            disabled={activityLoading}
+            onClick={() => fetchActivity(true)}
+          >
+            {activityLoading ? 'Loading…' : 'Load more'}
+          </button>
+        )}
+      </div>
+    </div>
+  );
 
   const fetchTop100 = useCallback(async () => {
     const wallets = dailyPnlWallets.filter(Boolean).map(a => String(a).toLowerCase());
@@ -2960,35 +3036,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
       { label: '<-50%', count: ranges.belowNeg50, color: 'rgb(247, 127, 125, 0.25)' }
     ];
   };
-  const calculateBuySellRatio = () => {
-    const ranges = calculatePerformanceRanges();
-
-    const greenCount = ranges[0].count + ranges[1].count + ranges[2].count;
-
-    const redCount = ranges[3].count + ranges[4].count;
-
-    const totalCount = greenCount + redCount;
-
-    const buyPercent = totalCount > 0 ? (greenCount / totalCount) * 100 : 50;
-    const sellPercent = totalCount > 0 ? (redCount / totalCount) * 100 : 50;
-
-    // real flow from the backend's per-day rows rather than a hardcoded zero
-    let buyValue = 0;
-    let sellValue = 0;
-    for (const v of Object.values(dailyPnl)) {
-      buyValue += v.buyVolume;
-      sellValue += v.sellVolume;
-    }
-
-    return {
-      buyCount: greenCount,
-      sellCount: redCount,
-      buyValue,
-      sellValue,
-      buyPercent,
-      sellPercent
-    };
-  };
   const totalRealizedPnlNative = summaryRealizedPnlNative ?? activePositions.reduce((sum, p) => {
     if (p.realizedNative !== undefined) return sum + p.realizedNative;
     if (Number(p.remainingTokens ?? 0) === 0) return sum + ((p.receivedNative || 0) - (p.spentNative || 0));
@@ -3145,7 +3192,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   )}
                   <div className="total-value-container">
                     <span className={`total-value ${isBlurred ? 'blurred' : ''}`}>
-                      {spotBodyPending ? (<div className="port-loading" style={{ width: 120, height: 24 }} />) : (`$${formatCommas((spotServerTotal ?? (typeof totalAccountValue === 'number' ? totalAccountValue : 0)).toFixed(2))}`)}
+                      {spotBodyPending ? (<div className="port-loading" style={{ width: 115, height: 26.88 }} />) : (`$${formatCommas((spotServerTotal ?? (typeof totalAccountValue === 'number' ? totalAccountValue : 0)).toFixed(2))}`)}
                     </span>
                     <div className="percentage-change-container">
                       <span
@@ -3153,7 +3200,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                           }`}
                       >
                         {portChartLoading ? (
-                          <div className="port-loading" style={{ width: 55 }} />
+                          <div className="port-loading" style={{ width: 50 }} />
                         ) : (
                           `${percentage >= 0 ? '+' : ''}${formatCommas(percentage.toFixed(2))}%`
                         )}
@@ -3202,20 +3249,10 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       </span>
                     </div>
                     <div className="stat-row">
-                      {t('activeOrders')}
-                      <span className={`account-stat-value`}>
-                        {portChartLoading ? (
-                          <div className="port-loading" style={{ width: 80 }} />
-                        ) : (
-                          `${getActiveAddress() ? activeOrders : 0}`
-                        )}
-                      </span>
-                    </div>
-                    <div className="stat-row">
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                         {t('amountUtilized')}
                         <Tooltip content={t('amountUtilizedInfo')}>
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#e0e3f473" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ cursor: 'help', display: 'block' }}>
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#e0e3f473" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: 'block' }}>
                             <circle cx="12" cy="12" r="10" />
                             <path d="M12 16v-4" />
                             <path d="M12 8h.01" />
@@ -3227,6 +3264,16 @@ const Portfolio: React.FC<PortfolioProps> = ({
                           <div className="port-loading" style={{ width: 80 }} />
                         ) : (
                           `$${formatCommas(amountInvested.toFixed(2))}`
+                        )}
+                      </span>
+                    </div>
+                    <div className="stat-row">
+                      {t('activeOrders')}
+                      <span className={`account-stat-value`}>
+                        {portChartLoading ? (
+                          <div className="port-loading" style={{ width: 80 }} />
+                        ) : (
+                          `${getActiveAddress() ? activeOrders : 0}`
                         )}
                       </span>
                     </div>
@@ -3883,50 +3930,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
       case 'trenches':
         return (
           <div className="trenches-container">
-            <div className="trenches-second-row">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-                <div className="trenches-balance-display">
-                  <img
-                    src={monadicon}
-                    style={{
-                      width: '15px',
-                      height: '15px',
-                      marginRight: '4px',
-                    }}
-                    alt="MON"
-                  />
-                  <span style={{ fontSize: '1rem', color: "white" }}>
-                    {formatBalanceCompact(Number(tokenBalances?.[settings.chainConfig[activechain].eth] ?? 0) / 1e18)}
-                  </span>
-                </div>
-
-
-              </div>
-
-              <div className="trenches-time-controls">
-                <div className="trenches-icon-buttons">
-                  <Tooltip content="View wallet on explorer">
-                  <button
-                    className="trenches-icon-button"
-                    onClick={() => {
-                      if (address) {
-                        window.open(`https://monadscan.com/address/${address}`, '_blank');
-                      }
-                    }}
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="meme-portfolio-search-icon">
-                      <path d="M15 3h6v6" />
-                      <path d="M10 14 21 3" />
-                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                    </svg>
-                  </button>
-                  </Tooltip>
-                </div>
-
-              </div>
-            </div>
             <div className="trenches-top-section">
-
               <div className="trenches-balance-section">
                 <div className="trenches-balance-title-row">
                   <div className="trenches-balance-heading">
@@ -3935,7 +3939,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 </div>
                 <div>
                   <div className="trenches-balance-item">
-                    <div className="trenches-balance-label" title="wallet MON only — token holdings, LP and vaults are not included">MON Value</div>
+                    <div className="trenches-balance-label">{t('totalValue2')}</div>
                     <div className={`trenches-balance-value ${isBlurred ? 'blurred' : ''}`}>
                       <span className="wallet-dropdown-value">
                         {isSpectating ? (
@@ -3945,7 +3949,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                             `$${formatNumberWithCommas(spectatorTotalValue, 2)}`
                           )
                         ) : (
-                          `$${formatNumberWithCommas(getWalletBalance(address) * monUsdPrice, 2)}`
+                          `$${formatNumberWithCommas((getWalletBalance(address) + activePositions.reduce((sum, p) => sum + (typeof p.remainingTokens === 'bigint' ? Number(p.remainingTokens) / 1e18 : Number(p.remainingTokens ?? 0)) * (p.lastPrice || 0), 0)) * monUsdPrice, 2)}`
                         )}
                       </span>
                     </div>
@@ -4055,7 +4059,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       { key: 'positions', label: 'Active Positions' },
                       { key: 'history', label: 'History' },
                       { key: 'top100', label: 'Top 100' },
-                      { key: 'activity', label: t('activity') }
+                      ...(isActivityCombined ? [{ key: 'activity', label: t('activity') }] : [])
                     ].map(tab => (
                       <button
                         key={tab.key}
@@ -4117,7 +4121,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       <div className="meme-oc-header-cell">{t('boardSold')}</div>
                       <div className="meme-oc-header-cell">{t('remaining')}</div>
                       <div className="meme-oc-header-cell">PnL</div>
-                      <div className="meme-oc-header-cell">{t('lastTrade')}</div>
                       <div className="meme-oc-header-cell">{t('actions')}</div>
                     </div>
                     <div className="portfolio-meme-oc-items">
@@ -4342,24 +4345,18 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                 </div>
 
                                 <div className="meme-oc-cell">
-                                  <span className="meme-token-amount">{lastTradeLabel(tradeTsOf(p))}</span>
-                                </div>
-
-                                <div className="meme-oc-cell">
                                   <div className="meme-portfolio-actions">
                                     <Tooltip content="Sell Token">
                                       <button
                                         className="meme-portfolio-action-btn"
                                         onClick={() => {
-                                          if (onSellPosition) {
-                                            onSellPosition(p, (p.remainingTokens * (p.lastPrice || 0)).toString());
-                                          }
+                                          onSellPosition(p, (p.remainingTokens * (p.lastPrice || 0)).toString());
                                         }}
                                       >
                                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></svg>
                                       </button>
                                     </Tooltip>
-                                    <Tooltip content="Share PnL">
+                                    {/* <Tooltip content="Share PnL">
                                       <button
                                         className="share-pnl-btn"
                                         onClick={() => {
@@ -4393,7 +4390,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                           <path d="M 31.964844 2.0078125 A 2 2 0 0 0 30.589844 2.5898438 L 20.349609 12.820312 A 2.57 2.57 0 0 0 19.910156 13.470703 A 2 2 0 0 0 21.759766 16.240234 L 30 16.240234 L 30 39.779297 A 2 2 0 0 0 34 39.779297 L 34 16.240234 L 42.25 16.240234 A 2 2 0 0 0 43.660156 12.820312 L 33.410156 2.5898438 A 2 2 0 0 0 31.964844 2.0078125 z M 4 21.619141 A 2 2 0 0 0 2 23.619141 L 2 56 A 2 2 0 0 0 4 58 L 60 58 A 2 2 0 0 0 62 56 L 62 23.619141 A 2 2 0 0 0 60 21.619141 L 44.269531 21.619141 A 2 2 0 0 0 44.269531 25.619141 L 58 25.619141 L 58 54 L 6 54 L 6 25.619141 L 19.730469 25.619141 A 2 2 0 0 0 19.730469 21.619141 L 4 21.619141 z" />
                                         </svg>
                                       </button>
-                                    </Tooltip>
+                                    </Tooltip> */}
                                     {isHidden && showHiddenTokens ? (
                                       <Tooltip content="Unhide Token">
                                         <button
@@ -4443,7 +4440,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       <div className="meme-oc-header-cell">{t('boardBought')}</div>
                       <div className="meme-oc-header-cell">{t('boardSold')}</div>
                       <div className="meme-oc-header-cell">PnL</div>
-                      <div className="meme-oc-header-cell">{t('closed')}</div>
                       <div className="meme-oc-header-cell">{t('actions')}</div>
                     </div>
                     <div className="portfolio-meme-oc-items">
@@ -4600,9 +4596,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                     </div>
                                   </div>
                                 </div>
-                                <div className="meme-oc-cell">
-                                  <span className="meme-token-amount">{lastTradeLabel(tradeTsOf(p))}</span>
-                                </div>
+
                                 <div className="meme-oc-cell">
                                   <div className="meme-portfolio-actions">
                                     <Tooltip content="Share PnL">
@@ -4681,89 +4675,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   </div>
                 )}
 
-                {activeHistoryTab === 'activity' && (
-                <div className="meme-oc-section-content" data-section="activity">
-                  <div className="meme-oc-header">
-                    <div className="meme-oc-header-cell">{t('boardType')}</div>
-                    <div className="meme-oc-header-cell">{t('token')}</div>
-                    <div className="meme-oc-header-cell">{t('boardAmount')}</div>
-                    <div className="meme-oc-header-cell">{t('boardMarketCap')}</div>
-                    <div className="meme-oc-header-cell">{t('age')}</div>
-                    <div className="meme-oc-header-cell">{t('explorer')}</div>
-                  </div>
-                  <div className="portfolio-meme-oc-items">
-                    {activityLoading && activityRows.length === 0 ? (
-                      <div className="meme-oc-empty">{t('loadingActivity')}</div>
-                    ) : activityRows.length === 0 ? (
-                      <div className="meme-oc-empty">{t('noRecentActivity')}</div>
-                    ) : (
-                      activityRows.map((a: any, i: number) => {
-                        const label = String(a.type || '')
-                          .split('_')
-                          .map((w: string) => (w === 'lp' ? 'LP' : w.charAt(0).toUpperCase() + w.slice(1)))
-                          .join(' ');
-                        const native = Number(a.amountNative ?? 0) / 1e18;
-                        // only launchpad rows carry a native price per token against
-                        // the fixed 1e9 supply. orderbook rows price in raw market
-                        // units scaled by that market's price factor, so multiplying
-                        // them by supply produced the trillion figures
-                        // market cap is a launchpad concept: price against the fixed
-                        // 1e9 supply. orderbook rows have no such supply and their
-                        // price is in raw market units, so they carry no market cap
-                        const hasMarketCap = LAUNCHPAD_PRICE_TYPES.has(String(a.type || ''));
-                        const mcapUsd = hasMarketCap
-                          ? Number(a.priceNative ?? 0) * 1_000_000_000 * monUsdPrice
-                          : 0;
-                        const isOnchainTx = /^0x[0-9a-fA-F]{64}$/.test(String(a.txhash || ''));
-                        const counterparty = String(a.subject || '');
-                        const rawLabel = a.symbol || a.name || '';
-                        const tokenLabel = rawLabel
-                          ? normalizeTicker(rawLabel, activechain)
-                          : (a.type === 'referral_use' && counterparty
-                            ? `${counterparty.slice(0, 6)}...${counterparty.slice(-4)}`
-                            : '-');
-                        // rows that carry no native value, like a fee claim paid in a
-                        // token or an order event sized in base units, were rendering a
-                        // meaningless 0 MON
-                        const amountLabel = native > 0
-                          ? `${native.toLocaleString(undefined, { maximumFractionDigits: 4 })} MON`
-                          : '-';
-                        const ageSecs = Math.max(0, Math.floor(Date.now() / 1000) - Number(a.timestamp ?? 0));
-                        const age = ageSecs < 60 ? `${ageSecs}s`
-                          : ageSecs < 3600 ? `${Math.floor(ageSecs / 60)}m`
-                            : ageSecs < 86400 ? `${Math.floor(ageSecs / 3600)}h`
-                              : `${Math.floor(ageSecs / 86400)}d`;
-                        return (
-                          <div className="meme-portfolio-oc-item" key={`${a.txhash}-${i}`}>
-                            <div className={`meme-oc-cell ${a.type === 'buy' ? 'positive' : a.type === 'sell' ? 'negative' : ''}`}>{label}</div>
-                            <div className="meme-oc-cell">{tokenLabel}</div>
-                            <div className="meme-oc-cell">{amountLabel}</div>
-                            <div className="meme-oc-cell">{hasMarketCap && mcapUsd > 0 ? `$${mcapUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "-"}</div>
-                            <div className="meme-oc-cell">{age}</div>
-                            <div className="meme-oc-cell activity-explorer">
-                              {isOnchainTx ? (
-                                <a href={`https://monadscan.com/tx/${a.txhash}`} target="_blank" rel="noreferrer">↗</a>
-                              ) : (
-                                <span>-</span>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
-                    {activityCursor !== null && activityRows.length > 0 && (
-                      <button
-                        className="trenches-activity-tab"
-                        style={{ margin: '8px auto', display: 'block' }}
-                        disabled={activityLoading}
-                        onClick={() => fetchActivity(true)}
-                      >
-                        {activityLoading ? 'Loading…' : 'Load more'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-                )}
+                {isActivityCombined && activeHistoryTab === 'activity' && renderActivityContent()}
 
                 {activeHistoryTab === 'top100' && (
                   <div className="meme-oc-section-content" data-section="top100">
@@ -5001,6 +4913,18 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   </div>
                 )}
               </div>
+              {!isActivityCombined && (
+                <div className="trenches-activity-feed">
+                  <div className="trenches-activity-header">
+                    <div className="trenches-activity-tabs">
+                      <button className="trenches-activity-tab active">
+                        {t('activity')}
+                      </button>
+                    </div>
+                  </div>
+                  {renderActivityContent()}
+                </div>
+              )}
             </div>
 
             {showPNLCalendar && (
@@ -5051,31 +4975,34 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     </div>
                   </div>
                   {(() => {
-                    const { buyCount, sellCount, buyValue, sellValue, buyPercent, sellPercent } = calculateBuySellRatio();
-                    const totalPnl = totalUnrealizedPnlNative;
-
+                    const prefix = `${currentCalendarDate.getFullYear()}-${String(currentCalendarDate.getMonth() + 1).padStart(2, '0')}-`;
+                    let realized = 0, buyVolume = 0, sellVolume = 0, buyCount = 0, sellCount = 0;
+                    for (const [day, v] of Object.entries(dailyPnl)) {
+                      if (!day.startsWith(prefix)) continue;
+                      realized += v.realized;
+                      buyVolume += v.buyVolume;
+                      sellVolume += v.sellVolume;
+                      buyCount += v.buyCount;
+                      sellCount += v.sellCount;
+                    }
+                    const totalUsd = realized * monUsdPrice;
+                    const flow = buyVolume + sellVolume;
+                    const buyPct = flow > 0 ? (buyVolume / flow) * 100 : 50;
                     return (
                       <div className="pnl-calendar-gradient-bar">
-                        <span className="pnl-calendar-total-label">
-                          {totalPnl >= 0 ? '+' : ''}${formatNumberWithCommas(totalPnl * monUsdPrice, 2)}
+                        <span
+                          className="pnl-calendar-total-label"
+                          style={{ color: totalUsd === 0 ? undefined : totalUsd > 0 ? 'rgb(67, 254, 154)' : 'rgb(247, 127, 125)' }}
+                        >
+                          {`${totalUsd >= 0 ? '+' : '-'}$${formatNumberWithCommas(Math.abs(totalUsd), 2)}`}
                         </span>
                         <div className="pnl-calendar-ratio-container">
-                          <div
-                            className="pnl-calendar-ratio-buy"
-                            style={{ width: `${buyPercent}%` }}
-                          ></div>
-                          <div
-                            className="pnl-calendar-ratio-sell"
-                            style={{ width: `${sellPercent}%` }}
-                          ></div>
+                          <div className="pnl-calendar-ratio-buy" style={{ width: `${buyPct}%` }}></div>
+                          <div className="pnl-calendar-ratio-sell" style={{ width: `${100 - buyPct}%` }}></div>
                         </div>
                         <div className="pnl-calendar-gradient-labels">
-                          <span>
-                            <span className="pnl-buy-color">{buyCount}</span> / <span className="pnl-buy-color">${formatNumberWithCommas(buyValue * monUsdPrice, 2)}</span>
-                          </span>
-                          <span>
-                            <span className="pnl-sell-color">{sellCount}</span> / <span className="pnl-sell-color">${formatNumberWithCommas(sellValue * monUsdPrice, 2)}</span>
-                          </span>
+                          <span><span className="pnl-buy-color">{buyCount}</span> / <span className="pnl-buy-color">${formatNumberWithCommas(buyVolume * monUsdPrice, 2)}</span></span>
+                          <span><span className="pnl-sell-color">{sellCount}</span> / <span className="pnl-sell-color">${formatNumberWithCommas(sellVolume * monUsdPrice, 2)}</span></span>
                         </div>
                       </div>
                     );
@@ -5136,6 +5063,15 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                   : '$0'}
                               </div>
                             </div>
+                          );
+                        }
+
+                        for (let i = days.length; i < 42; i++) {
+                          days.push(
+                            <div
+                              key={`empty-${i}`}
+                              className="pnl-calendar-day pnl-calendar-day-empty"
+                            ></div>
                           );
                         }
 
@@ -5227,7 +5163,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
               Perpetuals
             </span> */}
           </div>
-          {activeTab !== 'trenches' && (
+          {false && (
             <div className="search-wallet-wrapper">
               <div className="portfolio-wallet-search-container">
                 <Search size={16} className="search-icon" />
@@ -5286,7 +5222,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
               Perpetuals
             </span> */}
           </div>
-          {activeTab !== 'trenches' && (
+          {false && (
             <div className="search-wallet-wrapper">
               <div className="portfolio-wallet-search-container">
                 <Search size={16} className="search-icon" />

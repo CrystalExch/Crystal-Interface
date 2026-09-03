@@ -1268,20 +1268,14 @@ body {
   cursor: pointer;
 }
 
+.send-max-button.disabled,
 .max-button.disabled {
-  color: #ffffff42;
   cursor: not-allowed;
-  filter: grayscale(1);
-  opacity: 0.65;
 }
 
 .max-button:hover,
 .send-max-button:hover {
   color: #b7bdeb;
-}
-
-.max-button.disabled:hover {
-  color: #ffffff42;
 }
 
 .output-usd-value,

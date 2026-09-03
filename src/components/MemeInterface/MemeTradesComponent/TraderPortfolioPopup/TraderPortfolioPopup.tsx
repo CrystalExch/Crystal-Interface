@@ -52,6 +52,7 @@ interface TraderPortfolioPopupProps {
   subWallets?: Array<{ address: string; privateKey: string }>;
   walletNames?: { [address: string]: string };
   logout?: () => void;
+  handleSellClick?: any;
 }
 
 const Tooltip: React.FC<{
@@ -286,6 +287,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
   subWallets = [],
   walletNames = {},
   logout,
+  handleSellClick
 }) => {
   const { t } = useLanguage();
 
@@ -499,8 +501,30 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
     realized: number; buyVolume: number; sellVolume: number;
     trades: number; buyCount: number; sellCount: number;
   }>>({});
+  const [pnl24h, setPnl24h] = useState<{ realized: number; unrealized: number } | null>(null);
   const [totalAccountValue, setTotalAccountValue] = useState<number | null>(null);
   const [tokenBalances, setTokenBalances] = useState<{ [key: string]: string }>({});
+
+  useEffect(() => {
+    if (!traderAddress) { setPnl24h(null); return; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${settings.backend}/user?addresses=${traderAddress.toLowerCase()}&merged=1&limit=1`);
+        if (!res.ok) throw new Error('summary unavailable');
+        const body = await res.json();
+        const sum = body?.merged?.summary;
+        if (cancelled || !sum) return;
+        setPnl24h({
+          realized: Number(sum.realized_pnl_24h_native ?? 0) / 1e18,
+          unrealized: Number(sum.unrealized_pnl_24h_native ?? 0) / 1e18,
+        });
+      } catch {
+        if (!cancelled) setPnl24h(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [traderAddress]);
 
   const tabFilteredPositions = activeTab === 'active'
     ? traderPositions.filter(p => p.remainingTokens > 0)
@@ -590,13 +614,6 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
     return v.toLocaleString('en-US', { maximumFractionDigits: d });
   };
 
-  const todayKey = (() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  })();
-  const today = dailyPnl[todayKey];
-  const todayRealizedUsd = (today?.realized ?? 0) * monUsdPrice;
-
   const formatNumberWithCommas = (num: number, decimals = 2) => {
     if (num === 0) return "0";
     if (num >= 1e9) return `${(num / 1e9).toFixed(decimals)}B`;
@@ -682,6 +699,12 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
     return sum;
   }, 0) || 0;
   const totalRealizedPnlUsd = totalRealizedPnlNative * monUsdPrice;
+  const realized24hUsd = (pnl24h?.realized ?? 0) * monUsdPrice;
+  const unrealized24hUsd = (pnl24h?.unrealized ?? 0) * monUsdPrice;
+  const realized24hClass = realized24hUsd >= 0 ? 'positive' : 'negative';
+  const realized24hSign = realized24hUsd >= 0 ? '+' : '-';
+  const unrealized24hClass = unrealized24hUsd >= 0 ? 'positive' : 'negative';
+  const unrealized24hSign = unrealized24hUsd >= 0 ? '+' : '-';
   const realizedClass = totalRealizedPnlNative >= 0 ? 'positive' : 'negative';
   const realizedSign = totalRealizedPnlNative >= 0 ? '+' : '-';
 
@@ -864,15 +887,15 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                   </div>
                 </div>
                 <div className="trenches-balance-item">
-                  <div className="trenches-balance-label">{t('unrealizedPnl')}</div>
-                  <div className={`trenches-balance-value-small ${unrealizedClass} ${isBlurred ? 'blurred' : ''}`}>
-                    {unrealizedSign}${formatNumberWithCommas(Math.abs(totalUnrealizedPnlUsd), 2)}
+                  <div className="trenches-balance-label">{t('unrealizedPnl24h')}</div>
+                  <div className={`trenches-balance-value-small ${unrealized24hClass} ${isBlurred ? 'blurred' : ''}`}>
+                    {unrealized24hSign}${formatNumberWithCommas(Math.abs(unrealized24hUsd), 2)}
                   </div>
                 </div>
                 <div className="trenches-balance-item">
-                  <div className="trenches-balance-label">{t('realizedPnl')}</div>
-                  <div className={`trenches-balance-value-small ${realizedClass} ${isBlurred ? 'blurred' : ''}`}>
-                    {realizedSign}${formatNumberWithCommas(Math.abs(totalRealizedPnlUsd), 2)}
+                  <div className="trenches-balance-label">{t('realizedPnl24h')}</div>
+                  <div className={`trenches-balance-value-small ${realized24hClass} ${isBlurred ? 'blurred' : ''}`}>
+                    {realized24hSign}${formatNumberWithCommas(Math.abs(realized24hUsd), 2)}
                   </div>
                 </div>
               </div>
@@ -899,26 +922,33 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
               <div className="trenches-performance-header">
                 <h3 className="trenches-performance-title">{t('performance')}</h3>
               </div>
-              <div className="trenches-performance-stats">
-                <div className="trenches-performance-stat-row">
-                  <span className="trenches-performance-stat-label">{t('n1dUnrealizedPnl')}</span>
-                  <span className={`trenches-performance-stat-value ${isBlurred ? 'blurred' : ''}`}>
-                    $0.00
-                  </span>
-                </div>
-                <div className="trenches-performance-stat-row">
-                  <span className="trenches-performance-stat-label">{t('n1dRealizedPnl')}</span>
-                  <span className={`trenches-performance-stat-value ${todayRealizedUsd === 0 ? '' : todayRealizedUsd > 0 ? 'positive' : 'negative'} ${isBlurred ? 'blurred' : ''}`}>
-                    {`${todayRealizedUsd >= 0 ? '+' : '-'}$${formatNumberWithCommas(Math.abs(todayRealizedUsd), 2)}`}
-                  </span>
-                </div>
-                <div className="trenches-performance-stat-row">
-                  <span className="trenches-performance-stat-label">{t('n1dTxns')}</span>
-                  <span className={`trenches-performance-stat-value ${isBlurred ? 'blurred' : ''}`}>
-                    {`${today?.buyCount ?? 0}/${today?.sellCount ?? 0}`}
-                  </span>
-                </div>
-              </div>
+              {(() => {
+                const totalPositions = traderPositions.length;
+                const activePositionsCount = traderPositions.filter(p => p.remainingTokens > 0).length;
+
+                return (
+                  <div className="trenches-performance-stats">
+                    <div className="trenches-performance-stat-row">
+                      <span className="trenches-performance-stat-label">{t('totalUnrealizedPnl')}</span>
+                      <span className={`trenches-performance-stat-value ${unrealizedClass} ${isBlurred ? 'blurred' : ''}`}>
+                        {unrealizedSign}${formatNumberWithCommas(Math.abs(totalUnrealizedPnlUsd), 2)}
+                      </span>
+                    </div>
+                    <div className="trenches-performance-stat-row">
+                      <span className="trenches-performance-stat-label">{t('totalRealizedPnl')}</span>
+                      <span className={`trenches-performance-stat-value ${realizedClass} ${isBlurred ? 'blurred' : ''}`}>
+                        {realizedSign}${formatNumberWithCommas(Math.abs(totalRealizedPnlUsd), 2)}
+                      </span>
+                    </div>
+                    <div className="trenches-performance-stat-row">
+                      <span className="trenches-performance-stat-label">{t('positionsOpenTotal')}</span>
+                      <span className={`trenches-performance-stat-value ${isBlurred ? 'blurred' : ''}`}>
+                        {activePositionsCount} / {totalPositions}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
               <div className="trenches-performance-ranges">
                 {[
                   { label: '>500%', count: pnlRanges.over500, color: 'rgb(67, 254, 154)' },
@@ -1199,6 +1229,12 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                         </div>
                         <div className="meme-oc-cell">
                           <button
+                            className="meme-action-btn"
+                            onClick={() => handleSellClick(p)}
+                          >
+                            {t('boardSell')}
+                          </button>
+                          {/* <button
                             className="share-pnl-btn"
                             disabled
                             onClick={() => {
@@ -1241,7 +1277,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                                 <path d="M14 3h7v7h-2V6.41l-9.41 9.41-1.41-1.41L17.59 5H14V3z" />
                               </svg>
                             </Tooltip>
-                          </button>
+                          </button> */}
                         </div>
                       </div>
                     );
@@ -1384,6 +1420,15 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                                 : '$0'}
                             </div>
                           </div>
+                        );
+                      }
+
+                      for (let i = days.length; i < 42; i++) {
+                        days.push(
+                          <div
+                            key={`empty-${i}`}
+                            className="pnl-calendar-day pnl-calendar-day-empty"
+                          ></div>
                         );
                       }
 

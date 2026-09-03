@@ -43,33 +43,43 @@ export interface GraphHoverReadout {
 
 const DOT_LABEL_GAP = 10;
 
-let hoverReadout: GraphHoverReadout | null = null;
-const hoverListeners = new Set<() => void>();
-
-const publishHoverReadout = (next: GraphHoverReadout | null) => {
-  const same =
-    next === hoverReadout ||
-    (!!next &&
-      !!hoverReadout &&
-      next.valueText === hoverReadout.valueText &&
-      next.timeText === hoverReadout.timeText &&
-      next.x === hoverReadout.x);
-  if (same) return;
-  hoverReadout = next;
-  hoverListeners.forEach((listener) => listener());
-};
-
-const subscribeHoverReadout = (listener: () => void) => {
-  hoverListeners.add(listener);
-  return () => {
-    hoverListeners.delete(listener);
+const createHoverReadoutStore = () => {
+  let readout: GraphHoverReadout | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    getSnapshot: () => readout,
+    publish: (next: GraphHoverReadout | null) => {
+      if (
+        next === readout ||
+        (!!next &&
+          !!readout &&
+          next.valueText === readout.valueText &&
+          next.timeText === readout.timeText &&
+          next.x === readout.x)
+      ) return;
+      readout = next;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
   };
 };
 
-export const GraphHoverReadoutView: React.FC = () => {
+const hoverReadoutStores = {
+  main: createHoverReadoutStore(),
+  popup: createHoverReadoutStore(),
+};
+
+type HoverReadoutStore = ReturnType<typeof createHoverReadoutStore>;
+
+export const GraphHoverReadoutView: React.FC<{ store: HoverReadoutStore }> = ({ store }) => {
   const readout = useSyncExternalStore(
-    subscribeHoverReadout,
-    () => hoverReadout,
+    store.subscribe,
+    store.getSnapshot,
     () => null,
   );
   const ref = useRef<HTMLSpanElement>(null);
@@ -167,6 +177,7 @@ const CustomTooltip: React.FC<CustomTooltipProps> = ({
 interface TooltipReaderProps extends TooltipProps<number, string> {
   chartDays: number;
   isBlurred: boolean;
+  store: HoverReadoutStore;
 }
 
 const TooltipReader: React.FC<TooltipReaderProps> = ({
@@ -177,6 +188,7 @@ const TooltipReader: React.FC<TooltipReaderProps> = ({
   isBlurred,
   coordinate,
   viewBox,
+  store,
 }) => {
   const value =
     active && payload && payload.length && typeof payload[0]?.value === 'number'
@@ -189,14 +201,14 @@ const TooltipReader: React.FC<TooltipReaderProps> = ({
   const boxWidth = typeof viewBox?.width === 'number' ? viewBox.width : 0;
 
   useLayoutEffect(() => {
-    publishHoverReadout(
+    store.publish(
       value === null
         ? null
         : { valueText, timeText, x, minX: boxLeft, maxX: boxLeft + boxWidth },
     );
-  }, [value, valueText, timeText, x, boxLeft, boxWidth]);
+  }, [value, valueText, timeText, x, boxLeft, boxWidth, store]);
 
-  useEffect(() => () => publishHoverReadout(null), []);
+  useEffect(() => () => store.publish(null), [store]);
 
   return null;
 };
@@ -221,10 +233,11 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
     const lockedTitle = (days: number) => {
       const age = Math.max(0, Math.floor(Number(accountAgeDays ?? 0)));
       const plural = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
-      return `Needs ${plural(days)} of history — you've been on Crystal ${age < 1 ? 'less than a day' : plural(age)}`;
+      return `${plural(days)} required. You've had ${age < 1 ? 'less than a day' : plural(age)}`;
     };
     const gradientId = `colorValue-${isPopup ? 'popup' : 'main'}`;
-    const pinReadout = !isPopup;
+    const hoverReadoutStore = hoverReadoutStores[isPopup ? 'popup' : 'main'];
+    const pinReadout = true;
 
     const formatXAxisTick = (timeStr: string): string => {
       const [date, hour] = timeStr.split(' ');
@@ -376,7 +389,7 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
         </div>
         <div className="graph-wrapper">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={chartData} onMouseLeave={() => publishHoverReadout(null)}>
+            <ComposedChart data={chartData} onMouseLeave={() => hoverReadoutStore.publish(null)}>
               <defs>
                 <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={colorValue} stopOpacity={0.3} />
@@ -436,6 +449,7 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
                       isBlurred={isBlurred}
                       coordinate={coordinate}
                       viewBox={viewBox}
+                      store={hoverReadoutStore}
                     />
                   ) : (
                     <CustomTooltip
@@ -471,7 +485,7 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
               />
             </ComposedChart>
           </ResponsiveContainer>
-          {pinReadout && <GraphHoverReadoutView />}
+          {pinReadout && <GraphHoverReadoutView store={hoverReadoutStore} />}
         </div>
         {isBlurred && !isPopup && <div className="graph-blurred"></div>}
       </div>
