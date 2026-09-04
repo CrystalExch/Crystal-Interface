@@ -470,10 +470,25 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
       return (
         <div className="txhistory-inner-failed">
           <div className="txhistory-error-wrapper">
-            {renderErrorX()}
-            <div className="txhistory-failed-content">
+            <div className="txhistory-failed-content txhistory-main-content">
               <div className="txhistory-title-failed">{t('sendFailed')}
                 <div className="txhistory-item-time">{formatTimeAgo(tx.timestamp)}</div>
+              </div>
+              <div className="txhistory-token-details">
+                <img src={tokenImageUrl(tokenIn.image, 100)} className="txhistory-token-icon" />
+                <div className="txhistory-token-group">
+                  <span className="txhistory-amount">
+                    {formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenIn.ticker}
+                  </span>
+                  {tx.address && (
+                    <>
+                      <span className="txhistory-arrow">→</span>
+                      <div className="txhistory-recipient">
+                        {`${tx.address.slice(0, 6)}...${tx.address.slice(-4)}`}
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
               <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
                 {t('viewOnExplorer')}
@@ -488,10 +503,28 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
       return (
         <div className="txhistory-inner-failed">
           <div className="txhistory-error-wrapper">
-            {renderErrorX()}
-            <div className="txhistory-failed-content">
+            <div className="txhistory-failed-content txhistory-main-content">
               <div className="txhistory-title-failed">{t('swapFailed')}
                 <div className="txhistory-item-time">{formatTimeAgo(tx.timestamp)}</div>
+              </div>
+              <div className="txhistory-swap-details">
+                <div className="txhistory-token-group">
+                  <img src={tokenImageUrl(tokenIn.image, 100)} className="txhistory-token-icon" />
+                  <span className="txhistory-amount">
+                    {formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenIn.ticker}
+                  </span>
+                  <span className="txhistory-arrow">→</span>
+                  <img src={tokenImageUrl(tokenOut.image, 100)} className="txhistory-token-icon" />
+                  <span className="txhistory-amount">
+                    {formatBalance(tx.amountOut, tokenOut.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenOut.ticker}
+                  </span>
+                </div>
+                {tx.price && (
+                  <div className="txhistory-price">
+                    <span className="txhistory-price-label">{t('at')}</span>
+                    <span className="txhistory-price-value">{tx.price}</span>
+                  </div>
+                )}
               </div>
               <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
                 {t('viewOnExplorer')}
@@ -502,15 +535,33 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
       );
     }   
     
-    if (tx.currentAction === 'limitFailed') {
+    if (tx.currentAction === 'limitFailed' || tx.currentAction === 'editFailed') {
       return (
         <div className="txhistory-inner-failed">
           <div className="txhistory-error-wrapper">
-            {renderErrorX()}
-            <div className="txhistory-failed-content">
-              <div className="txhistory-title-failed">{t('limitFailed')}
+            <div className="txhistory-failed-content txhistory-main-content">
+              <div className="txhistory-title-failed">{t(tx.currentAction)}
                 <div className="txhistory-item-time">{formatTimeAgo(tx.timestamp)}</div>
               </div>
+              {tokenOut && (
+                <div className="txhistory-swap-details">
+                  <div className="txhistory-token-group">
+                    <img src={tokenImageUrl(tokenIn.image, 100)} className="txhistory-token-icon" />
+                    <span className="txhistory-amount">
+                      {formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenIn.ticker}
+                    </span>
+                    <span className="txhistory-arrow">→</span>
+                    <img src={tokenImageUrl(tokenOut.image, 100)} className="txhistory-token-icon" />
+                    <span className="txhistory-amount">
+                      {formatBalance(tx.amountOut, tokenOut.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenOut.ticker}
+                    </span>
+                  </div>
+                  <div className="txhistory-price">
+                    <span className="txhistory-price-label">{t('at')}</span>
+                    <span className="txhistory-price-value">{tx.price}</span>
+                  </div>
+                </div>
+              )}
               <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
                 {t('viewOnExplorer')}
               </a>
@@ -524,11 +575,31 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
       return (
         <div className="txhistory-inner-failed">
           <div className="txhistory-error-wrapper">
-            {renderErrorX()}
-            <div className="txhistory-failed-content">
+            <div className="txhistory-failed-content txhistory-main-content">
               <div className="txhistory-title-failed">{t(tx.currentAction)}
                 <div className="txhistory-item-time">{formatTimeAgo(tx.timestamp)}</div>
               </div>
+              {tokenOut && (
+                <div className="txhistory-swap-details">
+                  <div className="txhistory-token-group">
+                    <img src={tokenImageUrl(tokenIn.image, 100)} className="txhistory-token-icon" />
+                    <span className="txhistory-amount">
+                      {formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenIn.ticker}
+                    </span>
+                    <span className="txhistory-arrow">→</span>
+                    <img src={tokenImageUrl(tokenOut.image, 100)} className="txhistory-token-icon" />
+                    <span className="txhistory-amount">
+                      {formatBalance(tx.amountOut, tokenOut.ticker === 'USDC' ? 'usd' : 'token') + ' ' + tokenOut.ticker}
+                    </span>
+                  </div>
+                  {tx.price && (
+                    <div className="txhistory-price">
+                      <span className="txhistory-price-label">{t('at')}</span>
+                      <span className="txhistory-price-value">{tx.price}</span>
+                    </div>
+                  )}
+                </div>
+              )}
               {!tx.explorerLink.endsWith('/tx/') && (
                 <a className="txhistory-view-transaction" href={tx.explorerLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
                   {t('viewOnExplorer')}
@@ -562,6 +633,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
       case 'swapFailed': actionTitle = t('swapFailedDetails'); break;
       case 'sendFailed': actionTitle = t('sendFailedDetails'); break;
       case 'limitFailed': actionTitle = t('limitFailedDetails'); break;
+      case 'editFailed': actionTitle = t('editFailed'); break;
       default: actionTitle = t('transactionDetails');
     }
 
@@ -608,8 +680,8 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
             )}
           </div>
           
-          {(!isFailed && (tx.currentAction === 'swap' || tx.currentAction === 'limit' || 
-            tx.currentAction === 'fill' || tx.currentAction === 'wrap' || 
+          {(!isFailed && (tx.currentAction === 'swap' || tx.currentAction === 'limit' ||
+            tx.currentAction === 'cancel' || tx.currentAction === 'fill' || tx.currentAction === 'wrap' ||
             tx.currentAction === 'unwrap')) && (
             <div className="tx-detail-section">
               <div className="tx-detail-section-title">{t('tokenInfo')}</div>
@@ -630,7 +702,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
                 </div>
               </div>
               
-              {(tx.currentAction === 'limit' || tx.currentAction === 'fill') && tx.price && (
+              {(tx.currentAction === 'limit' || tx.currentAction === 'cancel' || tx.currentAction === 'fill') && tx.price && (
                 <div className="tx-detail-row">
                   <div className="tx-detail-label">{t('price')}</div>
                   <div className="tx-detail-value">{tx.price}</div>
@@ -646,7 +718,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
             </div>
           )}
 
-          {(isFailed && (tx.currentAction === 'swapFailed' || tx.currentAction === 'limitFailed')) && (
+          {(isFailed && (tx.currentAction === 'swapFailed' || tx.currentAction === 'limitFailed' || tx.currentAction === 'editFailed')) && (
             <div className="tx-detail-section txdetail-failed-section">
               <div className="tx-detail-section-title">{t('attemptedSwap')}</div>
               

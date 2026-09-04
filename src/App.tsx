@@ -2817,6 +2817,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     setHasEditedSize(false);
     setpopup(20);
   };
+  const getEditOrderPopupDetails = (order: any, price: number, baseAmount = (order[2] - order[7]) / 10 ** Number(markets[order[4]].baseDecimals)): [any, any, any, any, any, any] => {
+    const market = markets[order[4]];
+    const amountBase = customRound(baseAmount, 3);
+    const amountQuote = customRound(baseAmount * price, 2);
+    return order[3] === 1
+      ? [market.quoteAddress, market.baseAddress, amountQuote, amountBase, `${price} ${market.quoteAsset}`, '']
+      : [market.baseAddress, market.quoteAddress, amountBase, amountQuote, `${price} ${market.quoteAsset}`, ''];
+  };
   const handleEditLimitPriceConfirm = async () => {
     if (isEditingSigning || !editingOrder) return;
 
@@ -2845,10 +2853,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       refetch();
       setpopup(0);
       setEditingOrder(null);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error editing order:', error);
       if (!(error instanceof TransactionExecutionError)) {
-        newTxPopup('', 'editFailed', settings.chainConfig[activechain].eth, '', 0, '');
+        newTxPopup(error?.hash, 'editFailed', ...getEditOrderPopupDetails(editingOrder, currentLimitPrice));
       }
       const originalPrice = editingOrder[0] / Number(markets[editingOrder[4]].priceFactor);
       setCurrentLimitPrice(originalPrice);
@@ -2912,10 +2920,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       setpopup(0);
       setEditingOrderSize(null);
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error editing order size:', error);
       if (!(error instanceof TransactionExecutionError)) {
-        newTxPopup('', 'editFailed', settings.chainConfig[activechain].eth, '', 0, '');
+        newTxPopup(error?.hash, 'editFailed', ...getEditOrderPopupDetails(
+          editingOrderSize,
+          editingOrderSize[0] / Number(markets[editingOrderSize[4]].priceFactor),
+          editingOrderSize[3] === 1
+            ? currentOrderSize / (editingOrderSize[0] / Number(markets[editingOrderSize[4]].priceFactor))
+            : currentOrderSize,
+        ));
       }
       setCurrentOrderSize(originalOrderSize);
     } finally {
@@ -13274,9 +13288,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
       refetch();
 
-    } catch (error) {
+    } catch (error: any) {
       if (!(error instanceof TransactionExecutionError)) {
-        newTxPopup('', 'cancelFailed', settings.chainConfig[activechain].eth, '', 0, '');
+        newTxPopup(error?.hash, 'cancelFailed', settings.chainConfig[activechain].eth, '', 0, '');
       }
     }
   }, [connected, userchain, activechain, orders[0], router, markets, sendUserOperationAsync, refetch, isSigning]);
@@ -13334,9 +13348,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
       refetch();
 
-    } catch (error) {
+    } catch (error: any) {
       if (!(error instanceof TransactionExecutionError)) {
-        newTxPopup('', 'cancelFailed', settings.chainConfig[activechain].eth, '', 0, '');
+        newTxPopup(error?.hash, 'cancelFailed', settings.chainConfig[activechain].eth, '', 0, '');
       }
     }
   }, [connected, userchain, activechain, orders[0], markets, router, address, sendUserOperationAsync, refetch, isSigning]);
@@ -21906,10 +21920,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 }
                 await refetch()
                 txPending.current = false
-              } catch (error) {
+              } catch (error: any) {
                 if (!(error instanceof TransactionExecutionError)) {
                   newTxPopup(
-                    hash,
+                    error?.hash ?? hash?.hash ?? hash,
                     "swapFailed",
                     tokenIn == eth ? eth : tokenIn,
                     tokenOut == eth ? eth : tokenOut,
@@ -24056,7 +24070,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     tokenOut == eth ? eth : tokenOut,
                     customRound(Number(amountIn) / 10 ** Number(tokendict[tokenIn == eth ? eth : tokenIn].decimals), 3),
                     customRound(Number(amountOutSwap) / 10 ** Number(tokendict[tokenOut == eth ? eth : tokenOut].decimals), 3),
-                    `${limitPrice / activeMarket.priceFactor} ${activeMarket.quoteAsset}`,
+                    `${Number(limitPrice) / Number(activeMarket.priceFactor)} ${activeMarket.quoteAsset}`,
                     "",
                   );
                 }
@@ -24855,10 +24869,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 }
                 await refetch()
                 txPending.current = false
-              } catch (error) {
+              } catch (error: any) {
                 if (!(error instanceof TransactionExecutionError)) {
                   newTxPopup(
-                    hash,
+                    error?.hash ?? hash?.hash ?? hash,
                     "sendFailed",
                     tokenIn === eth ? eth : tokenIn,
                     "",

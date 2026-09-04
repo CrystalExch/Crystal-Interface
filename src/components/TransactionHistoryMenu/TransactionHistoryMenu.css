@@ -509,7 +509,7 @@
 }
 
 .txhistory-failed-content {
-  padding-left: 40px;
+  padding-left: 2px;
   flex-grow: 1;
   display: flex;
   flex-direction: column;
@@ -520,7 +520,6 @@
   display: flex;
   color: #ff6b6b;
   font-size: .8rem;
-  font-weight: 500;
   letter-spacing: -.2px;
 }
 
