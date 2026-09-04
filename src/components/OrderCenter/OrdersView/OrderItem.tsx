@@ -27,6 +27,7 @@ interface OrderItemProps {
   onLimitPriceUpdate?: (price: number) => void;
   openEditOrderPopup: (order: any) => void;
   openEditOrderSizePopup: (order: any) => void;
+  onCancelFailed?: (error: any, order?: any) => void;
 }
 
 const OrderItem: React.FC<OrderItemProps> = ({ 
@@ -39,7 +40,8 @@ const OrderItem: React.FC<OrderItemProps> = ({
   quotePrice, 
   onMarketSelect, 
   openEditOrderPopup,
-  openEditOrderSizePopup
+  openEditOrderSizePopup,
+  onCancelFailed
 }) => {
   const { favorites, toggleFavorite } = useSharedContext();
 
@@ -157,6 +159,7 @@ const OrderItem: React.FC<OrderItemProps> = ({
           refetch={refetch} 
           sendUserOperationAsync={sendUserOperationAsync} 
           setChain={setChain} 
+          onCancelFailed={onCancelFailed}
         />
       </span>
     </div>

@@ -2817,7 +2817,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     setHasEditedSize(false);
     setpopup(20);
   };
-  const getEditOrderPopupDetails = (order: any, price: number, baseAmount = (order[2] - order[7]) / 10 ** Number(markets[order[4]].baseDecimals)): [any, any, any, any, any, any] => {
+  const getOrderPopupDetails = (order: any, price: number, baseAmount = (order[2] - order[7]) / 10 ** Number(markets[order[4]].baseDecimals)): [any, any, any, any, any, any] => {
     const market = markets[order[4]];
     const amountBase = customRound(baseAmount, 3);
     const amountQuote = customRound(baseAmount * price, 2);
@@ -2854,12 +2854,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       setpopup(0);
       setEditingOrder(null);
     } catch (error: any) {
-      console.error('Error editing order:', error);
       if (!(error instanceof TransactionExecutionError)) {
-        newTxPopup(error?.hash, 'editFailed', ...getEditOrderPopupDetails(editingOrder, currentLimitPrice));
+        newTxPopup(error?.hash, 'editFailed', ...getOrderPopupDetails(editingOrder, currentLimitPrice));
+        const originalPrice = editingOrder[0] / Number(markets[editingOrder[4]].priceFactor);
+        setCurrentLimitPrice(originalPrice);
       }
-      const originalPrice = editingOrder[0] / Number(markets[editingOrder[4]].priceFactor);
-      setCurrentLimitPrice(originalPrice);
     } finally {
       setIsEditingSigning(false);
     }
@@ -2921,17 +2920,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       setEditingOrderSize(null);
 
     } catch (error: any) {
-      console.error('Error editing order size:', error);
       if (!(error instanceof TransactionExecutionError)) {
-        newTxPopup(error?.hash, 'editFailed', ...getEditOrderPopupDetails(
+        newTxPopup(error?.hash, 'editFailed', ...getOrderPopupDetails(
           editingOrderSize,
           editingOrderSize[0] / Number(markets[editingOrderSize[4]].priceFactor),
           editingOrderSize[3] === 1
             ? currentOrderSize / (editingOrderSize[0] / Number(markets[editingOrderSize[4]].priceFactor))
             : currentOrderSize,
         ));
+        setCurrentOrderSize(originalOrderSize);
       }
-      setCurrentOrderSize(originalOrderSize);
     } finally {
       setIsEditingSizeSigning(false);
     }
@@ -3596,6 +3594,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       return [...prevTransactions, newTransaction];
     });
   }, [activechain, audio, isAudioEnabled, audioGroups]);
+  
+  const handleOrderCancelFailed = (error: any, order?: any) => {
+    if (!(error instanceof TransactionExecutionError)) {
+      order ? newTxPopup(error?.hash, 'cancelFailed', ...getOrderPopupDetails(order, order[0] / Number(markets[order[4]].priceFactor))) : newTxPopup(error?.hash, 'cancelFailed', settings.chainConfig[activechain].eth, '', 0, '');
+    }
+  }
 
   const handleSetChain = useCallback(async () => {
     return await alchemyconfig?._internal?.wagmiConfig?.state?.connections?.entries()?.next()?.value?.[1]?.connector?.switchChain({ chainId: activechain as any });
@@ -13289,9 +13293,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       refetch();
 
     } catch (error: any) {
-      if (!(error instanceof TransactionExecutionError)) {
-        newTxPopup(error?.hash, 'cancelFailed', settings.chainConfig[activechain].eth, '', 0, '');
-      }
+      handleOrderCancelFailed(error, orders[0]);
     }
   }, [connected, userchain, activechain, orders[0], router, markets, sendUserOperationAsync, refetch, isSigning]);
 
@@ -13349,9 +13351,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       refetch();
 
     } catch (error: any) {
-      if (!(error instanceof TransactionExecutionError)) {
-        newTxPopup(error?.hash, 'cancelFailed', settings.chainConfig[activechain].eth, '', 0, '');
-      }
+      handleOrderCancelFailed(error);
     }
   }, [connected, userchain, activechain, orders[0], markets, router, address, sendUserOperationAsync, refetch, isSigning]);
 
@@ -26765,6 +26765,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 onLimitPriceUpdate={setCurrentLimitPrice}
                 openEditOrderPopup={openEditOrderPopup}
                 openEditOrderSizePopup={openEditOrderSizePopup}
+                onCancelFailed={handleOrderCancelFailed}
                 marketsData={marketsData}
               />
             </div>

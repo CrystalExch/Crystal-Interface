@@ -60,6 +60,7 @@ interface OrderCenterProps {
   onLimitPriceUpdate?: (price: number) => void;
   openEditOrderPopup: (order: any) => void;
   openEditOrderSizePopup: (order: any) => void;
+  onCancelFailed?: (error: any, order?: any) => void;
   marketsData: any;
   isPerps?: boolean; 
   perpsPositions?: any[]; 
@@ -104,6 +105,7 @@ const OrderCenter: React.FC<OrderCenterProps> = ({
   onLimitPriceUpdate,
   openEditOrderPopup,
   openEditOrderSizePopup,
+  onCancelFailed,
   marketsData,
   isPerps = false,
   perpsPositions = [],
@@ -444,6 +446,7 @@ const OrderCenter: React.FC<OrderCenterProps> = ({
               onLimitPriceUpdate={onLimitPriceUpdate}
               openEditOrderPopup={openEditOrderPopup}
               openEditOrderSizePopup={openEditOrderSizePopup}
+              onCancelFailed={onCancelFailed}
             />
           );
         case 'tradeHistory':

@@ -8,9 +8,10 @@ interface CancelButtonProps {
   refetch: any;
   sendUserOperationAsync: any;
   setChain: any;
+  onCancelFailed?: (error: any, order?: any) => void;
 }
 
-const CancelButton: React.FC<CancelButtonProps> = ({ order, router, refetch, sendUserOperationAsync, setChain }) => {
+const CancelButton: React.FC<CancelButtonProps> = ({ order, router, refetch, sendUserOperationAsync, setChain, onCancelFailed }) => {
   const [isSigning, setIsSigning] = useState(false);
 
   const handleCancel = async () => {
@@ -33,6 +34,7 @@ const CancelButton: React.FC<CancelButtonProps> = ({ order, router, refetch, sen
       );
       refetch()
     } catch (error) {
+      onCancelFailed?.(error, order);
     } finally {
       setIsSigning(false);
     }

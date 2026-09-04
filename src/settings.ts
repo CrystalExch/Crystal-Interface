@@ -261,7 +261,7 @@ export const settings: any = {
       madHouseRouter: '0x6017684Bea9Cb6e9874fC6DBA4438271eBF9F5DA' as `0x${string}`,
       zeroXSettler: '0xC2D3689cF6cE2859a3ffBc8fE09ab4C8623766b8' as `0x${string}`,
       zeroXAllowanceHolder: '0x0000000000001fF3684f28c67538d4D072C22734' as `0x${string}`,
-      feeAddress: '0x565E9c68fC827958551EDe5757461959206AB0bd' as `0x${string}`,
+      feeAddress: '0x6C957e81753f41bB38DAccC9fe7447C1F2aC96F1' as `0x${string}`,
       stork: '0xacC0a0cF13571d30B4b8637996F5D6D774d4fd62' as `0x${string}`,
     },
   },

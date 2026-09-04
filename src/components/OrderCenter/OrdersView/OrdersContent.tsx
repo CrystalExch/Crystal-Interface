@@ -25,6 +25,7 @@ interface OrdersContentProps {
   onLimitPriceUpdate?: (price: number) => void;
   openEditOrderPopup: (order: any) => void;
   openEditOrderSizePopup: (order: any) => void;
+  onCancelFailed?: (error: any, order?: any) => void;
 }
 
 const OrdersContent: React.FC<OrdersContentProps> = ({ 
@@ -41,7 +42,8 @@ const OrdersContent: React.FC<OrdersContentProps> = ({
   setpopup, 
   onLimitPriceUpdate, 
   openEditOrderPopup,
-  openEditOrderSizePopup
+  openEditOrderSizePopup,
+  onCancelFailed
 }) => {
   const { sortedItems, sortColumn, sortOrder, handleSort } = useSortableData(
     trades,
@@ -183,6 +185,7 @@ const OrdersContent: React.FC<OrdersContentProps> = ({
                 }, 10000000n);
                 refetch()
               } catch (error) {
+                onCancelFailed?.(error);
               } finally {
                 setIsSigning(false);
               }
@@ -210,6 +213,7 @@ const OrdersContent: React.FC<OrdersContentProps> = ({
               onLimitPriceUpdate={onLimitPriceUpdate}
               openEditOrderPopup={openEditOrderPopup}
               openEditOrderSizePopup={openEditOrderSizePopup}
+              onCancelFailed={onCancelFailed}
             />
           ))
         ) : (

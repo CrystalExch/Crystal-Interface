@@ -13,6 +13,10 @@
   z-index: 11;
 }
 
+.txpopup.failed {
+  border: 1px solid #ff6b6b30;
+}
+
 .txpopup-inner,
 .txpopup-main-content {
   display: flex;
@@ -22,7 +26,6 @@
 
 .txpopup-inner{
   padding: 8px 6px 12px 15px;
-
 }
 
 .txpopup-title{
@@ -322,7 +325,7 @@
 }
 
 .txpopup-failed-content{
-  padding-left: 43px;
+  padding-left: 41px;
 }
 
 .txpopup-title-failed{
@@ -331,7 +334,7 @@
   font-size:.8rem;
   font-weight:300;
   letter-spacing:-.2px;
-  margin-bottom: -4px;
+  margin-bottom: -6px;
 }
 
 .txpopup-title-pending{
@@ -361,7 +364,7 @@
 }
 
 .txpopup-inner-failed{
-  padding: 13px 15px 16px;
+  padding: 12px 15px 13px;
 }
 
 .txpopup-error-x-container {
@@ -373,7 +376,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  padding-left: 20px;
+  padding-left: 18px;
   z-index: 1;
 }
 

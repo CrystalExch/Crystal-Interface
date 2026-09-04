@@ -535,7 +535,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
       );
     }   
     
-    if (tx.currentAction === 'limitFailed' || tx.currentAction === 'editFailed') {
+    if (tx.currentAction === 'limitFailed' || tx.currentAction === 'editFailed' || tx.currentAction === 'cancelFailed') {
       return (
         <div className="txhistory-inner-failed">
           <div className="txhistory-error-wrapper">
@@ -634,6 +634,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
       case 'sendFailed': actionTitle = t('sendFailedDetails'); break;
       case 'limitFailed': actionTitle = t('limitFailedDetails'); break;
       case 'editFailed': actionTitle = t('editFailed'); break;
+      case 'cancelFailed': actionTitle = t('cancelFailed'); break;
       default: actionTitle = t('transactionDetails');
     }
 
@@ -718,7 +719,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
             </div>
           )}
 
-          {(isFailed && (tx.currentAction === 'swapFailed' || tx.currentAction === 'limitFailed' || tx.currentAction === 'editFailed')) && (
+          {(isFailed && (tx.currentAction === 'swapFailed' || tx.currentAction === 'limitFailed' || tx.currentAction === 'editFailed' || tx.currentAction === 'cancelFailed')) && (
             <div className="tx-detail-section txdetail-failed-section">
               <div className="tx-detail-section-title">{t('attemptedSwap')}</div>
               

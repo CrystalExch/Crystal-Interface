@@ -546,7 +546,7 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
       );
     }   
     
-    if (currentAction === 'limitFailed' || currentAction === 'editFailed') {
+    if (currentAction === 'limitFailed' || currentAction === 'editFailed' || currentAction === 'cancelFailed') {
       return (
         <div className="txpopup-inner-failed">
           {renderErrorX()}
