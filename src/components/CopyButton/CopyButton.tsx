@@ -1,47 +1,53 @@
-import React from 'react';
-import { showLoadingPopup, updatePopup } from '../MemeTransactionPopup/MemeTransactionPopupManager';
+import React, { useState } from 'react';
 import './CopyButton.css';
 
 interface CopyButtonProps {
   textToCopy: string;
-  label?: string;
+  style?: React.CSSProperties;
 }
 
-const CopyButton: React.FC<CopyButtonProps> = ({ textToCopy, label = 'Address' }) => {
+const CopyButton: React.FC<CopyButtonProps> = ({ textToCopy, style }) => {
+  const [copySuccess, setCopySuccess] = useState(false);
+
   const handleCopy = (e: any) => {
-    e.stopPropagation();
+    e.stopPropagation()
     navigator.clipboard.writeText(textToCopy);
-    
-    const txId = `copy-${Date.now()}`;
-    
-    if (showLoadingPopup) {
-      showLoadingPopup(txId, {
-        title: 'Copied to Clipboard',
-        subtitle: `${label} copied successfully`
-      });
-    }
-    
-    if (updatePopup) {
-      updatePopup(txId, {
-        title: 'Copied to Clipboard',
-        subtitle: `${label} copied successfully`,
-        variant: 'success',
-        confirmed: true,
-        isLoading: false
-      });
-    }
+    setCopySuccess(true);
+
+    setTimeout(() => {
+      setCopySuccess(false);
+    }, 3000);
   };
 
   return (
-    <div className="copy-wrapper" onClick={handleCopy}>
+    <div className="copy-wrapper" onClick={(e) => {handleCopy(e)}}>
       <div className="icon-container">
         <svg
-          width="11"
-          height="11"
+          className={`copy-icon ${copySuccess ? 'hidden' : ''}`}
           viewBox="0 0 24 24"
-          fill="#b8b7b7"
+          fill="none"
+          stroke="#ffffffb5"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={style}
         >
-          <path d="M4 2c-1.1 0-2 .9-2 2v14h2V4h14V2H4zm4 4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2H8zm0 2h14v14H8V8z" />
+          <rect x="7" y="7" width="15" height="15" rx="3" ry="3" />
+          <path d="M17 7V5a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h2" />
+        </svg>
+
+        <svg
+          className={`check-icon ${copySuccess ? 'visible' : ''}`}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#ffffffb5"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={style}
+        >
+          <circle cx="12" cy="12" r="10" />
+          <path d="M8 12l3 3 6-6" />
         </svg>
       </div>
     </div>

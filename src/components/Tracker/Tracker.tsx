@@ -1950,7 +1950,7 @@ const handleTradeQuickBuy = useCallback(
                               <span className="address">
                                 {formatAddress(wallet.address)}
                               </span>
-                              <CopyButton textToCopy={wallet.address} />
+                              <CopyButton textToCopy={wallet.address} style={{stroke: '#e0e3f473'}} />
                             </div>
                           </div>
                         </div>

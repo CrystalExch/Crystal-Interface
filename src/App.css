@@ -883,7 +883,7 @@ body {
 .token-address-container {
   align-items: center;
   display: flex;
-  gap: 5px;
+  gap: 4px;
   margin-top: -1px;
 }
 
@@ -893,46 +893,12 @@ body {
   font-weight: 400;
 }
 
-.copy-address-button {
-  align-items: center;
-  background: 0 0;
-  border: none;
-  color: #888;
-  cursor: pointer;
-  display: flex;
-  height: 12px;
-  margin-right: 3px;
-  padding: 0;
-  transition: opacity.2s ease;
-  width: 12px;
-}
-
-.copy-icon {
-  height: 12px;
-  transition: opacity.2s;
-  width: 12px;
-}
-
-.check-icon,
-.copy-icon.hidden {
-  opacity: 0;
-}
-
-.check-icon {
-  color: #c5c5c5;
-  height: 12px;
-  position: absolute;
-  transition: opacity.2s;
-  width: 12px;
-}
-
 .send-usd-value:hover,
 .balance-slider-mark:hover,
 .send-usd-value:hover,
 .mark-label:hover {
   color: #ffffff93;
 }
-
 
 .tokenselectbg {
   height: min(464px, 90vh);

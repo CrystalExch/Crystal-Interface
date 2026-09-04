@@ -433,7 +433,7 @@
   font-size: 0.75rem;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   font-family: inherit;
   letter-spacing: -0.2px;
   flex-shrink: 1;
@@ -447,10 +447,6 @@
 .wtw-wallet-address:hover {
   color: #d8dcff;
 }
-
-
-
-
 
 .wtw-copy-address {
   width: 12px;

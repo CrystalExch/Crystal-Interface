@@ -2204,7 +2204,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                                 }
                               }}>
                               {formatAddress(wallet.address)}
-                              <CopyButton textToCopy={wallet.address} />
+                              <CopyButton textToCopy={wallet.address} style={{stroke: '#e0e3f473'}} />
                             </div>
                           </div>
                         </div>
