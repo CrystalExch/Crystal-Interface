@@ -5894,21 +5894,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const processOrdersForDisplay = (
     orders: Order[],
     amountsQuote: string,
-    latestPrice: number,
     userOrders: any[],
     isBuyOrderList: boolean
   ) => {
     if (orders.length == 0) {
       return {roundedOrders: [], defaultOrders: []}
     }
-
-    const priceDecimals = Math.max(
-      0,
-      Math.floor(Math.log10(Number(activeMarket.priceFactor))) +
-      Math.floor(
-        Math.log10(Number(latestPrice))
-      ) + (Math.log10(Number(latestPrice)) < -1 ? Math.log10(Number(latestPrice)) + 1 : 0)
-    )
 
     const priceMap: { [key: string]: boolean } = {};
     if (userOrders && userOrders.length > 0) {
@@ -5930,11 +5921,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     const roundedOrders = orders.map((order) => {
       const roundedSize =
         amountsQuote === 'Base'
-          ? Number((order.size / order.price).toFixed(priceDecimals))
+          ? Number((order.totalSize / order.price))
           : Number(order.size.toFixed(2));
       const roundedTotalSize =
         amountsQuote === 'Base'
-          ? Number((order.totalSize / order.price).toFixed(priceDecimals))
+          ? Number((order.totalSize / order.price))
           : Number(order.totalSize.toFixed(2));
 
       const userPrice = priceMap[String(Math.round(order.price * Number(activeMarket.priceFactor)))] == true;
@@ -6263,8 +6254,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         return state;
     }
   }
-
-
 
   const normalizeTrade = useCallback((trade: any, wallets: any[]): any => {
     const tradeAccountAddr = (trade.account?.id || trade.caller || '').toLowerCase();
@@ -9630,7 +9619,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           processOrdersForDisplay(
             processedBuyOrders,
             amountsQuote,
-            processedBuyOrders?.[0]?.price && processedSellOrders?.[0]?.price ? (processedBuyOrders?.[0]?.price + processedSellOrders?.[0]?.price) / 2 : processedBuyOrders?.[0]?.price,
             orders[0],
             true,
           );
@@ -9639,7 +9627,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         } = processOrdersForDisplay(
           processedSellOrders,
           amountsQuote,
-          processedBuyOrders?.[0]?.price && processedSellOrders?.[0]?.price ? (processedBuyOrders?.[0]?.price + processedSellOrders?.[0]?.price) / 2 : processedSellOrders?.[0]?.price,
           orders[0],
           false,
         );
@@ -9877,7 +9864,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               processOrdersForDisplay(
                 processedBuyOrders,
                 amountsQuote,
-                processedBuyOrders?.[0]?.price && processedSellOrders?.[0]?.price ? (processedBuyOrders?.[0]?.price + processedSellOrders?.[0]?.price) / 2 : processedBuyOrders?.[0]?.price,
                 orders[0],
                 true,
               );
@@ -9887,7 +9873,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             } = processOrdersForDisplay(
               processedSellOrders,
               amountsQuote,
-              processedBuyOrders?.[0]?.price && processedSellOrders?.[0]?.price ? (processedBuyOrders?.[0]?.price + processedSellOrders?.[0]?.price) / 2 : processedSellOrders?.[0]?.price,
               orders[0],
               false,
             );
@@ -24296,7 +24281,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           ) : limitButton == 3 ? (
             t('priceOutOfRangeSell')
           ) : limitButton == 4 ? (
-            t('lessThanMinSize')
+            t('lessThanMinSize') + Number(activeMarket.minSize / 10n ** activeMarket.quoteDecimals) + ' ' + activeMarket.quoteAsset
           ) : limitButton == 5 ? (
             (tokenIn == activeMarket.quoteAddress ? t('buy') : t('sell')) + ' ' + activeMarket.baseAsset
           ) : limitButton == 6 ? (
@@ -26706,7 +26691,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           ) : scaleButton == 6 ? (
             t('endPriceLow')
           ) : scaleButton == 7 ? (
-            t('scaleMinSize')
+            t('scaleMinSize') + Number(activeMarket.minSize / 10n ** activeMarket.quoteDecimals) + ' ' + activeMarket.quoteAsset
           ) : scaleButton == 8 ? (
             t('enterOrders')
           ) : scaleButton == 9 ? (
@@ -26805,6 +26790,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       updateLimitAmount={updateLimitAmount}
       tokenIn={tokenIn}
       amountIn={amountIn}
+      txPending={txPending.current}
+      isSigning={isSigning}
       isLimitOrderMode={location.pathname.slice(1) === 'limit'}
       selectedInterval={selectedInterval}
       setSelectedInterval={setSelectedInterval}
@@ -26826,6 +26813,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     updateLimitAmount,
     tokenIn,
     amountIn,
+    txPending.current,
+    isSigning,
     location.pathname,
     selectedInterval
   ]);

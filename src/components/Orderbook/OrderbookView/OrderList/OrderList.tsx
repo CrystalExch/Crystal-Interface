@@ -6,6 +6,7 @@ import OrderItem from '../OrderItem/OrderItem';
 import { calculateHighlightData } from '../../utils';
 
 import './OrderList.css';
+import customRound from '../../../../utils/customRound';
 
 interface HighlightData {
   averagePrice: number;
@@ -58,12 +59,12 @@ const OrderList: React.FC<OrderListProps> = ({
   const orderRefs = useRef<(HTMLLIElement | null)[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const getDecimalPlaces = (num: number): number => {
-    const numStr = num.toString();
-    if (numStr.includes('.')) {
-      return numStr.split('.')[1].length;
-    }
-    return 0;
+  const getDecimalPlaces = (num: string): number => {
+    const [coefficient, exponent = '0'] = num.toLowerCase().split('e');
+    return Math.max(
+      0,
+      (coefficient.split('.')[1]?.length ?? 0) - Number(exponent),
+    );
   };
 
   const maxDecimals = useMemo(() => {
@@ -76,8 +77,8 @@ const OrderList: React.FC<OrderListProps> = ({
     
     let max = 0;
     roundedOrders.forEach((order) => {
-      const sizeDecimals = getDecimalPlaces(order.size);
-      const totalSizeDecimals = getDecimalPlaces(order.totalSize || 0);
+      const sizeDecimals = getDecimalPlaces(customRound(order.size, 3));
+      const totalSizeDecimals = getDecimalPlaces(customRound(order.totalSize || 0, 3));
       max = Math.max(max, sizeDecimals, totalSizeDecimals);
     });
 

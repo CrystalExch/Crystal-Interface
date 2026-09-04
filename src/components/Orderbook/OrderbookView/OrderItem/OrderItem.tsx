@@ -108,10 +108,10 @@ const OrderItem = React.forwardRef<HTMLLIElement, OrderItemProps>(
               )}
             </span>
             <span className="order-size">
-              {formatCommas(size.toFixed(maxDecimals))}
+              {formatSubscript(size.toFixed(maxDecimals))}
             </span>
             <span className="total-size">
-              {formatCommas(totalSize.toFixed(maxDecimals))}
+              {formatSubscript(totalSize.toFixed(maxDecimals))}
             </span>
           </div>
         </div>

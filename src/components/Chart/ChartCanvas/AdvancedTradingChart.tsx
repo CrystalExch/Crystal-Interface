@@ -37,6 +37,8 @@ interface ChartCanvasProps {
   updateLimitAmount?: any;
   tokenIn?: string;
   amountIn?: bigint;
+  txPending: boolean;
+  isSigning: boolean;
   isLimitOrderMode?: boolean;
   perps: boolean;
 }
@@ -64,6 +66,8 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
   updateLimitAmount,
   tokenIn,
   amountIn = BigInt(0),
+  txPending,
+  isSigning,
   isLimitOrderMode = false,
   perps,
 }) => {
@@ -92,7 +96,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
       previewOrderLineRef.current = null;
     }
 
-    if (!isLimitOrderMode || limitPrice <= BigInt(0) || amountIn <= BigInt(0)) {
+    if (isSigning || txPending || !isLimitOrderMode || limitPrice <= BigInt(0) || amountIn <= BigInt(0)) {
       return;
     }
 
@@ -144,6 +148,10 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
         .setCancellable(false)
         .onMove(() => {
           const newPrice = previewLine.getPrice();
+          if (newPrice <= 0) {
+            previewLine.setPrice(Number(limitPrice) / Number(activeMarket.priceFactor));
+            return;
+          };
           updateLimitAmount(
             newPrice,
             Number(activeMarket.priceFactor),
@@ -177,6 +185,8 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
     tokenIn,
     isLimitOrderMode,
     activeMarket,
+    txPending,
+    isSigning
   ]);
 
   useEffect(() => {

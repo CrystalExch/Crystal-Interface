@@ -91,10 +91,7 @@ const groupOrders = (
     if (!grouped[roundedInterval]) {
       grouped[roundedInterval] = { size: 0, shouldFlash: false, userPrice };
     }
-    grouped[roundedInterval].size = preciseRound(
-      grouped[roundedInterval].size + size,
-      8,
-    );
+    grouped[roundedInterval].size = grouped[roundedInterval].size + size;
     if (shouldFlash) grouped[roundedInterval].shouldFlash = true;
     grouped[roundedInterval].userPrice =
       grouped[roundedInterval].userPrice || userPrice;
@@ -103,7 +100,7 @@ const groupOrders = (
   return Object.entries(grouped)
     .map(([price, { size, shouldFlash, userPrice }]) => ({
       price: preciseRound(Number(price), 12),
-      size: preciseRound(size, 12),
+      size: size,
       totalSize: 0,
       shouldFlash,
       userPrice,
@@ -111,7 +108,7 @@ const groupOrders = (
     .sort((a, b) => (isBuy ? b.price - a.price : a.price - b.price))
     .reduce((acc, order) => {
       const prevTotal = acc.length > 0 ? acc[acc.length - 1].totalSize : 0;
-      const totalSize = preciseRound(prevTotal + order.size, 8);
+      const totalSize = prevTotal + order.size;
       acc.push({ ...order, totalSize });
       return acc;
     }, [] as Order[]);

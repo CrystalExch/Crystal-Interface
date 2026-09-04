@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
-import { formatCommas } from '../../../../utils/numberDisplayFormat';
+import { formatSubscript } from '../../../../utils/numberDisplayFormat';
 import './HighlightPopup.css';
 import customRound from '../../../../utils/customRound';
 import { formatSig } from '../../../OrderCenter/utils';
@@ -62,18 +62,18 @@ const OrderHighlightPopup: React.FC<OrderHighlightPopupProps> = ({
     >
       <div>
       <span style={{color: '#ffffffef'}}>{t('avgPrice')}: </span>
-        {formatSig(highlightData.averagePrice.toFixed(Math.floor(Math.log10(priceFactor))), marketType != 0)}{' '}
+        {formatSubscript(formatSig(highlightData.averagePrice.toFixed(Math.floor(Math.log10(priceFactor))), marketType != 0))}{' '}
         {highlightData.unit}
       </div>
       <div>
       <span style={{color: '#ffffffef'}}>{t('total')} {highlightData.unit}: </span>
-        {formatCommas(highlightData.totalAmount.toFixed(maxDecimals))}
+        {formatSubscript(highlightData.totalAmount.toFixed(maxDecimals))}
       </div>
       <div>
         <span style={{color: '#ffffffef'}}>
           {t('total')} ({highlightData.otherUnit}):{' '}
         </span>
-        {formatCommas(
+        {formatSubscript(
           customRound(highlightData.otherTotalAmount, 3)
         )}
       </div>
