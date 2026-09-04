@@ -1165,21 +1165,21 @@ const NAD_FUN_EVENTS = {
 
   const [windowWidth, setWindowWidth] = useState(window.innerWidth);
   const sprayRawTransaction = (urls: any[], signedTx: string): Promise<string | null> => {
-  const body = JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'eth_sendRawTransaction', params: [signedTx] });
-  // the primary endpoint is read for its json-rpc error: the rest stay opaque
-  // fire-and-forget for propagation. without this a rejected broadcast was
-  // invisible and surfaced only as the receipt wait timing out
-  const readable = urls.slice(0, 1).map((url: any) =>
-    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
-      .then((r) => r.json())
-      .then((j: any) => (j?.error?.message ? String(j.error.message) : null))
-      .catch(() => null),
-  );
-  urls.slice(1).forEach((url: any) => {
-    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, mode: 'no-cors', body }).catch(() => { });
-  });
-  return readable[0] ?? Promise.resolve(null);
-};
+    const body = JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'eth_sendRawTransaction', params: [signedTx] });
+    // the primary endpoint is read for its json-rpc error: the rest stay opaque
+    // fire-and-forget for propagation. without this a rejected broadcast was
+    // invisible and surfaced only as the receipt wait timing out
+    const readable = urls.slice(0, 1).map((url: any) =>
+      fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+        .then((r) => r.json())
+        .then((j: any) => (j?.error?.message ? String(j.error.message) : null))
+        .catch(() => null),
+    );
+    urls.slice(1).forEach((url: any) => {
+      fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, mode: 'no-cors', body }).catch(() => { });
+    });
+    return readable[0] ?? Promise.resolve(null);
+  };
 
 const normTradeId = (raw: any): string => {
   const v = String(raw ?? '');
@@ -1986,7 +1986,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           );
         }
       }
-      if (err) throw err
+      if (err) {
+        err.hash = err.hash ?? hash;
+        throw err;
+      }
       return { hash, receipt }
     },
     [validOneCT, buyPriorityFee]
@@ -24047,7 +24050,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 else console.error('spot order failed:', txErrorMessage(error), error)
                 if (!(error instanceof TransactionExecutionError)) {
                   newTxPopup(
-                    stillPending ? error?.hash : hash,
+                    error?.hash ?? hash?.hash ?? hash,
                     stillPending ? "limitPending" : "limitFailed",
                     tokenIn == eth ? eth : tokenIn,
                     tokenOut == eth ? eth : tokenOut,
@@ -26448,10 +26451,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 }
                 await refetch()
                 txPending.current = false
-              } catch (error) {
+              } catch (error: any) {
                 if (!(error instanceof TransactionExecutionError)) {
                   newTxPopup(
-                    hash,
+                    error?.hash ?? hash?.hash ?? hash,
                     "limitFailed",
                     tokenIn == eth ? eth : tokenIn,
                     tokenOut == eth ? eth : tokenOut,

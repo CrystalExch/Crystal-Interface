@@ -608,76 +608,76 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
             )}
           </div>
           
-{(!isFailed && (tx.currentAction === 'swap' || tx.currentAction === 'limit' || 
-  tx.currentAction === 'fill' || tx.currentAction === 'wrap' || 
-  tx.currentAction === 'unwrap')) && (
-  <div className="tx-detail-section">
-    <div className="tx-detail-section-title">{t('tokenInfo')}</div>
-    
-    <div className="tx-detail-row">
-      <div className="tx-detail-label">{t('fromToken')}</div>
-      <div className="tx-detail-value tx-detail-token">
-        <img src={tokenImageUrl(tokenIn.image, 100)} className="tx-detail-token-icon-small" />
-        <span>{formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token')} {tokenIn.ticker}</span>
-      </div>
-    </div>
-    
-    <div className="tx-detail-row">
-      <div className="tx-detail-label">{t('toToken')}</div>
-      <div className="tx-detail-value tx-detail-token">
-        <img src={tokenImageUrl(tokenOut.image, 100)} className="tx-detail-token-icon-small" />
-        <span>{formatBalance(tx.amountOut, tokenOut.ticker === 'USDC' ? 'usd' : 'token')} {tokenOut.ticker}</span>
-      </div>
-    </div>
-    
-    {(tx.currentAction === 'limit' || tx.currentAction === 'fill') && tx.price && (
-      <div className="tx-detail-row">
-        <div className="tx-detail-label">{t('price')}</div>
-        <div className="tx-detail-value">{tx.price}</div>
-      </div>
-    )}
-    
-    {tx.slippage && (
-      <div className="tx-detail-row">
-        <div className="tx-detail-label">{t('slippage')}</div>
-        <div className="tx-detail-value">{tx.slippage}%</div>
-      </div>
-    )}
-  </div>
-)}
+          {(!isFailed && (tx.currentAction === 'swap' || tx.currentAction === 'limit' || 
+            tx.currentAction === 'fill' || tx.currentAction === 'wrap' || 
+            tx.currentAction === 'unwrap')) && (
+            <div className="tx-detail-section">
+              <div className="tx-detail-section-title">{t('tokenInfo')}</div>
+              
+              <div className="tx-detail-row">
+                <div className="tx-detail-label">{t('fromToken')}</div>
+                <div className="tx-detail-value tx-detail-token">
+                  <img src={tokenImageUrl(tokenIn.image, 100)} className="tx-detail-token-icon-small" />
+                  <span>{formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token')} {tokenIn.ticker}</span>
+                </div>
+              </div>
+              
+              <div className="tx-detail-row">
+                <div className="tx-detail-label">{t('toToken')}</div>
+                <div className="tx-detail-value tx-detail-token">
+                  <img src={tokenImageUrl(tokenOut.image, 100)} className="tx-detail-token-icon-small" />
+                  <span>{formatBalance(tx.amountOut, tokenOut.ticker === 'USDC' ? 'usd' : 'token')} {tokenOut.ticker}</span>
+                </div>
+              </div>
+              
+              {(tx.currentAction === 'limit' || tx.currentAction === 'fill') && tx.price && (
+                <div className="tx-detail-row">
+                  <div className="tx-detail-label">{t('price')}</div>
+                  <div className="tx-detail-value">{tx.price}</div>
+                </div>
+              )}
+              
+              {tx.slippage && (
+                <div className="tx-detail-row">
+                  <div className="tx-detail-label">{t('slippage')}</div>
+                  <div className="tx-detail-value">{tx.slippage}%</div>
+                </div>
+              )}
+            </div>
+          )}
 
-{(isFailed && (tx.currentAction === 'swapFailed' || tx.currentAction === 'limitFailed')) && (
-  <div className="tx-detail-section txdetail-failed-section">
-    <div className="tx-detail-section-title">{t('attemptedSwap')}</div>
-    
-    {tokenIn && (
-      <div className="tx-detail-row">
-        <div className="tx-detail-label">{t('fromToken')}</div>
-        <div className="tx-detail-value tx-detail-token">
-          <img src={tokenImageUrl(tokenIn.image, 100)} className="tx-detail-token-icon-small" />
-          <span>{formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token')} {tokenIn.ticker}</span>
-        </div>
-      </div>
-    )}
-    
-    {tokenOut && (
-      <div className="tx-detail-row">
-        <div className="tx-detail-label">{t('toToken')}</div>
-        <div className="tx-detail-value tx-detail-token">
-          <img src={tokenImageUrl(tokenOut.image, 100)} className="tx-detail-token-icon-small" />
-          <span>{formatBalance(tx.amountOut, tokenOut.ticker === 'USDC' ? 'usd' : 'token')} {tokenOut.ticker}</span>
-        </div>
-      </div>
-    )}
-    
-    {tx.price && (
-      <div className="tx-detail-row">
-        <div className="tx-detail-label">{t('price')}</div>
-        <div className="tx-detail-value">{tx.price}</div>
-      </div>
-    )}
-  </div>
-)}
+          {(isFailed && (tx.currentAction === 'swapFailed' || tx.currentAction === 'limitFailed')) && (
+            <div className="tx-detail-section txdetail-failed-section">
+              <div className="tx-detail-section-title">{t('attemptedSwap')}</div>
+              
+              {tokenIn && (
+                <div className="tx-detail-row">
+                  <div className="tx-detail-label">{t('fromToken')}</div>
+                  <div className="tx-detail-value tx-detail-token">
+                    <img src={tokenImageUrl(tokenIn.image, 100)} className="tx-detail-token-icon-small" />
+                    <span>{formatBalance(tx.amountIn, tokenIn.ticker === 'USDC' ? 'usd' : 'token')} {tokenIn.ticker}</span>
+                  </div>
+                </div>
+              )}
+              
+              {tokenOut && (
+                <div className="tx-detail-row">
+                  <div className="tx-detail-label">{t('toToken')}</div>
+                  <div className="tx-detail-value tx-detail-token">
+                    <img src={tokenImageUrl(tokenOut.image, 100)} className="tx-detail-token-icon-small" />
+                    <span>{formatBalance(tx.amountOut, tokenOut.ticker === 'USDC' ? 'usd' : 'token')} {tokenOut.ticker}</span>
+                  </div>
+                </div>
+              )}
+              
+              {tx.price && (
+                <div className="tx-detail-row">
+                  <div className="tx-detail-label">{t('price')}</div>
+                  <div className="tx-detail-value">{tx.price}</div>
+                </div>
+              )}
+            </div>
+          )}
 
           {(!isFailed && (tx.currentAction === 'send' || tx.currentAction === 'approve') && tx.address) && (
             <div className="tx-detail-section">
