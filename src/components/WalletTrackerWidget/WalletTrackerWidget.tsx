@@ -1,7 +1,8 @@
 import { parseImportedWallets } from '../../utils/parseImportedWallets';
+import { buildOwnAddresses, isOwnAddress } from '../../utils/ownAddresses';
 import { useLanguage } from '../../contexts/LanguageContext';
 import CopyButton from '../CopyButton/CopyButton';
-import React, { useCallback, useEffect, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { tokenImageUrl } from '../../utils/tokenImage';
 import { createPortal } from 'react-dom';
 import { Search, X, Edit2, Settings2 } from 'lucide-react';
@@ -78,6 +79,7 @@ interface WalletTrackerWidgetProps {
   terminalRefetch?: any;
   nonces?: any;
   subWallets?: Array<{ address: string; privateKey: string }>;
+  ownerAddress?: string;
   activeWalletPrivateKey?: string;
   account?: {
     connected: boolean;
@@ -348,6 +350,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
   terminalRefetch,
   nonces,
   subWallets,
+  ownerAddress,
   activeWalletPrivateKey,
   account,
   selectedWallets,
@@ -1537,8 +1540,14 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
     navigator.clipboard.writeText(jsonString);
   };
 
+  const ownAddresses = useMemo(
+    () => buildOwnAddresses({ account, ownerAddress, subWallets }),
+    [account?.address, ownerAddress, subWallets],
+  );
+
   const handleImportWallets = (walletsText: string, addToSingleGroup: boolean) => {
-    const newWallets = parseImportedWallets(walletsText, localWallets) as TrackedWallet[];
+    const parsed = parseImportedWallets(walletsText, localWallets) as TrackedWallet[];
+    const newWallets = parsed.filter((w) => !isOwnAddress(w.address, ownAddresses));
     if (newWallets.length === 0) return false;
     setLocalWallets((prev) => [...prev, ...newWallets]);
     setShowImportPopup(false);
@@ -1546,6 +1555,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
   };
 
   const handleAddWallet = (wallet: TrackedWallet) => {
+    if (isOwnAddress(wallet.address, ownAddresses)) return;
     setLocalWallets((prev) => [...prev, wallet]);
     setShowAddWalletModal(false);
   };
@@ -2401,6 +2411,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
 
         {showAddWalletModal && (
           <AddWalletModal
+            ownAddresses={ownAddresses}
             onClose={() => setShowAddWalletModal(false)}
             onAdd={handleAddWallet}
             existingWallets={localWallets}
