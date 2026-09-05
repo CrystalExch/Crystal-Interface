@@ -125,6 +125,12 @@ export const useTrackedWalletStorage = (
     let cancelled = false;
     const abort = new AbortController();
     const load = async () => {
+      // Anything the user adds or renames while this is in flight must survive it.
+      // ensureTrackerKey can sit on a signature prompt for seconds, and the load
+      // used to finish by overwriting state outright, so a wallet added in that
+      // window silently vanished and the user retried until a load was no longer
+      // pending.
+      const startRevision = saveRevisionRef.current;
       let trackerKey = readStoredTrackerKey(owner);
       if (!trackerKey && !requestAccess) return;
       if (!trackerKey) {
@@ -144,14 +150,18 @@ export const useTrackedWalletStorage = (
         if (cancelled || ownerRef.current !== owner) return;
 
         const pending = readLegacyWallets();
-        const wallets = mergeWallets(stored, pending);
+        const editedDuringLoad = saveRevisionRef.current !== startRevision;
+        const wallets = mergeWallets(
+          mergeWallets(stored, pending),
+          editedDuringLoad ? trackedWalletsRef.current : [],
+        );
 
         trackerKeyRef.current = trackerKey;
         readyRef.current = true;
         trackedWalletsRef.current = wallets;
         setTrackedWalletsState(wallets);
 
-        if (wallets.length > 0 && (pending.length > 0 || !payload)) {
+        if (wallets.length > 0 && (pending.length > 0 || editedDuringLoad || !payload)) {
           await saveEncryptedTrackerWallets(trackerKey, wallets);
           clearPendingWallets();
         }
