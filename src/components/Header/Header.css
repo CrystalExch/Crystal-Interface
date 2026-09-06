@@ -1011,12 +1011,13 @@
 
 .header-wallet-dropdown-subwallets-header {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 2px 0 8px;
 }
 
 .header-wallet-dropdown-subwallets-header > * {
-  flex: 1;
+  flex: 1 1 168px;
   min-width: 0;
 }
 
@@ -1030,7 +1031,14 @@
   border: 1px solid rgba(179, 184, 249, 0.14);
   background: rgba(179, 184, 249, 0.05);
   padding: 8px 10px;
+  min-width: 0;
+}
+
+.wallet-dropdown-action-label {
+  min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .header-wallet-dropdown-subwallets-header .wallet-dropdown-action-btn:hover {

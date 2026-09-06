@@ -32,8 +32,8 @@ interface ChartComponentProps {
   updateLimitAmount?: any;
   tokenIn?: string;
   amountIn?: bigint;
-  txPending: boolean;
-  isSigning: boolean;
+  txPending?: boolean;
+  isSigning?: boolean;
   selectedInterval: string;
   setSelectedInterval: any;
   isLimitOrderMode?: boolean;
@@ -62,8 +62,8 @@ const ChartComponent: React.FC<ChartComponentProps> = ({
   updateLimitAmount,
   tokenIn,
   amountIn,
-  txPending,
-  isSigning,
+  txPending = false,
+  isSigning = false,
   selectedInterval,
   setSelectedInterval,
   isLimitOrderMode = false,

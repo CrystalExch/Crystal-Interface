@@ -7649,7 +7649,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
             return {
               id: t.trade.id,
-              timestamp: Number(t.trade.block ?? 0),
+              timestamp: Number(t.trade.timestamp ?? t.trade.block ?? 0),
+              blockNumber: Number(t.trade.blockNumber ?? 0),
+              logIndex: Number(t.trade.logIndex ?? 0),
               isBuy,
               price: priceWad / 1e9,
               tokenAmount: (isBuy ? amountOut : amountIn) / 1e18,
@@ -7663,7 +7665,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             const pendingLive = prev.filter((x: any) => !seen.has(normTradeId(x.id)));
             if (pendingLive.length === 0) return mapped;
             return [...pendingLive, ...mapped]
-              .sort((a: any, b: any) => Number(b.timestamp ?? 0) - Number(a.timestamp ?? 0))
+              .sort((a: any, b: any) => {
+                const ab = Number(a.blockNumber ?? 0);
+                const bb = Number(b.blockNumber ?? 0);
+                if (ab && bb && ab !== bb) return bb - ab;
+                if (ab && bb) return Number(b.logIndex ?? 0) - Number(a.logIndex ?? 0);
+                return Number(b.timestamp ?? 0) - Number(a.timestamp ?? 0);
+              })
               .slice(0, 100);
           });
         } else if (!isPoll) {
@@ -27577,6 +27585,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           terminalRefetch={terminalRefetch}
           nonces={nonces}
           subWallets={subWallets}
+          ownerAddress={scaAddress}
           activeWalletPrivateKey={oneCTSigner}
           account={{
             connected: connected,

@@ -1,5 +1,6 @@
 import { copyText } from '../../utils/copyText';
 import { parseImportedWallets } from '../../utils/parseImportedWallets';
+import { buildOwnAddresses, isOwnAddress as isOwnAddressUtil } from '../../utils/ownAddresses';
 import { useLanguage } from '../../contexts/LanguageContext';
 import CopyButton from '../CopyButton/CopyButton';
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
@@ -1268,15 +1269,11 @@ const handleTradeQuickBuy = useCallback(
 
   // tracking your own wallet just mirrors your own activity back at you, and it
   // makes every trade in the feed look like a signal from someone else
-  const ownAddresses = useMemo(() => {
-    const list = [
-      String(account?.address || ''),
-      String(ownerAddress || ''),
-      ...(subWallets || []).map((w: any) => String(w?.address || '')),
-    ];
-    return list.map((a) => a.toLowerCase()).filter(Boolean);
-  }, [account?.address, ownerAddress, subWallets]);
-  const isOwnAddress = (addr: string) => ownAddresses.includes(String(addr || '').toLowerCase());
+  const ownAddresses = useMemo(
+    () => buildOwnAddresses({ account, ownerAddress, subWallets }),
+    [account?.address, ownerAddress, subWallets],
+  );
+  const isOwnAddress = (addr: string) => isOwnAddressUtil(addr, ownAddresses);
 
   const handleAddWallet = (wallet: TrackedWallet) => {
     if (isOwnAddress(wallet.address)) return;
