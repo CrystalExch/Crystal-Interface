@@ -3040,7 +3040,6 @@ export const TokenRow = React.memo<{
                   <div className="explorer-preview-content">
                     {token.image && !imageError ? (
                       <img
-                        // 2x the display box so it stays crisp on retina
                         src={tokenImageUrl(token.image, 440)}
                         alt={token.name}
                         loading="lazy"

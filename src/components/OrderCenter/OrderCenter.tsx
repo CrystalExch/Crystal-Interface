@@ -57,7 +57,6 @@ interface OrderCenterProps {
   isBlurred?: boolean;
   isVertDragging?: boolean;
   isOrderCenterVisible?: boolean;
-  onLimitPriceUpdate?: (price: number) => void;
   openEditOrderPopup: (order: any) => void;
   openEditOrderSizePopup: (order: any) => void;
   onCancelFailed?: (error: any, order?: any) => void;
@@ -102,7 +101,6 @@ const OrderCenter: React.FC<OrderCenterProps> = ({
   isBlurred,
   isVertDragging,
   isOrderCenterVisible,
-  onLimitPriceUpdate,
   openEditOrderPopup,
   openEditOrderSizePopup,
   onCancelFailed,
@@ -443,7 +441,6 @@ const OrderCenter: React.FC<OrderCenterProps> = ({
               setChain={setChain}
               onMarketSelect={onMarketSelect}
               setpopup={setpopup}
-              onLimitPriceUpdate={onLimitPriceUpdate}
               openEditOrderPopup={openEditOrderPopup}
               openEditOrderSizePopup={openEditOrderSizePopup}
               onCancelFailed={onCancelFailed}

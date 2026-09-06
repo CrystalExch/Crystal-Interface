@@ -13,6 +13,7 @@ import iconsmon from './assets/iconsmon.png';
 import iconshmon from './assets/iconshmon.png';
 import iconaprmon from './assets/iconaprmon.png';
 import iconxaut from './assets/iconxaut.png';
+import iconcbbtc from './assets/iconcbbtc.png'
 import MonadLogo from './assets/monad.svg';
 
 export const DEFAULT_RPC_URL = 'https://rpc.monad.xyz';
@@ -197,11 +198,35 @@ export const settings: any = {
           image: iconxaut,
           website: 'https://usdt0.to/gold',
         },
+        cbBTCUSDC: {
+          quoteAsset: 'USDC',
+          baseAsset: 'cbBTC',
+          path: [
+            '0x754704Bc059F8C67012fEd69BC8A327a5aafb603',
+            '0xd18B7EC58Cdf4876f6AFebd3Ed1730e4Ce10414b',
+          ],
+          quoteAddress: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603',
+          baseAddress: '0xd18B7EC58Cdf4876f6AFebd3Ed1730e4Ce10414b',
+          quoteDecimals: BigInt(6),
+          baseDecimals: BigInt(8),
+          address: '0x13cd06343D38620e9374f24C32F0f2deE92c255C'.toLowerCase(),
+          marketType: 0,
+          scaleFactor: BigInt(10 ** 3),
+          priceFactor: BigInt(10),
+          tickSize: BigInt(1),
+          minSize: BigInt(1000000),
+          maxPrice: BigInt(10000000),
+          fee: BigInt(99970),
+          makerRebate: BigInt(99995),
+          image: iconcbbtc,
+          website: 'https://www.coinbase.com/cbbtc',
+        },
       },
       addresstomarket: Object.fromEntries([
         ['0x43b1e5219BA22ac4164169e42691c817329F54d7', 'MONUSDC'],
         ['0x310Dd543308A6D99f4cBe0B3E11B93D4398f1853', 'AUSDUSDC'],
-        ['0x97614f94D2d6cc4aC9596F63720c290F7831C8A3', 'XAUt0USDC']
+        ['0x97614f94D2d6cc4aC9596F63720c290F7831C8A3', 'XAUt0USDC'],
+        ['0x13cd06343D38620e9374f24C32F0f2deE92c255C', 'cbBTCUSDC']
       ].map(([key, value]) => [key.toLowerCase(), value])),
       tokendict: {
         '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE': {
@@ -246,6 +271,13 @@ export const settings: any = {
           address: '0x01bFF41798a0BcF287b996046Ca68b395DbC1071',
           decimals: BigInt(6),
           image: iconxaut,
+        },
+        '0xd18B7EC58Cdf4876f6AFebd3Ed1730e4Ce10414b': {
+          ticker: 'cbBTC',
+          name: 'Coinbase Wrapped BTC',
+          address: '0xd18B7EC58Cdf4876f6AFebd3Ed1730e4Ce10414b',
+          decimals: BigInt(8),
+          image: iconcbbtc,
         },
       },
       nadFunBondingCurve: '0xA7283d07812a02AFB7C09B60f8896bCEA3F90aCE' as `0x${string}`,

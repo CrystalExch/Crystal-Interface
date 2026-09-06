@@ -310,7 +310,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
   const orderLineQuantity = (order: any) =>
     formatSubscript(formatDisplay(
       customRound(
-        (order[2] - order[7]) /
+        Number(order[2] - order[7]) /
           10 ** Number(markets[order[4]].baseDecimals),
         3,
       ),
@@ -357,7 +357,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
           orderLine.setQuantity(
             formatSubscript(formatDisplay(
               customRound(
-                ((order[2] - order[7]) * order[0]) /
+                (Number(order[2] - order[7]) * order[0]) /
                   orderLine.getPrice() /
                   Number(markets[order[4]].priceFactor) /
                   10 ** Number(markets[order[4]].baseDecimals),

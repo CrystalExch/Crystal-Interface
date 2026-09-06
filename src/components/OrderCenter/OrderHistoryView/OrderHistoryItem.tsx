@@ -30,8 +30,8 @@ const OrderHistoryItem: React.FC<OrderHistoryItemProps> = ({
   const quoteDecimals = Number(market.quoteDecimals);
   const baseDecimals = Number(market.baseDecimals);
 
-  const amount = order[2] / 10 ** baseDecimals;
-  const amountFilled = order[7] / 10 ** baseDecimals;
+  const amount = Number(order[2]) / 10 ** baseDecimals;
+  const amountFilled = Number(order[7])/ 10 ** baseDecimals;
   const percentFilled = (amountFilled / amount) * 100;
 
   const tokenAddress =
@@ -81,7 +81,7 @@ const OrderHistoryItem: React.FC<OrderHistoryItemProps> = ({
       </div>
       <div className="oc-cell value-cell">
         <span className="order-value">
-          {formatBalance(amount * quotePrice * (order[0] / priceFactor), 'usd')}
+          {formatBalance((Number(order[8]) * quotePrice / (Number(market.scaleFactor) * 10 ** quoteDecimals)).toFixed(2), 'usd')}
         </span>
         <div className="amount">
           {formatSubscript(formatDisplay(customRound(amount, 3)))}

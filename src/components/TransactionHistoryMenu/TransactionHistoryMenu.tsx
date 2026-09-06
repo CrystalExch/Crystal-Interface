@@ -231,11 +231,11 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
       );
     }
 
-    if (tx.currentAction === 'limit') {
+    if (tx.currentAction === 'limit' || tx.currentAction === 'edit') {
       return (
         <div className="txhistory-inner">
           <div className="txhistory-main-content">
-          <div className="txhistory-title">{t('limitComplete')}
+          <div className="txhistory-title">{t(tx.currentAction === 'edit' ? 'editOrderSize' : 'limitComplete')}
             <div className="txhistory-item-time">{formatTimeAgo(tx.timestamp)}</div>
           </div>
             <div className="txhistory-swap-details">
@@ -624,6 +624,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
     switch (tx.currentAction) {
       case 'swap': actionTitle = t('swapDetails'); break;
       case 'limit': actionTitle = t('limitOrderDetails'); break;
+      case 'edit': actionTitle = t('editOrderSize'); break;
       case 'send': actionTitle = t('sendDetails'); break;
       case 'cancel': actionTitle = t('cancelDetails'); break;
       case 'fill': actionTitle = t('fillDetails'); break;
@@ -681,7 +682,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
             )}
           </div>
           
-          {(!isFailed && (tx.currentAction === 'swap' || tx.currentAction === 'limit' ||
+          {(!isFailed && (tx.currentAction === 'swap' || tx.currentAction === 'limit' || tx.currentAction === 'edit' ||
             tx.currentAction === 'cancel' || tx.currentAction === 'fill' || tx.currentAction === 'wrap' ||
             tx.currentAction === 'unwrap')) && (
             <div className="tx-detail-section">
@@ -703,7 +704,7 @@ const TransactionHistoryMenu: React.FC<TransactionHistoryMenuProps> = ({
                 </div>
               </div>
               
-              {(tx.currentAction === 'limit' || tx.currentAction === 'cancel' || tx.currentAction === 'fill') && tx.price && (
+              {(tx.currentAction === 'limit' || tx.currentAction === 'edit' || tx.currentAction === 'cancel' || tx.currentAction === 'fill') && tx.price && (
                 <div className="tx-detail-row">
                   <div className="tx-detail-label">{t('price')}</div>
                   <div className="tx-detail-value">{tx.price}</div>

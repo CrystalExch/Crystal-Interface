@@ -31,6 +31,7 @@ import {
   matchPath
 } from 'react-router-dom';
 import txErrorMessage from './utils/txErrorMessage';
+import { tokenImageUrl } from './utils/tokenImage';
 import { TransactionExecutionError, encodeFunctionData, maxUint256, decodeFunctionResult, decodeEventLog, decodeAbiParameters, keccak256 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { hmac } from '@noble/hashes/hmac';
@@ -470,7 +471,7 @@ const prefetchRouteChunk = (href: string) => {
 };
 import { showLoadingPopup, updatePopup } from './components/MemeTransactionPopup/MemeTransactionPopupManager';
 import TrackerWidget from './components/TrackerWidget/TrackerWidget.tsx';
-import SpectraWidget from './components/SpectraWidget/SpectraWidget.tsx';
+import SpectraWidget, { Tooltip } from './components/SpectraWidget/SpectraWidget.tsx';
 import PNLWidget from './components/PNLWidget/PNLWidget.tsx';
 import WalletTrackerWidget from './components/WalletTrackerWidget/WalletTrackerWidget.tsx';
 import Footer from './components/Footer/Footer.tsx';
@@ -1582,10 +1583,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [subWallets, setSubWallets] = useState<Array<{ address: string, privateKey: string }>>([]);
   // the vault decrypts asynchronously, and the persist effect below runs on mount.
   // without this gate an empty initial state would be written over the stored keys
-  const walletsUnlockedRef = useRef(false);
   const [selectedWallets, setSelectedWallets] = useState<Set<string>>(() =>
     loadSelectedWalletsFromStorage(scaAddress)
   );
+  // one click trading and the active wallet checkboxes are two views of the same
+  // thing, so they are kept in step both ways
+  const prevSignerRef = useRef(oneCTSigner);
+  const prevSelectedSizeRef = useRef(selectedWallets.size);
+  const syncArmedRef = useRef(false);
+  const forcedOneCTRef = useRef(false);
+  const walletsUnlockedRef = useRef(false);
 
   useEffect(() => {
     setSelectedWallets(new Set());
@@ -1645,11 +1652,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     localStorage.setItem(signerKey, oneCTSigner)
   }, [subWallets, selectedWallets, oneCTSigner]);
 
-  // one click trading and the active wallet checkboxes are two views of the same
-  // thing, so they are kept in step both ways
-  const prevSignerRef = useRef(oneCTSigner);
-  const prevSelectedSizeRef = useRef(selectedWallets.size);
-  const syncArmedRef = useRef(false);
   useEffect(() => {
     const wasOn = !!prevSignerRef.current;
     const isOn = !!oneCTSigner;
@@ -2122,8 +2124,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [showModal, setShowModal] = useState(false);
   const [totalClaimableFees, setTotalClaimableFees] = useState(0);
   const [switched, setswitched] = useState(false);
-  const [orderSizePercent, setOrderSizePercent] = useState(100);
-  const [originalOrderSize, setOriginalOrderSize] = useState(0);
   const [spotSliderMode, setSpotSliderMode] = useState(() => {
     const saved = localStorage.getItem('crystal_spot_slider_mode');
     return saved || 'slider';
@@ -2774,166 +2774,17 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [chartDays, setChartDays] = useState<number>(1);
   const [marketsData, setMarketsData] = useState<any[]>([]);
   const [chartData, setChartData] = useState<[DataPoint[], string, boolean, any?]>([[], '', showChartOutliers]);
+  const [currentLimitPrice, setCurrentLimitPrice] = useState(BigInt(0));
+  const [currentLimitPriceString, setCurrentLimitPriceString] = useState('');
   const [editingOrder, setEditingOrder] = useState<any>(null);
   const [isEditingSigning, setIsEditingSigning] = useState(false);
-  const openEditOrderPopup = (order: any) => {
-    setEditingOrder(order);
-    const currentPrice = order[0] / Number(markets[order[4]].priceFactor);
-    setCurrentLimitPrice(currentPrice);
-    setpopup(19);
-  };
-  const openEditOrderSizePopup = (order: any) => {
-    setEditingOrderSize(order);
-
-    const marketKey = order[4];
-    const market = (markets as any)[marketKey];
-    const isBuyOrder = order[3] === 1;
-
-    const scaleFactor = Number(market.scaleFactor);
-    const quoteDecimals = Number(market.quoteDecimals);
-    const baseDecimals = Number(market.baseDecimals);
-
-    let originalSize;
-
-    if (isBuyOrder) {
-      let quotePrice = 1;
-      if (market.quoteAsset !== 'USDC') {
-        const chainConfig = (settings.chainConfig as any)[activechain];
-        const quotePriceKey = (market.quoteAsset == chainConfig?.wethticker ?
-          chainConfig.ethticker : market.quoteAsset) + 'USDC';
-
-        quotePrice = (trades as any)[quotePriceKey]?.[0]?.[3] /
-          Number((markets as any)[quotePriceKey]?.priceFactor) || 1;
-      }
-
-      originalSize = parseFloat((order[8] * quotePrice / (scaleFactor * 10 ** quoteDecimals)).toFixed(2));
-    } else {
-      originalSize = parseFloat((order[2] / (10 ** baseDecimals)).toFixed(6));
-    }
-
-    setOriginalOrderSize(originalSize);
-    setCurrentOrderSize(originalSize);
-    setOrderSizePercent(100);
-    setHasEditedSize(false);
-    setpopup(20);
-  };
-  const getOrderPopupDetails = (order: any, price: number, baseAmount = (order[2] - order[7]) / 10 ** Number(markets[order[4]].baseDecimals)): [any, any, any, any, any, any] => {
-    const market = markets[order[4]];
-    const amountBase = customRound(baseAmount, 3);
-    const amountQuote = customRound(baseAmount * price, 2);
-    return order[3] === 1
-      ? [market.quoteAddress, market.baseAddress, amountQuote, amountBase, `${price} ${market.quoteAsset}`, '']
-      : [market.baseAddress, market.quoteAddress, amountBase, amountQuote, `${price} ${market.quoteAsset}`, ''];
-  };
-  const handleEditLimitPriceConfirm = async () => {
-    if (isEditingSigning || !editingOrder) return;
-
-    try {
-      setIsEditingSigning(true);
-      await handleSetChain();
-      const scaledPrice = Math.round(currentLimitPrice * Number(markets[editingOrder[4]].priceFactor));
-
-      await sendUserOperationAsync({
-        uo: replaceLimitOrder(
-          router,
-          BigInt(0),
-          (editingOrder[3] == 1 ? markets[editingOrder[4]].quoteAsset : markets[editingOrder[4]].baseAsset) == settings.chainConfig[activechain].ethticker ? settings.chainConfig[activechain].weth : editingOrder[3] == 1 ? markets[editingOrder[4]].quoteAddress : markets[editingOrder[4]].baseAddress,
-          (editingOrder[3] == 1 ? markets[editingOrder[4]].baseAsset : markets[editingOrder[4]].quoteAsset) == settings.chainConfig[activechain].ethticker ? settings.chainConfig[activechain].weth : editingOrder[3] == 1 ? markets[editingOrder[4]].baseAddress : markets[editingOrder[4]].quoteAddress,
-          false,
-          false,
-          BigInt(editingOrder[0]),
-          BigInt(editingOrder[1]),
-          BigInt(scaledPrice),
-          BigInt(0),
-          BigInt(Math.floor(Date.now() / 1000) + 900),
-          usedRefAddress
-        )
-      });
-
-      refetch();
-      setpopup(0);
-      setEditingOrder(null);
-    } catch (error: any) {
-      if (!(error instanceof TransactionExecutionError)) {
-        newTxPopup(error?.hash, 'editFailed', ...getOrderPopupDetails(editingOrder, currentLimitPrice));
-        const originalPrice = editingOrder[0] / Number(markets[editingOrder[4]].priceFactor);
-        setCurrentLimitPrice(originalPrice);
-      }
-    } finally {
-      setIsEditingSigning(false);
-    }
-  };
   const [editingOrderSize, setEditingOrderSize] = useState<any>(null);
-  const [currentOrderSize, setCurrentOrderSize] = useState<number>(0);
+  const [currentOrderSize, setCurrentOrderSize] = useState<bigint>(0n);
   const [hasEditedSize, setHasEditedSize] = useState(false);
+  const [orderSizePercent, setOrderSizePercent] = useState(100);
+  const [originalOrderSize, setOriginalOrderSize] = useState<bigint>(0n);
+  const [editOrderSizeUseWrappedMon, setEditOrderSizeUseWrappedMon] = useState(false);
   const [isEditingSizeSigning, setIsEditingSizeSigning] = useState(false);
-  const handleEditOrderSizeConfirm = async () => {
-    if (isEditingSizeSigning || !editingOrderSize) return;
-
-    try {
-      setIsEditingSizeSigning(true);
-      await handleSetChain();
-      const tokenAddress = editingOrderSize[3] === 1
-        ? markets[editingOrderSize[4]].quoteAddress
-        : markets[editingOrderSize[4]].baseAddress;
-      const tokenDecimals = Number(tokendict[tokenAddress].decimals);
-      const scaledSize = BigInt(
-        Math.round(currentOrderSize * 10 ** tokenDecimals)
-      );
-      await sendUserOperationAsync({
-        uo: replaceLimitOrder(
-          router,
-          BigInt(0),
-          (
-            (editingOrderSize[3] === 1
-              ? markets[editingOrderSize[4]].quoteAsset
-              : markets[editingOrderSize[4]].baseAsset
-            ) === settings.chainConfig[activechain].ethticker
-              ? settings.chainConfig[activechain].weth
-              : editingOrderSize[3] === 1
-                ? markets[editingOrderSize[4]].quoteAddress
-                : markets[editingOrderSize[4]].baseAddress
-          ),
-          (
-            (editingOrderSize[3] === 1
-              ? markets[editingOrderSize[4]].baseAsset
-              : markets[editingOrderSize[4]].quoteAsset
-            ) === settings.chainConfig[activechain].ethticker
-              ? settings.chainConfig[activechain].weth
-              : editingOrderSize[3] === 1
-                ? markets[editingOrderSize[4]].baseAddress
-                : markets[editingOrderSize[4]].quoteAddress
-          ),
-          false,
-          false,
-          BigInt(editingOrderSize[0]),
-          BigInt(editingOrderSize[1]),
-          BigInt(editingOrderSize[0]),
-          scaledSize,
-          BigInt(Math.floor(Date.now() / 1000) + 900),
-          usedRefAddress
-        )
-      });
-
-      refetch();
-      setpopup(0);
-      setEditingOrderSize(null);
-
-    } catch (error: any) {
-      if (!(error instanceof TransactionExecutionError)) {
-        newTxPopup(error?.hash, 'editFailed', ...getOrderPopupDetails(
-          editingOrderSize,
-          editingOrderSize[0] / Number(markets[editingOrderSize[4]].priceFactor),
-          editingOrderSize[3] === 1
-            ? currentOrderSize / (editingOrderSize[0] / Number(markets[editingOrderSize[4]].priceFactor))
-            : currentOrderSize,
-        ));
-        setCurrentOrderSize(originalOrderSize);
-      }
-    } finally {
-      setIsEditingSizeSigning(false);
-    }
-  };
   const { chartData: portGraph, portChartLoading, firstActivityTs: portFirstActivityTs } = usePortfolioData(
     address,
     Object.values(tokendict),
@@ -3009,8 +2860,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [isMobileDragging, setIsMobileDragging] = useState(false);
   const [mobileDragY, setMobileDragY] = useState(0);
   const [mobileStartY, setMobileStartY] = useState(0);
-  const [currentLimitPrice, setCurrentLimitPrice] = useState<number>(0);
-  const [currentLimitPriceString, setCurrentLimitPriceString] = useState('');
   const [keybindError, setKeybindError] = useState<string | null>(null);
   const [duplicateKeybind, setDuplicateKeybind] = useState<string | null>(null);
   const [keybinds, setKeybinds] = useState(() => {
@@ -3093,10 +2942,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }
   };
   const [orderSizeString, setOrderSizeString] = useState('');
-  const displayValue = hasEditedSize
-    ? orderSizeString
-    : (originalOrderSize === 0 ? '' : originalOrderSize.toString());
-  const [hasEditedPrice, setHasEditedPrice] = useState(false);
   const defaultGroups: AudioGroupSettings = {
     swap: true,
     order: true,
@@ -3119,7 +2964,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   function getGroupForAction(action: string): AudioGroups {
     if (action === 'swap' || action === 'swapFailed') return 'swap';
-    if (['limit', 'fill', 'cancel', 'limitFailed', 'cancelFailed', 'editFailed'].includes(action)) return 'order';
+    if (['limit', 'edit', 'fill', 'cancel', 'limitFailed', 'cancelFailed', 'editFailed'].includes(action)) return 'order';
     if (['send', 'sendFailed', 'wrap', 'unwrap', 'stake'].includes(action)) return 'transfer';
     if (action === 'approve') return 'approve';
     return 'swap';
@@ -3284,7 +3129,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     'asc' | 'desc' | undefined
   >('desc');
   const { toggleFavorite } = useSharedContext();
-
   
   // more constants
   const languageOptions = [
@@ -3325,11 +3169,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [selectedVaultStrategy, setSelectedVaultStrategy] = useState<string | null>(null);
   const [vaultList, setVaultList] = useState<any>([]);
   const [isVaultsLoading, setIsVaultsLoading] = useState(true);
+
   // whether the grid has ever had rows; refresh bursts read this to skip the skeleton
   const hadVaultsRef = useRef(false);
   useEffect(() => {
     if (Array.isArray(vaultList) && vaultList.length > 0) hadVaultsRef.current = true;
   }, [vaultList]);
+
   const [vaultListSearchQuery, setVaultListSearchQuery] = useState('');
   const [vaultListSearchQueryDebounced, setVaultListSearchQueryDebounced] = useState('');
   const [vaultListStatusFilter, setVaultListStatusFilter] = useState<'Active' | 'Closed' | 'All'>('Active');
@@ -3346,10 +3192,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     });
     return unsub;
   }, [location.pathname.split('/')[1] === 'earn']);
+
   const vaultRefreshTimersRef = useRef<number[]>([]);
   const [depositors, setDepositors] = useState<any[]>([]);
   const [depositHistory, setDepositHistory] = useState<any[]>([]);
   const [withdrawHistory, setWithdrawHistory] = useState<any[]>([]);
+
   // deposit and withdraw modal state must not survive dismissal or a vault
   // switch: stale amounts from another vault pass every guard and would sign
   // a transaction the user never chose
@@ -6574,6 +6422,43 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const launchpadSubRef = useRef<string>('');
   const routerSubRef = useRef<string>('');
   const processedTradeIds = useRef<Set<string>>(new Set());
+  const [page, _setPage] = useState(0);
+  const [currentTokenData, setCurrentTokenData] = useState({
+    address: '',
+    symbol: '',
+    name: '',
+    price: 0,
+  });
+  const subwalletsRef = useRef<any>(subWallets);
+  const memeRef = useRef<any>();
+  const memeDevTokenIdsRef = useRef<Set<string>>(new Set());
+  const [trackedAddresses, setTrackedAddresses] = useState<string[]>([]);
+  const trackedAddressesRef = useRef<string[]>([]);
+  const seriesRefetchRef = useRef<(() => void) | null>(null);
+  const seriesEffectBootedRef = useRef(false);
+  const [isLoadingTrades, setIsLoadingTrades] = useState(false);
+  const [blacklistItems, setBlacklistItems] = useState<Array<{ text: string; type: string }>>([]);
+  const blacklistItemsRef = useRef<Array<{ text: string; type: string }>>([]);
+  const fullReloadTokensRef = useRef<(() => void) | null>(null);
+  const blacklistReloadSeenRef = useRef<string | null>(null);
+  const obMarketCtxRef = useRef<{ addresstoMarket: any, markets: any }>({ addresstoMarket: {}, markets: {} });
+  const [displayNotifications, setDisplayNotifications] = useState(true);
+  const [toastPosition, setToastPosition] = useState<string>(() => {
+    try {
+      return localStorage.getItem('crystal_toast_position') || 'top-center';
+    } catch {
+      return 'top-center';
+    }
+  });
+  const [transactionSounds, setTransactionSounds] = useState(true);
+  const [volume, setVolume] = useState(75);
+  const [buySound, setBuySound] = useState(stepaudio);
+  const [sellSound, setSellSound] = useState(stepaudio);
+  const [openDropdowns, setOpenDropdowns] = useState<Record<string, boolean>>({});
+  const audioRef = useRef<HTMLAudioElement | null>(audio);
+  const lastVolumeRef = useRef<number>(volume);
+  const lastTradeSoundKeyRef = useRef<string>('');
+
   const ingestTrackedTrade = (raw: any) => {
     const caller = String(raw.caller || '').toLowerCase();
     if (!trackedWalletsRef.current.some((w: any) => (w.address || '').toLowerCase() === caller)) return;
@@ -6687,22 +6572,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }, addrs);
     return unsub;
   }, [trackedWallets.map((w: any) => String(w?.address || '').toLowerCase()).sort().join(',')]);
-
-  const [page, _setPage] = useState(0);
-  const [currentTokenData, setCurrentTokenData] = useState({
-    address: '',
-    symbol: '',
-    name: '',
-    price: 0,
-  });
-  const subwalletsRef = useRef<any>(subWallets);
-  const memeRef = useRef<any>();
-  const memeDevTokenIdsRef = useRef<Set<string>>(new Set());
-  const [trackedAddresses, setTrackedAddresses] = useState<string[]>([]);
-  const trackedAddressesRef = useRef<string[]>([]);
-  const seriesRefetchRef = useRef<(() => void) | null>(null);
-  const seriesEffectBootedRef = useRef(false);
-  const [isLoadingTrades, setIsLoadingTrades] = useState(false);
 
   // one delegated listener covers every internal link in the app, so new nav
   // surfaces get prefetch for free without wiring props anywhere
@@ -7322,6 +7191,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     })();
     return () => { cancelled = true; };
   }, [address]);
+  
   useEffect(() => {
     const wallets = address ? [String(address).toLowerCase()] : [];
     if (wallets.length === 0) return;
@@ -7438,22 +7308,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   // ordercenter push: the backend recomputes open orders, order history and
   // trade history per block commit and pushes only when they changed, so the
   // rest fetch is the initial paint and these frames keep it at chain head.
-  // refs carry the market context so a markets refresh never resubscribes
-  const obMarketCtxRef = useRef<{ addresstoMarket: any, markets: any }>({ addresstoMarket: {}, markets: {} });
+  // refs carry the market context so a markets refresh never resubscribes  
   useEffect(() => {
     obMarketCtxRef.current = { addresstoMarket, markets };
   }, [addresstoMarket, markets]);
 
-  // switching the wallet in the extension changes who these rows belong to, so
-  // the previous wallet's orders and trades are dropped the moment the identity
-  // moves. without this the chart keeps drawing the old wallet's order lines
-  // until a manual refresh
-  useEffect(() => {
-    setorders((orders) => [[], [], orders[2], []]);
-    setTransactions([]);
-  }, [address, scaAddress]);
-
-  const lastTradeSoundKeyRef = useRef<string>('');
   useEffect(() => {
     const wallet = String(address || '').toLowerCase();
     lastTradeSoundKeyRef.current = '';
@@ -7464,15 +7323,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       const { addresstoMarket: a2m, markets: mkts } = obMarketCtxRef.current;
       const marketKey = a2m?.[o.market] ?? '';
       if (!marketKey || !mkts[marketKey]) return null;
-      const price = Number(o.price);
+      const price = BigInt(o.price);
       if (!price) return null;
-      const original = Number(o.original_size ?? 0);
+      const original = BigInt(o.original_size ?? 0);
       // executed amount comes from the backend, never from original minus
       // remaining: a cancel zeroes the resting size just like a full fill does
-      const filled = Number(o.filled_size ?? 0);
-      const scale = Number(mkts[marketKey].scaleFactor);
+      const filled = BigInt(o.filled_size ?? 0);
+      const scale = mkts[marketKey].scaleFactor;
       return [
-        price,
+        Number(o.price),
         Number(o.order_id ?? 0),
         o.is_buy ? original * scale / price : original,
         o.is_buy ? 1 : 0,
@@ -7548,7 +7407,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               marketKey,
               t.txhash,
               Number(t.timestamp ?? 0),
-              1,
+              t.kind == 'taker' ? 1 : 0,
             ];
           })
           .filter(Boolean);
@@ -7556,7 +7415,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       }, [wallet]),
     ];
     return () => { unsubs.forEach((fn) => fn()); };
-  }, [address, scaAddress]);
+  }, [address]);
 
   // the router's launchpad and clob trades are not scoped to a selected token, so
   // they need a subscription that isn't either. sub_launchpad below only covers the
@@ -8877,7 +8736,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     });
   }, [explorerFiltersActiveTab]);
 
-
   const handleExplorerFiltersImport = useCallback(() => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -8942,10 +8800,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     setpopup(0);
   }, [explorerFilters, appliedExplorerFilters]);
 
-  const [blacklistItems, setBlacklistItems] = useState<Array<{ text: string; type: string }>>([]);
-  const blacklistItemsRef = useRef<Array<{ text: string; type: string }>>([]);
-  const fullReloadTokensRef = useRef<(() => void) | null>(null);
-  const blacklistReloadSeenRef = useRef<string | null>(null);
   const handleBlacklistChange = useCallback((items: Array<{ text: string; type: string }>) => {
     blacklistItemsRef.current = items;
     setBlacklistItems(items);
@@ -10498,7 +10352,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   let chunk = _orderdata.slice(i, i + 64);
                   let price = parseInt(chunk.slice(1, 20), 16);
                   let id = parseInt(chunk.slice(20, 32), 16);
-                  let size = parseInt(chunk.slice(32, 64), 16);
+                  let size = BigInt(`0x${chunk.slice(32, 64)}`);
                   let orderIndex = temporders.findIndex(
                     (sublist: any) =>
                       sublist[0] ==
@@ -10529,8 +10383,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       markets[marketKey]
                         .baseAddress;
                     let amountquote = (
-                      ((order[2] - order[7] - size / order[0]) *
-                        order[0]) /
+                      Number((BigInt(order[2]) - BigInt(order[7]) - size / BigInt(order[0])) *
+                        BigInt(order[0])) /
                       (Number(
                         markets[marketKey]
                           .scaleFactor,
@@ -10542,7 +10396,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         ))
                     ).toFixed(2);
                     let amountbase = customRound(
-                      (order[2] - order[7] - size / order[0]) /
+                      Number(BigInt(order[2]) - BigInt(order[7]) - size / BigInt(order[0])) /
                       10 **
                       Number(
                         markets[marketKey]
@@ -10557,20 +10411,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       buy ? baseasset : quoteasset,
                       buy ? amountquote : amountbase,
                       buy ? amountbase : amountquote,
-                      `${order[0] / Number(markets[marketKey].priceFactor)} ${markets[marketKey].quoteAsset}`,
+                      `${Number(order[0]) / Number(markets[marketKey].priceFactor)} ${markets[marketKey].quoteAsset}`,
                       '',
                     );
-                    if (size == 0) {
+                    if (size == 0n) {
                       tradeHistoryChanged = true;
                       temptradehistory.push([
                         order[3] == 1
-                          ? (order[2] * order[0]) /
-                          Number(markets[order[4]].scaleFactor)
-                          : order[2],
+                          ? Number(BigInt(order[2]) * BigInt(order[0]) /
+                          markets[order[4]].scaleFactor)
+                          : Number(order[2]),
                         order[3] == 1
-                          ? order[2]
-                          : (order[2] * order[0]) /
-                          Number(markets[order[4]].scaleFactor),
+                          ? Number(order[2])
+                          : Number(BigInt(order[2]) * BigInt(order[0]) /
+                          markets[order[4]].scaleFactor),
                         order[3],
                         order[0],
                         order[4],
@@ -10593,14 +10447,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     } else {
                       if (temporders[orderIndex]?.[10] && typeof temporders[orderIndex][10].setQuantity === 'function') {
                         try {
-                          temporders[orderIndex][10].setQuantity(formatDisplay(customRound((size / order[0]) / 10 ** Number(markets[order[4]].baseDecimals), 3)))
+                          temporders[orderIndex][10].setQuantity(formatDisplay(customRound(Number(size / BigInt(order[0])) / 10 ** Number(markets[order[4]].baseDecimals), 3)))
                         }
                         catch { }
                       }
                       temporders[orderIndex][7] =
-                        order[2] - size / order[0];
+                        BigInt(order[2]) - size / BigInt(order[0]);
                       tempcanceledorders[canceledOrderIndex][7] =
-                        order[2] - size / order[0];
+                        BigInt(order[2]) - size / BigInt(order[0]);
                     }
                   }
                 }
@@ -10841,16 +10695,17 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 let _orderdata = log['data'].slice(130);
                 for (let i = 0; i < _orderdata.length; i += 64) {
                   let chunk = _orderdata.slice(i, i + 64);
-                  let _isplace = parseInt(chunk.slice(0, 1), 16) >= 2;
+                  let orderAction = parseInt(chunk.slice(0, 1), 16);
+                  let _isplace = orderAction == 2 || orderAction == 3;
                   if (_isplace) {
-                    let buy = 3 - parseInt(chunk.slice(0, 1), 16);
+                    let buy = 3 - orderAction;
                     let price = parseInt(chunk.slice(2, 22), 16);
                     let id = parseInt(chunk.slice(22, 36), 16);
-                    let size = parseInt(chunk.slice(36, 64), 16);
+                    let size = BigInt(`0x${chunk.slice(36, 64)}`);
                     let alreadyExist = tempcanceledorders.some(
                       (o: any) => o[0] == price && o[1] == id && o[4] == marketKey
                     );
-                    buy ? size *= Number(markets[marketKey].scaleFactor) : size *= price
+                    buy ? size *= markets[marketKey].scaleFactor : size *= BigInt(`0x${chunk.slice(2, 22)}`)
                     if (!alreadyExist) {
                       ordersChanged = true;
                       canceledOrdersChanged = true;
@@ -10858,12 +10713,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         price,
                         id,
                         size /
-                        price,
+                        BigInt(`0x${chunk.slice(2, 22)}`),
                         buy,
                         marketKey,
                         log['transactionHash'],
                         _timestamp,
-                        0,
+                        0n,
                         size,
                         2,
                       ];
@@ -10872,12 +10727,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         price,
                         id,
                         size /
-                        price,
+                        BigInt(`0x${chunk.slice(2, 22)}`),
                         buy,
                         marketKey,
                         log['transactionHash'],
                         _timestamp,
-                        0,
+                        0n,
                         size,
                         2,
                       ])
@@ -10886,7 +10741,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       let baseasset =
                         markets[marketKey].baseAddress;
                       let amountquote = (
-                        size /
+                        Number(size) /
                         (Number(
                           markets[marketKey].scaleFactor,
                         ) *
@@ -10897,7 +10752,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           ))
                       ).toFixed(2);
                       let amountbase = customRound(
-                        size /
+                        Number(size) /
                         price /
                         10 **
                         Number(
@@ -10917,11 +10772,44 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         '',
                       );
                     }
-                  } else {
+                  } else if (orderAction == 4 || orderAction == 5) {
+                    let buy = orderAction == 4;
+                    let price = parseInt(chunk.slice(2, 22), 16);
+                    let id = parseInt(chunk.slice(22, 36), 16);
+                    let size = BigInt(`0x${chunk.slice(36, 64)}`);
+                    let index = temporders.findIndex(
+                      (o: any) => o[0] == price && o[1] == id && o[4] == marketKey,
+                    );
+                    let canceledOrderIndex = tempcanceledorders.findIndex(
+                      (o: any) => o[0] == price && o[1] == id && o[4] == marketKey,
+                    );
+                    if (index != -1) {
+                      ordersChanged = true;
+                      temporders[index] = [...temporders[index]];
+                      temporders[index][2] = BigInt(temporders[index][2]) - (buy ? size * markets[marketKey].scaleFactor / BigInt(price) : size);
+                      temporders[index][8] = BigInt(temporders[index][8]) - (buy ? size * markets[marketKey].scaleFactor : size * BigInt(price));
+                      newTxPopup(
+                        log['transactionHash'],
+                        'edit',
+                        buy ? markets[marketKey].quoteAddress : markets[marketKey].baseAddress,
+                        buy ? markets[marketKey].baseAddress : markets[marketKey].quoteAddress,
+                        buy ? (Number(temporders[index][8]) / (Number(markets[marketKey].scaleFactor) * 10 ** Number(markets[marketKey].quoteDecimals))).toFixed(2) : customRound(Number(temporders[index][2]) / 10 ** Number(markets[marketKey].baseDecimals), 3),
+                        buy ? customRound(Number(temporders[index][2]) / 10 ** Number(markets[marketKey].baseDecimals), 3) : (Number(temporders[index][8]) / (Number(markets[marketKey].scaleFactor) * 10 ** Number(markets[marketKey].quoteDecimals))).toFixed(2),
+                        `${price / Number(markets[marketKey].priceFactor)} ${markets[marketKey].quoteAsset}`,
+                        '',
+                      );
+                    }
+                    if (canceledOrderIndex != -1) {
+                      canceledOrdersChanged = true;
+                      tempcanceledorders[canceledOrderIndex] = [...tempcanceledorders[canceledOrderIndex]];
+                      tempcanceledorders[canceledOrderIndex][2] = BigInt(tempcanceledorders[canceledOrderIndex][2]) - (buy ? size * markets[marketKey].scaleFactor / BigInt(price) : size);
+                      tempcanceledorders[canceledOrderIndex][8] = BigInt(tempcanceledorders[canceledOrderIndex][8]) - (buy ? size * markets[marketKey].scaleFactor : size * BigInt(price));
+                    }
+                  } else if (orderAction == 0 || orderAction == 1) {
                     let buy = parseInt(chunk.slice(0, 1), 16) == 0;
                     let price = parseInt(chunk.slice(2, 22), 16);
                     let id = parseInt(chunk.slice(22, 36), 16);
-                    let size = parseInt(chunk.slice(36, 64), 16);
+                    let size = BigInt(`0x${chunk.slice(36, 64)}`);
                     let index = temporders.findIndex(
                       (o: any) =>
                         o[0] == price &&
@@ -10944,9 +10832,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       if (canceledOrderIndex !== -1 && tempcanceledorders[canceledOrderIndex][9] != 0) {
                         tempcanceledorders[canceledOrderIndex] = [...tempcanceledorders[canceledOrderIndex]]
                         tempcanceledorders[canceledOrderIndex][9] = 0;
-                        tempcanceledorders[canceledOrderIndex][8] =
-                          tempcanceledorders[canceledOrderIndex][8] -
-                          size;
                         tempcanceledorders[canceledOrderIndex][6] =
                           _timestamp;
                       }
@@ -10964,9 +10849,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       let baseasset =
                         markets[marketKey].baseAddress;
                       let amountquote = (
-                        (buy ? size : size * price / Number(
-                          markets[marketKey].scaleFactor
-                        )) /
+                        Number(buy ? size : size * BigInt(price) /
+                          markets[marketKey].scaleFactor) /
                         (10 **
                           Number(
                             markets[marketKey]
@@ -10974,9 +10858,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           ))
                       ).toFixed(2);
                       let amountbase = customRound(
-                        (buy ? size * Number(
-                          markets[marketKey].scaleFactor
-                        ) / price : size) /
+                        Number(buy ? size * markets[marketKey].scaleFactor /
+                          BigInt(price) : size) /
                         10 **
                         Number(
                           markets[marketKey]
@@ -11018,8 +10901,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 let buy = 1 - parseInt(_orderdata.slice(0, 1), 16);
                 let price = parseInt(_orderdata.slice(1, 22), 16);
                 let id = parseInt(_orderdata.slice(22, 36), 16);
-                let size = parseInt(_orderdata.slice(36, 64), 16);
-                buy ? size *= price : size *= Number(markets[marketKey].scaleFactor)
+                let size = BigInt(`0x${_orderdata.slice(36, 64)}`);
+                buy ? size *= BigInt(price) : size *= markets[marketKey].scaleFactor
                 let orderIndex = temporders.findIndex(
                   (sublist: any) =>
                     sublist[0] ==
@@ -11048,8 +10931,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     markets[marketKey]
                       .baseAddress;
                   let amountquote = (
-                    ((order[2] - order[7] - size / order[0]) *
-                      order[0]) /
+                    Number((BigInt(order[2]) - BigInt(order[7]) - size / BigInt(order[0])) *
+                      BigInt(order[0])) /
                     (Number(
                       markets[marketKey]
                         .scaleFactor,
@@ -11061,7 +10944,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       ))
                   ).toFixed(2);
                   let amountbase = customRound(
-                    (order[2] - order[7] - size / order[0]) /
+                    Number(BigInt(order[2]) - BigInt(order[7]) - size / BigInt(order[0])) /
                     10 **
                     Number(
                       markets[marketKey]
@@ -11076,20 +10959,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     buy ? baseasset : quoteasset,
                     buy ? amountquote : amountbase,
                     buy ? amountbase : amountquote,
-                    `${order[0] / Number(markets[marketKey].priceFactor)} ${markets[marketKey].quoteAsset}`,
+                    `${Number(order[0]) / Number(markets[marketKey].priceFactor)} ${markets[marketKey].quoteAsset}`,
                     '',
                   );
-                  if (size == 0) {
+                  if (size == 0n) {
                     tradeHistoryChanged = true;
                     temptradehistory.push([
                       order[3] == 1
-                        ? (order[2] * order[0]) /
-                        Number(markets[order[4]].scaleFactor)
-                        : order[2],
+                        ? Number(BigInt(order[2]) * BigInt(order[0]) /
+                        markets[order[4]].scaleFactor)
+                        : Number(order[2]),
                       order[3] == 1
-                        ? order[2]
-                        : (order[2] * order[0]) /
-                        Number(markets[order[4]].scaleFactor),
+                        ? Number(order[2])
+                        : Number(BigInt(order[2]) * BigInt(order[0]) /
+                        markets[order[4]].scaleFactor),
                       order[3],
                       order[0],
                       order[4],
@@ -11112,17 +10995,17 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   } else {
                     if (temporders[orderIndex]?.[10] && typeof temporders[orderIndex][10].setQuantity === 'function') {
                       try {
-                        temporders[orderIndex][10].setQuantity(formatDisplay(customRound((size / order[0]) / 10 ** Number(markets[order[4]].baseDecimals), 3)))
+                        temporders[orderIndex][10].setQuantity(formatDisplay(customRound(Number(size / BigInt(order[0])) / 10 ** Number(markets[order[4]].baseDecimals), 3)))
                       }
                       catch { }
                     }
                     temporders[orderIndex][7] =
-                      order[2] - size / order[0];
+                      BigInt(order[2]) - size / BigInt(order[0]);
                   }
                   if (canceledOrderIndex != -1) {
                     canceledOrdersChanged = true;
                     tempcanceledorders[canceledOrderIndex] = [...tempcanceledorders[canceledOrderIndex]]
-                    if (size == 0) {
+                    if (size == 0n) {
                       tempcanceledorders[canceledOrderIndex][9] =
                         1;
                       tempcanceledorders[canceledOrderIndex][7] = order[2]
@@ -11130,7 +11013,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     }
                     else {
                       tempcanceledorders[canceledOrderIndex][7] =
-                        order[2] - size / order[0];
+                        BigInt(order[2]) - size / BigInt(order[0]);
                     }
                   }
                 }
@@ -11148,10 +11031,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     (async () => {
       if (address) {
+        setorders((orders) => [[], [], orders[2], []]);
         setTransactions([]);
-        setorders((orders) => {
-          return [[], [], orders[2], []]
-        })
         setrecipient('');
         isAddressInfoFetching = true;
 
@@ -11175,15 +11056,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           const mapOrderRow = (o: any, when: number) => {
             const marketKey = addresstoMarket?.[o.market] ?? '';
             if (!marketKey || !markets[marketKey]) return null;
-            const price = Number(o.price);
+            const price = BigInt(o.price);
             if (!price) return null;
-            const original = Number(o.original_size ?? 0);
+            const original = BigInt(o.original_size ?? 0);
             // executed amount comes from the backend, never from original minus
             // remaining: a cancel zeroes the resting size just like a full fill does
-            const filled = Number(o.filled_size ?? 0);
-            const scale = Number(markets[marketKey].scaleFactor);
+            const filled = BigInt(o.filled_size ?? 0);
+            const scale = markets[marketKey].scaleFactor;
             return [
-              price,
+              Number(o.price),
               Number(o.order_id ?? 0),
               o.is_buy ? original * scale / price : original,
               o.is_buy ? 1 : 0,
@@ -11214,7 +11095,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 marketKey,
                 t.txhash,
                 Number(t.timestamp ?? 0),
-                1,
+                t.kind == 'taker' ? 1 : 0,
               ];
             })
             .filter(Boolean);
@@ -11341,22 +11222,22 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               const marketKey = getMarketKey(o.market);
               if (marketKey) {
                 const idParts = (o.id ?? "").split(":");
-                const price = Number(o.price);
+                const price = BigInt(o.price);
                 const tail = parseInt(idParts[idParts.length - 1] ?? "0", 10) || 0;
-                const original = Number(o.originalSize ?? 0);
-                const remaining = Number(o.remainingSize ?? 0);
-                const filled = Math.max(0, original - remaining);
+                const original = BigInt(o.originalSize ?? 0);
+                const remaining = BigInt(o.remainingSize ?? 0);
+                const filled = original > remaining ? original - remaining : 0n;
 
                 temporders.push([
-                  price,
+                  Number(o.price),
                   tail,
-                  o.isBuy ? original * Number(markets[marketKey].scaleFactor) / price : original,
+                  o.isBuy ? original * markets[marketKey].scaleFactor / price : original,
                   o.isBuy ? 1 : 0,
                   marketKey,
                   o.txHash,
                   Number(o.placedAt ?? o.updatedAt ?? 0),
-                  o.isBuy ? filled * Number(markets[marketKey].scaleFactor) / price : filled,
-                  o.isBuy ? original * Number(markets[marketKey].scaleFactor) : Number(o.price ?? 0) * original,
+                  o.isBuy ? filled * markets[marketKey].scaleFactor / price : filled,
+                  o.isBuy ? original * markets[marketKey].scaleFactor : price * original,
                   o.status,
                 ]);
               }
@@ -11367,22 +11248,22 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               const marketKey = getMarketKey(o.market);
               if (marketKey) {
                 const idParts = (o.id ?? "").split(":");
-                const price = Number(o.price);
+                const price = BigInt(o.price);
                 const tail = parseInt(idParts[idParts.length - 1] ?? "0", 10) || 0;
-                const original = Number(o.originalSize ?? 0);
-                const remaining = Number(o.remainingSize ?? 0);
-                const filled = Math.max(0, original - remaining);
+                const original = BigInt(o.originalSize ?? 0);
+                const remaining = BigInt(o.remainingSize ?? 0);
+                const filled = original > remaining ? original - remaining : 0n;
 
                 tempcanceledorders.push([
-                  price,
+                  Number(o.price),
                   tail,
-                  o.isBuy ? original * Number(markets[marketKey].scaleFactor) / price : original,
+                  o.isBuy ? original * markets[marketKey].scaleFactor / price : original,
                   o.isBuy ? 1 : 0,
                   marketKey,
                   o.txHash,
                   Number(o.updatedAt ?? o.placedAt ?? 0),
-                  o.isBuy ? filled * Number(markets[marketKey].scaleFactor) / price : filled,
-                  o.isBuy ? original * Number(markets[marketKey].scaleFactor) : Number(o.price ?? 0) * original,
+                  o.isBuy ? filled * markets[marketKey].scaleFactor / price : filled,
+                  o.isBuy ? original * markets[marketKey].scaleFactor : price * original,
                   o.status,
                 ]);
               }
@@ -11437,10 +11318,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         if (slider && popup) {
           (popup as HTMLElement).style.left = `${15 / 2}px`;
         }
+        setorders((orders) => [[], [], orders[2], []]);
         setTransactions([]);
-        setorders((orders) => {
-          return [[], [], orders[2], []]
-        })
         setaddressinfoloading(false);
       }
     })();
@@ -11786,16 +11665,17 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 let _orderdata = log['data'].slice(130);
                 for (let i = 0; i < _orderdata.length; i += 64) {
                   let chunk = _orderdata.slice(i, i + 64);
-                  let _isplace = parseInt(chunk.slice(0, 1), 16) >= 2;
+                  let orderAction = parseInt(chunk.slice(0, 1), 16);
+                  let _isplace = orderAction == 2 || orderAction == 3;
                   if (_isplace) {
-                    let buy = 3 - parseInt(chunk.slice(0, 1), 16);
+                    let buy = 3 - orderAction;
                     let price = parseInt(chunk.slice(2, 22), 16);
                     let id = parseInt(chunk.slice(22, 36), 16);
-                    let size = parseInt(chunk.slice(36, 64), 16);
+                    let size = BigInt(`0x${chunk.slice(36, 64)}`);
                     let alreadyExist = tempcanceledorders.some(
                       (o: any) => o[0] == price && o[1] == id && o[4] == marketKey
                     );
-                    buy ? size *= Number(markets[marketKey].scaleFactor) : size *= price
+                    buy ? size *= markets[marketKey].scaleFactor : size *= BigInt(`0x${chunk.slice(2, 22)}`)
                     if (!alreadyExist) {
                       ordersChanged = true;
                       canceledOrdersChanged = true;
@@ -11803,12 +11683,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         price,
                         id,
                         size /
-                        price,
+                        BigInt(`0x${chunk.slice(2, 22)}`),
                         buy,
                         marketKey,
                         log['transactionHash'],
                         _timestamp,
-                        0,
+                        0n,
                         size,
                         2,
                       ];
@@ -11817,12 +11697,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         price,
                         id,
                         size /
-                        price,
+                        BigInt(`0x${chunk.slice(2, 22)}`),
                         buy,
                         marketKey,
                         log['transactionHash'],
                         _timestamp,
-                        0,
+                        0n,
                         size,
                         2,
                       ])
@@ -11831,7 +11711,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       let baseasset =
                         markets[marketKey].baseAddress;
                       let amountquote = (
-                        size /
+                        Number(size) /
                         (Number(
                           markets[marketKey].scaleFactor,
                         ) *
@@ -11842,7 +11722,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           ))
                       ).toFixed(2);
                       let amountbase = customRound(
-                        size /
+                        Number(size) /
                         price /
                         10 **
                         Number(
@@ -11862,11 +11742,44 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         '',
                       );
                     }
-                  } else {
+                  } else if (orderAction == 4 || orderAction == 5) {
+                    let buy = orderAction == 4;
+                    let price = parseInt(chunk.slice(2, 22), 16);
+                    let id = parseInt(chunk.slice(22, 36), 16);
+                    let size = BigInt(`0x${chunk.slice(36, 64)}`);
+                    let index = temporders.findIndex(
+                      (o: any) => o[0] == price && o[1] == id && o[4] == marketKey,
+                    );
+                    let canceledOrderIndex = tempcanceledorders.findIndex(
+                      (o: any) => o[0] == price && o[1] == id && o[4] == marketKey,
+                    );
+                    if (index != -1) {
+                      ordersChanged = true;
+                      temporders[index] = [...temporders[index]];
+                      temporders[index][2] = BigInt(temporders[index][2]) - (buy ? size * markets[marketKey].scaleFactor / BigInt(price) : size);
+                      temporders[index][8] = BigInt(temporders[index][8]) - (buy ? size * markets[marketKey].scaleFactor : size * BigInt(price));
+                      newTxPopup(
+                        log['transactionHash'],
+                        'edit',
+                        buy ? markets[marketKey].quoteAddress : markets[marketKey].baseAddress,
+                        buy ? markets[marketKey].baseAddress : markets[marketKey].quoteAddress,
+                        buy ? (Number(temporders[index][8]) / (Number(markets[marketKey].scaleFactor) * 10 ** Number(markets[marketKey].quoteDecimals))).toFixed(2) : customRound(Number(temporders[index][2]) / 10 ** Number(markets[marketKey].baseDecimals), 3),
+                        buy ? customRound(Number(temporders[index][2]) / 10 ** Number(markets[marketKey].baseDecimals), 3) : (Number(temporders[index][8]) / (Number(markets[marketKey].scaleFactor) * 10 ** Number(markets[marketKey].quoteDecimals))).toFixed(2),
+                        `${price / Number(markets[marketKey].priceFactor)} ${markets[marketKey].quoteAsset}`,
+                        '',
+                      );
+                    }
+                    if (canceledOrderIndex != -1) {
+                      canceledOrdersChanged = true;
+                      tempcanceledorders[canceledOrderIndex] = [...tempcanceledorders[canceledOrderIndex]];
+                      tempcanceledorders[canceledOrderIndex][2] = BigInt(tempcanceledorders[canceledOrderIndex][2]) - (buy ? size * markets[marketKey].scaleFactor / BigInt(price) : size);
+                      tempcanceledorders[canceledOrderIndex][8] = BigInt(tempcanceledorders[canceledOrderIndex][8]) - (buy ? size * markets[marketKey].scaleFactor : size * BigInt(price));
+                    }
+                  } else if (orderAction == 0 || orderAction == 1) {
                     let buy = parseInt(chunk.slice(0, 1), 16) == 0;
                     let price = parseInt(chunk.slice(2, 22), 16);
                     let id = parseInt(chunk.slice(22, 36), 16);
-                    let size = parseInt(chunk.slice(36, 64), 16);
+                    let size = BigInt(`0x${chunk.slice(36, 64)}`);
                     let index = temporders.findIndex(
                       (o: any) =>
                         o[0] == price &&
@@ -11889,9 +11802,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       if (canceledOrderIndex !== -1 && tempcanceledorders[canceledOrderIndex][9] != 0) {
                         tempcanceledorders[canceledOrderIndex] = [...tempcanceledorders[canceledOrderIndex]]
                         tempcanceledorders[canceledOrderIndex][9] = 0;
-                        tempcanceledorders[canceledOrderIndex][8] =
-                          tempcanceledorders[canceledOrderIndex][8] -
-                          size;
                         tempcanceledorders[canceledOrderIndex][6] =
                           _timestamp;
                       }
@@ -11909,9 +11819,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       let baseasset =
                         markets[marketKey].baseAddress;
                       let amountquote = (
-                        (buy ? size : size * price / Number(
-                          markets[marketKey].scaleFactor
-                        )) /
+                        Number(buy ? size : size * BigInt(price) /
+                          markets[marketKey].scaleFactor) /
                         (10 **
                           Number(
                             markets[marketKey]
@@ -11919,9 +11828,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           ))
                       ).toFixed(2);
                       let amountbase = customRound(
-                        (buy ? size * Number(
-                          markets[marketKey].scaleFactor
-                        ) / price : size) /
+                        Number(buy ? size * markets[marketKey].scaleFactor /
+                          BigInt(price) : size) /
                         10 **
                         Number(
                           markets[marketKey]
@@ -11961,8 +11869,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 let buy = 1 - parseInt(_orderdata.slice(0, 1), 16);
                 let price = parseInt(_orderdata.slice(1, 22), 16);
                 let id = parseInt(_orderdata.slice(22, 36), 16);
-                let size = parseInt(_orderdata.slice(36, 64), 16);
-                buy ? size *= price : size *= Number(markets[marketKey].scaleFactor)
+                let size = BigInt(`0x${_orderdata.slice(36, 64)}`);
+                buy ? size *= BigInt(price) : size *= markets[marketKey].scaleFactor
                 let orderIndex = temporders.findIndex(
                   (sublist: any) =>
                     sublist[0] ==
@@ -11991,8 +11899,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     markets[marketKey]
                       .baseAddress;
                   let amountquote = (
-                    ((order[2] - order[7] - size / order[0]) *
-                      order[0]) /
+                    Number((BigInt(order[2]) - BigInt(order[7]) - size / BigInt(order[0])) *
+                      BigInt(order[0])) /
                     (Number(
                       markets[marketKey]
                         .scaleFactor,
@@ -12004,7 +11912,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       ))
                   ).toFixed(2);
                   let amountbase = customRound(
-                    (order[2] - order[7] - size / order[0]) /
+                    Number(BigInt(order[2]) - BigInt(order[7]) - size / BigInt(order[0])) /
                     10 **
                     Number(
                       markets[marketKey]
@@ -12019,20 +11927,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     buy ? baseasset : quoteasset,
                     buy ? amountquote : amountbase,
                     buy ? amountbase : amountquote,
-                    `${order[0] / Number(markets[marketKey].priceFactor)} ${markets[marketKey].quoteAsset}`,
+                    `${Number(order[0]) / Number(markets[marketKey].priceFactor)} ${markets[marketKey].quoteAsset}`,
                     '',
                   );
-                  if (size == 0) {
+                  if (size == 0n) {
                     tradeHistoryChanged = true;
                     temptradehistory.push([
                       order[3] == 1
-                        ? (order[2] * order[0]) /
-                        Number(markets[order[4]].scaleFactor)
-                        : order[2],
+                        ? Number(BigInt(order[2]) * BigInt(order[0]) /
+                        markets[order[4]].scaleFactor)
+                        : Number(order[2]),
                       order[3] == 1
-                        ? order[2]
-                        : (order[2] * order[0]) /
-                        Number(markets[order[4]].scaleFactor),
+                        ? Number(order[2])
+                        : Number(BigInt(order[2]) * BigInt(order[0]) /
+                        markets[order[4]].scaleFactor),
                       order[3],
                       order[0],
                       order[4],
@@ -12055,17 +11963,17 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   } else {
                     if (temporders[orderIndex]?.[10] && typeof temporders[orderIndex][10].setQuantity === 'function') {
                       try {
-                        temporders[orderIndex][10].setQuantity(formatDisplay(customRound((size / order[0]) / 10 ** Number(markets[order[4]].baseDecimals), 3)))
+                        temporders[orderIndex][10].setQuantity(formatDisplay(customRound(Number(size / BigInt(order[0])) / 10 ** Number(markets[order[4]].baseDecimals), 3)))
                       }
                       catch { }
                     }
                     temporders[orderIndex][7] =
-                      order[2] - size / order[0];
+                      BigInt(order[2]) - size / BigInt(order[0]);
                   }
                   if (canceledOrderIndex != -1) {
                     canceledOrdersChanged = true;
                     tempcanceledorders[canceledOrderIndex] = [...tempcanceledorders[canceledOrderIndex]]
-                    if (size == 0) {
+                    if (size == 0n) {
                       tempcanceledorders[canceledOrderIndex][9] =
                         1;
                       tempcanceledorders[canceledOrderIndex][7] = order[2]
@@ -12073,7 +11981,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     }
                     else {
                       tempcanceledorders[canceledOrderIndex][7] =
-                        order[2] - size / order[0];
+                        BigInt(order[2]) - size / BigInt(order[0]);
                     }
                   }
                 }
@@ -13064,7 +12972,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return () => clearInterval(interval);
   }, []);
 
-  const forcedOneCTRef = useRef(false);
+  // force onect for alchemy?
   useEffect(() => {
     const embedded = !!user && (user as any).type !== 'eoa';
     if (!embedded || !scaAddress || validOneCT || popup === 11 || forcedOneCTRef.current) return;
@@ -13267,6 +13175,191 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     if (key.startsWith('Digit')) return key.slice(5);
     if (key.startsWith('F') && key.length <= 3) return key.toUpperCase();
     return key;
+  };
+
+  const openEditOrderPopup = (order: any) => {
+    setEditingOrder(order);
+    setCurrentLimitPrice(order[0]);
+    setCurrentLimitPriceString(
+      order[0] == 0n ? '' : (
+        Number(order[0]) / Number(activeMarket.priceFactor)
+      ).toFixed(Math.floor(Math.log10(activeMarket?.marketType != 0 ? Math.min(10 ** Math.max(0, 5 - Math.floor(Math.log10((Number(order[0]) / Number(activeMarket.priceFactor)) || 1)) - 1), Number(activeMarket.priceFactor)) : Number(activeMarket.priceFactor)))),
+    );
+    setpopup(19);
+  };
+
+  const getOrderSizeBigInt = (size: string, decimals: number) => {
+    const [whole, fraction = ''] = size.split('.');
+    return BigInt(`${whole || '0'}${fraction.padEnd(decimals, '0')}`);
+  };
+
+  const openEditOrderSizePopup = (order: any) => {
+    setEditingOrderSize(order);
+    setEditOrderSizeUseWrappedMon(false);
+
+    const marketKey = order[4];
+    const market = (markets as any)[marketKey];
+    const isBuyOrder = order[3] === 1;
+
+    const quoteDecimals = Number(market.quoteDecimals);
+    const baseDecimals = Number(market.baseDecimals);
+
+    const originalSize = isBuyOrder ? order[8] / market.scaleFactor : order[2];
+
+    setOriginalOrderSize(originalSize);
+    setOrderSizeString(customRound(Number(originalSize) / (10 ** (isBuyOrder ? quoteDecimals : baseDecimals)), 3));
+    setCurrentOrderSize(originalSize);
+    setOrderSizePercent(100);
+    setHasEditedSize(false);
+    setpopup(20);
+  };
+
+  const getOrderPopupDetails = (order: any, price: number, baseAmount = Number(BigInt(order[2]) - BigInt(order[7])) / 10 ** Number(markets[order[4]].baseDecimals)): [any, any, any, any, any, any] => {
+    const market = markets[order[4]];
+    const amountBase = customRound(baseAmount, 3);
+    const amountQuote = customRound(baseAmount * price, 2);
+    return order[3] === 1
+      ? [market.quoteAddress, market.baseAddress, amountQuote, amountBase, `${price} ${market.quoteAsset}`, '']
+      : [market.baseAddress, market.quoteAddress, amountBase, amountQuote, `${price} ${market.quoteAsset}`, ''];
+  };
+
+  const handleEditLimitPriceConfirm = async () => {
+    if (isEditingSigning || !editingOrder) return;
+
+    try {
+      setIsEditingSigning(true);
+      await handleSetChain();
+
+      await sendUserOperationAsync({
+        uo: replaceLimitOrder(
+          router,
+          BigInt(0),
+          (editingOrder[3] == 1 ? markets[editingOrder[4]].quoteAsset : markets[editingOrder[4]].baseAsset) == settings.chainConfig[activechain].ethticker ? settings.chainConfig[activechain].weth : editingOrder[3] == 1 ? markets[editingOrder[4]].quoteAddress : markets[editingOrder[4]].baseAddress,
+          (editingOrder[3] == 1 ? markets[editingOrder[4]].baseAsset : markets[editingOrder[4]].quoteAsset) == settings.chainConfig[activechain].ethticker ? settings.chainConfig[activechain].weth : editingOrder[3] == 1 ? markets[editingOrder[4]].baseAddress : markets[editingOrder[4]].quoteAddress,
+          false,
+          false,
+          BigInt(editingOrder[0]),
+          BigInt(editingOrder[1]),
+          BigInt(currentLimitPrice),
+          BigInt(0),
+          BigInt(Math.floor(Date.now() / 1000) + 900),
+          usedRefAddress
+        )
+      });
+
+      refetch();
+      setpopup(0);
+      setEditingOrder(null);
+    } catch (error: any) {
+      if (!(error instanceof TransactionExecutionError)) {
+        newTxPopup(error?.hash, 'editFailed', ...getOrderPopupDetails(editingOrder, Number(currentLimitPrice) / Number(markets[editingOrder[4]].priceFactor)));
+      }
+    } finally {
+      setIsEditingSigning(false);
+    }
+  };
+
+  const handleEditOrderSizeConfirm = async () => {
+    if (isEditingSizeSigning || !editingOrderSize) return;
+
+    try {
+      setIsEditingSizeSigning(true);
+      await handleSetChain();
+      const inputAddr = (editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAsset : markets[editingOrderSize[4]].baseAsset) === ethticker ? editOrderSizeUseWrappedMon ? weth : eth : editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAddress : markets[editingOrderSize[4]].baseAddress;
+      const outputAddr = (editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].baseAsset : markets[editingOrderSize[4]].quoteAsset) === ethticker ? weth : editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].baseAddress : markets[editingOrderSize[4]].quoteAddress;
+      const unfilledSize = editingOrderSize[3] === 1 ? (BigInt(editingOrderSize[8]) - BigInt(editingOrderSize[7]) * BigInt(editingOrderSize[0])) / BigInt(markets[editingOrderSize[4]].scaleFactor) : BigInt(editingOrderSize[2]) - BigInt(editingOrderSize[7]);
+      const approvalAmount = currentOrderSize > (unfilledSize > 0n ? unfilledSize : 0n) ? currentOrderSize - (unfilledSize > 0n ? unfilledSize : 0n) : 0n;
+      const editAllowance = inputAddr == eth || approvalAmount == 0n ? maxUint256 : BigInt((await readContracts(config, { contracts: [{ address: inputAddr as `0x${string}`, abi: TokenAbi, functionName: 'allowance', args: [(address || scaAddress) as `0x${string}`, router] }] }) as any[])[0]?.result ?? 0);
+      let hash;
+      if (editAllowance < approvalAmount) {
+        if (client) {
+          let uo = [];
+          uo.push(approve(
+            inputAddr as `0x${string}`,
+            router,
+            maxUint256,
+          ));
+          uo.push(replaceLimitOrder(
+            router,
+            0n,
+            inputAddr as `0x${string}`,
+            outputAddr as `0x${string}`,
+            false,
+            false,
+            BigInt(editingOrderSize[0]),
+            BigInt(editingOrderSize[1]),
+            BigInt(editingOrderSize[0]),
+            currentOrderSize,
+            BigInt(Math.floor(Date.now() / 1000) + 900),
+            usedRefAddress,
+          ));
+          hash = await sendUserOperationAsync({ uo });
+          newTxPopup(
+            hash,
+            'approve',
+            inputAddr,
+            '',
+            customRound(Number(approvalAmount) / 10 ** Number(tokendict[inputAddr].decimals), 3),
+            0,
+            '',
+            router,
+          );
+        } else {
+          hash = await sendUserOperationAsync({
+            uo: approve(
+              inputAddr as `0x${string}`,
+              router,
+              maxUint256,
+            )
+          });
+          newTxPopup(
+            hash,
+            'approve',
+            inputAddr,
+            '',
+            customRound(Number(approvalAmount) / 10 ** Number(tokendict[inputAddr].decimals), 3),
+            0,
+            '',
+            router,
+          );
+        }
+      }
+      if (!client || !(editAllowance < approvalAmount)) {
+        await sendUserOperationAsync({
+          uo: replaceLimitOrder(
+            router,
+            inputAddr == eth ? approvalAmount : 0n,
+            inputAddr as `0x${string}`,
+            outputAddr as `0x${string}`,
+            false,
+            false,
+            BigInt(editingOrderSize[0]),
+            BigInt(editingOrderSize[1]),
+            BigInt(editingOrderSize[0]),
+            currentOrderSize,
+            BigInt(Math.floor(Date.now() / 1000) + 900),
+            usedRefAddress,
+          )
+        });
+      }
+
+      refetch();
+      setpopup(0);
+      setEditingOrderSize(null);
+
+    } catch (error: any) {
+      if (!(error instanceof TransactionExecutionError)) {
+        newTxPopup(error?.hash, 'editFailed', ...getOrderPopupDetails(
+          editingOrderSize,
+          editingOrderSize[0] / Number(markets[editingOrderSize[4]].priceFactor),
+          editingOrderSize[3] === 1
+            ? Number(currentOrderSize) / 10 ** Number(markets[editingOrderSize[4]].quoteDecimals) / (editingOrderSize[0] / Number(markets[editingOrderSize[4]].priceFactor))
+            : Number(currentOrderSize) / 10 ** Number(markets[editingOrderSize[4]].baseDecimals),
+        ));
+      }
+    } finally {
+      setIsEditingSizeSigning(false);
+    }
   };
 
   const handleCancelTopOrder = useCallback(async () => {
@@ -13639,72 +13732,56 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [arbUSDCAllowance, setarbUSDCAllowance] = useState(0n);
   const perpsDepositDisabled = !perpsDepositAmount || parseFloat(perpsDepositAmount) < 1 || isVaultDepositSigning || (parseFloat(perpsDepositAmount) > (Number(arbUSDCBalance) / 1e6))
 
-  useEffect(() => {
-    if (popup != 30 && popup != 31) return;
+  // useEffect(() => {
+  //   if (popup != 30 && popup != 31) return;
 
-    let disposed = false;
-    let inFlight: AbortController | null = null;
+  //   let disposed = false;
+  //   let inFlight: AbortController | null = null;
 
-    const tick = async () => {
-      if (disposed) return;
-      try {
-        inFlight?.abort();
-        inFlight = new AbortController();
+  //   const tick = async () => {
+  //     if (disposed) return;
+  //     try {
+  //       inFlight?.abort();
+  //       inFlight = new AbortController();
 
-        const rpc = "https://arb1.arbitrum.io/rpc";
-        const usdc = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831";
-        const spender = "0x81144d6E7084928830f9694a201E8c1ce6eD0cb2";
+  //       const rpc = "https://arb1.arbitrum.io/rpc";
+  //       const usdc = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831";
+  //       const spender = "0x81144d6E7084928830f9694a201E8c1ce6eD0cb2";
 
-        const balData = "0x70a08231" + scaAddress.toLowerCase().replace("0x", "").padStart(64, "0");
-        const allowanceData = "0xdd62ed3e"
-          + scaAddress.toLowerCase().replace("0x", "").padStart(64, "0")
-          + spender.replace("0x", "").padStart(64, "0");
+  //       const balData = "0x70a08231" + scaAddress.toLowerCase().replace("0x", "").padStart(64, "0");
+  //       const allowanceData = "0xdd62ed3e"
+  //         + scaAddress.toLowerCase().replace("0x", "").padStart(64, "0")
+  //         + spender.replace("0x", "").padStart(64, "0");
 
-        const body = JSON.stringify([
-          { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: usdc, data: balData }, "latest"] },
-          { jsonrpc: "2.0", id: 2, method: "eth_call", params: [{ to: usdc, data: allowanceData }, "latest"] }
-        ]);
+  //       const body = JSON.stringify([
+  //         { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: usdc, data: balData }, "latest"] },
+  //         { jsonrpc: "2.0", id: 2, method: "eth_call", params: [{ to: usdc, data: allowanceData }, "latest"] }
+  //       ]);
 
-        const res = await fetch(rpc, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: inFlight.signal,
-          body
-        });
+  //       const res = await fetch(rpc, {
+  //         method: "POST",
+  //         headers: { "Content-Type": "application/json" },
+  //         signal: inFlight.signal,
+  //         body
+  //       });
 
-        if (!res.ok) return;
+  //       if (!res.ok) return;
 
-        const replies = await res.json();
+  //       const replies = await res.json();
 
-        const bal = replies[0]?.result ? BigInt(replies[0].result) : 0n;
-        const allowance = replies[1]?.result ? BigInt(replies[1].result) : 0n;
+  //       const bal = replies[0]?.result ? BigInt(replies[0].result) : 0n;
+  //       const allowance = replies[1]?.result ? BigInt(replies[1].result) : 0n;
 
-        setarbUSDCBalance(bal);
-        setarbUSDCAllowance(allowance);
-      } catch { }
-    };
+  //       setarbUSDCBalance(bal);
+  //       setarbUSDCAllowance(allowance);
+  //     } catch { }
+  //   };
 
-    const handle = setInterval(tick, 3000);
-    tick();
+  //   const handle = setInterval(tick, 3000);
+  //   tick();
 
-    return () => { disposed = true; inFlight?.abort(); clearInterval(handle); };
-  }, [popup, scaAddress]);
-
-  const [displayNotifications, setDisplayNotifications] = useState(true);
-  const [toastPosition, setToastPosition] = useState<string>(() => {
-    try {
-      return localStorage.getItem('crystal_toast_position') || 'top-center';
-    } catch {
-      return 'top-center';
-    }
-  });
-  const [transactionSounds, setTransactionSounds] = useState(true);
-  const [volume, setVolume] = useState(75);
-  const [buySound, setBuySound] = useState(stepaudio);
-  const [sellSound, setSellSound] = useState(stepaudio);
-  const [openDropdowns, setOpenDropdowns] = useState<Record<string, boolean>>({});
-  const audioRef = useRef<HTMLAudioElement | null>(audio);
-  const lastVolumeRef = useRef<number>(volume);
+  //   return () => { disposed = true; inFlight?.abort(); clearInterval(handle); };
+  // }, [popup, scaAddress]);
 
   const toggleDropdown = (key: string) => {
     setOpenDropdowns((prev) => ({
@@ -15095,6 +15172,30 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       </ul>
     </div>
   );
+
+  const editOrderSizeState = (() => {
+    if (!editingOrderSize) return { disabled: true, error: null };
+    const market = markets[editingOrderSize[4]];
+    const isBuy = editingOrderSize[3] === 1;
+    const inputAddr = (isBuy ? market.quoteAsset : market.baseAsset) === ethticker ? editOrderSizeUseWrappedMon ? weth : eth : isBuy ? market.quoteAddress : market.baseAddress;
+    const tokenDecimals = Number(tokendict[inputAddr]?.decimals || 18);
+    const unfilledSize = isBuy
+      ? (BigInt(editingOrderSize[8]) - BigInt(editingOrderSize[7]) * BigInt(editingOrderSize[0])) / BigInt(market.scaleFactor)
+      : BigInt(editingOrderSize[2]) - BigInt(editingOrderSize[7]);
+    const currentUnfilledSize = unfilledSize > 0n ? unfilledSize : 0n;
+    const needed = currentOrderSize > currentUnfilledSize ? currentOrderSize - currentUnfilledSize : 0n;
+    const available = BigInt(tokenBalances[inputAddr] || 0);
+    const isUsdcBacked = market.quoteAsset === 'USDC';
+    const minSize = isUsdcBacked ? 1 : 0.1;
+    const displaySize = Number(currentOrderSize) / 10 ** tokenDecimals;
+    const isBelowMinSize = currentOrderSize > 0n && (isBuy ? displaySize : displaySize * editingOrderSize[0] / Number(market.priceFactor)) < minSize;
+    return {
+      disabled: isEditingSizeSigning || !hasEditedSize || currentOrderSize <= 0n || needed > available || isBelowMinSize,
+      error: needed > available
+        ? `Insufficient ${tokendict[inputAddr]?.ticker} Balance`
+        : isBelowMinSize ? `Minimum order size is ${minSize} ${isUsdcBacked ? 'USDC' : 'MON'}` : null,
+    };
+  })();
 
   // popup modals
   const Modals = (
@@ -16594,10 +16695,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               </span>
                             </div>
                             <ToggleSwitch
-                              checked={hiddenPopupTypes.limit === true && hiddenPopupTypes.fill === true && hiddenPopupTypes.cancel === true && hiddenPopupTypes.limitFailed === true && hiddenPopupTypes.cancelFailed === true && hiddenPopupTypes.editFailed === true}
+                              checked={hiddenPopupTypes.limit === true && hiddenPopupTypes.edit === true && hiddenPopupTypes.fill === true && hiddenPopupTypes.cancel === true && hiddenPopupTypes.limitFailed === true && hiddenPopupTypes.cancelFailed === true && hiddenPopupTypes.editFailed === true}
                               onChange={() => {
-                                const shouldHide = !(hiddenPopupTypes.limit === true && hiddenPopupTypes.fill === true && hiddenPopupTypes.cancel === true && hiddenPopupTypes.limitFailed === true && hiddenPopupTypes.cancelFailed === true && hiddenPopupTypes.editFailed === true);
-                                updateMultipleHiddenPopupTypes(['limit', 'fill', 'cancel', 'limitFailed', 'cancelFailed', 'editFailed'], shouldHide);
+                                const shouldHide = !(hiddenPopupTypes.limit === true && hiddenPopupTypes.edit === true && hiddenPopupTypes.fill === true && hiddenPopupTypes.cancel === true && hiddenPopupTypes.limitFailed === true && hiddenPopupTypes.cancelFailed === true && hiddenPopupTypes.editFailed === true);
+                                updateMultipleHiddenPopupTypes(['limit', 'edit', 'fill', 'cancel', 'limitFailed', 'cancelFailed', 'editFailed'], shouldHide);
                               }}
                             />
                           </div>
@@ -17003,7 +17104,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     </button>
 
                     <div className="search-market-pair-section">
-                      <img src={market.image} className="market-icon" />
+                      <img src={/^https?:\/\//.test(market.image) && !/\.svg(?:[?#]|$)/i.test(market.image) ? tokenImageUrl(market.image, 100) : market.image} className="market-icon" />
                       <div className="market-info">
                         <span className="market-pair">{market.pair}</span>
                         <span className="market-volume">
@@ -17471,6 +17572,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         ) : null}
         {popup === 19 ? (
           <div className="edit-limit-price-popup-bg" ref={popupref}>
+            <button
+              className="layout-settings-close-button"
+              onClick={() => setpopup(0)}
+            >
+              <img src={closebutton} className="close-button-icon" />
+            </button>
             <div className="edit-limit-price-header">
               <span className="edit-limit-price-title">{t('editLimitPrice')}</span>
               <span className="edit-limit-price-subtitle">{t('adjustThePriceAtWhichYourLimitOrder')}</span>
@@ -17487,13 +17594,17 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   if (
                     new RegExp(
                       `^\\d*\\.?\\d{0,${Math.floor(Math.log10(Number(activeMarket.priceFactor)))}}$`
-                    ).test(val) && (activeMarket?.marketType != 0 ? val.replace(/^0+|\.|e.*$/gi, '').replace(/^0+/, '').replace(/0+$/, match => '').length <= 5 : true)
+                    ).test(e.target.value) && (activeMarket?.marketType != 0 ? e.target.value.replace(/^0+|\.|e.*$/gi, '').replace(/^0+/, '').replace(/0+$/, match => '').length <= 5 : true)
                   ) {
+                    setCurrentLimitPriceString(e.target.value);
+                    let price = BigInt(
+                      Math.round(
+                        (parseFloat(e.target.value || '0') || 0) *
+                        Number(activeMarket.priceFactor)
+                      )
+                    );
+                    setCurrentLimitPrice(price);
                     setCurrentLimitPriceString(val);
-                    setHasEditedPrice(true);
-
-                    const num = parseFloat(val);
-                    if (!isNaN(num)) setCurrentLimitPrice(num);
                   }
                 }}
               />
@@ -17501,18 +17612,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               {(() => {
                 const isBuyOrder = editingOrder[3] === 1;
                 const market = markets[editingOrder[4]];
-                let midPriceRaw = 0;
+                let midPrice = 0n;
                 if (mids?.[editingOrder[4]]?.[0]) {
                   const m = mids[editingOrder[4]];
-                  midPriceRaw = isBuyOrder
+                  midPrice = isBuyOrder
                     ? (m[0] === m[1] ? m[2] : m[0])
                     : (m[0] === m[2] ? m[1] : m[0]);
                 }
-                const midPrice = market.priceFactor
-                  ? Number(midPriceRaw) / Number(market.priceFactor)
-                  : 0;
+
                 const showWarning =
-                  midPrice > 0 &&
+                  midPrice > 0 && currentLimitPrice != 0n && 
                   ((isBuyOrder && currentLimitPrice > midPrice) ||
                     (!isBuyOrder && currentLimitPrice < midPrice));
 
@@ -17537,15 +17646,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       onClick={() => {
                         const isBuyOrder = editingOrder[3] === 1;
                         const raw =
-                          currentLimitPrice *
+                          Number(currentLimitPrice) / Number(activeMarket.priceFactor) *
                           (isBuyOrder ? factor : 1 / factor);
                         const decimals = Math.floor(
                           Math.log10(Number(markets[editingOrder[4]].priceFactor))
                         );
-                        const newPrice = parseFloat(raw.toFixed(decimals));
+                        const displayPriceFactor = activeMarket?.marketType != 0 ? 10 ** Math.max(0, 5 - Math.floor(Math.log10(parseFloat(raw.toFixed(decimals)) ?? 1)) - 1) : Number(activeMarket.priceFactor);
+                        const newPrice = BigInt(Math.round(Number(raw.toFixed(Math.floor(Math.log10(displayPriceFactor ? displayPriceFactor : Number(activeMarket.priceFactor))))) * Number(activeMarket.priceFactor)));
                         setCurrentLimitPrice(newPrice);
-                        setCurrentLimitPriceString(newPrice.toFixed(decimals));
-                        setHasEditedPrice(true);
+                        setCurrentLimitPriceString(raw.toFixed(Math.floor(Math.log10(displayPriceFactor ? Math.min(displayPriceFactor, Number(activeMarket.priceFactor)) : Number(activeMarket.priceFactor)))));
                       }}
                     >
                       {editingOrder[3] === 1 ? label : `+${label.slice(1)}`}
@@ -17559,10 +17668,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   <button
                     className="edit-limit-price-confirm-button"
                     onClick={handleEditLimitPriceConfirm}
-                    disabled={isEditingSigning || !hasEditedPrice}
+                    disabled={isEditingSigning || !(editingOrder[0] != currentLimitPrice) || currentLimitPrice == 0n}
                     style={{
-                      opacity: isEditingSigning || !hasEditedPrice ? 0.5 : 1,
-                      cursor: isEditingSigning || !hasEditedPrice
+                      opacity: isEditingSigning || !(editingOrder[0] != currentLimitPrice) || currentLimitPrice == 0n ? 0.5 : 1,
+                      cursor: isEditingSigning || !(editingOrder[0] != currentLimitPrice) || currentLimitPrice == 0n
                         ? 'not-allowed'
                         : 'pointer',
                     }}
@@ -17583,6 +17692,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         ) : null}
         {popup === 20 ? (
           <div className="edit-order-size-popup-bg" ref={popupref}>
+            <button
+              className="layout-settings-close-button"
+              onClick={() => setpopup(0)}
+            >
+              <img src={closebutton} className="close-button-icon" />
+            </button>
             <div className="edit-order-size-header">
               <span className="edit-order-size-title">{t('editOrderSize')}</span>
               <span className="edit-order-size-subtitle">{t('adjustTheSizeOfYourLimitOrder')}</span>
@@ -17591,13 +17706,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               {(() => {
                 if (!editingOrderSize) return null;
 
-                const tokenAddress = editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAddress : markets[editingOrderSize[4]].baseAddress;
+                const tokenAddress = (editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAsset : markets[editingOrderSize[4]].baseAsset) === ethticker ? editOrderSizeUseWrappedMon ? weth : eth : editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAddress : markets[editingOrderSize[4]].baseAddress;
                 const tokenBalance = tokenBalances[tokenAddress] || BigInt(0);
                 const tokenDecimals = Number(tokendict[tokenAddress]?.decimals || 18);
                 const availableBalance = Number(tokenBalance) / (10 ** tokenDecimals);
 
                 return (
-                  <div className="edit-order-size-balance-display">
+                  <div className={`edit-order-size-balance-display ${editOrderSizeUseWrappedMon && (editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAsset : markets[editingOrderSize[4]].baseAsset) === ethticker ? 'wrapped' : ''}`}>
                     <img src={walleticon} className="balance-wallet-icon" />{' '}
                     <span className="balance-value">{availableBalance.toFixed(2)}</span>
                   </div>
@@ -17609,36 +17724,44 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   className="edit-order-size-input"
                   type="text"
                   inputMode="decimal"
-                  value={displayValue}
+                  value={orderSizeString}
                   placeholder="0.00"
                   onChange={e => {
                     const val = e.target.value;
-                    if (!/^\d*(?:\.\d{0,8})?$/.test(val)) return;
+                    const tokenAddress = (editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAsset : markets[editingOrderSize[4]].baseAsset) === ethticker ? editOrderSizeUseWrappedMon ? weth : eth : editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAddress : markets[editingOrderSize[4]].baseAddress;
+                    const tokenDecimals = Number(tokendict[tokenAddress]?.decimals || 18);
+                    if (!new RegExp(`^\\d*(?:\\.\\d{0,${Math.min(8, tokenDecimals)}})?$`).test(val)) return;
                     setOrderSizeString(val);
                     setHasEditedSize(true);
 
                     if (val === '' || val === '.') {
-                      setCurrentOrderSize(0);
+                      setCurrentOrderSize(0n);
                       setOrderSizePercent(0);
                     } else {
-                      const num = parseFloat(val);
-                      setCurrentOrderSize(num);
-                      const pct = originalOrderSize > 0
-                        ? Math.round((num / originalOrderSize) * 100)
+                      const size = getOrderSizeBigInt(val, tokenDecimals);
+                      setCurrentOrderSize(size);
+                      const pct = originalOrderSize > 0n
+                        ? Number((size * 100n + originalOrderSize / 2n) / originalOrderSize)
                         : 100;
                       setOrderSizePercent(Math.min(200, Math.max(0, pct)));
                     }
                   }}
                 />
-                <span className="edit-order-size-token-label">
-                  {editingOrderSize
-                    ? tokendict[
-                      editingOrderSize[3] === 1
-                        ? markets[editingOrderSize[4]].quoteAddress
-                        : markets[editingOrderSize[4]].baseAddress
-                    ]?.ticker
-                    : ''}
-                </span>
+                {editingOrderSize && (editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAsset : markets[editingOrderSize[4]].baseAsset) === ethticker ? (
+                  <Tooltip content={`Switch to ${editOrderSizeUseWrappedMon ? ethticker : wethticker}`}>
+                    <span
+                      className="edit-order-size-token-label selectable"
+                      onClick={() => setEditOrderSizeUseWrappedMon((wrapped) => !wrapped)}
+                    >
+                      {editOrderSizeUseWrappedMon ? wethticker : ethticker}
+                      <img src={switchicon} className="edit-order-size-switch-icon" />
+                    </span>
+                  </Tooltip>
+                ) : (
+                  <span className="edit-order-size-token-label">
+                    {editingOrderSize ? tokendict[editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAddress : markets[editingOrderSize[4]].baseAddress]?.ticker : ''}
+                  </span>
+                )}
               </div>
 
               <div className="order-size-balance-slider-wrapper">
@@ -17652,11 +17775,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     value={orderSizePercent}
                     onChange={e => {
                       const pct = parseInt(e.target.value, 10)
-                      const newSize = (originalOrderSize * pct) / 100
+                      const newSize = originalOrderSize * BigInt(pct) / 100n
+                      const tokenAddress = (editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAsset : markets[editingOrderSize[4]].baseAsset) === ethticker ? editOrderSizeUseWrappedMon ? weth : eth : editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAddress : markets[editingOrderSize[4]].baseAddress
+                      const tokenDecimals = Number(tokendict[tokenAddress]?.decimals || 18)
+                      const value = newSize === 0n ? '' : customRound(Number(newSize) / (10 ** tokenDecimals), 3);
 
                       setOrderSizePercent(pct)
                       setCurrentOrderSize(newSize)
-                      setOrderSizeString(newSize === 0 ? '' : newSize.toFixed(2))
+                      setOrderSizeString(value)
                       setHasEditedSize(true)
 
                       const rect = e.target.getBoundingClientRect()
@@ -17685,9 +17811,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         data-active={orderSizePercent >= markPercent}
                         data-percentage={markPercent}
                         onClick={() => {
-                          const newSize = (originalOrderSize * markPercent) / 100;
+                          const newSize = originalOrderSize * BigInt(markPercent) / 100n;
+                          const tokenAddress = (editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAsset : markets[editingOrderSize[4]].baseAsset) === ethticker ? editOrderSizeUseWrappedMon ? weth : eth : editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAddress : markets[editingOrderSize[4]].baseAddress;
+                          const tokenDecimals = Number(tokendict[tokenAddress]?.decimals || 18);
+                          const value = newSize === 0n ? '' : customRound(Number(newSize) / (10 ** tokenDecimals), 3)
                           setOrderSizePercent(markPercent);
-                          setCurrentOrderSize(parseFloat(newSize.toFixed(8)));
+                          setOrderSizeString(value);
+                          setCurrentOrderSize(newSize);
                           setHasEditedSize(true);
 
                           const slider = document.querySelector('.order-size-balance-amount-slider');
@@ -17709,117 +17839,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 <button
                   className="edit-order-size-confirm-button"
                   onClick={handleEditOrderSizeConfirm}
-                  disabled={(() => {
-                    if (!editingOrderSize) return true;
-
-                    const tokenAddress = editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAddress : markets[editingOrderSize[4]].baseAddress;
-                    const tokenBalance = tokenBalances[tokenAddress] || BigInt(0);
-                    const tokenDecimals = Number(tokendict[tokenAddress]?.decimals || 18);
-                    const availableBalance = Number(tokenBalance) / (10 ** tokenDecimals);
-                    const market = markets[editingOrderSize[4]];
-                    const baseDecimals = Number(market.baseDecimals);
-                    const currentUnfilledAmount = (editingOrderSize[2] - editingOrderSize[7]) / (10 ** baseDecimals);
-                    const additionalAmountNeeded = Math.max(0, currentOrderSize - currentUnfilledAmount);
-                    const hasInsufficientBalance = additionalAmountNeeded > availableBalance;
-                    const isUsdcBacked = market.quoteAsset === 'USDC';
-                    const minSize = isUsdcBacked ? 1 : 0.1;
-                    const isBelowMinSize = currentOrderSize > 0 && (editingOrderSize[3] === 1 ? currentOrderSize : currentOrderSize * editingOrderSize[0] / Number(market.priceFactor)) < minSize;
-
-                    return isEditingSizeSigning || !hasEditedSize || currentOrderSize <= 0 || hasInsufficientBalance || isBelowMinSize;
-                  })()}
+                  disabled={editOrderSizeState.disabled}
                   style={{
-                    opacity: (() => {
-                      if (!editingOrderSize) return 0.5;
-
-                      const tokenAddress = editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAddress : markets[editingOrderSize[4]].baseAddress;
-                      const tokenBalance = tokenBalances[tokenAddress] || BigInt(0);
-                      const tokenDecimals = Number(tokendict[tokenAddress]?.decimals || 18);
-                      const availableBalance = Number(tokenBalance) / (10 ** tokenDecimals);
-
-                      const market = markets[editingOrderSize[4]];
-                      const baseDecimals = Number(market.baseDecimals);
-                      const currentUnfilledAmount = (editingOrderSize[2] - editingOrderSize[7]) / (10 ** baseDecimals);
-                      const additionalAmountNeeded = Math.max(0, currentOrderSize - currentUnfilledAmount);
-                      const hasInsufficientBalance = additionalAmountNeeded > availableBalance;
-                      const isUsdcBacked = market.quoteAsset === 'USDC';
-                      const minSize = isUsdcBacked ? 1 : 0.1;
-                      const isBelowMinSize = currentOrderSize > 0 && (editingOrderSize[3] === 1 ? currentOrderSize : currentOrderSize * editingOrderSize[0] / Number(market.priceFactor)) < minSize;
-
-                      return (isEditingSizeSigning || !hasEditedSize || currentOrderSize <= 0 || hasInsufficientBalance || isBelowMinSize) ? 0.5 : 1;
-                    })(),
-                    cursor: (() => {
-                      if (!editingOrderSize) return 'not-allowed';
-
-                      const tokenAddress = editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAddress : markets[editingOrderSize[4]].baseAddress;
-                      const tokenBalance = tokenBalances[tokenAddress] || BigInt(0);
-                      const tokenDecimals = Number(tokendict[tokenAddress]?.decimals || 18);
-                      const availableBalance = Number(tokenBalance) / (10 ** tokenDecimals);
-
-                      const market = markets[editingOrderSize[4]];
-                      const baseDecimals = Number(market.baseDecimals);
-                      const currentUnfilledAmount = (editingOrderSize[2] - editingOrderSize[7]) / (10 ** baseDecimals);
-                      const additionalAmountNeeded = Math.max(0, currentOrderSize - currentUnfilledAmount);
-                      const hasInsufficientBalance = additionalAmountNeeded > availableBalance;
-
-                      const isUsdcBacked = market.quoteAsset === 'USDC';
-                      const minSize = isUsdcBacked ? 1 : 0.1;
-                      const isBelowMinSize = currentOrderSize > 0 && (editingOrderSize[3] === 1 ? currentOrderSize : currentOrderSize * editingOrderSize[0] / Number(market.priceFactor)) < minSize;
-
-                      return (isEditingSizeSigning || !hasEditedSize || currentOrderSize <= 0 || hasInsufficientBalance || isBelowMinSize) ? 'not-allowed' : 'pointer';
-                    })()
+                    opacity: editOrderSizeState.disabled ? 0.5 : 1,
+                    cursor: editOrderSizeState.disabled ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  {(() => {
-                    if (!editingOrderSize) return null;
-                    const isBuy = editingOrderSize[3] === 1;
-                    const market = markets[editingOrderSize[4]];
-
-                    let quotePrice = 1;
-                    if (market.quoteAsset !== 'USDC') {
-                      const cfg = settings.chainConfig[activechain];
-                      const key = `${market.quoteAsset === cfg.wethticker
-                        ? cfg.ethticker
-                        : market.quoteAsset}USDC`;
-
-                      const tradesMap = trades as any as Record<string, any[]>;
-                      const marketsMap = markets as any as Record<string, any>;
-
-                      const lastTrade = tradesMap[key]?.[0]?.[3] ?? 0;
-                      const priceFactor = Number(marketsMap[key]?.priceFactor ?? 1);
-                      quotePrice = lastTrade / priceFactor;
-                    }
-                    const baseFilled =
-                      editingOrderSize[7] / 10 ** Number(market.baseDecimals);
-
-                    const unfilledInput = isBuy
-                      ? originalOrderSize - baseFilled * quotePrice
-                      : (editingOrderSize[2] - editingOrderSize[7]) /
-                      10 ** Number(market.baseDecimals);
-
-                    const needed = Math.max(0, currentOrderSize - unfilledInput);
-
-                    const inputAddr = isBuy ? market.quoteAddress : market.baseAddress;
-                    const available =
-                      Number((tokenBalances as any)[inputAddr] ?? BigInt(0)) /
-                      10 ** Number((tokendict as any)[inputAddr]?.decimals ?? 18);
-                    const isUsdcBacked = market.quoteAsset === 'USDC';
-                    const minSize = isUsdcBacked ? 1 : 0.1;
-                    const minSizeToken = isUsdcBacked ? 'USDC' : 'MON';
-                    const isBelowMinSize = currentOrderSize > 0 && (isBuy ? currentOrderSize : currentOrderSize * editingOrderSize[0] / Number(market.priceFactor)) < minSize;
-
-                    if (needed > available) {
-                      return (
-                        `Insufficient ${(tokendict as any)[inputAddr]?.ticker} Balance`
-                      );
-                    }
-                    else if (isBelowMinSize) {
-                      return (
-                        `Minimum order size is ${minSize} ${minSizeToken}`
-                      );
-                    }
-
-                    return null;
-                  })() ?? (isEditingSizeSigning ? (
+                  {editOrderSizeState.error ?? (isEditingSizeSigning ? (
                     <div className="signing-indicator">
                       <div className="loading-spinner"></div>
                       <span>{t('signTransaction')}</span>
@@ -26762,7 +26788,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 setChain={handleSetChain}
                 isVertDragging={isVertDragging}
                 isOrderCenterVisible={isOrderCenterVisible}
-                onLimitPriceUpdate={setCurrentLimitPrice}
                 openEditOrderPopup={openEditOrderPopup}
                 openEditOrderSizePopup={openEditOrderSizePopup}
                 onCancelFailed={handleOrderCancelFailed}

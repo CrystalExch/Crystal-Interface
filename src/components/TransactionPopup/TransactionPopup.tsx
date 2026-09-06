@@ -183,11 +183,11 @@ const TransactionPopup: React.FC<TransactionPopupProps> = ({
       );
     }
 
-    if (currentAction === 'limit') {
+    if (currentAction === 'limit' || currentAction === 'edit') {
       return (
         <div className="txpopup-inner">
           <div className="txpopup-main-content">
-            <div className="txpopup-title">{t('limitComplete')}</div>
+            <div className="txpopup-title">{t(currentAction === 'edit' ? 'editOrderSize' : 'limitComplete')}</div>
             <div className="txpopup-swap-details">
               <div className="txpopup-token-group">
                 <img src={tokenImageUrl(tokenIn.image, 100)} className="txpopup-token-icon" />

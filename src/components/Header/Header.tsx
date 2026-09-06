@@ -1120,8 +1120,8 @@ const Header: React.FC<HeaderProps> = ({
         </div>
         <div className="left-header">
           <ChartHeader
-            in_icon={tokendict?.[activeMarket?.baseAddress]?.image || ''}
-            out_icon={tokendict?.[activeMarket?.quoteAddress]?.image || ''}
+            in_icon={(/^https?:\/\//.test(tokendict?.[activeMarket?.baseAddress]?.image) && !/\.svg(?:[?#]|$)/i.test(tokendict?.[activeMarket?.baseAddress]?.image) ? tokenImageUrl(tokendict?.[activeMarket?.baseAddress]?.image, 100) : tokendict?.[activeMarket?.baseAddress]?.image)|| ''}
+            out_icon={(/^https?:\/\//.test(tokendict?.[activeMarket?.quoteAddress]?.image) && !/\.svg(?:[?#]|$)/i.test(tokendict?.[activeMarket?.quoteAddress]?.image) ? tokenImageUrl(tokendict?.[activeMarket?.quoteAddress]?.image, 100) : tokendict?.[activeMarket?.quoteAddress]?.image)|| ''}
             price={isMemeRoute && memeTokenData ?
               (memeTokenData.price || 0.000001)?.toString() || 'N/A' :
               marketHeader?.currentPrice?.toString() || 'N/A'

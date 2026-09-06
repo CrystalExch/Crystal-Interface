@@ -160,9 +160,9 @@ const SimpleOrdersContainer: React.FC<SimpleOrdersContainerProps> = ({
             
             const market = markets[order[4]];
             const filledPercent =
-              order[7] && order[2] ? (order[7] / order[2]) * 100 : 0;
+              Number(order[7]) && Number(order[2]) ? (Number(order[7]) / Number(order[2])) * 100 : 0;
             const isBuy = order[3] === 1;
-            const value = order[2] / 10 ** Number(market.baseDecimals)
+            const value = Number(order[2]) / 10 ** Number(market.baseDecimals)
             const orderKey = order[0].toString();
             const isExpanded = expandedOrders[orderKey];
 

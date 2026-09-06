@@ -24,7 +24,6 @@ interface OrderItemProps {
   quotePrice: any;
   onMarketSelect: any;
   setpopup: (value: number) => void;
-  onLimitPriceUpdate?: (price: number) => void;
   openEditOrderPopup: (order: any) => void;
   openEditOrderSizePopup: (order: any) => void;
   onCancelFailed?: (error: any, order?: any) => void;
@@ -50,11 +49,10 @@ const OrderItem: React.FC<OrderItemProps> = ({
   const priceFactor = Number(market.priceFactor);
   const baseDecimals = Number(market.baseDecimals);
   const quoteDecimals = Number(market.quoteDecimals);
-  const scaleFactor = Number(market.scaleFactor);
-  const amount = order[2] / 10 ** baseDecimals;
-  const amountFilled = order[7] / 10 ** baseDecimals;
+  const amount = Number(order[2]) / 10 ** baseDecimals;
+  const amountFilled = Number(order[7]) / 10 ** baseDecimals;
   const percentFilled = (amountFilled / amount) * 100;
-  const usdValue = (order[8] * quotePrice / (scaleFactor * 10 ** quoteDecimals)).toFixed(2);
+  const usdValue = (Number(order[8]) * quotePrice / (Number(market.scaleFactor) * 10 ** quoteDecimals)).toFixed(2);
   const isBuyOrder = order[3] === 1;
   const currentPrice = fetchLatestPrice(trades, market) || 0;
   const limitPrice = order[0] / priceFactor;

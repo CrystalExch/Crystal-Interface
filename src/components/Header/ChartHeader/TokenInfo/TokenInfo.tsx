@@ -1682,7 +1682,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                       <div className="explorer-preview-content">
                         {memeTokenData?.image && !memeImageError ? (
                           <img
-                            src={tokenImageUrl(memeTokenData.image, 100)}
+                            src={tokenImageUrl(memeTokenData.image, 440)}
                             style={{
                               width: '220px',
                               height: '220px',

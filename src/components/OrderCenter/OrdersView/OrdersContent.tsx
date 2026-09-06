@@ -22,7 +22,6 @@ interface OrdersContentProps {
   currentPage: number;
   onMarketSelect: any;
   setpopup: (value: number) => void;
-  onLimitPriceUpdate?: (price: number) => void;
   openEditOrderPopup: (order: any) => void;
   openEditOrderSizePopup: (order: any) => void;
   onCancelFailed?: (error: any, order?: any) => void;
@@ -40,7 +39,6 @@ const OrdersContent: React.FC<OrdersContentProps> = ({
   currentPage, 
   onMarketSelect,
   setpopup, 
-  onLimitPriceUpdate, 
   openEditOrderPopup,
   openEditOrderSizePopup,
   onCancelFailed
@@ -210,7 +208,6 @@ const OrdersContent: React.FC<OrdersContentProps> = ({
               / Number(markets[(markets[item[4]].quoteAsset == settings.chainConfig[activechain].wethticker ? settings.chainConfig[activechain].ethticker : markets[item[4]].quoteAsset) + 'USDC']?.priceFactor)}
               onMarketSelect={onMarketSelect}
               setpopup={setpopup}
-              onLimitPriceUpdate={onLimitPriceUpdate}
               openEditOrderPopup={openEditOrderPopup}
               openEditOrderSizePopup={openEditOrderSizePopup}
               onCancelFailed={onCancelFailed}

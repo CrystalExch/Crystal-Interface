@@ -438,6 +438,7 @@
   height: 22px;
   margin-right: 4px;
   width: 22px;
+  object-fit: cover;
 }
 
 .search-wrapper {
