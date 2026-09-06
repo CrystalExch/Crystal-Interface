@@ -237,7 +237,9 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
   // stays coherently in mon rather than mixing spaces
   const toUsdBars = (bars: any[]): any[] => {
     if (!showUSDRef.current || !Array.isArray(bars) || bars.length === 0) return bars;
-    const rates = bars.map((b: any) => monRateAt(Math.floor(Number(b.time) / 1000)));
+    const rates = bars.map((b: any) =>
+      Number(b.monUsd) > 0 ? Number(b.monUsd) : monRateAt(Math.floor(Number(b.time) / 1000)),
+    );
     const firstKnown = rates.findIndex((r) => r > 0);
     if (firstKnown === -1) return bars;
     for (let i = firstKnown - 1; i >= 0; i--) rates[i] = rates[firstKnown];
@@ -332,6 +334,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
         low: Number(k.low) / 1e9,
         close: Number(k.close) / 1e9,
         volume: Number(k.quoteVolume ?? 0) / 1e18,
+        monUsd: Number(k.monUsd ?? 0),
       }));
       barWaitersRef.current
         .filter((w) => w.key === key)
@@ -821,6 +824,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
                       low: Number(k.low) / 1e9,
                       close: Number(k.close) / 1e9,
                       volume: Number(k.quoteVolume ?? 0) / 1e18,
+                      monUsd: Number(k.monUsd ?? 0),
                     }));
                     if (older.length) {
                       const merged = new Map<number, any>();
