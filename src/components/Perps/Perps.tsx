@@ -3430,7 +3430,6 @@ const Perps: React.FC<PerpsProps> = ({
           setChain={handleSetChain}
           isVertDragging={isVertDragging}
           isOrderCenterVisible={isOrderCenterVisible}
-          onLimitPriceUpdate={setCurrentLimitPrice}
           openEditOrderPopup={openEditOrderPopup}
           openEditOrderSizePopup={openEditOrderSizePopup}
           marketsData={{}}
