@@ -5949,6 +5949,138 @@ input[type="email"] {
   }
 }
 
+.settings-section-dropdown {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .orderbook-toggle-row,
+  .ordercenter-toggle-row,
+  .simple-view-row,
+  .audio-toggle-row,
+  .trade-markers-toggle-row {
+    height: auto;
+    min-height: 45px;
+    padding: 8px 0;
+    gap: 12px;
+  }
+
+  .audio-toggle-row .settings-option-info,
+  .popup-type-toggle-row .settings-option-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .popup-type-toggle-row {
+    gap: 12px;
+    padding: 10px 0;
+  }
+
+  .settings-main-container {
+    flex-direction: column;
+    gap: 8px;
+    padding: 40px 14px 44px;
+    position: relative;
+  }
+
+  .settings-sidebar {
+    display: contents;
+  }
+
+  .settings-sidebar .settings-section-buttons {
+    display: none;
+  }
+
+  .settings-section-dropdown {
+    display: block;
+    position: relative;
+    order: 1;
+    width: 100%;
+  }
+
+  .settings-section-dropdown-trigger {
+    align-items: center;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(179, 184, 249, 0.12);
+    border-radius: 4px;
+    color: #d9dae5;
+    cursor: pointer;
+    display: flex;
+    font-size: 0.75rem;
+    justify-content: space-between;
+    padding: 2px 12px;
+    width: 100%;
+  }
+
+  .settings-section-dropdown.open .settings-section-dropdown-trigger svg {
+    transform: rotate(180deg);
+  }
+
+  .settings-section-dropdown-trigger svg {
+    transition: transform 0.2s ease;
+  }
+
+  .settings-section-dropdown-menu {
+    background: rgb(5, 5, 5);
+    border: 1px solid rgba(179, 184, 249, 0.12);
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    left: 0;
+    padding: 4px;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 2;
+  }
+
+  .settings-section-dropdown-item {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    color: rgba(255, 255, 255, 0.7);
+    cursor: pointer;
+    font-size: 0.75rem;
+    padding: 2px 8px;
+    text-align: left;
+    width: 100%;
+  }
+
+  .settings-section-dropdown-item.active {
+    background: rgb(170 174 207 / 7%);
+    color: #d9dae5;
+  }
+
+  .right-side-settings-panel {
+    order: 2;
+    height: auto;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .settings-content-panel {
+    height: auto;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .sidebar-revert-button {
+    order: 3;
+    position: absolute;
+    left: 14px;
+    bottom: 8px;
+    width: calc(50% - 20px);
+  }
+
+  .reset-tab-button {
+    position: absolute;
+    right: 14px;
+    bottom: 8px;
+    width: calc(50% - 20px);
+  }
+}
+
 @media(max-width: 750px) {
   .onboarding-crystal-text {
     display: none !important;

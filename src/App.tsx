@@ -2476,6 +2476,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     setActiveSettingsSection(section);
     localStorage.setItem('crystal_active_settings_section', section);
   };
+  const [sectionDropdownOpen, setSectionDropdownOpen] = useState(false);
   const [isMarksVisible, setIsMarksVisible] = useState(() => {
     const saved = localStorage.getItem('crystal_marks_visible');
     return safeParse(saved, true);
@@ -15872,6 +15873,19 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
             <div className="settings-main-container">
               <div className="settings-sidebar">
+                <div className={`settings-section-dropdown ${sectionDropdownOpen ? 'open' : ''}`}>
+                  <button className="settings-section-dropdown-trigger" onClick={() => setSectionDropdownOpen(!sectionDropdownOpen)}>
+                    <span>{({ general: t('general'), layout: t('tradingLayout'), display: t('tradingSettings'), audio: t('notifications'), keybinds: t('keybinds') } as Record<string, string>)[activeSettingsSection]}</span>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+                  </button>
+                  {sectionDropdownOpen && (
+                    <div className="settings-section-dropdown-menu">
+                      {([['general', t('general')], ...(windowWidth >= 1020 ? [['layout', t('tradingLayout')]] : []), ['display', t('tradingSettings')], ['audio', t('notifications')], ['keybinds', t('keybinds')]] as [string, string][]).map(([k, l]) => (
+                        <button key={k} className={`settings-section-dropdown-item ${activeSettingsSection === k ? 'active' : ''}`} onClick={() => { updateActiveSettingsSection(k); setSectionDropdownOpen(false); }}>{l}</button>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <div className="settings-section-buttons">
                   <button
                     className={`settings-section-button ${activeSettingsSection === 'general' ? 'active' : ''}`}
