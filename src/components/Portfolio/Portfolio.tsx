@@ -314,6 +314,7 @@ interface PortfolioProps {
 type PortfolioTab = 'spot' | 'Perpetuals' | 'wallets' | 'trenches' | 'predict';
 
 const LAUNCHPAD_PRICE_TYPES = new Set(['buy', 'sell', 'token_create', 'token_graduate']);
+const ORDER_ACTIVITY_TYPES = new Set(['order_place', 'order_cancel', 'order_fill', 'order_update']);
 
 // hover state lives in its own component so crosshair moves re-render the
 // chart alone instead of the whole portfolio tree
@@ -1820,6 +1821,19 @@ const Portfolio: React.FC<PortfolioProps> = ({
       if (!res.ok) throw new Error(`http ${res.status}`);
       const body = await res.json();
       const items = body.items ?? [];
+      if (items.some((item: any) => ORDER_ACTIVITY_TYPES.has(item.type))) {
+        try {
+          const orderRes = await fetch(`${settings.backend}/orderbook/history/${wallets[0]}?limit=500&before_ts=${Math.max(...items.map((item: any) => Number(item.timestamp ?? 0))) + 1}${wallets.length > 1 ? `&addresses=${wallets.join(',')}` : ''}`);
+          if (orderRes.ok) {
+            const orderBody = await orderRes.json();
+            items.forEach((item: any) => {
+              if (!ORDER_ACTIVITY_TYPES.has(item.type)) return;
+              const event = (orderBody.events ?? []).find((orderEvent: any) => orderEvent.txhash === item.txhash && Number(orderEvent.log_index) === Number(item.logIndex) && String(orderEvent.price) === String(item.priceNative) && String(orderEvent.size) === String(item.amountToken));
+              if (event) item.isBuy = event.is_buy;
+            });
+          }
+        } catch { }
+      }
       setActivityRows(prev => (loadMore ? [...prev, ...items] : items));
       setActivityCursor(body.next_cursor ?? null);
     } catch (error) {
@@ -1839,12 +1853,10 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const renderActivityContent = () => (
     <div className="meme-oc-section-content" data-section="activity">
       <div className="meme-oc-header">
-        <div className="meme-oc-header-cell">{t('boardType')}</div>
         <div className="meme-oc-header-cell">{t('token')}</div>
+        <div className="meme-oc-header-cell">{t('action')}</div>
         <div className="meme-oc-header-cell">{t('boardAmount')}</div>
-        <div className="meme-oc-header-cell">{t('boardMarketCap')}</div>
-        <div className="meme-oc-header-cell">{t('age')}</div>
-        <div className="meme-oc-header-cell">{t('explorer')}</div>
+        <div className="meme-oc-header-cell activity-price">MC / Price</div>
       </div>
       <div className="portfolio-meme-oc-items">
         {activityLoading && activityRows.length === 0 ? (
@@ -1853,10 +1865,17 @@ const Portfolio: React.FC<PortfolioProps> = ({
           <div className="meme-oc-empty">{t('noRecentActivity')}</div>
         ) : (
           activityRows.map((a: any, i: number) => {
-            const label = String(a.type || '')
-              .split('_')
-              .map((w: string) => (w === 'lp' ? 'LP' : w.charAt(0).toUpperCase() + w.slice(1)))
-              .join(' ');
+            const isOrderActivity = ORDER_ACTIVITY_TYPES.has(a.type);
+            const isTakerActivity = a.type === 'taker_buy' || a.type === 'taker_sell';
+            const isBuyActivity = a.type === 'buy' || a.type === 'taker_buy' || (isOrderActivity && a.isBuy === true);
+            const isSellActivity = a.type === 'sell' || a.type === 'taker_sell' || (isOrderActivity && a.isBuy === false);
+            const label = isOrderActivity && typeof a.isBuy === 'boolean'
+              ? `${a.type === 'order_place' ? 'Place' : a.type === 'order_cancel' ? 'Cancel' : a.type === 'order_fill' ? 'Fill' : 'Update'} ${a.isBuy ? 'Buy' : 'Sell'}`
+              : a.type === 'taker_buy'
+                ? 'Buy'
+                : a.type === 'taker_sell'
+                  ? 'Sell'
+              : String(a.type || '').split('_').map((w: string) => (w === 'lp' ? 'LP' : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
             const native = Number(a.amountNative ?? 0) / 1e18;
             const hasMarketCap = LAUNCHPAD_PRICE_TYPES.has(String(a.type || ''));
             const mcapUsd = hasMarketCap
@@ -1864,15 +1883,43 @@ const Portfolio: React.FC<PortfolioProps> = ({
               : 0;
             const isOnchainTx = /^0x[0-9a-fA-F]{64}$/.test(String(a.txhash || ''));
             const counterparty = String(a.subject || '');
+            const activityMarket: any = Object.values(markets).find((market: any) => String(market.address || '').toLowerCase() === counterparty.toLowerCase());
+            const subjectToken = tokenList.find((token) => String(token.address).toLowerCase() === counterparty.toLowerCase());
             const rawLabel = a.symbol || a.name || '';
             const tokenLabel = rawLabel
               ? normalizeTicker(rawLabel, activechain)
-              : (a.type === 'referral_use' && counterparty
-                ? `${counterparty.slice(0, 6)}...${counterparty.slice(-4)}`
-                : '-');
-            const amountLabel = native > 0
-              ? `${native.toLocaleString(undefined, { maximumFractionDigits: 4 })} MON`
-              : '-';
+              : activityMarket?.baseAsset
+                ? normalizeTicker(activityMarket.baseAsset, activechain)
+                : subjectToken
+                  ? normalizeTicker(subjectToken.symbol || subjectToken.ticker, activechain)
+                  : (a.type === 'referral_use' && counterparty
+                    ? `${counterparty.slice(0, 6)}...${counterparty.slice(-4)}`
+                    : '-');
+            const activityPosition = activePositions.find((p) => String(p.tokenId).toLowerCase() === counterparty.toLowerCase() || normalizeTicker(p.symbol || '', activechain).toLowerCase() === tokenLabel.toLowerCase());
+            const listedToken = subjectToken || tokenList.find((token) => String(token.address).toLowerCase() === String(activityMarket?.baseAddress ?? counterparty).toLowerCase() || normalizeTicker(token.symbol || token.ticker || '', activechain).toLowerCase() === tokenLabel.toLowerCase());
+            const tokenAddress = String(activityMarket?.baseAddress ?? activityPosition?.tokenId ?? listedToken?.address ?? counterparty);
+            const tokenImageUrl = a.imageUrl || a.metadata_cid || activityPosition?.imageUrl || listedToken?.image || '';
+            const amountAssetAddress = isTakerActivity ? activityMarket?.quoteAddress : isOrderActivity ? (a.isBuy ? activityMarket?.quoteAddress : activityMarket?.baseAddress) : counterparty;
+            const amountTokenInfo = tokenList.find((token) => String(token.address).toLowerCase() === String(amountAssetAddress ?? '').toLowerCase());
+            const amountTicker = isTakerActivity ? activityMarket?.quoteAsset : isOrderActivity ? (a.isBuy ? activityMarket?.quoteAsset : activityMarket?.baseAsset) : tokenLabel;
+            const amount = isTakerActivity
+              ? Number(a.amountNative ?? 0) / 10 ** Number(activityMarket?.quoteDecimals ?? 18)
+              : isOrderActivity
+              ? Number(a.amountToken ?? 0) / 10 ** Number(a.isBuy ? activityMarket?.quoteDecimals ?? 18 : activityMarket?.baseDecimals ?? 18)
+              : a.type === 'fee_claim'
+                ? (native || Number(a.amountToken ?? 0) / 10 ** Number(amountTokenInfo?.decimals ?? 18))
+                : native;
+            const orderQuoteAmount = isOrderActivity && activityMarket
+              ? (a.isBuy ? amount : Number(a.amountToken ?? 0) * Number(a.priceNative ?? 0) / (Number(activityMarket.scaleFactor) * 10 ** Number(activityMarket.quoteDecimals)))
+              : 0;
+            const amountUsd = isOrderActivity
+              ? activityMarket?.quoteAsset === 'USDC' ? orderQuoteAmount : 0
+              : isTakerActivity
+                ? activityMarket?.quoteAsset === 'USDC' ? amount : amount * monUsdPrice
+              : a.type === 'fee_claim'
+                ? amountTicker === 'USDC' ? amount : amount * monUsdPrice
+                : native * monUsdPrice;
+            const activityPrice = (isOrderActivity || isTakerActivity) && activityMarket ? Number(a.priceNative ?? 0) / Number(activityMarket.priceFactor) : 0;
             const ageSecs = Math.max(0, Math.floor(Date.now() / 1000) - Number(a.timestamp ?? 0));
             const age = ageSecs < 60 ? `${ageSecs}s`
               : ageSecs < 3600 ? `${Math.floor(ageSecs / 60)}m`
@@ -1880,14 +1927,52 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   : `${Math.floor(ageSecs / 86400)}d`;
             return (
               <div className="meme-portfolio-oc-item" key={`${a.txhash}-${i}`}>
-                <div className={`meme-oc-cell ${a.type === 'buy' ? 'positive' : a.type === 'sell' ? 'negative' : ''}`}>{label}</div>
-                <div className="meme-oc-cell">{tokenLabel}</div>
-                <div className="meme-oc-cell">{amountLabel}</div>
-                <div className="meme-oc-cell">{hasMarketCap && mcapUsd > 0 ? `$${mcapUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "-"}</div>
-                <div className="meme-oc-cell">{age}</div>
+                <div className="meme-oc-cell">
+                  {tokenLabel !== '-' ? <div className="oc-meme-wallet-info">
+                    <div className="meme-portfolio-token-info">
+                      {tokenImageUrl && !tokenImageErrors[tokenAddress || tokenLabel] ? (
+                        <img src={tokenImageUrl} alt={tokenLabel} className="meme-portfolio-token-icon" onError={() => setTokenImageErrors((prev) => ({ ...prev, [tokenAddress || tokenLabel]: true }))} />
+                      ) : (
+                        <div className="meme-portfolio-token-icon activity-token-fallback">{tokenLabel.slice(0, 2).toUpperCase()}</div>
+                      )}
+                      <span className="portfolio-meme-wallet-address">
+                        <span className="meme-token-symbol-portfolio">{tokenLabel}</span>
+                      </span>
+                    </div>
+                  </div> : '-'}
+                </div>
+                <div className="meme-oc-cell activity-type">
+                  {isOrderActivity && typeof a.isBuy === 'boolean' ? (
+                    <div className="meme-trade-info">
+                      <span className={`meme-usd-amount ${isBuyActivity ? 'buy' : 'sell'}`}>{label}</span>
+                      <span className="meme-token-name-portfolio">{age}</span>
+                    </div>
+                  ) : (
+                    <div className="meme-trade-info">
+                      <span className={`meme-usd-amount ${isBuyActivity ? 'buy' : isSellActivity ? 'sell' : ''}`}>{label}</span>
+                      <span className="meme-token-name-portfolio">{age}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="meme-oc-cell">
+                  {amount > 0 ? (
+                    <div className="meme-trade-info">
+                      <div className="meme-ordercenter-info">
+                        <img className="meme-portfolio-monad-icon" src={(isOrderActivity || isTakerActivity || a.type === 'fee_claim') && amountTokenInfo?.image || monadicon} alt={amountTicker || 'MON'} />
+                        <span className={`meme-usd-amount ${isBuyActivity ? 'buy' : isSellActivity ? 'sell' : ''}`}>{fmt(amount)}</span>
+                      </div>
+                      {amountUsd > 0 && <span className="meme-token-name-portfolio">{`$${fmt(amountUsd)}`.replace('$<', '<$')}</span>}
+                    </div>
+                  ) : '-'}
+                </div>
+                <div className="meme-oc-cell activity-price">
+                  {activityPrice > 0 ? (
+                    <span className="meme-usd-amount">{activityMarket?.quoteAsset === 'USDC' ? '$' : ''}{activityPrice.toLocaleString('en-US', { maximumFractionDigits: Math.min(20, Math.max(2, Math.floor(Math.log10(Number(activityMarket.priceFactor))))) })}</span>
+                  ) : <span className="meme-usd-amount">{hasMarketCap && mcapUsd > 0 ? `$${fmt(mcapUsd)} MC` : '-'}</span>}
+                </div>
                 <div className="meme-oc-cell activity-explorer">
                   {isOnchainTx ? (
-                    <a href={`https://monadscan.com/tx/${a.txhash}`} target="_blank" rel="noreferrer">↗</a>
+                    <Tooltip content="View on Explorer"><a href={`${settings.chainConfig[activechain].explorer}/tx/${a.txhash}`} target="_blank" rel="noreferrer"><ExternalLink size={14} /></a></Tooltip>
                   ) : (
                     <span>-</span>
                   )}
@@ -1898,8 +1983,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
         )}
         {activityCursor !== null && activityRows.length > 0 && (
           <button
-            className="trenches-activity-tab"
-            style={{ margin: '8px auto', display: 'block' }}
+            className="trenches-activity-tab activity-load-more"
+            style={{ margin: '8px auto', display: 'block', color: 'rgb(221, 221, 224)' }}
             disabled={activityLoading}
             onClick={() => fetchActivity(true)}
           >
@@ -4424,7 +4509,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                           return (<>
                             {rows}
                             {filteredPositions.length > visibleFor('positions') && (
-                              <button className="trenches-activity-tab" style={{ margin: '8px auto', display: 'block' }} onClick={() => showMoreOf('positions')}>Load more</button>
+                              <button className="trenches-activity-tab" style={{ margin: '8px auto', display: 'block', color: 'rgb(221, 221, 224)' }} onClick={() => showMoreOf('positions')}>Load more</button>
                             )}
                           </>);
                         })()
@@ -4666,7 +4751,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                           return (<>
                             {rows}
                             {filteredHistory.length > visibleFor('history') && (
-                              <button className="trenches-activity-tab" style={{ margin: '8px auto', display: 'block' }} onClick={() => showMoreOf('history')}>Load more</button>
+                              <button className="trenches-activity-tab" style={{ margin: '8px auto', display: 'block', color: 'rgb(221, 221, 224)' }} onClick={() => showMoreOf('history')}>Load more</button>
                             )}
                           </>);
                         })()
@@ -4905,7 +4990,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                           return (<>
                             {rows}
                             {top100Positions.length > visibleFor('top100') && (
-                              <button className="trenches-activity-tab" style={{ margin: '8px auto', display: 'block' }} onClick={() => showMoreOf('top100')}>Load more</button>
+                              <button className="trenches-activity-tab" style={{ margin: '8px auto', display: 'block', color: 'rgb(221, 221, 224)' }} onClick={() => showMoreOf('top100')}>Load more</button>
                             )}
                           </>);
                       })()}

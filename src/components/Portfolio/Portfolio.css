@@ -3571,7 +3571,7 @@
   -o-object-fit: cover;
   object-fit: cover;
   width: 34px;
-  border: 1.5px solid rgba(173, 95, 251, 0.2);
+  border: 1.5px solid rgba(179, 184, 249, 0.2);
   padding: 2px;
 }
 
@@ -3769,7 +3769,7 @@
 .trenches-activity-section .meme-oc-section-content[data-section="activity"] .meme-oc-header,
 .trenches-activity-section .meme-oc-section-content[data-section="activity"] .meme-portfolio-oc-item {
   gap: 15px;
-  grid-template-columns: 0.7fr 1fr 0.8fr 0.8fr 0.5fr 50px;
+  grid-template-columns: 0.8fr 0.8fr 0.8fr 0.5fr 25px;
 }
 
 .trenches-activity-section .meme-oc-section-content[data-section="positions"] .meme-oc-header,
@@ -3787,21 +3787,37 @@
 .meme-oc-section-content[data-section="activity"] .meme-oc-header,
 .meme-oc-section-content[data-section="activity"] .meme-portfolio-oc-item {
   gap: 15px;
-  grid-template-columns: 1fr 1fr 1.15fr 1.15fr 0.6fr 60px;
+  grid-template-columns: 1fr 1fr 1fr 0.75fr 25px;
 }
 
-.meme-oc-section-content[data-section="activity"] .activity-explorer {
-  justify-content: flex-end;
+.activity-type .meme-usd-amount:not(.buy):not(.sell),
+.activity-price .meme-usd-amount,
+.activity-price .meme-token-name-portfolio {
+  color: rgb(221, 221, 224);
+}
+
+.activity-load-more {
+  color: rgb(221, 221, 224);
 }
 
 .meme-oc-section-content[data-section="activity"] .activity-explorer a {
-  color: #e0e3f473;
+  color: rgb(221, 221, 224);
   text-decoration: none;
   transition: color 0.15s ease;
 }
 
 .meme-oc-section-content[data-section="activity"] .activity-explorer a:hover {
   color: #aaaecf;
+}
+
+.activity-token-fallback {
+  align-items: center;
+  background-color: rgba(35, 34, 41, 0.7);
+  color: #fff;
+  display: flex;
+  font-size: 12px;
+  font-weight: 200;
+  justify-content: center;
 }
 
 .meme-portfolio-token-icon-container {
@@ -3864,7 +3880,7 @@
 .trenches-activity-feed .meme-oc-header,
 .trenches-activity-feed .meme-portfolio-oc-item {
   gap: 15px;
-  grid-template-columns: 0.8fr 1.2fr 1fr 1fr 0.8fr 100px;
+  grid-template-columns: 1.2fr 1fr 1fr 1fr 60px;
   min-width: 600px;
 }
 
