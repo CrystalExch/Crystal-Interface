@@ -13186,12 +13186,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   };
 
   const openEditOrderPopup = (order: any) => {
+    const market = markets[order[4]];
     setEditingOrder(order);
     setCurrentLimitPrice(order[0]);
     setCurrentLimitPriceString(
       order[0] == 0n ? '' : (
-        Number(order[0]) / Number(activeMarket.priceFactor)
-      ).toFixed(Math.floor(Math.log10(activeMarket?.marketType != 0 ? Math.min(10 ** Math.max(0, 5 - Math.floor(Math.log10((Number(order[0]) / Number(activeMarket.priceFactor)) || 1)) - 1), Number(activeMarket.priceFactor)) : Number(activeMarket.priceFactor)))),
+        Number(order[0]) / Number(market.priceFactor)
+      ).toFixed(Math.floor(Math.log10(market?.marketType != 0 ? Math.min(10 ** Math.max(0, 5 - Math.floor(Math.log10((Number(order[0]) / Number(market.priceFactor)) || 1)) - 1), Number(market.priceFactor)) : Number(market.priceFactor)))),
     );
     setpopup(19);
   };
@@ -13212,7 +13213,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     const quoteDecimals = Number(market.quoteDecimals);
     const baseDecimals = Number(market.baseDecimals);
 
-    const originalSize = isBuyOrder ? order[8] / market.scaleFactor : order[2];
+    const originalSize = isBuyOrder ? (BigInt(order[8]) - BigInt(order[7]) * BigInt(order[0])) / BigInt(market.scaleFactor) : BigInt(order[2]) - BigInt(order[7]);
 
     setOriginalOrderSize(originalSize);
     setOrderSizeString(customRound(Number(originalSize) / (10 ** (isBuyOrder ? quoteDecimals : baseDecimals)), 3));
@@ -15443,9 +15444,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       {formatDisplayValue(walletTokenBalances[address]?.[sendTokenIn], Number(tokendict[sendTokenIn].decimals))}
                     </div>
                     <div
-                      className={`send-max-button ${sendMaxSpendableAmount == BigInt(0) ? 'disabled' : ''}`}
+                      className={`send-max-button ${sendMaxSpendableAmount == BigInt(0) || txPending.current || isSigning ? 'disabled' : ''}`}
                       onClick={() => {
-                        if (!(sendMaxSpendableAmount == BigInt(0))) {
+                        if (!(sendMaxSpendableAmount == BigInt(0)) && !txPending.current && !isSigning) {
                           let amount = sendMaxSpendableAmount;
                           setSendAmountIn(amount);
                           setSendInputAmount(
@@ -17601,14 +17602,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   const val = e.target.value;
                   if (
                     new RegExp(
-                      `^\\d*\\.?\\d{0,${Math.floor(Math.log10(Number(activeMarket.priceFactor)))}}$`
-                    ).test(e.target.value) && (activeMarket?.marketType != 0 ? e.target.value.replace(/^0+|\.|e.*$/gi, '').replace(/^0+/, '').replace(/0+$/, match => '').length <= 5 : true)
+                      `^\\d*\\.?\\d{0,${Math.floor(Math.log10(Number(markets[editingOrder[4]].priceFactor)))}}$`
+                    ).test(e.target.value) && (markets[editingOrder[4]]?.marketType != 0 ? e.target.value.replace(/^0+|\.|e.*$/gi, '').replace(/^0+/, '').replace(/0+$/, match => '').length <= 5 : true)
                   ) {
                     setCurrentLimitPriceString(e.target.value);
                     let price = BigInt(
                       Math.round(
                         (parseFloat(e.target.value || '0') || 0) *
-                        Number(activeMarket.priceFactor)
+                        Number(markets[editingOrder[4]].priceFactor)
                       )
                     );
                     setCurrentLimitPrice(price);
@@ -17654,15 +17655,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       onClick={() => {
                         const isBuyOrder = editingOrder[3] === 1;
                         const raw =
-                          Number(currentLimitPrice) / Number(activeMarket.priceFactor) *
+                          Number(currentLimitPrice) / Number(markets[editingOrder[4]].priceFactor) *
                           (isBuyOrder ? factor : 1 / factor);
                         const decimals = Math.floor(
                           Math.log10(Number(markets[editingOrder[4]].priceFactor))
                         );
-                        const displayPriceFactor = activeMarket?.marketType != 0 ? 10 ** Math.max(0, 5 - Math.floor(Math.log10(parseFloat(raw.toFixed(decimals)) ?? 1)) - 1) : Number(activeMarket.priceFactor);
-                        const newPrice = BigInt(Math.round(Number(raw.toFixed(Math.floor(Math.log10(displayPriceFactor ? displayPriceFactor : Number(activeMarket.priceFactor))))) * Number(activeMarket.priceFactor)));
+                        const displayPriceFactor = markets[editingOrder[4]]?.marketType != 0 ? 10 ** Math.max(0, 5 - Math.floor(Math.log10(parseFloat(raw.toFixed(decimals)) ?? 1)) - 1) : Number(markets[editingOrder[4]].priceFactor);
+                        const newPrice = BigInt(Math.round(Number(raw.toFixed(Math.floor(Math.log10(displayPriceFactor ? displayPriceFactor : Number(markets[editingOrder[4]].priceFactor))))) * Number(markets[editingOrder[4]].priceFactor)));
                         setCurrentLimitPrice(newPrice);
-                        setCurrentLimitPriceString(raw.toFixed(Math.floor(Math.log10(displayPriceFactor ? Math.min(displayPriceFactor, Number(activeMarket.priceFactor)) : Number(activeMarket.priceFactor)))));
+                        setCurrentLimitPriceString(raw.toFixed(Math.floor(Math.log10(displayPriceFactor ? Math.min(displayPriceFactor, Number(markets[editingOrder[4]].priceFactor)) : Number(markets[editingOrder[4]].priceFactor)))));
                       }}
                     >
                       {editingOrder[3] === 1 ? label : `+${label.slice(1)}`}
@@ -18611,9 +18612,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       {formatDisplayValue(walletTokenBalances[scaAddress]?.[sendTokenIn] || 0, Number(tokendict[sendTokenIn].decimals))}
                     </div>
                     <div
-                      className={`send-max-button ${sendMaxSpendableAmount == BigInt(0) ? 'disabled' : ''}`}
+                      className={`send-max-button ${sendMaxSpendableAmount == BigInt(0) || txPending.current || isSigning ? 'disabled' : ''}`}
                       onClick={() => {
-                        if (!(sendMaxSpendableAmount == BigInt(0))) {
+                        if (!(sendMaxSpendableAmount == BigInt(0)) && !txPending.current && !isSigning) {
                           let amount = sendMaxSpendableAmount;
                           setSendAmountIn(amount);
                           setSendInputAmount(
@@ -20752,9 +20753,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               ))}
             </div>
             <div
-              className={`max-button ${maxSpendableAmount == BigInt(0) ? 'disabled' : ''}`}
+              className={`max-button ${maxSpendableAmount == BigInt(0) || txPending.current || isSigning ? 'disabled' : ''}`}
               onClick={() => {
-                if (!(maxSpendableAmount == BigInt(0))) {
+                if (!(maxSpendableAmount == BigInt(0)) && !txPending.current && !isSigning) {
                   let amount = maxSpendableAmount;
                   debouncedSetAmount(BigInt(amount));
                   setswitched(false);
@@ -20796,8 +20797,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           </div>
         </div>
         <div
-          className="switch-button"
+          className={`switch-button ${txPending.current || isSigning ? 'disabled' : ''}`}
           onClick={() => {
+            if (txPending.current || isSigning) return;
             setTokenIn(tokenOut);
             setTokenOut(tokenIn);
             if (amountIn != BigInt(0) || amountOutSwap != BigInt(0)) {
@@ -22589,9 +22591,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               ))}
             </div>
             <div
-              className={`max-button ${maxSpendableAmount == BigInt(0) ? 'disabled' : ''}`}
+              className={`max-button ${maxSpendableAmount == BigInt(0) || txPending.current || isSigning ? 'disabled' : ''}`}
               onClick={() => {
-                if (!(maxSpendableAmount == BigInt(0))) {
+                if (!(maxSpendableAmount == BigInt(0)) && !txPending.current && !isSigning) {
                   let amount = maxSpendableAmount;
                   setamountIn(BigInt(amount));
                   setswitched(false);
@@ -22656,8 +22658,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           </div>
         </div>
         <div
-          className="switch-button"
+          className={`switch-button ${txPending.current || isSigning ? 'disabled' : ''}`}
           onClick={() => {
+            if (txPending.current || isSigning) return;
             setTokenIn(tokenOut);
             setTokenOut(tokenIn);
             setswitched((switched) => { return !switched });
@@ -24677,9 +24680,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 ))}
               </div>
               <div
-                className={`send-max-button ${maxSpendableAmount == BigInt(0) ? 'disabled' : ''}`}
+                className={`send-max-button ${maxSpendableAmount == BigInt(0) || txPending.current || isSigning ? 'disabled' : ''}`}
                 onClick={() => {
-                  if (!(maxSpendableAmount == BigInt(0))) {
+                  if (!(maxSpendableAmount == BigInt(0)) && !txPending.current && !isSigning) {
                     let amount = maxSpendableAmount;
                     debouncedSetAmount(BigInt(amount));
                     setswitched(false);
@@ -25264,9 +25267,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               ))}
             </div>
             <div
-              className={`max-button ${maxSpendableAmount == BigInt(0) ? 'disabled' : ''}`}
+              className={`max-button ${maxSpendableAmount == BigInt(0) || txPending.current || isSigning ? 'disabled' : ''}`}
               onClick={() => {
-                if (!(maxSpendableAmount == BigInt(0))) {
+                if (!(maxSpendableAmount == BigInt(0)) && !txPending.current && !isSigning) {
                   let amount = maxSpendableAmount;
                   debouncedSetAmount(BigInt(amount));
                   setswitched(false);
@@ -25304,8 +25307,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           </div>
         </div>
         <div
-          className="switch-button"
+          className={`switch-button ${txPending.current || isSigning ? 'disabled' : ''}`}
           onClick={() => {
+            if (txPending.current || isSigning) return;
             setTokenIn(tokenOut);
             setTokenOut(tokenIn);
             setswitched((switched) => { return !switched });
@@ -27272,6 +27276,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 refreshTrenchesData={() => fetchTrenchesPositions(trenchesScope(trenchesSelectedWallets))}
                 setOneCTSigner={setOneCTSigner}
                 activeWalletPrivateKey={oneCTSigner}
+                openEditOrderPopup={openEditOrderPopup}
+                openEditOrderSizePopup={openEditOrderSizePopup}
               />
             } />
           <Route path="/trackers"

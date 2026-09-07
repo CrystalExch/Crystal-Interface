@@ -1234,6 +1234,7 @@ body {
   cursor: pointer;
 }
 
+.switch-button.disabled,
 .send-max-button.disabled,
 .max-button.disabled {
   cursor: not-allowed;
@@ -4777,7 +4778,7 @@ input[type="email"] {
 
 @media (hover: hover) {
 
-  .switch-button:hover .switch-arrow {
+  .switch-button:not(.disabled):hover .switch-arrow {
     opacity: 1;
     transform: rotate(180deg);
   }

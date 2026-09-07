@@ -1400,29 +1400,28 @@
 
 .meme-oc-trade-volume-bar {
   animation: barSlideIn 0.4s ease-out;
-  height: 100%;
+  height: 150%;
   pointer-events: none;
   position: absolute;
-  top: 0;
   transition: width 0.3s ease;
   z-index: 1;
-  right: 0;
-  left: calc(80px + 90px + 60px + ((100% - 245px) * 0.458));
+  left: -8px;
 }
 
 .meme-oc-trade-volume-bar.positive {
-  background: linear-gradient(90deg,
-      rgba(67, 254, 154, 0.02) 0%,
-      rgba(67, 254, 154, 0.06) 40%,
-      rgba(67, 254, 154, 0.12) 100%);
+  background: linear-gradient(270deg,
+      rgba(67, 254, 154, 0.20) 0%,
+      rgba(67, 254, 154, 0.12) 60%,
+      rgba(67, 254, 154, 0.08) 100%);
 }
 
 .meme-oc-trade-volume-bar.negative {
-  background: linear-gradient(90deg,
-      rgba(235, 112, 112, 0.02) 0%,
-      rgba(235, 112, 112, 0.06) 40%,
-      rgba(235, 112, 112, 0.12) 100%);
+  background: linear-gradient(270deg,
+      rgba(235, 112, 112, 0.20) 0%,
+      rgba(235, 112, 112, 0.12) 60%,
+      rgba(235, 112, 112, 0.08) 100%);
 }
+
 @keyframes barSlideIn {
   from {
     opacity: 0;
@@ -1437,6 +1436,10 @@
 .meme-oc-trade-item .meme-oc-cell {
   position: relative;
   z-index: 2;
+}
+
+.meme-oc-trade-item .meme-oc-cell:nth-child(5) {
+  overflow: visible;
 }
 
 .meme-trade-time {

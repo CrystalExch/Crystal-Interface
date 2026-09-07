@@ -349,6 +349,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
       .setLineStyle(2)
       .onMove(async () => {
         const order = orderLine.getOrder();
+        if (orderLine.getPrice() == order[0] / Number(markets[order[4]].priceFactor)) return;
         orderLine.setCancellable(false);
         orderLine.setText(
           `Limit: ${formatSubscript(formatSig(orderLine.getPrice().toFixed(Math.floor(Math.log10(Number(markets[order[4]].priceFactor)))), markets[order[4]].marketType != 0))}`,

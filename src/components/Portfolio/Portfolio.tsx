@@ -308,6 +308,8 @@ interface PortfolioProps {
   setOneCTSigner: any;
   activeWalletPrivateKey: any;
   onPnlShare?: (data: any) => void;
+  openEditOrderPopup: (order: any) => void;
+  openEditOrderSizePopup: (order: any) => void;
 
 }
 
@@ -393,7 +395,9 @@ const Portfolio: React.FC<PortfolioProps> = ({
   refreshTrenchesData,
   setOneCTSigner,
   activeWalletPrivateKey,
-  onPnlShare
+  onPnlShare,
+  openEditOrderPopup,
+  openEditOrderSizePopup
 
 }) => {
   const { t } = useLanguage();
@@ -3501,8 +3505,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 sendUserOperationAsync={sendUserOperationAsync}
                 setChain={setChain}
                 isBlurred={isBlurred}
-                openEditOrderPopup={() => { }}
-                openEditOrderSizePopup={() => { }}
+                openEditOrderPopup={openEditOrderPopup}
+                openEditOrderSizePopup={openEditOrderSizePopup}
                 marketsData={marketsData}
               />
               <div className="portfolio-balance-wrapper" style={{ height: orderCenterHeight }}>

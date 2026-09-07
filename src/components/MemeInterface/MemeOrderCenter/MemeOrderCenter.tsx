@@ -32,6 +32,7 @@ import { useNavigate } from 'react-router-dom';
 
 import './MemeOrderCenter.css';
 import { createPortal } from 'react-dom';
+import { tokenImageUrl } from '../../../utils/tokenImage';
 
 interface LiveHolder {
   address: string;
@@ -1099,7 +1100,6 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                   const tokenShort =
                     p.symbol ||
                     `${p.tokenId.slice(0, 6)}…${p.tokenId.slice(-4)}`;
-                  const tokenImageUrl = p.imageUrl || null;
 
                   return (
                     <div key={p.tokenId} className="meme-oc-item">
@@ -1109,9 +1109,9 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                             className="meme-token-info"
                             style={{ display: 'flex', alignItems: 'center' }}
                           >
-                            {tokenImageUrl && !tokenImageErrors[p.tokenId] ? (
+                            {p.imageUrl && !tokenImageErrors[p.tokenId] ? (
                               <img
-                                src={tokenImageUrl}
+                                src={tokenImageUrl(p.imageUrl, 100)}
                                 alt={p.symbol}
                                 className="meme-token-icon"
                                 onError={() => {
@@ -1829,7 +1829,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                             >
                               {t.imageUrl && !tokenImageErrors[t.id] ? (
                                 <img
-                                  src={t.imageUrl}
+                                  src={tokenImageUrl(t.imageUrl, 100)}
                                   alt={t.symbol || t.name || t.id}
                                   className="meme-token-icon"
                                   onError={() => {
@@ -2147,7 +2147,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
               {displayLoading ? (
                 <>
                   {Array.from({ length: 100 }, (_, i) => (
-                    <div className="meme-oc-item meme-oc-trade-item">
+                    <div key={i} className="meme-oc-item meme-oc-trade-item">
                       <div className="meme-oc-cell">
                         <div className="skeleton-amount"></div>
                       </div>
@@ -2188,7 +2188,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                 const positive = trade.isBuy;
 
                 const maxAmount = Math.max(...filteredDisplayTrades.map((t: any) => Math.abs(t.nativeAmount * monUsdPrice)));
-                const barWidth = maxAmount > 0 ? (Math.abs(tradeUSD) / maxAmount) * 40 : 0;
+                const barWidth = maxAmount > 0 ? (Math.abs(tradeUSD) / maxAmount) * 100 : 0;
 
                 const timeAgoStr = (ts: number) => {
                   const now = Date.now() / 1000;
