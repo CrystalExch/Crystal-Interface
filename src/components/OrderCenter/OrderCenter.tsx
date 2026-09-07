@@ -68,6 +68,7 @@ interface OrderCenterProps {
   perpsOrderHistory?: any[];
   handleClose?: any;
   handleCancel?: any;
+  onLimitPriceUpdate?: (price: any) => void;
 }
 
 const OrderCenter: React.FC<OrderCenterProps> = ({

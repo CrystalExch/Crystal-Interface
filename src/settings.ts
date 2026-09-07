@@ -72,16 +72,17 @@ export const settings: any = {
       weth: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A',
       usdc: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603',
       balancegetter: '0x1AB7ea187CEe63Cf01bBD8fa8837C748a769F8DF' as `0x${string}`,
-      router: '0x6eb2aF5FC575689053Ac9b413220CaBfd01A2F9A' as `0x${string}`,
+      router: '0x8e42afa92A8B0ED3eE23Db6B108419Aae47aD61F' as `0x${string}`,
       referralManager: '0x1AB7ea187CEe63Cf01bBD8fa8837C748a769F8DF' as `0x${string}`,
-      launchpadRouter: '0x6eb2aF5FC575689053Ac9b413220CaBfd01A2F9A' as `0x${string}`,
-      crystalVaults: "0xe35937f2c0E01589a9E8E9A2C9223b7B816247E7" as `0x${string}`,
+      launchpadRouter: '0x8e42afa92A8B0ED3eE23Db6B108419Aae47aD61F' as `0x${string}`,
+      crystalVaults: "0x2388208C8F39e1E5A7FfbF8a2B30c73C7009cc00" as `0x${string}`,
       // kept for backwards compatibility; superseded by crystalVaultsLegacyList
       crystalVaultsLegacy: "0x3dbf7Da6BeC21F82E75e693cfF1d0BFA0Cd07Db1" as `0x${string}`,
       // every retired factory generation, so withdrawals from vaults created by
       // any of them still route correctly. when a new factory becomes primary,
       // move the outgoing crystalVaults address into this list.
       crystalVaultsLegacyList: [
+        "0xe35937f2c0E01589a9E8E9A2C9223b7B816247E7", // gen: retired by the 2026-09-06 relaunch
         "0x3dbf7Da6BeC21F82E75e693cfF1d0BFA0Cd07Db1", // gen: legacy
         "0x69e385b1A78B12beaF30f6fE2Df3c37bde1f1f33", // gen: oldest observed on-chain
       ] as `0x${string}`[],
@@ -114,7 +115,7 @@ export const settings: any = {
           baseAddress: '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',
           quoteDecimals: BigInt(6),
           baseDecimals: BigInt(18),
-          address: '0x43b1e5219BA22ac4164169e42691c817329F54d7'.toLowerCase(),
+          address: '0xF3daa78C8928447a337Bf217725B87DAe36C4aA4'.toLowerCase(),
           marketType: 2,
           precision: 5,
           scaleFactor: BigInt(10 ** 21),
@@ -138,7 +139,7 @@ export const settings: any = {
           baseAddress: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A',
           quoteDecimals: BigInt(6),
           baseDecimals: BigInt(18),
-          address: '0x43b1e5219BA22ac4164169e42691c817329F54d7'.toLowerCase(),
+          address: '0xF3daa78C8928447a337Bf217725B87DAe36C4aA4'.toLowerCase(),
           marketType: 2,
           precision: 5,
           scaleFactor: BigInt(10 ** 21),
@@ -162,7 +163,7 @@ export const settings: any = {
           baseAddress: '0x00000000eFE302BEAA2b3e6e1b18d08D69a9012a',
           quoteDecimals: BigInt(6),
           baseDecimals: BigInt(6),
-          address: '0x310Dd543308A6D99f4cBe0B3E11B93D4398f1853'.toLowerCase(),
+          address: '0x6C46B8B533C957658A0A0b88Dd4e62cf0e3E731f'.toLowerCase(),
           marketType: 0,
           scaleFactor: BigInt(10 ** 4),
           priceFactor: BigInt(10000),
