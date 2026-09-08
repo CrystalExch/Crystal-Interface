@@ -11052,8 +11052,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           const obBase = settings.backend;
           const [openRes, allRes, tradesRes] = await Promise.all([
             fetch(`${obBase}/orderbook/open/${obWallet}`),
-            fetch(`${obBase}/orderbook/orders/${obWallet}?limit=500`),
-            fetch(`${obBase}/orderbook/trades/${obWallet}?limit=500`),
+            fetch(`${obBase}/orderbook/orders/${obWallet}?limit=1000`),
+            fetch(`${obBase}/orderbook/trades/${obWallet}?limit=1000`),
           ]);
           if (!openRes.ok || !allRes.ok || !tradesRes.ok) throw new Error('orderbook backend unavailable');
           const [openBody, allBody, tradesBody] = await Promise.all([

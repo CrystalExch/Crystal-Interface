@@ -2939,9 +2939,8 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
                       );
                     })}
                   </>
-
-
-                  {subWallets.length < 10 && (
+                  
+                  {subWallets.length < 1 && (
                     <div
                       className="quickbuy-add-wallet-button"
                       onClick={async () => {

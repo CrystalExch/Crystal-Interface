@@ -654,7 +654,7 @@ const Footer: React.FC<FooterProps> = ({
                         </React.Fragment>
                       );
                     })}
-                    {(subWallets.length < 10 || !activeWalletPrivateKey) && (
+                    {(subWallets.length < 1 || !activeWalletPrivateKey) && (
                       <div
                         className="quickbuy-add-wallet-button"
                         onClick={async () => {

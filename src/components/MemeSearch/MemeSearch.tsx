@@ -1531,7 +1531,7 @@ const abortRef = useRef<AbortController | null>(null);
                                                 </React.Fragment>
                                             );
                                         })}
-                                        {subWallets.length < 10 && (
+                                        {subWallets.length < 1 && (
                                             <div
                                                 className="meme-search-quickbuy-add-wallet-button"
                                                 onClick={() => {

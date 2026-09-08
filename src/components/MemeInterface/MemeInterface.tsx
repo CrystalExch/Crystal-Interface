@@ -4750,7 +4750,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                         );
                       })}
 
-                      {(subWallets.length < 10 || !activeWalletPrivateKey) && (
+                      {(subWallets.length < 1 || !activeWalletPrivateKey) && (
                         <div
                           className="quickbuy-add-wallet-button"
                           onClick={async () => {
@@ -4774,7 +4774,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                             <line x1="12" y1="5" x2="12" y2="19"></line>
                             <line x1="5" y1="12" x2="19" y2="12"></line>
                           </svg>
-                          <span>{!activeWalletPrivateKey ? 'Enable 1CT' : 'Add Wallet'}</span>
+                          <span>{!activeWalletPrivateKey ? 'Enable 1CT' : t('addWallet')}</span>
                         </div>
                       )}
                     </>
@@ -6698,7 +6698,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                         );
                       })}
 
-                      {subWallets.length < 10 && (
+                      {subWallets.length < 1 && (
                         <div
                           className="quickbuy-add-wallet-button"
                           onClick={async () => {

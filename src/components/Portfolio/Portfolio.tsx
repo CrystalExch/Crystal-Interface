@@ -2853,6 +2853,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
           <Tooltip content="Delete Wallet">
             <button
               className="wallet-icon-button delete-button"
+              disabled={true}
               onClick={(e) => {
                 e.stopPropagation();
                 confirmDeleteWallet(wallet.address);
@@ -3565,19 +3566,21 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   )}
                   <button
                     className="import-wallet-button"
+                    disabled={subWallets.length >= 0}
                     onClick={openImportModal}
                   >
                     {t('import')}
                   </button>
                   <button
                     className="create-wallet-button"
+                    disabled={subWallets.length >= 1}
                     onClick={createSubWallet}
                   >
                     {t('createSubwallet')}
                   </button>
                 </div>
               </div>
-              {subWallets.length === 0 ? (
+              {subWallets.length === 0 && false ? (
                 <div className="no-wallets-container">
                   <div className="no-wallets-message">
                     <h4>{t('noSubWalletsFound')}</h4>
@@ -3995,7 +3998,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         <p>{t('thisActionCannotBeUndoneThePrivateKey')}</p>
                         {getWalletBalance(walletToDelete) > 0 && (
                           <p className="negative">
-                            {`This wallet still holds ${formatNumberWithCommas(getWalletBalance(walletToDelete), 4)} MON. Deleting it destroys the only key to those funds — move them out or export the key first.`}
+                            {`This wallet still holds ${formatNumberWithCommas(getWalletBalance(walletToDelete), 4)} MON. Move them out or export the key first.`}
                           </p>
                         )}
                       </div>
