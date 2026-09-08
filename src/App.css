@@ -5967,7 +5967,11 @@ input[type="email"] {
   }
 
   .audio-toggle-row .settings-option-info,
-  .popup-type-toggle-row .settings-option-info {
+  .popup-type-toggle-row .settings-option-info,
+  .trade-markers-toggle-row .settings-option-info,
+  .orderbook-toggle-row .settings-option-info,
+  .ordercenter-toggle-row .settings-option-info,
+  .simple-view-row .settings-option-info {
     flex: 1;
     min-width: 0;
   }
@@ -5982,6 +5986,15 @@ input[type="email"] {
     gap: 8px;
     padding: 40px 14px 44px;
     position: relative;
+  }
+
+  .layout-settings-header {
+    padding-left: 25px;
+  }
+
+  .layout-settings-background .layout-settings-title {
+    text-align: center;
+    margin: 6px 0 -6px;
   }
 
   .settings-sidebar {
