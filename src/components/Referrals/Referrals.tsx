@@ -286,7 +286,7 @@ const Referrals: React.FC<ReferralProps> = ({
       })) as any[];
 
       if (lookup[0].result === '0x0000000000000000000000000000000000000000') {
-        setError('Referral code not found'); // t('codeNotFound')
+        // setError('Referral code not found'); // t('codeNotFound')
         return false;
       }
       // the code compare above misses a stale refLink, so also block by address

@@ -542,7 +542,7 @@
 }
 
 .input-wrapper {
-  margin: 5px 16px 0px 16px;
+  margin: 0px 15px 0px 15px;
 }
 
 .custom-modal-input {
@@ -581,20 +581,6 @@
   font-size: 0.75rem;
   letter-spacing: -0.2px;
   padding-left: 18px;
-}
-
-.referral-preview {
-  color: #ffffffa4;
-  font-size: 0.7rem;
-  font-weight: 100;
-  margin-top: 5px;
-  padding: 0 20px;
-}
-
-.referral-preview span {
-  color: #ffffffa4;
-  word-break: break-all;
-  font-size: 0.8rem;
 }
 
 .ref-url {

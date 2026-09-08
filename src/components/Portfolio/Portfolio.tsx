@@ -3146,7 +3146,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
       default:
         return (
           <div className="portfolio-layout-with-referrals">
-            {spotPortfolio?.supported === false && !isSpectating && (
+            {spotPortfolio?.supported === false && !isSpectating && false && (
               <div style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 margin: '0 0 10px 0', padding: '12px 16px', borderRadius: 6,

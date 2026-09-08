@@ -306,7 +306,7 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
       }
     }, [chartData]);
 
-    if (!address) {
+    if (!address || !chartData.length) {
       const startDate = new Date();
       const stepHours =
         chartDays === 1 ? 1 : chartDays === 7 ? 3 : chartDays === 14 ? 6 : 15;
