@@ -140,6 +140,20 @@
     font-size: 1.8rem;
     align-items: center;
   }
-  
+
+}
+
+@media (max-width: 1020px) {
+  .earn-page-container {
+    justify-content: flex-start;
+    height: auto;
+    min-height: 100%;
+    overflow-y: visible;
+  }
+
+  .earn-content {
+    height: auto;
+    min-height: 100%;
+  }
 }
 
