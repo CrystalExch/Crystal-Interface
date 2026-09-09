@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import cancelOrder from '../../../scripts/cancelOrder';
+import { useLanguage } from '../../../contexts/LanguageContext';
 import './CancelButton.css';
 
 interface CancelButtonProps {
@@ -8,10 +9,13 @@ interface CancelButtonProps {
   refetch: any;
   sendUserOperationAsync: any;
   setChain: any;
+  market: any;
+  className?: string;
   onCancelFailed?: (error: any, order?: any) => void;
 }
 
-const CancelButton: React.FC<CancelButtonProps> = ({ order, router, refetch, sendUserOperationAsync, setChain, onCancelFailed }) => {
+const CancelButton: React.FC<CancelButtonProps> = ({ order, router, refetch, sendUserOperationAsync, setChain, market, className = 'cancel-button', onCancelFailed }) => {
+  const { t } = useLanguage();
   const [isSigning, setIsSigning] = useState(false);
 
   const handleCancel = async () => {
@@ -23,11 +27,11 @@ const CancelButton: React.FC<CancelButtonProps> = ({ order, router, refetch, sen
         sendUserOperationAsync,
         router,
         order[3] == 1
-          ? markets[order[4]].quoteAddress
-          : markets[order[4]].baseAddress,
+          ? market.quoteAddress
+          : market.baseAddress,
         order[3] == 1
-          ? markets[order[4]].baseAddress
-          : markets[order[4]].quoteAddress,
+          ? market.baseAddress
+          : market.quoteAddress,
         BigInt(order[0]),
         BigInt(order[1]),
         BigInt(Math.floor(Date.now() / 1000) + 900)
@@ -41,7 +45,7 @@ const CancelButton: React.FC<CancelButtonProps> = ({ order, router, refetch, sen
   };
 
   return (
-    <div className={`cancel-button ${isSigning ? 'signing' : ''}`} onClick={handleCancel}>
+    <div className={`${className} ${isSigning ? 'signing' : ''}`} onClick={handleCancel}>
       {isSigning ? (
                 <div className="cancel-button-content">
         <div className="cancel-button-loading-spinner"></div>

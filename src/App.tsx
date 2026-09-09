@@ -5831,10 +5831,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     quoteDecimals: number,
     amountsQuote: string,
     makerRebate: number,
+    marketType: number
   ): { bids: Order[]; asks: Order[] } {
     if (reserve1Raw == 0 || reserve2Raw == 0) return { bids: [], asks: [] };
 
-    const oneMinusFee = 1 - (25 / 10000);
+    const oneMinusFee = ((marketType == 4 ? 9900 : 9975) / 10000);
     const x0 = Number(reserve1Raw);
     const y0 = Number(reserve2Raw);
     const k = x0 * y0;
@@ -9534,7 +9535,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           }
         }
 
-        const { bids, asks } = v2ToOrderbook(prevOrderData[1], prevOrderData[0], Number(activeMarket.baseDecimals), Number(activeMarket.quoteDecimals), amountsQuote, Number(activeMarket.makerRebate));
+        const { bids, asks } = v2ToOrderbook(prevOrderData[1], prevOrderData[0], Number(activeMarket.baseDecimals), Number(activeMarket.quoteDecimals), amountsQuote, Number(activeMarket.makerRebate), Number(activeMarket.marketType));
 
         setRoundedBuyOrders({ orders: roundedBuy.concat(bids as any), key: activeMarketKey, amountsQuote });
         setRoundedSellOrders({ orders: roundedSell.concat(asks as any), key: activeMarketKey, amountsQuote });
@@ -9710,11 +9711,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         orderdata[6] = activeMarket.address;
         setReserveQuote(orderdata[0])
         setReserveBase(orderdata[1])
-        let ammPrice = orderdata[1] == 0n ? 0 : ((BigInt(orderdata[0]) * activeMarket.scaleFactor * 9975n * 100000n + (BigInt(orderdata[1]) * 10000n * activeMarket.makerRebate - 1n)) / (BigInt(orderdata[1]) * 10000n * activeMarket.makerRebate));
+        let ammPrice = orderdata[1] == 0n ? 0 : ((BigInt(orderdata[0]) * activeMarket.scaleFactor * (activeMarket.marketType == 4 ? 9900n : 9975n) * 100000n + (BigInt(orderdata[1]) * 10000n * activeMarket.makerRebate - 1n)) / (BigInt(orderdata[1]) * 10000n * activeMarket.makerRebate));
         let temphighestBid = orderdata[2] < ammPrice ? ammPrice : orderdata[2]
         sethighestBid(temphighestBid || BigInt(0));
         temphighestBid = Number(temphighestBid);
-        ammPrice = orderdata[1] == 0n ? Infinity : ((BigInt(orderdata[0]) * activeMarket.scaleFactor * 10000n * activeMarket.makerRebate) / (BigInt(orderdata[1]) * 9975n * 100000n));
+        ammPrice = orderdata[1] == 0n ? Infinity : ((BigInt(orderdata[0]) * activeMarket.scaleFactor * 10000n * activeMarket.makerRebate) / (BigInt(orderdata[1]) * (activeMarket.marketType == 4 ? 9900n : 9975n) * 100000n));
         let templowestAsk = orderdata[3] > ammPrice ? ammPrice : orderdata[3]
         setlowestAsk(templowestAsk || BigInt(0));
         templowestAsk = Number(templowestAsk);
@@ -9805,7 +9806,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               )
               : 1 / (activeMarket?.marketType != 0 && spread?.averagePrice ? 10 ** Math.max(0, 5 - Math.floor(Math.log10(spread?.averagePrice ?? 1)) - 1) : Number(activeMarket.priceFactor))
 
-            const { bids, asks } = v2ToOrderbook(orderdata[1], orderdata[0], Number(activeMarket.baseDecimals), Number(activeMarket.quoteDecimals), amountsQuote, Number(activeMarket.makerRebate));
+            const { bids, asks } = v2ToOrderbook(orderdata[1], orderdata[0], Number(activeMarket.baseDecimals), Number(activeMarket.quoteDecimals), amountsQuote, Number(activeMarket.makerRebate), Number(activeMarket.marketType));
 
             setSpreadData({ spread: `${((spread?.spread / spread?.averagePrice) * 100).toFixed(2)}%`, averagePrice: formatSubscript(formatSig(spread?.averagePrice.toFixed(Math.floor(Math.log10(Number(activeMarket.priceFactor)))), activeMarket?.marketType != 0)) });
             setRoundedBuyOrders({ orders: roundedBuy.concat(bids as any), key: activeMarketKey, amountsQuote });
@@ -14602,7 +14603,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   }
                 }}
               >
-                <img className="tokenlistimage" src={token.image} />
+                <img className="tokenlistimage" src={tokenImageUrl(token.image, 100)} />
                 <div className="tokenlisttext">
                   <div className="tokenlistname">
                     {token.ticker}
@@ -15152,7 +15153,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   }
                 }}
               >
-                <img className="tokenlistimage" src={token.image} />
+                <img className="tokenlistimage" src={tokenImageUrl(token.image, 100)} />
                 <div className="tokenlisttext">
                   <div className="tokenlistname">
                     {token.ticker}
@@ -15310,7 +15311,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       setpopup(10);
                     }}
                   >
-                    <img className="send-button1pic" src={tokendict[sendTokenIn].image} />
+                    <img className="send-button1pic" src={tokenImageUrl(tokendict[sendTokenIn].image, 100)} />
                     <span>{tokendict[sendTokenIn].ticker || '?'}</span>
                   </button>
 
@@ -17301,7 +17302,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         setpopup(3);
                       }}
                     >
-                      <img className="tokenlistimage" src={token.image} />
+                      <img className="tokenlistimage" src={tokenImageUrl(token.image, 100)} />
                       <div className="tokenlisttext">
                         <div className="tokenlistname">{token.ticker}</div>
                         <div className="tokenlistticker">{token.name}</div>
@@ -18491,7 +18492,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       setpopup(26);
                     }}
                   >
-                    <img className="send-button1pic" src={tokendict[sendTokenIn].image} />
+                    <img className="send-button1pic" src={tokenImageUrl(tokendict[sendTokenIn].image, 100)} />
                     <span>{tokendict[sendTokenIn].ticker || '?'}</span>
                   </button>
 
@@ -18942,7 +18943,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         setpopup(25);
                       }}
                     >
-                      <img className="tokenlistimage" src={token.image} />
+                      <img className="tokenlistimage" src={tokenImageUrl(token.image, 100)} />
                       <div className="tokenlisttext">
                         <div className="tokenlistname">{token.ticker}</div>
                         <div className="tokenlistticker">{token.name}</div>
@@ -20706,7 +20707,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 setpopup(1);
               }}
             >
-              <img className="button1pic" src={tokendict[tokenIn].image} />
+              <img className="button1pic" src={tokenImageUrl(tokendict[tokenIn].image, 100)} />
               <span>{tokendict[tokenIn].ticker || '?'}</span>
               <svg
                 className={`button-arrow ${popup == 1 ? 'open' : ''}`}
@@ -20960,7 +20961,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 setpopup(2);
               }}
             >
-              <img className="button2pic" src={tokendict[tokenOut].image} />
+              <img className="button2pic" src={tokenImageUrl(tokendict[tokenOut].image, 100)} />
               <span>{tokendict[tokenOut].ticker || '?'}</span>
               <svg
                 className={`button-arrow ${popup == 2 ? 'open' : ''}`}
@@ -22550,7 +22551,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 setpopup(1);
               }}
             >
-              <img className="button1pic" src={tokendict[tokenIn].image} />
+              <img className="button1pic" src={tokenImageUrl(tokendict[tokenIn].image, 100)} />
               <span>{tokendict[tokenIn].ticker || '?'}</span>
               <svg
                 className={`button-arrow ${popup == 1 ? 'open' : ''}`}
@@ -22930,7 +22931,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   setpopup(2);
                 }}
               >
-                <img className="button2pic" src={tokendict[tokenOut].image} />
+                <img className="button2pic" src={tokenImageUrl(tokendict[tokenOut].image, 100)} />
                 <span>{tokendict[tokenOut].ticker || '?'}</span>
                 <svg
                   className={`button-arrow ${popup == 2 ? 'open' : ''}`}
@@ -24392,7 +24393,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 setpopup(1);
               }}
             >
-              <img className="send-button1pic" src={tokendict[tokenIn].image} />
+              <img className="send-button1pic" src={tokenImageUrl(tokendict[tokenIn].image, 100)} />
               <span>{tokendict[tokenIn].ticker || '?'}</span>
             </button>
           </div>
@@ -25226,7 +25227,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 setpopup(1);
               }}
             >
-              <img className="button1pic" src={tokendict[tokenIn].image} />
+              <img className="button1pic" src={tokenImageUrl(tokendict[tokenIn].image, 100)} />
               <span>{tokendict[tokenIn].ticker || '?'}</span>
               <svg
                 className={`button-arrow ${popup == 1 ? 'open' : ''}`}
@@ -25555,7 +25556,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   setpopup(2);
                 }}
               >
-                <img className="button2pic" src={tokendict[tokenOut].image} />
+                <img className="button2pic" src={tokenImageUrl(tokendict[tokenOut].image, 100)} />
                 <span>{tokendict[tokenOut].ticker || "?"}</span>
                 <svg
                   className={`button-arrow ${popup == 2 ? 'open' : ''}`}
@@ -27037,6 +27038,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 sliderPresets={'spot' === 'spot' ? spotSliderPresets : trenchesSliderPresets}
                 sliderIncrement={'spot' === 'spot' ? spotSliderIncrement : trenchesSliderIncrement}
                 marketsData={marketsData}
+                orders={orders[0]}
+                onCancelFailed={handleOrderCancelFailed}
                 onMarketSelect={onMarketSelect}
                 setSendTokenIn={setSendTokenIn}
                 setpopup={setpopup}
@@ -27100,6 +27103,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 volume={volume}
                 sellToken={sellToken}
                 setSellToken={setSellToken}
+                usedRefAddress={usedRefAddress}
               />
             }
           />

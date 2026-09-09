@@ -359,9 +359,13 @@
 }
 
 .meme-trade-input-wrapper {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
   padding: 0 12px;
   position: relative;
+}
+
+.meme-trade-input-wrapper.meme-limit-price-wrapper {
+  margin-bottom: 2px;
 }
 
 .meme-trade-input {
@@ -408,6 +412,29 @@
   right: 25px;
   top: 50%;
   transform: translateY(-50%);
+}
+
+.meme-limit-price-input-row {
+  position: relative;
+}
+
+.meme-limit-price-unit {
+  align-items: center;
+  background: none;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  gap: 4px;
+  font-family: inherit;
+  padding: 0;
+  right: 13px;
+}
+
+.meme-limit-price-conversion {
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 0.72rem;
+  margin-top: 2px;
+  text-align: right;
 }
 
 .meme-trade-panel-content {
@@ -544,6 +571,7 @@
 }
 
 .meme-order-type-button {
+  cursor: pointer;
   font-size: 1rem;
   transition: 0.3s ease;
 }
@@ -558,6 +586,15 @@
 
 .meme-order-type-button:hover {
   color: rgba(255, 255, 255, 0.8);
+}
+
+.meme-order-type-button.disabled {
+  color: rgba(224, 232, 253, 0.45);
+  cursor: not-allowed;
+}
+
+.meme-order-type-button.disabled:hover {
+  color: rgba(224, 232, 253, 0.45);
 }
 
 .meme-amount-label {

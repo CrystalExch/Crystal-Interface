@@ -14,6 +14,8 @@ interface MemeAdvancedChartProps {
   isMarksVisible?: boolean;
   realtimeCallbackRef: any;
   monUsdPrice?: number;
+  showUSD: boolean;
+  onShowUSDChange: (showUSD: boolean) => void;
   address: any;
   devAddress: any;
   trackedAddresses: string[];
@@ -100,6 +102,8 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
   isMarksVisible = true,
   realtimeCallbackRef,
   monUsdPrice = 0,
+  showUSD,
+  onShowUSDChange,
   address,
   devAddress,
   trackedAddresses,
@@ -135,20 +139,13 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
       return true;
     }
   });
-  const [showUSD, setShowUSD] = useState<boolean>(() => {
-    try {
-      const raw = localStorage.getItem('meme_chart_showUSD');
-      return raw ? JSON.parse(raw) === true : true;
-    } catch {
-      return true;
-    }
-  });
   // the datafeed closes over these once at widget creation, and the widget must
   // not be recreated on toggle: tearing it down replays interval events that
   // upstream reacts to by refetching the whole token payload, trades list
   // included. refs keep the living closures current instead
   const showUSDRef = useRef(showUSD);
   const showMarketCapRef = useRef(showMarketCap);
+  const onShowUSDChangeRef = useRef(onShowUSDChange);
   const monBtnRef = useRef<any>(null);
   const priceBtnRef = useRef<any>(null);
 
@@ -168,6 +165,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
 
   useEffect(() => { showUSDRef.current = showUSD; paintToggleButtons(); }, [showUSD]);
   useEffect(() => { showMarketCapRef.current = showMarketCap; paintToggleButtons(); }, [showMarketCap]);
+  useEffect(() => { onShowUSDChangeRef.current = onShowUSDChange; }, [onShowUSDChange]);
   // denominating a chart in usd has to use the mon/usd rate from each candle's
   // own moment. multiplying the whole series by today's rate rewrites history
   // every time mon moves, and leaves the usd chart the same shape as the mon
@@ -1087,11 +1085,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
         monBtn.addEventListener('click', () => {
           setOverlayVisible(true);
           try {
-            setShowUSD((prev) => {
-              const next = !prev;
-              localStorage.setItem('meme_chart_showUSD', JSON.stringify(next));
-              return next;
-            });
+            onShowUSDChangeRef.current(!showUSDRef.current);
           } catch (error) {
             setOverlayVisible(false);
             console.error('Error toggling currency:', error);

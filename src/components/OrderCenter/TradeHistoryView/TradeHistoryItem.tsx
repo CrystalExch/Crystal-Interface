@@ -10,6 +10,7 @@ import { formatBalance, formatSubscript } from '../../../utils/numberDisplayForm
 import { formatDateAndTime, formatDisplay, formatSig } from '../utils';
 
 import './TradeHistoryItem.css';
+import { tokenImageUrl } from '../../../utils/tokenImage.ts';
 
 interface TradeHistoryItemProps {
   trade: any;
@@ -65,7 +66,7 @@ const TradeHistoryItem: React.FC<TradeHistoryItemProps> = ({
       </div>
 
       <div className="oc-cell market-cell" >
-        <img className="ordercenter-token-icon" src={market.image} onClick={() => onMarketSelect(market)}/>
+        <img className="ordercenter-token-icon" src={tokenImageUrl(market.image, 100)} onClick={() => onMarketSelect(market)}/>
         <div className="market-details" onClick={() => onMarketSelect(market)}>
           <div className="market-name">
             {market.baseAsset}-{market.quoteAsset}

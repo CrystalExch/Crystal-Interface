@@ -192,7 +192,12 @@
 .meme-oc-section-content[data-section="orders"] .meme-oc-header,
 .meme-oc-section-content[data-section="orders"] .meme-oc-item {
   gap: 15px;
-  grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
+  grid-template-columns: 1fr 0.8fr 0.8fr 1fr 0.8fr 50px;
+}
+
+.meme-oc-section-content[data-section="orders"] .cancel-button-loading-spinner {
+  border-color: #ef7878;
+  border-top-color: transparent;
 }
 
 .meme-oc-section-content[data-section="holders"] .meme-oc-header,
@@ -765,7 +770,7 @@
 }
 
 @media(max-width: 1020px) {
-  .meme-oc-quickbuy-button {
+  .meme-oc-quickbuy-tooltip {
     display: none;
   }
 }
@@ -902,7 +907,7 @@
 }
 
 .alerts-popup .meme-trade-input-wrapper {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
   padding: 0;
   position: relative;
 }

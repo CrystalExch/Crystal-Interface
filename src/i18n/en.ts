@@ -261,7 +261,7 @@ const en: Record<string, string> = {
     priceOutOfRangeBuy: 'Post only price too high',
     priceOutOfRangeSell: 'Post only price too low',
     clearRef: 'Clear Referral Code',
-    comingSoon: 'Coming Soon...',
+    comingSoon: 'Coming Soon',
     earnDesc: "We're working hard to bring you new ways to earn with your crypto. Stay tuned for updates!",
     showOB: 'Show Order Book',
     showOC: 'Show Order Center',

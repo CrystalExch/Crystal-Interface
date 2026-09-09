@@ -455,7 +455,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
       orders.forEach((order: any) => {
         if (order[4]?.toLowerCase() !== marketKey) return;
         if (!markets[order[4]]) return;
-        wanted.set(`${order[4]}_${order[1]}`, order);
+        wanted.set(`${order[4]}_${order[1]}_${order[0]}`, order);
       });
     }
     orderLinesRef.current.forEach((line, key) => {

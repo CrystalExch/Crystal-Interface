@@ -13,6 +13,7 @@ import {
 import { formatDateAndTime, formatDisplay, getPriceGap, formatSig } from '../utils';
 
 import './OrderItem.css';
+import { tokenImageUrl } from '../../../utils/tokenImage.ts';
 
 interface OrderItemProps {
   order: any;
@@ -96,7 +97,7 @@ const OrderItem: React.FC<OrderItemProps> = ({
         </div>
       </div>
       <div className="oc-cell market-cell">
-        <img className="ordercenter-token-icon" src={market.image} onClick={() => onMarketSelect(market)} />
+        <img className="ordercenter-token-icon" src={tokenImageUrl(market.image, 100)} onClick={() => onMarketSelect(market)} />
         <div className="market-details" onClick={() => onMarketSelect(market)}>
           <div className="market-name">
             {market.baseAsset}-{market.quoteAsset}
@@ -157,6 +158,7 @@ const OrderItem: React.FC<OrderItemProps> = ({
           refetch={refetch} 
           sendUserOperationAsync={sendUserOperationAsync} 
           setChain={setChain} 
+          market={market}
           onCancelFailed={onCancelFailed}
         />
       </span>

@@ -310,7 +310,6 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
 }) => {
   const { t } = useLanguage();
 
-  if (!isOpen || window.innerWidth < 1020 || !activeWalletPrivateKey) return null;
   const [buyPresets, setBuyPresets] = useState(() => loadBuyPresets());
 
   const playTradeSound = useCallback((isBuy: boolean) => {

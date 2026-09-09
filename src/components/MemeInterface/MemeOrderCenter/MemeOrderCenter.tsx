@@ -10,7 +10,6 @@ import React, {
 import {
   mockDevTokens,
   mockHolders,
-  mockOrders,
   mockTopTraders,
 } from './MemeTraderData';
 
@@ -27,6 +26,7 @@ import { settings } from '../../../settings';
 import filter from '../../../assets/filter.svg';
 import TransactionFiltersPopup from '../MemeTradesComponent/TransactionFiltersPopup';
 import TraderPortfolioPopup from '../MemeTradesComponent/TraderPortfolioPopup/TraderPortfolioPopup';
+import CancelButton from '../../OrderCenter/CancelButton/CancelButton';
 
 import { useNavigate } from 'react-router-dom';
 
@@ -86,6 +86,12 @@ interface MemeOrderCenterProps {
   topTraders: LiveHolder[];
   devTokens?: DevToken[];
   trades?: any[];
+  orders?: any[];
+  router: any;
+  refetch?: () => void;
+  sendUserOperationAsync: any;
+  setChain: () => void;
+  onCancelFailed?: (error: any, order?: any) => void;
   isTradesTabVisible?: boolean;
   onToggleTradesTab?: () => void;
   trackedWalletsMap?: Map<string, any>;
@@ -200,7 +206,9 @@ const Tooltip: React.FC<{
   content: string;
   children: React.ReactNode;
   position?: 'top' | 'bottom' | 'left' | 'right';
-}> = ({ content, children, position = 'top' }) => {
+  disabled?: boolean;
+  className?: string;
+}> = ({ content, children, position = 'top', disabled = false, className = '' }) => {
   const [shouldRender, setShouldRender] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
@@ -259,6 +267,7 @@ const Tooltip: React.FC<{
   }, [position]);
 
   const handleMouseEnter = useCallback(() => {
+    if (disabled) return;
     if (fadeTimeoutRef.current) {
       clearTimeout(fadeTimeoutRef.current);
       fadeTimeoutRef.current = null;
@@ -271,7 +280,7 @@ const Tooltip: React.FC<{
       setIsVisible(true);
       fadeTimeoutRef.current = null;
     }, 10);
-  }, []);
+  }, [disabled]);
 
   const handleMouseLeave = useCallback(() => {
     if (fadeTimeoutRef.current) {
@@ -312,7 +321,7 @@ const Tooltip: React.FC<{
   return (
     <div
       ref={containerRef}
-      className="tooltip-container"
+      className={`tooltip-container ${className}`}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
@@ -562,6 +571,12 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
   topTraders = [],
   devTokens = [],
   trades = [],
+  orders = [],
+  router,
+  refetch,
+  sendUserOperationAsync,
+  setChain,
+  onCancelFailed,
   isTradesTabVisible = false,
   onToggleTradesTab,
   monUsdPrice = 0,
@@ -857,10 +872,37 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
     [topTraderRows],
   );
 
+  const liveOrders = useMemo(() => orders.flatMap((order: any) => {
+    const market = marketsData.find((item: any) => item.marketKey === order[4]);
+    if (!market || String(market.baseAddress).toLowerCase() !== String(token.id).toLowerCase()) return [];
+    const originalAmount = Number(order[2] ?? 0) / 10 ** Number(market.baseDecimals);
+    const filledAmount = Number(order[7] ?? 0) / 10 ** Number(market.baseDecimals);
+    const amount = originalAmount - filledAmount;
+    if (amount <= 0) return [];
+    return [{
+      id: `${order[4]}-${order[1]}-${order[0]}`,
+      source: order,
+      market,
+      tokenId: token.id,
+      token: market.baseAsset,
+      image: token.image,
+      type: order[3] === 1 ? 'Buy' : 'Sell',
+      amount,
+      filledAmount,
+      filledPercent: originalAmount > 0 ? filledAmount / originalAmount * 100 : 0,
+      filledValue: filledAmount * Number(order[0]) / Number(market.priceFactor),
+      value: amount * Number(order[0]) / Number(market.priceFactor),
+      distance: (Number(token.marketCap) || currentPrice * 1_000_000_000) > 0
+        ? ((Number(order[0]) / Number(market.priceFactor) * 1_000_000_000) / (Number(token.marketCap) || currentPrice * 1_000_000_000) - 1) * 100
+        : 0,
+      targetMC: Number(order[0]) / Number(market.priceFactor) * 1_000_000_000,
+    }];
+  }), [currentPrice, marketsData, orders, token.id, token.image, token.marketCap]);
+
   const availableTabs = [
     ...(isTradesTabVisible ? [{ key: 'trades', label: t('trades') }] : []),
     { key: 'positions', label: `${t('positions')} (${positions.filter(p => p.remainingTokens > 0n).length})` },
-    // { key: 'orders', label: `Orders (${mockOrders.length})` },
+    { key: 'orders', label: `${t('orders')} (${liveOrders.length})` },
     { key: 'holders', label: `${t('holders')} (${token.holders})` },
     { key: 'topTraders', label: `${t('topTraders')} (${topTraderRows.length})` },
     { key: 'devTokens', label: `${t('devTokens')} (${devTokensToShow.length})` },
@@ -1272,13 +1314,45 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
               <div className="meme-oc-header-cell">{t('token')}</div>
               <div className="meme-oc-header-cell">{t('boardType')}</div>
               <div className="meme-oc-header-cell">{t('boardAmount')}</div>
-              <div className="meme-oc-header-cell">{t('currentMc')}</div>
+              <div className="meme-oc-header-cell">{t('amountFilled')}</div>
               <div className="meme-oc-header-cell">{t('targetMc')}</div>
+              <div className="meme-oc-header-cell">{t('actions')}</div>
             </div>
             <div className="meme-oc-items">
-              {mockOrders.map((order) => (
+              {liveOrders.map((order) => (
                 <div key={order.id} className="meme-oc-item">
-                  <div className="meme-oc-cell">{order.token}</div>
+                  <div className="meme-oc-cell">
+                    <div className="oc-meme-wallet-info">
+                      <div className="meme-token-info" style={{ display: 'flex', alignItems: 'center' }}>
+                        {order.image && !tokenImageErrors[order.tokenId] ? (
+                          <img
+                            src={tokenImageUrl(order.image, 100)}
+                            alt={order.token}
+                            className="meme-token-icon"
+                            onError={() => setTokenImageErrors((prev) => ({ ...prev, [order.tokenId]: true }))}
+                          />
+                        ) : (
+                          <div
+                            className="meme-token-icon"
+                            style={{
+                              backgroundColor: 'rgba(35, 34, 41, .7)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: order.token.length <= 3 ? '14px' : '12px',
+                              fontWeight: '200',
+                              color: '#ffffff',
+                              borderRadius: '3px',
+                              letterSpacing: order.token.length > 3 ? '-0.5px' : '0',
+                            }}
+                          >
+                            {order.token.slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                        <span className="oc-meme-wallet-address">{order.token}</span>
+                      </div>
+                    </div>
+                  </div>
                   <div className="meme-oc-cell">
                     <span
                       className={`meme-order-type ${order.type.toLowerCase()}`}
@@ -1286,12 +1360,56 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                       {order.type}
                     </span>
                   </div>
-                  <div className="meme-oc-cell">{order.amount}</div>
                   <div className="meme-oc-cell">
-                    ${order.currentMC.toLocaleString()}
+                    <div className="meme-trade-info">
+                      <div className="meme-ordercenter-info">
+                        {amountMode === 'MON' && <img className="meme-ordercenter-monad-icon" src={monadicon} />}
+                        <span className={`meme-usd-amount ${order.type.toLowerCase()}`}>
+                          {fmtAmount(order.value, amountMode, monUsdPrice)}
+                        </span>
+                      </div>
+                      <span className="meme-token-amount">{fmt(order.amount)} {order.token}</span>
+                    </div>
                   </div>
                   <div className="meme-oc-cell">
-                    ${order.targetMC.toLocaleString()}
+                    <div className="meme-remaining-info">
+                      <div className="meme-remaining-container">
+                        <span className="meme-remaining meme-ordercenter-info">
+                          {amountMode === 'MON' && <img src={monadicon} alt="" className="meme-oc-monad-icon" />}
+                          {fmtAmount(order.filledValue, amountMode, monUsdPrice)}
+                        </span>
+                        <span className="meme-remaining-percentage">{order.filledPercent.toFixed(0)}%</span>
+                      </div>
+                      <div className="meme-remaining-bar">
+                        <div
+                          className="meme-remaining-bar-fill"
+                          style={{ width: `${Math.max(0, Math.min(100, order.filledPercent))}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="meme-oc-cell">
+                    <div className="meme-trade-info">
+                      <div className="meme-ordercenter-info">
+                        {amountMode === 'MON' && <img className="meme-ordercenter-monad-icon" src={monadicon} />}
+                        <span className="meme-usd-amount">{fmtAmount(order.targetMC, amountMode, monUsdPrice)}</span>
+                      </div>
+                      <span className={`meme-pnl ${order.distance >= 0 ? 'positive' : 'negative'}`}>
+                        {order.distance >= 0 ? '+' : ''}{order.distance.toFixed(1)}%
+                      </span>
+                    </div>
+                  </div>
+                  <div className="meme-oc-cell">
+                    <CancelButton
+                      order={order.source}
+                      router={router}
+                      refetch={() => refetch?.()}
+                      sendUserOperationAsync={sendUserOperationAsync}
+                      setChain={setChain}
+                      market={order.market}
+                      className="meme-action-btn"
+                      onCancelFailed={onCancelFailed}
+                    />
                   </div>
                 </div>
               ))}
@@ -2357,20 +2475,22 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
           </div>
 
           <div className="meme-oc-right-controls">
-            <button
-              onClick={onToggleWidget}
-              className={`meme-oc-quickbuy-button ${isWidgetOpen ? 'active' : ''}`}
-              disabled={!activeWalletPrivateKey}
-              style={!activeWalletPrivateKey ? {cursor: 'not-allowed'} : {}}
-            >
-              <img className="memeordercenter-lightning" src={lightning} />
+            <Tooltip content="Enable 1CT First" disabled={!!activeWalletPrivateKey} className="meme-oc-quickbuy-tooltip">
+              <button
+                onClick={onToggleWidget}
+                className={`meme-oc-quickbuy-button ${isWidgetOpen ? 'active' : ''}`}
+                disabled={!activeWalletPrivateKey}
+                style={!activeWalletPrivateKey ? {cursor: 'not-allowed'} : {}}
+              >
+                <img className="memeordercenter-lightning" src={lightning} />
 
-              {windowWidth > 768 && (
-                <span>
-                  {t('instantTrade')}
-                </span>
-              )}
-            </button>
+                {windowWidth > 768 && (
+                  <span>
+                    {t('instantTrade')}
+                  </span>
+                )}
+              </button>
+            </Tooltip>
 
             <button
               onClick={onToggleTradesTab}

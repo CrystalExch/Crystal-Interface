@@ -76,6 +76,8 @@ interface MemeChartProps {
   setSelectedInterval: (interval: string) => void;
   realtimeCallbackRef: any;
   monUsdPrice?: number;
+  showUSD: boolean;
+  onShowUSDChange: (showUSD: boolean) => void;
   tradehistory: any[];
   isMarksVisible?: boolean;
   address: any;
@@ -92,6 +94,8 @@ const MemeChart: React.FC<MemeChartProps> = ({
   setSelectedInterval,
   realtimeCallbackRef,
   monUsdPrice,
+  showUSD,
+  onShowUSDChange,
   tradehistory,
   isMarksVisible,
   address,
@@ -118,6 +122,8 @@ const MemeChart: React.FC<MemeChartProps> = ({
           isMarksVisible={isMarksVisible}
           realtimeCallbackRef={realtimeCallbackRef}
           monUsdPrice={monUsdPrice}
+          showUSD={showUSD}
+          onShowUSDChange={onShowUSDChange}
           address={address}
           devAddress={devAddress}
           trackedAddresses={trackedAddresses}
