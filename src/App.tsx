@@ -6480,6 +6480,28 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     });
   };
 
+  // pruning the cached feed when a tracked wallet is removed. without this the
+  // ingest gate stops appending future trades from that address, but old rows
+  // seeded from localStorage keep rendering in the live feed. also compacts
+  // processedTradeIds so it does not carry dead entries forever
+  useEffect(() => {
+    const trackedSet = new Set(
+      trackedWallets.map((w: any) => String(w?.address || '').toLowerCase()),
+    );
+    setTrackedWalletTrades((prev) => {
+      const kept = prev.filter((t: any) =>
+        trackedSet.has(String(t?.walletAddress || '').toLowerCase()),
+      );
+      if (kept.length === prev.length) return prev;
+      try { localStorage.setItem('crystal_tracked_wallet_trades', JSON.stringify(kept)); } catch { }
+      const keptIds = new Set(kept.map((t: any) => normTradeId(t.id)));
+      processedTradeIds.current = new Set(
+        Array.from(processedTradeIds.current).filter((id) => keptIds.has(id)),
+      );
+      return kept;
+    });
+  }, [trackedWallets]);
+
   // the tracked_trades socket is live only: it seeds a cursor on connect and
   // sends nothing for what already happened, so a freshly tracked wallet showed
   // an empty feed until its next trade. backfill the recent history once per
