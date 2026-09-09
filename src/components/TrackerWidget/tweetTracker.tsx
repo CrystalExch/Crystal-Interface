@@ -359,7 +359,7 @@ export const useTweetTracker = (enabled: boolean, walletAddress?: string | null)
             status: r.migrated ? 'graduated' : (bonding >= 0.75 ? 'graduating' : 'new'),
             source: Number(r.source) === 1 ? 'nadfun' : 'crystal',
             nadfunVersion: Number(r.source) === 1 ? 1 : 0,
-            created: 0,
+            created: Number(r.created_at ?? 0),
             price: Number(r.last_price_native ?? 0),
             marketCap: Number(r.last_price_native ?? 0) * 1e9,
             volume24h: 0,
