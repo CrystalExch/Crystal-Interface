@@ -1188,6 +1188,14 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
       return true;
     }
   });
+  const [showHoldingsUSD, setShowHoldingsUSD] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem('meme_holdings_showUSD');
+      return raw ? JSON.parse(raw) === true : showUSD;
+    } catch {
+      return showUSD;
+    }
+  });
   const limitPriceMode = showUSD ? 'USD' : 'MON';
   const [isWalletDropdownOpen, setIsWalletDropdownOpen] = useState(false);
   const [walletNames, setWalletNames] = useState<{ [address: string]: string }>({});
@@ -1371,6 +1379,10 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
   };
 
   const handleToggleCurrency = () => handleCurrencyChange(!showUSD);
+  const handleToggleHoldingsCurrency = () => setShowHoldingsUSD((show) => {
+    try { localStorage.setItem('meme_holdings_showUSD', JSON.stringify(!show)); } catch { }
+    return !show;
+  });
 
   const updateSimilarTokenPreviewPosition = useCallback((tokenId: string) => {
     const imageContainer = similarTokenImageRefs.current.get(tokenId);
@@ -5650,13 +5662,13 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           </button>
           <div
             className="meme-portfolio-stats"
-            onClick={handleToggleCurrency}
+            onClick={handleToggleHoldingsCurrency}
             style={{ cursor: 'pointer' }}
           >
             <div className="meme-portfolio-stat">
               <div className="meme-portfolio-label">{t('boardBought')}</div>
               <div className="meme-portfolio-value bought">
-                {showUSD ? (
+                {showHoldingsUSD ? (
                   <>
                     {formatUsdSmall(userStats.valueBought * monUsdPrice, 1)}
                   </>
@@ -5675,7 +5687,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             <div className="meme-portfolio-stat">
               <div className="meme-portfolio-label">{t('boardSold')}</div>
               <div className="meme-portfolio-value sold">
-                {showUSD ? (
+                {showHoldingsUSD ? (
                   <>
                     {formatUsdSmall(userStats.valueSold * monUsdPrice, 1)}
                   </>
@@ -5694,7 +5706,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             <div className="meme-portfolio-stat">
               <div className="meme-portfolio-label">{t('holding')}</div>
               <div className="meme-portfolio-value holding">
-                {showUSD ? (
+                {showHoldingsUSD ? (
                   <>
                     {formatUsdSmall(userStats.balance * currentPrice * monUsdPrice, 3)}
                   </>
@@ -5718,7 +5730,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               <div
                 className={`meme-portfolio-value pnl ${userStats.valueNet >= 0 ? 'positive' : 'negative'}`}
               >
-                {showUSD ? (
+                {showHoldingsUSD ? (
                   <>
                     {userStats.valueNet >= 0 ? '+' : '-'}
                     {formatUsdSmall(Math.abs(userStats.valueNet * monUsdPrice), 1)}
@@ -6976,8 +6988,8 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           terminalRefetch={terminalRefetch}
           userStats={userStats}
           monUsdPrice={monUsdPrice}
-          showUSD={showUSD}
-          onToggleCurrency={handleToggleCurrency}
+          showUSD={showHoldingsUSD}
+          onToggleCurrency={handleToggleHoldingsCurrency}
           nonces={nonces}
           selectedWallets={selectedWallets}
           setSelectedWallets={setSelectedWallets}

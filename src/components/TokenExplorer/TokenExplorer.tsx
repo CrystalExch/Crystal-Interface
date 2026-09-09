@@ -5557,7 +5557,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                         </div>
                       );
                     })}
-                    {(subWallets.length < 10 || !activeWalletPrivateKey) && (
+                    {(subWallets.length < 1 || !activeWalletPrivateKey) && (
                       <div
                         className="quickbuy-add-wallet-button"
                         onClick={async () => {
