@@ -988,8 +988,6 @@ const AlertsPopup: React.FC<{
   }, [isDragging, handleVolumeChange, handleVolumeChangeEnd]);
 
   const playSound = (soundType: keyof AlertSettings['sounds']) => {
-    if (!audioRef.current) return;
-
     const raw = settings.sounds[soundType];
     const dead = typeof raw === 'string' && raw.startsWith('blob:');
     const soundUrl = !raw || raw === 'Default' || dead ? stepaudio : raw;
@@ -1124,8 +1122,8 @@ const AlertsPopup: React.FC<{
                           {key === 'newPairs'
                             ? 'New Pairs'
                             : key === 'pairMigrating'
-                              ? 'Pair Migrating'
-                              : 'Migrated Sound'}
+                              ? 'Final Stretch'
+                              : 'Graduated'}
                         </span>
                         <div className="sound-controls">
                           <div className="sound-selector-dropdown">

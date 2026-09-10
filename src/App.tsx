@@ -6222,7 +6222,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   const ALERT_DEFAULTS: AlertSettings = {
     soundAlertsEnabled: true,
-    volume: 100,
+    volume: 50,
     sounds: {
       newPairs: stepaudio,
       pairMigrating: stepaudio,
@@ -6331,6 +6331,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     graduated: []
   });
   const alertSettingsRef = useRef<any>(alertSettings);
+  useEffect(() => { alertSettingsRef.current = alertSettings; }, [alertSettings]);
   const memeRealtimeCallbackRef = useRef<any>({});
 
   // prime audio playback on the first interaction so alert sounds are not blocked
