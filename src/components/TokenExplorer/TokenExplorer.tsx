@@ -1122,8 +1122,8 @@ const AlertsPopup: React.FC<{
                           {key === 'newPairs'
                             ? 'New Pairs'
                             : key === 'pairMigrating'
-                              ? 'Pair Migrating'
-                              : 'Migrated Sound'}
+                              ? 'Final Stretch'
+                              : 'Graduated'}
                         </span>
                         <div className="sound-controls">
                           <div className="sound-selector-dropdown">

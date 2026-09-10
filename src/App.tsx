@@ -6208,7 +6208,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   const ALERT_DEFAULTS: AlertSettings = {
     soundAlertsEnabled: true,
-    volume: 100,
+    volume: 50,
     sounds: {
       newPairs: stepaudio,
       pairMigrating: stepaudio,
