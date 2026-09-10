@@ -988,8 +988,6 @@ const AlertsPopup: React.FC<{
   }, [isDragging, handleVolumeChange, handleVolumeChangeEnd]);
 
   const playSound = (soundType: keyof AlertSettings['sounds']) => {
-    if (!audioRef.current) return;
-
     const raw = settings.sounds[soundType];
     const dead = typeof raw === 'string' && raw.startsWith('blob:');
     const soundUrl = !raw || raw === 'Default' || dead ? stepaudio : raw;

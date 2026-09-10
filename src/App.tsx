@@ -6317,6 +6317,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     graduated: []
   });
   const alertSettingsRef = useRef<any>(alertSettings);
+  useEffect(() => { alertSettingsRef.current = alertSettings; }, [alertSettings]);
   const memeRealtimeCallbackRef = useRef<any>({});
 
   // prime audio playback on the first interaction so alert sounds are not blocked
