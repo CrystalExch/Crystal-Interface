@@ -338,7 +338,6 @@ const TokenExplorer = lazy(loadTokenExplorer);
 const loadMemeInterface = () => import('./components/MemeInterface/MemeInterface.tsx');
 const MemeInterface = lazy(loadMemeInterface);
 
-const MERGED_PAGE = 500;
 // the subgraph indexes whichever contract generation it was deployed against, so the
 // backend is the source of truth for markets and the subgraph is only a fallback
 const fetchCanonicalMarkets = async (graphurl: string, query: string): Promise<any[]> => {
@@ -404,7 +403,7 @@ const fetchCanonicalMarkets = async (graphurl: string, query: string): Promise<a
 const fetchMergedPortfolio = async (addrs: string, signal?: AbortSignal, openOnly = false) => {
   const page = async (offset: number) => {
     const r = await fetch(
-      `${settings.backend}/user?addresses=${addrs}&merged=1&limit=${MERGED_PAGE}&offset=${offset}${openOnly ? '&open=1' : ''}`,
+      `${settings.backend}/user?addresses=${addrs}&merged=1&limit=${500}&offset=${offset}${openOnly ? '&open=1' : ''}`,
       signal ? { signal } : undefined,
     );
     return r.ok ? await r.json() : null;
@@ -414,7 +413,7 @@ const fetchMergedPortfolio = async (addrs: string, signal?: AbortSignal, openOnl
   const got = first?.merged?.positions?.length ?? 0;
   if (!first?.merged || total <= got) return first;
   const offsets: number[] = [];
-  for (let o = got; o < total; o += MERGED_PAGE) offsets.push(o);
+  for (let o = got; o < total; o += 500) offsets.push(o);
   const rest = await Promise.all(offsets.map(page));
   for (const b of rest) {
     if (b?.merged?.positions) first.merged.positions.push(...b.merged.positions);
@@ -1035,12 +1034,17 @@ const NAD_FUN_EVENTS = {
   const { config: alchemyconfig } = useAlchemyAccountContext() as any;
   const { client, address: scaAddress } = useSmartAccountClient({}) as { client: any; address: any };
   const rawSendUserOperationAsync = useCallback(
-    (params: any) => sendTransaction(alchemyconfig._internal.wagmiConfig, {
+    (params: any, prioFee: bigint = 0n, gasLimit: bigint = 0n) => sendTransaction(alchemyconfig._internal.wagmiConfig, {
       to: params.uo.target,
       data: params.uo.data,
       value: params.uo.value,
+      ...(gasLimit > 0n ? { gas: gasLimit } : {}),
+      ...(prioFee > 0n || Number(buyPriorityFee) > 0 ? {
+        maxFeePerGas: 220000000000n + (prioFee > 0n ? prioFee : BigInt(Math.round(Number(buyPriorityFee) * 1e9))),
+        maxPriorityFeePerGas: prioFee > 0n ? prioFee : BigInt(Math.round(Number(buyPriorityFee) * 1e9)),
+      } : {}),
     }),
-    [alchemyconfig],
+    [alchemyconfig, buyPriorityFee],
   );
   const [pnlShareData, setPnlShareData] = useState<{
     tokenAddress: string;
@@ -1061,10 +1065,13 @@ const NAD_FUN_EVENTS = {
   const handleSharePNL = useCallback((shareData: any) => {
     setPnlShareData(shareData);
     setpopup(27);
-  }, []); const { signTypedDataAsync } = useSignTypedData({ client })
+  }, []);
+
+  const { signTypedDataAsync } = useSignTypedData({ client })
+
   const effectiveSignTypedDataAsync = useCallback(
     async (typedData: any) => {
-      if (client) {
+      if (validOneCT) {
         return await signTypedDataAsync(typedData);
       }
       const eth = (window as any).ethereum;
@@ -1099,6 +1106,7 @@ const NAD_FUN_EVENTS = {
     },
     [client, signTypedDataAsync, scaAddress],
   );
+
   const { signMessageAsync } = useSignMessage({ client })
   const user = useUser();
   const { logout } = useLogout();
@@ -1928,28 +1936,34 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         broadcastError = sprayRawTransaction(RPC_URLS, signedTx);
       }
       else {
-        hash = await rawSendUserOperationAsync(params)
+        hash = await rawSendUserOperationAsync(params, prioFee, gasLimit)
       }
       try {
-        await Promise.race([
-          ...(returnReceipt ? [] : [new Promise<void>((resolve) => {
-            txReceiptResolvers.current.set(hash, resolve);
-          })]),
-          waitForTransactionReceipt(config, { hash, pollingInterval: noReceipt ? 2000 : 500 }).then((r) => {
-            txReceiptResolvers.current.delete(hash);
-            hash = r.transactionHash;
-            receipt = r
-          }),
-          new Promise((_, reject) =>
-            setTimeout(
-              // a timeout is not a failure: the transaction is signed and broadcast,
-              // it just has not been seen land yet, so carry the hash and let the
-              // caller report it as pending rather than telling the user it failed
-              () => reject(Object.assign(new Error('transaction still pending'), { pending: true, hash })),
-              !pk && !(validOneCT && !mainWallet) ? 20000 : 3000,
-            )
-          ),
-        ]);
+        let resolve;
+        if (!returnReceipt) {
+          resolve = txReceiptResolvers.current.get(hash);
+        }
+        if (!resolve) {
+          await Promise.race([
+            ...(returnReceipt ? [] : [new Promise<void>((resolve) => {
+              txReceiptResolvers.current.set(hash, resolve);
+            })]),
+            waitForTransactionReceipt(config, { hash, pollingInterval: noReceipt ? 2000 : 500 }).then((r) => {
+              txReceiptResolvers.current.delete(hash);
+              hash = r.transactionHash;
+              receipt = r
+            }),
+            new Promise((_, reject) =>
+              setTimeout(
+                // a timeout is not a failure: the transaction is signed and broadcast,
+                // it just has not been seen land yet, so carry the hash and let the
+                // caller report it as pending rather than telling the user it failed
+                () => reject(Object.assign(new Error('transaction still pending'), { pending: true, hash })),
+                !pk && !(validOneCT && !mainWallet) ? 20000 : 3000,
+              )
+            ),
+          ]);
+        }
       }
       catch (e: any) {
         err = e
@@ -3151,7 +3165,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const loading = (stateloading || tradesloading || addressinfoloading);
 
   const maxSpendableAmount =
-    tokenIn == eth && !client
+    tokenIn == eth
       ? (walletTokenBalances[address]?.[tokenIn] || BigInt(0)) -
         settings.chainConfig[activechain].gasamount >
         BigInt(0)
@@ -3161,7 +3175,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       : walletTokenBalances[address]?.[tokenIn] || BigInt(0);
       
   const sendMaxSpendableAmount =                             
-      (sendTokenIn == eth && !client)
+      (sendTokenIn == eth)
       ? (walletTokenBalances[address]?.[sendTokenIn] || BigInt(0)) - settings.chainConfig[activechain].gasamount > BigInt(0)
         ? (walletTokenBalances[address]?.[sendTokenIn] || BigInt(0)) - settings.chainConfig[activechain].gasamount
         : BigInt(0)
@@ -3426,7 +3440,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }
     setTransactions((prevTransactions) => {
       const newTransaction = {
-        explorerLink: `${settings.chainConfig[activechain].explorer}/tx/${_transactionHash}`,
+        explorerLink: `${settings.chainConfig[activechain].explorer}/tx/${typeof _transactionHash === 'string' ? _transactionHash : _transactionHash?.hash}`,
         currentAction: _currentAction,
         tokenIn: _tokenIn,
         tokenOut: _tokenOut,
@@ -3891,7 +3905,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const vaultDepositWalletBalance = (type: 'quote' | 'base', spendable = false) => {
     const asset = vaultDepositAssetAddress(type);
     const balance = BigInt(tokenBalances[asset] ?? 0);
-    if (!spendable || String(asset || '').toLowerCase() !== eth.toLowerCase() || client) {
+    if (!spendable || String(asset || '').toLowerCase() !== eth.toLowerCase()) {
       return balance;
     }
     const gasReserve = BigInt(settings.chainConfig[activechain].gasamount ?? 0);
@@ -6858,6 +6872,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             resolve();
             txReceiptResolvers.current.delete(log['transactionHash']);
           }
+          else {
+            txReceiptResolvers.current.set(log['transactionHash'], () => {});
+          }
 
         } catch (parseError) {
           console.log('Failed to parse WebSocket message:', parseError);
@@ -7069,6 +7086,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         if (resolveReceipt) {
           resolveReceipt();
           txReceiptResolvers.current.delete(txh);
+        }
+        else {
+          txReceiptResolvers.current.set(txh, () => {});
         }
       });
       const trackedNow = trackedAddressesRef.current.map((a) => a.toLowerCase());
@@ -10378,6 +10398,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   resolve();
                   txReceiptResolvers.current.delete(log['transactionHash']);
                 }
+                else {
+                  txReceiptResolvers.current.set(log['transactionHash'], () => {});
+                }
                 let _timestamp = parseInt(log['blockTimestamp'], 16);
                 let _orderdata = log['data'].slice(258);
                 for (let i = 0; i < _orderdata.length; i += 64) {
@@ -10722,6 +10745,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 if (resolve) {
                   resolve();
                   txReceiptResolvers.current.delete(log['transactionHash']);
+                }
+                else {
+                  txReceiptResolvers.current.set(log['transactionHash'], () => {});
                 }
                 let _timestamp = parseInt(log['blockTimestamp'], 16);
                 let _orderdata = log['data'].slice(130);
@@ -11461,6 +11487,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   resolve();
                   txReceiptResolvers.current.delete(log['transactionHash']);
                 }
+                else {
+                  txReceiptResolvers.current.set(log['transactionHash'], () => {});
+                }
                 let _timestamp = Math.floor(Date.now() / 1000);
                 tradesByMarketChanged = true;
                 if (!Array.isArray(temptradesByMarket[marketKey])) {
@@ -11692,6 +11721,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 if (resolve) {
                   resolve();
                   txReceiptResolvers.current.delete(log['transactionHash']);
+                }
+                else {
+                  txReceiptResolvers.current.set(log['transactionHash'], () => {});
                 }
                 let _timestamp = Math.floor(Date.now() / 1000);
                 let _orderdata = log['data'].slice(130);
@@ -13305,76 +13337,41 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       const editAllowance = inputAddr == eth || approvalAmount == 0n ? maxUint256 : BigInt((await readContracts(config, { contracts: [{ address: inputAddr as `0x${string}`, abi: TokenAbi, functionName: 'allowance', args: [(address || scaAddress) as `0x${string}`, router] }] }) as any[])[0]?.result ?? 0);
       let hash;
       if (editAllowance < approvalAmount) {
-        if (client) {
-          let uo = [];
-          uo.push(approve(
+        hash = await sendUserOperationAsync({
+          uo: approve(
             inputAddr as `0x${string}`,
             router,
             maxUint256,
-          ));
-          uo.push(replaceLimitOrder(
-            router,
-            0n,
-            inputAddr as `0x${string}`,
-            outputAddr as `0x${string}`,
-            false,
-            false,
-            BigInt(editingOrderSize[0]),
-            BigInt(editingOrderSize[1]),
-            BigInt(editingOrderSize[0]),
-            currentOrderSize,
-            BigInt(Math.floor(Date.now() / 1000) + 900),
-            usedRefAddress,
-          ));
-          hash = await sendUserOperationAsync({ uo });
-          newTxPopup(
-            hash,
-            'approve',
-            inputAddr,
-            '',
-            customRound(Number(approvalAmount) / 10 ** Number(tokendict[inputAddr].decimals), 3),
-            0,
-            '',
-            router,
-          );
-        } else {
-          hash = await sendUserOperationAsync({
-            uo: approve(
-              inputAddr as `0x${string}`,
-              router,
-              maxUint256,
-            )
-          });
-          newTxPopup(
-            hash,
-            'approve',
-            inputAddr,
-            '',
-            customRound(Number(approvalAmount) / 10 ** Number(tokendict[inputAddr].decimals), 3),
-            0,
-            '',
-            router,
-          );
-        }
-      }
-      if (!client || !(editAllowance < approvalAmount)) {
-        await sendUserOperationAsync({
-          uo: replaceLimitOrder(
-            router,
-            inputAddr == eth ? approvalAmount : 0n,
-            inputAddr as `0x${string}`,
-            outputAddr as `0x${string}`,
-            false,
-            false,
-            BigInt(editingOrderSize[0]),
-            BigInt(editingOrderSize[1]),
-            BigInt(editingOrderSize[0]),
-            currentOrderSize,
-            BigInt(Math.floor(Date.now() / 1000) + 900),
-            usedRefAddress,
           )
         });
+        newTxPopup(
+          hash,
+          'approve',
+          inputAddr,
+          '',
+          customRound(Number(approvalAmount) / 10 ** Number(tokendict[inputAddr].decimals), 3),
+          0,
+          '',
+          router,
+        );
       }
+
+      await sendUserOperationAsync({
+        uo: replaceLimitOrder(
+          router,
+          inputAddr == eth ? approvalAmount : 0n,
+          inputAddr as `0x${string}`,
+          outputAddr as `0x${string}`,
+          false,
+          false,
+          BigInt(editingOrderSize[0]),
+          BigInt(editingOrderSize[1]),
+          BigInt(editingOrderSize[0]),
+          currentOrderSize,
+          BigInt(Math.floor(Date.now() / 1000) + 900),
+          usedRefAddress,
+        )
+      });
 
       refetch();
       setpopup(0);
@@ -15584,7 +15581,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   ) {
                     let hash: any;
                     setIsSigning(true)
-                    if (client) {
+                    if (validOneCT) {
                       txPending.current = true
                     }
                     try {
@@ -15595,7 +15592,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             sendAmountIn,
                           )
                         });
-                        if (!client) {
+                        if (!validOneCT) {
                           txPending.current = true
                         }
                         newTxPopup(
@@ -15619,7 +15616,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             sendAmountIn,
                           )
                         });
-                        if (!client) {
+                        if (!validOneCT) {
                           txPending.current = true
                         }
                         newTxPopup(
@@ -15642,7 +15639,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       setSendAmountIn(BigInt(0));
                       setIsSigning(false)
                       await refetch()
-                      txPending.current = false
                     } catch (error) {
                       if (!(error instanceof TransactionExecutionError)) {
                         newTxPopup(
@@ -18766,7 +18762,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   ) {
                     let hash: any;
                     setIsSigning(true)
-                    if (client) {
+                    if (validOneCT) {
                       txPending.current = true
                     }
                     try {
@@ -18777,7 +18773,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             sendAmountIn,
                           )
                         }, 0n, 0n, true, '', 0);
-                        if (!client) {
+                        if (!validOneCT) {
                           txPending.current = true
                         }
                         newTxPopup(
@@ -18801,7 +18797,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             sendAmountIn,
                           )
                         }, 0n, 0n, true, '', 0);
-                        if (!client) {
+                        if (!validOneCT) {
                           txPending.current = true
                         }
                         newTxPopup(
@@ -18825,7 +18821,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       setSendAmountIn(BigInt(0));
                       setIsSigning(false)
                       await refetch()
-                      txPending.current = false
                     } catch (error) {
                       if (!(error instanceof TransactionExecutionError)) {
                         newTxPopup(
@@ -21087,7 +21082,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     onClick={() => {
                       if (connected) {
                         const newAmount =
-                          (((tokenIn == eth && !client)
+                          (((tokenIn == eth)
                             ? tokenBalances[tokenIn] -
                               settings.chainConfig[activechain].gasamount >
                               BigInt(0)
@@ -21169,7 +21164,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   if (connected && sliderPercent > 0) {
                     const newPercent = Math.max(0, sliderPercent - spotSliderIncrement);
                     const newAmount =
-                      (((tokenIn == eth && !client)
+                      (((tokenIn == eth)
                         ? tokenBalances[tokenIn] -
                           settings.chainConfig[activechain].gasamount >
                           BigInt(0)
@@ -21249,7 +21244,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   if (connected && sliderPercent < 100) {
                     const newPercent = Math.min(100, sliderPercent + spotSliderIncrement);
                     const newAmount =
-                      (((tokenIn == eth && !client)
+                      (((tokenIn == eth)
                         ? tokenBalances[tokenIn] -
                           settings.chainConfig[activechain].gasamount >
                           BigInt(0)
@@ -21334,7 +21329,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 onChange={(e) => {
                   const percent = parseInt(e.target.value);
                   const newAmount =
-                    (((tokenIn == eth && !client)
+                    (((tokenIn == eth)
                       ? tokenBalances[tokenIn] -
                         settings.chainConfig[activechain].gasamount >
                         BigInt(0)
@@ -21433,7 +21428,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     onClick={() => {
                       if (connected) {
                         const newAmount =
-                          (((tokenIn == eth && !client)
+                          (((tokenIn == eth)
                             ? tokenBalances[tokenIn] -
                               settings.chainConfig[activechain].gasamount >
                               BigInt(0)
@@ -21543,7 +21538,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               }
               let hash: any;
               setIsSigning(true);
-              if (client) {
+              if (validOneCT) {
                 txPending.current = true;
               }
               try {
@@ -21618,163 +21613,85 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       }
                     } else {
                       if (allowance < amountIn) {
-                        if (client) {
-                          let uo = []
-                          uo.push(approve(
+                        hash = await sendUserOperationAsync({
+                          uo: approve(
                             tokenIn as `0x${string}`,
                             router,
                             maxUint256
-                          ))
-                          if (tokenOut == eth) {
-                            if (orderType == 1 || multihop) {
-                              uo.push(swapExactTokensForETH(
-                                router,
-                                amountIn,
-                                (amountOutSwap * slippage + 5000n) / 10000n,
-                                activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
-                                address as `0x${string}`,
-                                BigInt(Math.floor(Date.now() / 1000) + 900),
-                                usedRefAddress as `0x${string}`
-                              ))
-                            } else {
-                              uo.push(_swap(
-                                router,
-                                BigInt(0),
-                                activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
-                                activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
-                                true,
-                                BigInt(0),
-                                amountIn,
-                                tokenIn == activeMarket.quoteAddress
-                                  ? (lowestAsk * 10000n + slippage / 2n) / slippage
-                                  : (highestBid * slippage + 5000n) / 10000n,
-                                BigInt(Math.floor(Date.now() / 1000) + 900),
-                                usedRefAddress as `0x${string}`
-                              ))
-                            }
-                          } else {
-                            if (orderType == 1 || multihop) {
-                              uo.push(swapExactTokensForTokens(
-                                router,
-                                amountIn,
-                                (amountOutSwap * slippage + 5000n) / 10000n,
-                                activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
-                                address as `0x${string}`,
-                                BigInt(Math.floor(Date.now() / 1000) + 900),
-                                usedRefAddress as `0x${string}`
-                              ))
-                            } else {
-                              uo.push(_swap(
-                                router,
-                                BigInt(0),
-                                activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
-                                activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
-                                true,
-                                BigInt(0),
-                                amountIn,
-                                tokenIn == activeMarket.quoteAddress
-                                  ? (lowestAsk * 10000n + slippage / 2n) / slippage
-                                  : (highestBid * slippage + 5000n) / 10000n,
-                                BigInt(Math.floor(Date.now() / 1000) + 900),
-                                usedRefAddress as `0x${string}`
-                              ))
-                            }
-                          }
-                          hash = await sendUserOperationAsync({ uo: uo })
-                          newTxPopup(
-                            hash,
-                            'approve',
-                            tokenIn,
-                            '',
-                            customRound(Number(amountIn) / 10 ** Number(tokendict[tokenIn].decimals), 3),
-                            0,
-                            '',
-                            router
-                          );
-                        }
-                        else {
-                          hash = await sendUserOperationAsync({
-                            uo: approve(
-                              tokenIn as `0x${string}`,
-                              router,
-                              maxUint256
-                            )
-                          })
-                          newTxPopup(
-                            hash,
-                            'approve',
-                            tokenIn,
-                            '',
-                            customRound(Number(amountIn) / 10 ** Number(tokendict[tokenIn].decimals), 3),
-                            0,
-                            '',
-                            router
-                          );
-                        }
+                          )
+                        })
+                        newTxPopup(
+                          hash,
+                          'approve',
+                          tokenIn,
+                          '',
+                          customRound(Number(amountIn) / 10 ** Number(tokendict[tokenIn].decimals), 3),
+                          0,
+                          '',
+                          router
+                        );
                       }
-                      if (!client || !(allowance < amountIn)) {
-                        if (tokenOut == eth) {
-                          if (orderType == 1 || multihop) {
-                            hash = await sendUserOperationAsync({
-                              uo: swapExactTokensForETH(
-                                router,
-                                amountIn,
-                                (amountOutSwap * slippage + 5000n) / 10000n,
-                                activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
-                                address as `0x${string}`,
-                                BigInt(Math.floor(Date.now() / 1000) + 900),
-                                usedRefAddress as `0x${string}`
-                              )
-                            }, (rpcQueryData?.gasEstimate ?? 0n) * 1500n / 1000n)
-                          } else {
-                            hash = await sendUserOperationAsync({
-                              uo: _swap(
-                                router,
-                                BigInt(0),
-                                activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
-                                activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
-                                true,
-                                BigInt(0),
-                                amountIn,
-                                tokenIn == activeMarket.quoteAddress
-                                  ? (lowestAsk * 10000n + slippage / 2n) / slippage
-                                  : (highestBid * slippage + 5000n) / 10000n,
-                                BigInt(Math.floor(Date.now() / 1000) + 900),
-                                usedRefAddress as `0x${string}`
-                              )
-                            }, (rpcQueryData?.gasEstimate ?? 0n) * 1500n / 1000n)
-                          }
+                      if (tokenOut == eth) {
+                        if (orderType == 1 || multihop) {
+                          hash = await sendUserOperationAsync({
+                            uo: swapExactTokensForETH(
+                              router,
+                              amountIn,
+                              (amountOutSwap * slippage + 5000n) / 10000n,
+                              activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
+                              address as `0x${string}`,
+                              BigInt(Math.floor(Date.now() / 1000) + 900),
+                              usedRefAddress as `0x${string}`
+                            )
+                          }, (rpcQueryData?.gasEstimate ?? 0n) * 1500n / 1000n)
                         } else {
-                          if (orderType == 1 || multihop) {
-                            hash = await sendUserOperationAsync({
-                              uo: swapExactTokensForTokens(
-                                router,
-                                amountIn,
-                                (amountOutSwap * slippage + 5000n) / 10000n,
-                                activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
-                                address as `0x${string}`,
-                                BigInt(Math.floor(Date.now() / 1000) + 900),
-                                usedRefAddress as `0x${string}`
-                              )
-                            }, (rpcQueryData?.gasEstimate ?? 0n) * 1500n / 1000n)
-                          } else {
-                            hash = await sendUserOperationAsync({
-                              uo: _swap(
-                                router,
-                                BigInt(0),
-                                activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
-                                activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
-                                true,
-                                BigInt(0),
-                                amountIn,
-                                tokenIn == activeMarket.quoteAddress
-                                  ? (lowestAsk * 10000n + slippage / 2n) / slippage
-                                  : (highestBid * slippage + 5000n) / 10000n,
-                                BigInt(Math.floor(Date.now() / 1000) + 900),
-                                usedRefAddress as `0x${string}`
-                              )
-                            }, (rpcQueryData?.gasEstimate ?? 0n) * 1500n / 1000n)
-                          }
+                          hash = await sendUserOperationAsync({
+                            uo: _swap(
+                              router,
+                              BigInt(0),
+                              activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
+                              activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
+                              true,
+                              BigInt(0),
+                              amountIn,
+                              tokenIn == activeMarket.quoteAddress
+                                ? (lowestAsk * 10000n + slippage / 2n) / slippage
+                                : (highestBid * slippage + 5000n) / 10000n,
+                              BigInt(Math.floor(Date.now() / 1000) + 900),
+                              usedRefAddress as `0x${string}`
+                            )
+                          }, (rpcQueryData?.gasEstimate ?? 0n) * 1500n / 1000n)
+                        }
+                      } else {
+                        if (orderType == 1 || multihop) {
+                          hash = await sendUserOperationAsync({
+                            uo: swapExactTokensForTokens(
+                              router,
+                              amountIn,
+                              (amountOutSwap * slippage + 5000n) / 10000n,
+                              activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
+                              address as `0x${string}`,
+                              BigInt(Math.floor(Date.now() / 1000) + 900),
+                              usedRefAddress as `0x${string}`
+                            )
+                          }, (rpcQueryData?.gasEstimate ?? 0n) * 1500n / 1000n)
+                        } else {
+                          hash = await sendUserOperationAsync({
+                            uo: _swap(
+                              router,
+                              BigInt(0),
+                              activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
+                              activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
+                              true,
+                              BigInt(0),
+                              amountIn,
+                              tokenIn == activeMarket.quoteAddress
+                                ? (lowestAsk * 10000n + slippage / 2n) / slippage
+                                : (highestBid * slippage + 5000n) / 10000n,
+                              BigInt(Math.floor(Date.now() / 1000) + 900),
+                              usedRefAddress as `0x${string}`
+                            )
+                          }, (rpcQueryData?.gasEstimate ?? 0n) * 1500n / 1000n)
                         }
                       }
                     }
@@ -21812,169 +21729,91 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       }
                     } else {
                       if (allowance < amountIn) {
-                        if (client) {
-                          let uo = []
-                          uo.push(approve(
+                        hash = await sendUserOperationAsync({
+                          uo: approve(
                             tokenIn as `0x${string}`,
                             router,
                             maxUint256
-                          ))
-                          if (tokenOut == eth) {
-                            if (orderType == 1 || multihop) {
-                              uo.push(swapTokensForExactETH(
-                                router,
-                                amountOutSwap,
-                                (amountIn * 10000n + slippage / 2n) / slippage,
-                                activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
-                                address as `0x${string}`,
-                                BigInt(Math.floor(Date.now() / 1000) + 900),
-                                usedRefAddress as `0x${string}`
-                              ))
-                            } else {
-                              uo.push(_swap(
-                                router,
-                                BigInt(0),
-                                activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
-                                activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
-                                false,
-                                BigInt(0),
-                                amountOutSwap,
-                                tokenIn == activeMarket.quoteAddress
-                                  ? (lowestAsk * 10000n + slippage / 2n) / slippage
-                                  : (highestBid * slippage + 5000n) / 10000n,
-                                BigInt(Math.floor(Date.now() / 1000) + 900),
-                                usedRefAddress as `0x${string}`
-                              ))
-                            }
-                          } else {
-                            if (orderType == 1 || multihop) {
-                              uo.push(swapTokensForExactTokens(
-                                router,
-                                amountOutSwap,
-                                (amountIn * 10000n + slippage / 2n) / slippage,
-                                activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
-                                address as `0x${string}`,
-                                BigInt(Math.floor(Date.now() / 1000) + 900),
-                                usedRefAddress as `0x${string}`
-                              ))
-                            } else {
-                              uo.push(_swap(
-                                router,
-                                BigInt(0),
-                                activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
-                                activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
-                                false,
-                                BigInt(0),
-                                amountOutSwap,
-                                tokenIn == activeMarket.quoteAddress
-                                  ? (lowestAsk * 10000n + slippage / 2n) / slippage
-                                  : (highestBid * slippage + 5000n) / 10000n,
-                                BigInt(Math.floor(Date.now() / 1000) + 900),
-                                usedRefAddress as `0x${string}`
-                              ))
-                            }
-                          }
-                          hash = await sendUserOperationAsync({ uo: uo })
-                          newTxPopup(
-                            hash,
-                            'approve',
-                            tokenIn,
-                            '',
-                            customRound(Number(amountIn) / 10 ** Number(tokendict[tokenIn].decimals), 3),
-                            0,
-                            '',
-                            router
-                          );
-                        }
-                        else {
-                          hash = await sendUserOperationAsync({
-                            uo: approve(
-                              tokenIn as `0x${string}`,
-                              router,
-                              maxUint256
-                            )
-                          })
-                          newTxPopup(
-                            hash,
-                            'approve',
-                            tokenIn,
-                            '',
-                            customRound(Number(amountIn) / 10 ** Number(tokendict[tokenIn].decimals), 3),
-                            0,
-                            '',
-                            router
-                          );
-                        }
+                          )
+                        })
+                        newTxPopup(
+                          hash,
+                          'approve',
+                          tokenIn,
+                          '',
+                          customRound(Number(amountIn) / 10 ** Number(tokendict[tokenIn].decimals), 3),
+                          0,
+                          '',
+                          router
+                        );
                       }
-                      if (!client || !(allowance < amountIn)) {
-                        if (tokenOut == eth) {
-                          if (orderType == 1 || multihop) {
-                            hash = await sendUserOperationAsync({
-                              uo: swapTokensForExactETH(
-                                router,
-                                amountOutSwap,
-                                (amountIn * 10000n + slippage / 2n) / slippage,
-                                activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
-                                address as `0x${string}`,
-                                BigInt(Math.floor(Date.now() / 1000) + 900),
-                                usedRefAddress as `0x${string}`
-                              )
-                            }, (rpcQueryData?.gasEstimate ?? 0n) * 1500n / 1000n)
-                          } else {
-                            hash = await sendUserOperationAsync({
-                              uo: _swap(
-                                router,
-                                BigInt(0),
-                                activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
-                                activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
-                                false,
-                                BigInt(0),
-                                amountOutSwap,
-                                tokenIn == activeMarket.quoteAddress
-                                  ? (lowestAsk * 10000n + slippage / 2n) / slippage
-                                  : (highestBid * slippage + 5000n) / 10000n,
-                                BigInt(Math.floor(Date.now() / 1000) + 900),
-                                usedRefAddress as `0x${string}`
-                              )
-                            }, (rpcQueryData?.gasEstimate ?? 0n) * 1500n / 1000n)
-                          }
+                      if (tokenOut == eth) {
+                        if (orderType == 1 || multihop) {
+                          hash = await sendUserOperationAsync({
+                            uo: swapTokensForExactETH(
+                              router,
+                              amountOutSwap,
+                              (amountIn * 10000n + slippage / 2n) / slippage,
+                              activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
+                              address as `0x${string}`,
+                              BigInt(Math.floor(Date.now() / 1000) + 900),
+                              usedRefAddress as `0x${string}`
+                            )
+                          }, (rpcQueryData?.gasEstimate ?? 0n) * 1500n / 1000n)
                         } else {
-                          if (orderType == 1 || multihop) {
-                            hash = await sendUserOperationAsync({
-                              uo: swapTokensForExactTokens(
-                                router,
-                                amountOutSwap,
-                                (amountIn * 10000n + slippage / 2n) / slippage,
-                                activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
-                                address as `0x${string}`,
-                                BigInt(Math.floor(Date.now() / 1000) + 900),
-                                usedRefAddress as `0x${string}`
-                              )
-                            }, (rpcQueryData?.gasEstimate ?? 0n) * 1500n / 1000n)
-                          } else {
-                            hash = await sendUserOperationAsync({
-                              uo: _swap(
-                                router,
-                                BigInt(0),
-                                activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
-                                activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
-                                false,
-                                BigInt(0),
-                                amountOutSwap,
-                                tokenIn == activeMarket.quoteAddress
-                                  ? (lowestAsk * 10000n + slippage / 2n) / slippage
-                                  : (highestBid * slippage + 5000n) / 10000n,
-                                BigInt(Math.floor(Date.now() / 1000) + 900),
-                                usedRefAddress as `0x${string}`
-                              )
-                            }, (rpcQueryData?.gasEstimate ?? 0n) * 1500n / 1000n)
-                          }
+                          hash = await sendUserOperationAsync({
+                            uo: _swap(
+                              router,
+                              BigInt(0),
+                              activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
+                              activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
+                              false,
+                              BigInt(0),
+                              amountOutSwap,
+                              tokenIn == activeMarket.quoteAddress
+                                ? (lowestAsk * 10000n + slippage / 2n) / slippage
+                                : (highestBid * slippage + 5000n) / 10000n,
+                              BigInt(Math.floor(Date.now() / 1000) + 900),
+                              usedRefAddress as `0x${string}`
+                            )
+                          }, (rpcQueryData?.gasEstimate ?? 0n) * 1500n / 1000n)
+                        }
+                      } else {
+                        if (orderType == 1 || multihop) {
+                          hash = await sendUserOperationAsync({
+                            uo: swapTokensForExactTokens(
+                              router,
+                              amountOutSwap,
+                              (amountIn * 10000n + slippage / 2n) / slippage,
+                              activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
+                              address as `0x${string}`,
+                              BigInt(Math.floor(Date.now() / 1000) + 900),
+                              usedRefAddress as `0x${string}`
+                            )
+                          }, (rpcQueryData?.gasEstimate ?? 0n) * 1500n / 1000n)
+                        } else {
+                          hash = await sendUserOperationAsync({
+                            uo: _swap(
+                              router,
+                              BigInt(0),
+                              activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
+                              activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
+                              false,
+                              BigInt(0),
+                              amountOutSwap,
+                              tokenIn == activeMarket.quoteAddress
+                                ? (lowestAsk * 10000n + slippage / 2n) / slippage
+                                : (highestBid * slippage + 5000n) / 10000n,
+                              BigInt(Math.floor(Date.now() / 1000) + 900),
+                              usedRefAddress as `0x${string}`
+                            )
+                          }, (rpcQueryData?.gasEstimate ?? 0n) * 1500n / 1000n)
                         }
                       }
                     }
                   }
                 }
-                if (!client) {
+                if (!validOneCT) {
                   txPending.current = true
                 }
                 setswitched(false);
@@ -21992,7 +21831,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   (popup as HTMLElement).style.left = `${15 / 2}px`;
                 }
                 await refetch()
-                txPending.current = false
               } catch (error: any) {
                 if (!(error instanceof TransactionExecutionError)) {
                   newTxPopup(
@@ -22037,7 +21875,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           ) : swapButton == 5 ? (
             t('connectWallet')
           ) : (
-            client ? t('swap') : t('approve')
+            validOneCT ? t('swap') : t('approve')
           )}
         </button>
       </div>
@@ -22249,7 +22087,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           </div>
         </div>
 
-        {(warning == 1 && (
+        {!txPending.current && !isSigning && ((warning == 1 && (
           <div className="price-impact-warning">{t('Warning')}</div>
         )) ||
           (warning == 2 && (
@@ -22261,7 +22099,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             <div className="price-impact-warning">
               {t('insufficientLiquidityWarningMultihop')}
             </div>
-          ))}
+          )))}
       </div>
     </div>
   );
@@ -23544,7 +23382,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     onClick={() => {
                       if (connected) {
                         const newAmount =
-                          (((tokenIn == eth && !client)
+                          (((tokenIn == eth)
                             ? tokenBalances[tokenIn] -
                               settings.chainConfig[activechain].gasamount >
                               BigInt(0)
@@ -23626,7 +23464,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   if (connected && sliderPercent > 0) {
                     const newPercent = Math.max(0, sliderPercent - spotSliderIncrement);
                     const newAmount =
-                      (((tokenIn == eth && !client)
+                      (((tokenIn == eth)
                         ? tokenBalances[tokenIn] -
                           settings.chainConfig[activechain].gasamount >
                           BigInt(0)
@@ -23706,7 +23544,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   if (connected && sliderPercent < 100) {
                     const newPercent = Math.min(100, sliderPercent + spotSliderIncrement);
                     const newAmount =
-                      (((tokenIn == eth && !client)
+                      (((tokenIn == eth)
                         ? tokenBalances[tokenIn] -
                           settings.chainConfig[activechain].gasamount >
                           BigInt(0)
@@ -23791,7 +23629,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 onChange={(e) => {
                   const percent = parseInt(e.target.value);
                   const newAmount =
-                    (((tokenIn == eth && !client)
+                    (((tokenIn == eth)
                       ? tokenBalances[tokenIn] -
                         settings.chainConfig[activechain].gasamount >
                         BigInt(0)
@@ -23890,7 +23728,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     onClick={() => {
                       if (connected) {
                         const newAmount =
-                          (((tokenIn == eth && !client)
+                          (((tokenIn == eth)
                             ? tokenBalances[tokenIn] -
                               settings.chainConfig[activechain].gasamount >
                               BigInt(0)
@@ -23977,7 +23815,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               let hash;
               const marketOrderType = limitTif === 'FAK' ? BigInt(0) : limitTif === 'FOK' ? BigInt(1) : BigInt(2);
               setIsSigning(true)
-              if (client) {
+              if (validOneCT) {
                 txPending.current = true
               }
               try {
@@ -24012,109 +23850,58 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   }
                 } else {
                   if (allowance < amountIn) {
-                    if (client) {
-                      let uo = []
-                      uo.push(approve(
+                    hash = await sendUserOperationAsync({
+                      uo: approve(
                         tokenIn as `0x${string}`,
                         router,
                         maxUint256,
-                      ))
-                      if (limitTif == 'ALO') {
-                        uo.push(limitOrder(
-                          router,
-                          BigInt(0),
-                          tokenIn as `0x${string}`,
-                          tokenOut as `0x${string}`,
-                          limitPrice,
-                          amountIn,
-                          BigInt(Math.floor(Date.now() / 1000) + 900),
-                        ))
-                      } else {
-                        uo.push(_swap(
-                          router,
-                          BigInt(0),
-                          tokenIn as `0x${string}`,
-                          tokenOut as `0x${string}`,
-                          true,
-                          marketOrderType,
-                          amountIn,
-                          limitPrice,
-                          BigInt(Math.floor(Date.now() / 1000) + 900),
-                          usedRefAddress as `0x${string}`,
-                        ))
-                      }
-                      hash = await sendUserOperationAsync({ uo: uo })
-                      newTxPopup(
-                        hash,
-                        'approve',
-                        tokenIn,
-                        '',
-                        customRound(
-                          Number(amountIn) /
-                          10 ** Number(tokendict[tokenIn].decimals),
-                          3,
-                        ),
-                        0,
-                        '',
-                        router,
-                      );
-                    }
-                    else {
-                      hash = await sendUserOperationAsync({
-                        uo: approve(
-                          tokenIn as `0x${string}`,
-                          router,
-                          maxUint256,
-                        )
-                      })
-                      newTxPopup(
-                        hash,
-                        'approve',
-                        tokenIn,
-                        '',
-                        customRound(
-                          Number(amountIn) /
-                          10 ** Number(tokendict[tokenIn].decimals),
-                          3,
-                        ),
-                        0,
-                        '',
-                        router,
-                      );
-                    }
+                      )
+                    })
+                    newTxPopup(
+                      hash,
+                      'approve',
+                      tokenIn,
+                      '',
+                      customRound(
+                        Number(amountIn) /
+                        10 ** Number(tokendict[tokenIn].decimals),
+                        3,
+                      ),
+                      0,
+                      '',
+                      router,
+                    );
                   }
-                  if (!client || !(allowance < amountIn)) {
-                    if (limitTif == 'ALO') {
-                      hash = await sendUserOperationAsync({
-                        uo: limitOrder(
-                          router,
-                          BigInt(0),
-                          tokenIn as `0x${string}`,
-                          tokenOut as `0x${string}`,
-                          limitPrice,
-                          amountIn,
-                          BigInt(Math.floor(Date.now() / 1000) + 900),
-                        )
-                      })
-                    } else {
-                      hash = await sendUserOperationAsync({
-                        uo: _swap(
-                          router,
-                          BigInt(0),
-                          tokenIn as `0x${string}`,
-                          tokenOut as `0x${string}`,
-                          true,
-                          marketOrderType,
-                          amountIn,
-                          limitPrice,
-                          BigInt(Math.floor(Date.now() / 1000) + 900),
-                          usedRefAddress as `0x${string}`,
-                        )
-                      })
-                    }
+                  if (limitTif == 'ALO') {
+                    hash = await sendUserOperationAsync({
+                      uo: limitOrder(
+                        router,
+                        BigInt(0),
+                        tokenIn as `0x${string}`,
+                        tokenOut as `0x${string}`,
+                        limitPrice,
+                        amountIn,
+                        BigInt(Math.floor(Date.now() / 1000) + 900),
+                      )
+                    })
+                  } else {
+                    hash = await sendUserOperationAsync({
+                      uo: _swap(
+                        router,
+                        BigInt(0),
+                        tokenIn as `0x${string}`,
+                        tokenOut as `0x${string}`,
+                        true,
+                        marketOrderType,
+                        amountIn,
+                        limitPrice,
+                        BigInt(Math.floor(Date.now() / 1000) + 900),
+                        usedRefAddress as `0x${string}`,
+                      )
+                    })
                   }
                 }
-                if (!client && hash) {
+                if (!validOneCT && hash) {
                   txPending.current = true
                 }
                 setInputString('');
@@ -24131,7 +23918,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   (popup as HTMLElement).style.left = `${15 / 2}px`;
                 }
                 await refetch()
-                txPending.current = false
               } catch (error: any) {
                 const stillPending = error?.pending === true;
                 if (stillPending) console.warn('spot order not seen land yet:', error?.hash)
@@ -24185,7 +23971,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           ) : limitButton == 8 ? (
             t('connectWallet')
           ) : (
-            client ? (tokenIn == activeMarket.quoteAddress ? t('buy') : t('sell')) + ' ' + activeMarket.baseAsset : t('approve')
+            validOneCT ? (tokenIn == activeMarket.quoteAddress ? t('buy') : t('sell')) + ' ' + activeMarket.baseAsset : t('approve')
           )}
         </button>
       </div>
@@ -24874,7 +24660,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             ) {
               let hash: any;
               setIsSigning(true)
-              if (client) {
+              if (validOneCT) {
                 txPending.current = true
               }
               try {
@@ -24885,7 +24671,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       amountIn,
                     )
                   });
-                  if (!client) {
+                  if (!validOneCT) {
                     txPending.current = true
                   }
                   newTxPopup(
@@ -24909,7 +24695,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       amountIn,
                     )
                   });
-                  if (!client) {
+                  if (!validOneCT) {
                     txPending.current = true
                   }
                   newTxPopup(
@@ -24942,7 +24728,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   (popup as HTMLElement).style.left = `${15 / 2}px`;
                 }
                 await refetch()
-                txPending.current = false
               } catch (error: any) {
                 if (!(error instanceof TransactionExecutionError)) {
                   newTxPopup(
@@ -25959,7 +25744,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     onClick={() => {
                       if (connected) {
                         const newAmount =
-                          (((tokenIn == eth && !client)
+                          (((tokenIn == eth)
                             ? tokenBalances[tokenIn] -
                               settings.chainConfig[activechain].gasamount >
                               BigInt(0)
@@ -26041,7 +25826,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   if (connected && sliderPercent > 0) {
                     const newPercent = Math.max(0, sliderPercent - spotSliderIncrement);
                     const newAmount =
-                      (((tokenIn == eth && !client)
+                      (((tokenIn == eth)
                         ? tokenBalances[tokenIn] -
                           settings.chainConfig[activechain].gasamount >
                           BigInt(0)
@@ -26121,7 +25906,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   if (connected && sliderPercent < 100) {
                     const newPercent = Math.min(100, sliderPercent + spotSliderIncrement);
                     const newAmount =
-                      (((tokenIn == eth && !client)
+                      (((tokenIn == eth)
                         ? tokenBalances[tokenIn] -
                           settings.chainConfig[activechain].gasamount >
                           BigInt(0)
@@ -26206,7 +25991,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 onChange={(e) => {
                   const percent = parseInt(e.target.value);
                   const newAmount =
-                    (((tokenIn == eth && !client)
+                    (((tokenIn == eth)
                       ? tokenBalances[tokenIn] -
                         settings.chainConfig[activechain].gasamount >
                         BigInt(0)
@@ -26305,7 +26090,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     onClick={() => {
                       if (connected) {
                         const newAmount =
-                          (((tokenIn == eth && !client)
+                          (((tokenIn == eth)
                             ? tokenBalances[tokenIn] -
                               settings.chainConfig[activechain].gasamount >
                               BigInt(0)
@@ -26432,7 +26217,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
               let hash;
               setIsSigning(true)
-              if (client) {
+              if (validOneCT) {
                 txPending.current = true
               }
               try {
@@ -26448,73 +26233,39 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   })
                 } else {
                   if (allowance < finalAmountIn) {
-                    if (client) {
-                      let uo = []
-                      uo.push(approve(
+                    hash = await sendUserOperationAsync({
+                      uo: approve(
                         tokenIn as `0x${string}`,
                         router,
                         maxUint256,
-                      ))
-                      uo.push(multiBatchOrders(
-                        router,
-                        BigInt(0),
-                        batches,
-                        BigInt(Math.floor(Date.now() / 1000) + 900),
-                        usedRefAddress
-                      ))
-                      hash = await sendUserOperationAsync({ uo: uo })
-                      newTxPopup(
-                        hash,
-                        'approve',
-                        tokenIn,
-                        '',
-                        customRound(
-                          Number(finalAmountIn) /
-                          10 ** Number(tokendict[tokenIn].decimals),
-                          3,
-                        ),
-                        0,
-                        '',
-                        router,
-                      );
-                    }
-                    else {
-                      hash = await sendUserOperationAsync({
-                        uo: approve(
-                          tokenIn as `0x${string}`,
-                          router,
-                          maxUint256,
-                        )
-                      })
-                      newTxPopup(
-                        hash,
-                        'approve',
-                        tokenIn,
-                        '',
-                        customRound(
-                          Number(finalAmountIn) /
-                          10 ** Number(tokendict[tokenIn].decimals),
-                          3,
-                        ),
-                        0,
-                        '',
-                        router,
-                      );
-                    }
-                  }
-                  if (!client || !(allowance < finalAmountIn)) {
-                    hash = await sendUserOperationAsync({
-                      uo: multiBatchOrders(
-                        router,
-                        BigInt(0),
-                        batches,
-                        BigInt(Math.floor(Date.now() / 1000) + 900),
-                        usedRefAddress
                       )
-                    }, 10000000n)
+                    })
+                    newTxPopup(
+                      hash,
+                      'approve',
+                      tokenIn,
+                      '',
+                      customRound(
+                        Number(finalAmountIn) /
+                        10 ** Number(tokendict[tokenIn].decimals),
+                        3,
+                      ),
+                      0,
+                      '',
+                      router,
+                    );
                   }
+                  hash = await sendUserOperationAsync({
+                    uo: multiBatchOrders(
+                      router,
+                      BigInt(0),
+                      batches,
+                      BigInt(Math.floor(Date.now() / 1000) + 900),
+                      usedRefAddress
+                    )
+                  }, 10000000n)
                 }
-                if (!client && hash) {
+                if (!validOneCT && hash) {
                   txPending.current = true
                 }
                 setInputString('');
@@ -26539,7 +26290,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   (popup as HTMLElement).style.left = `${15 / 2}px`;
                 }
                 await refetch()
-                txPending.current = false
               } catch (error: any) {
                 if (!(error instanceof TransactionExecutionError)) {
                   newTxPopup(
@@ -26595,7 +26345,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           ) : scaleButton == 12 ? (
             t('connectWallet')
           ) : scaleButton == 13 ? (
-            client ? (tokenIn == activeMarket.quoteAddress ? t('buy') : t('sell')) + ' ' + activeMarket.baseAsset : t('approve')
+            validOneCT ? (tokenIn == activeMarket.quoteAddress ? t('buy') : t('sell')) + ' ' + activeMarket.baseAsset : t('approve')
           ) : (
             (tokenIn == activeMarket.quoteAddress ? t('buy') : t('sell')) + ' ' + activeMarket.baseAsset
           )}
@@ -27483,7 +27233,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 refetch={refetch}
                 sendUserOperationAsync={sendUserOperationAsync}
                 waitForTxReceipt={(hash: string) => waitForTransactionReceipt(config, { hash: hash as `0x${string}` })}
-                client={client}
                 monUsdPrice={monUsdPrice}
                 lastRefGroupFetch={lastRefGroupFetch}
               />

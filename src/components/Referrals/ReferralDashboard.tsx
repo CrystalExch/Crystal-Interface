@@ -20,7 +20,6 @@ interface ReferralDashboardProps {
   referredCount: number;
   totalEarnedUsd: number;
   displayName: string;
-  client: any;
   isLoading: boolean;
   bgLoaded: boolean;
   setBgLoaded: (v: boolean) => void;
@@ -46,7 +45,6 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
   referredCount,
   totalEarnedUsd,
   displayName,
-  client,
   isLoading,
   bgLoaded,
   setBgLoaded,

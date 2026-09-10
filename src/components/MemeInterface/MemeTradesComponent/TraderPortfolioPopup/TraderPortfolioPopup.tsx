@@ -15,6 +15,7 @@ import {
 import { TrenchesPnlChart } from '../../../Portfolio/TrenchesPnlChart';
 import './TraderPortfolioPopup.css';
 import { createPortal } from 'react-dom';
+import { tokenImageUrl } from '../../../../utils/tokenImage';
 
 interface Position {
   tokenId: string;
@@ -1093,7 +1094,6 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                 ) : (
                   displayedPositions.map((p) => {
                     const tokenShort = p.symbol || `${p.tokenId.slice(0, 6)}…${p.tokenId.slice(-4)}`;
-                    const tokenImageUrl = p.imageUrl || null;
 
                     return (
                       <div key={p.tokenId} className={`meme-portfolio-oc-item ${activeTab === 'active' ? '' : 'meme-portfolio-oc-item-5-col'}`}>
@@ -1101,9 +1101,9 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                           <div className="oc-meme-wallet-info">
                             <div className="meme-portfolio-token-info">
                               <div className="meme-portfolio-token-icon-container">
-                                {tokenImageUrl && !tokenImageErrors[p.tokenId] ? (
+                                {p.imageUrl && !tokenImageErrors[p.tokenId] ? (
                                   <img
-                                    src={tokenImageUrl}
+                                    src={tokenImageUrl(p.imageUrl, 100)}
                                     alt={p.symbol}
                                     className="meme-portfolio-token-icon"
                                     onError={() => {

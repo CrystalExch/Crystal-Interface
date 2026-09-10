@@ -37,7 +37,6 @@ interface ReferralProps {
   refetch: any;
   sendUserOperationAsync: any;
   waitForTxReceipt: any;
-  client: any;
   monUsdPrice: any;
   lastRefGroupFetch: any;
 }
@@ -63,7 +62,6 @@ const Referrals: React.FC<ReferralProps> = ({
   refetch,
   sendUserOperationAsync,
   waitForTxReceipt,
-  client,
   monUsdPrice,
   lastRefGroupFetch,
 }) => {
@@ -404,7 +402,6 @@ const displayName = getDisplayAddress(address || '');
         referredCount={referredCount}
         totalEarnedUsd={totalEarnedUsd}
         displayName={displayName}
-        client={client}
         isLoading={isLoading}
         bgLoaded={bgLoaded}
         setBgLoaded={setBgLoaded}
