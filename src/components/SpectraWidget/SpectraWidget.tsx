@@ -42,6 +42,7 @@ import { HexColorPicker } from 'react-colorful';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { settings } from '../../settings';
 import { loadBuyPresets } from '../../utils/presetManager';
+import { tradeBps } from '../../utils/terminalFee';
 
 
 const crystal = '/CrystalLogo.png';
@@ -3390,7 +3391,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
                   encodeFunctionData({
                     abi: zeroXActionsAbi,
                     functionName: 'BASIC',
-                    args: [settings.chainConfig[activechain].eth, 9900n, contractAddress as `0x${string}`, 100n, encodeFunctionData({
+                    args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress as `0x${string}`, 100n, encodeFunctionData({
                       abi: NadFunAbi,
                       functionName: isV2 ? 'buyWithNative' : 'buy',
                       args: [{

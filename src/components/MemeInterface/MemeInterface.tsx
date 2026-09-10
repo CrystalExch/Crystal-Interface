@@ -44,6 +44,7 @@ import { tokenImageUrl } from '../../utils/tokenImage';
 import { buildNadFunV2SellActions } from '../../utils/nadfunV2';
 import approve from '../../scripts/approve';
 import _swap from '../../scripts/swap';
+import { tradeBps, BPS } from '../../utils/terminalFee';
 
 const NO_MATCH_FILTER = ['0x0000000000000000000000000000000000000000'];
 
@@ -2746,20 +2747,20 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               if (isNadFun) {
                 if (isV2) {
                   if (token.reserveQuote != 0n) {
-                    const iva = BigInt(value * 9900n / 10000n) * 99000n / 100000n;
+                    const iva = BigInt(value * tradeBps() / BPS) * 99000n / 100000n;
                     const vNative = token.reserveQuote + iva;
                     const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
                     minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
                   }
                   else {
-                    minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                    minOutput = BigInt(Math.floor(Number(value * tradeBps() / BPS) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
                   }
 
                   const actions: any = []
                   actions.push(encodeFunctionData({
                     abi: zeroXActionsAbi,
                     functionName: 'BASIC',
-                    args: [settings.chainConfig[activechain].eth, 9900n, settings.chainConfig[activechain].nadFunV2Router, 100n, encodeFunctionData({
+                    args: [settings.chainConfig[activechain].eth, tradeBps(), settings.chainConfig[activechain].nadFunV2Router, 100n, encodeFunctionData({
                       abi: NadFunAbi,
                       functionName: 'buyWithNative',
                       args: [{
@@ -2789,12 +2790,12 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                     value,
                   };
                 } else if (token.migrated) {
-                  minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                  minOutput = BigInt(Math.floor(Number(value * tradeBps() / BPS) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
                   const actions: any = []
                   actions.push(encodeFunctionData({
                     abi: zeroXActionsAbi,
                     functionName: 'BASIC',
-                    args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                    args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
                       abi: NadFunAbi,
                       functionName: 'buy',
                       args: [{
@@ -2826,20 +2827,20 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 }
                 else {
                   if (token.reserveQuote != 0n) {
-                    const iva = BigInt(value * 9900n / 10000n) * 99000n / 100000n;
+                    const iva = BigInt(value * tradeBps() / BPS) * 99000n / 100000n;
                     const vNative = token.reserveQuote + iva;
                     const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
                     minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
                   }
                   else {
-                    minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                    minOutput = BigInt(Math.floor(Number(value * tradeBps() / BPS) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
                   }
 
                   const actions: any = []
                   actions.push(encodeFunctionData({
                     abi: zeroXActionsAbi,
                     functionName: 'BASIC',
-                    args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                    args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
                       abi: NadFunAbi,
                       functionName: 'buy',
                       args: [{
@@ -2873,24 +2874,24 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 if (token.migrated) {
                   if (token.reserveQuote != 0n) {
                     const feeNum = poolFeeNumFor(token);
-                    const iva = BigInt(value * 9900n / 10000n) * 99970n / 100000n;
+                    const iva = BigInt(value * tradeBps() / BPS) * 99970n / 100000n;
                     const vNative = token.reserveBase * iva * feeNum;
                     const vToken = (token.reserveQuote * 10000n) + (iva * feeNum);
                     minOutput = (vNative / vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
                   }
                   else {
-                    minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                    minOutput = BigInt(Math.floor(Number(value * tradeBps() / BPS) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
                   }
                 }
                 else {
                   if (token.reserveQuote != 0n) {
-                    const iva = BigInt(value * 9900n / 10000n) * 99000n / 100000n;
+                    const iva = BigInt(value * tradeBps() / BPS) * 99000n / 100000n;
                     const vNative = token.reserveQuote + iva;
                     const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
                     minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
                   }
                   else {
-                    minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                    minOutput = BigInt(Math.floor(Number(value * tradeBps() / BPS) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
                   }
                 }
 
@@ -2898,10 +2899,10 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
                     abi: CrystalRouterAbi,
                     functionName: 'buy',
-                    args: [true, token.id as `0x${string}`, value * 9900n / 10000n, BigInt(minOutput)],
+                    args: [true, token.id as `0x${string}`, value * tradeBps() / BPS, BigInt(minOutput)],
                   })],
                 }))
                 actions.push(encodeFunctionData({
@@ -3015,20 +3016,20 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           if (isNadFun) {
             if (isV2) {
               if (token.reserveQuote != 0n) {
-                const iva = BigInt(value * 9900n / 10000n) * 99000n / 100000n;
+                const iva = BigInt(value * tradeBps() / BPS) * 99000n / 100000n;
                 const vNative = token.reserveQuote + iva;
                 const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
                 minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
               }
               else {
-                minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                minOutput = BigInt(Math.floor(Number(value * tradeBps() / BPS) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
               }
 
               const actions: any = []
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
                 functionName: 'BASIC',
-                args: [settings.chainConfig[activechain].eth, 9900n, settings.chainConfig[activechain].nadFunV2Router, 100n, encodeFunctionData({
+                args: [settings.chainConfig[activechain].eth, tradeBps(), settings.chainConfig[activechain].nadFunV2Router, 100n, encodeFunctionData({
                   abi: NadFunAbi,
                   functionName: 'buyWithNative',
                   args: [{
@@ -3058,12 +3059,12 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 value,
               };
             } else if (token.migrated) {
-              minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+              minOutput = BigInt(Math.floor(Number(value * tradeBps() / BPS) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
               const actions: any = []
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
                 functionName: 'BASIC',
-                args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
                   abi: NadFunAbi,
                   functionName: 'buy',
                   args: [{
@@ -3095,20 +3096,20 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             }
             else {
               if (token.reserveQuote != 0n) {
-                const iva = BigInt(value * 9900n / 10000n) * 99000n / 100000n;
+                const iva = BigInt(value * tradeBps() / BPS) * 99000n / 100000n;
                 const vNative = token.reserveQuote + iva;
                 const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
                 minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
               }
               else {
-                minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                minOutput = BigInt(Math.floor(Number(value * tradeBps() / BPS) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
               }
 
               const actions: any = []
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
                 functionName: 'BASIC',
-                args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
                   abi: NadFunAbi,
                   functionName: 'buy',
                   args: [{
@@ -3142,24 +3143,24 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             if (token.migrated) {
               if (token.reserveQuote != 0n) {
                 const feeNum = poolFeeNumFor(token);
-                const iva = BigInt(value * 9900n / 10000n) * 99970n / 100000n;
+                const iva = BigInt(value * tradeBps() / BPS) * 99970n / 100000n;
                 const vNative = token.reserveBase * iva * feeNum;
                 const vToken = (token.reserveQuote * 10000n) + (iva * feeNum);
                 minOutput = (vNative / vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
               }
               else {
-                minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                minOutput = BigInt(Math.floor(Number(value * tradeBps() / BPS) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
               }
             }
             else {
               if (token.reserveQuote != 0n) {
-                const iva = BigInt(value * 9900n / 10000n) * 99000n / 100000n;
+                const iva = BigInt(value * tradeBps() / BPS) * 99000n / 100000n;
                 const vNative = token.reserveQuote + iva;
                 const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
                 minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
               }
               else {
-                minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                minOutput = BigInt(Math.floor(Number(value * tradeBps() / BPS) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
               }
             }
 
@@ -3167,10 +3168,10 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'BASIC',
-              args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+              args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
                 abi: CrystalRouterAbi,
                 functionName: 'buy',
-                args: [true, token.id as `0x${string}`, value * 9900n / 10000n, BigInt(minOutput)],
+                args: [true, token.id as `0x${string}`, value * tradeBps() / BPS, BigInt(minOutput)],
               })],
             }))
             actions.push(encodeFunctionData({

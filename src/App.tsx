@@ -480,6 +480,7 @@ import { useSharedContext } from './contexts/SharedContext.tsx';
 import CopyButton from './components/CopyButton/CopyButton.tsx';
 import { defaultMetrics } from './components/TokenExplorer/TokenData.ts';
 import { useTrackedWalletStorage } from './hooks/useTrackedWalletStorage.ts';
+import { tradeBps } from './utils/terminalFee';
 
 type LaunchpadTrade = {
   id: string;
@@ -9069,7 +9070,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
                     abi: NadFunAbi,
                     functionName: 'buy',
                     args: [{
@@ -9111,7 +9112,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
                     abi: NadFunAbi,
                     functionName: 'buy',
                     args: [{
@@ -9191,7 +9192,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
                     abi: NadFunAbi,
                     functionName: 'buy',
                     args: [{
@@ -9233,7 +9234,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
                     abi: NadFunAbi,
                     functionName: 'buy',
                     args: [{

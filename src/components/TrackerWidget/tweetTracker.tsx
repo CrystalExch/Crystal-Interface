@@ -11,6 +11,7 @@ import { zeroXAbi } from '../../abis/zeroXAbi';
 import { zeroXActionsAbi } from '../../abis/zeroXActionsAbi';
 import { encodeFunctionData } from 'viem';
 import { loadBuyPresets } from '../../utils/presetManager';
+import { tradeBps } from '../../utils/terminalFee';
 
 
 export const trackApiUrl = () => `${settings.backend.replace(/\/+$/, '')}/x/track`;
@@ -659,7 +660,7 @@ export const useQuickBuy = ({
                   encodeFunctionData({
                     abi: zeroXActionsAbi,
                     functionName: 'BASIC',
-                    args: [settings.chainConfig[activechain].eth, 9900n, contractAddress as `0x${string}`, 100n, encodeFunctionData({
+                    args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress as `0x${string}`, 100n, encodeFunctionData({
                       abi: NadFunAbi,
                       functionName: isV2 ? 'buyWithNative' : 'buy',
                       args: [{

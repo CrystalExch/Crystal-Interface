@@ -60,6 +60,7 @@ import { zeroXAbi } from '../../abis/zeroXAbi.ts';
 import FilterPopup, { type ExplorerFilterTab, type ExplorerFilterSection } from './FilterPopup';
 
 import './TokenExplorer.css';
+import { tradeBps } from '../../utils/terminalFee';
 
 interface Token {
   id: string;
@@ -4509,7 +4510,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
                     abi: NadFunAbi,
                     functionName: 'buyWithNative',
                     args: [{
@@ -4545,7 +4546,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
                     abi: NadFunAbi,
                     functionName: 'buy',
                     args: [{
@@ -4587,7 +4588,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
                     abi: NadFunAbi,
                     functionName: 'buy',
                     args: [{
@@ -4673,7 +4674,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
                     abi: NadFunAbi,
                     functionName: 'buyWithNative',
                     args: [{
@@ -4709,7 +4710,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
                     abi: NadFunAbi,
                     functionName: 'buy',
                     args: [{
@@ -4751,7 +4752,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
                     abi: NadFunAbi,
                     functionName: 'buy',
                     args: [{
