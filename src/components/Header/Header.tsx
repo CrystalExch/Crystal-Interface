@@ -32,7 +32,7 @@ import { NadFunAbi } from '../../abis/NadFun.ts';
 import { zeroXActionsAbi } from '../../abis/zeroXActionsAbi.ts';
 import { zeroXAbi } from '../../abis/zeroXAbi.ts';
 import { settings as appSettings } from '../../settings';
-import { tradeBps } from '../../utils/terminalFee';
+import { tradeBpsFor } from '../../utils/terminalFee';
 
 interface Language {
   code: string;
@@ -535,7 +535,7 @@ const Header: React.FC<HeaderProps> = ({
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
                 functionName: 'BASIC',
-                args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
+                args: [settings.chainConfig[activechain].eth, tradeBpsFor(addr), contractAddress, 100n, encodeFunctionData({
                   abi: NadFunAbi,
                   functionName: 'buy',
                   args: [{
@@ -573,7 +573,7 @@ const Header: React.FC<HeaderProps> = ({
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
                 functionName: 'BASIC',
-                args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
+                args: [settings.chainConfig[activechain].eth, tradeBpsFor(addr), contractAddress, 100n, encodeFunctionData({
                   abi: NadFunAbi,
                   functionName: 'buy',
                   args: [{
@@ -647,7 +647,7 @@ const Header: React.FC<HeaderProps> = ({
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
                 functionName: 'BASIC',
-                args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
+                args: [settings.chainConfig[activechain].eth, tradeBpsFor(account.address), contractAddress, 100n, encodeFunctionData({
                   abi: NadFunAbi,
                   functionName: 'buy',
                   args: [{
@@ -685,7 +685,7 @@ const Header: React.FC<HeaderProps> = ({
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
                 functionName: 'BASIC',
-                args: [settings.chainConfig[activechain].eth, tradeBps(), contractAddress, 100n, encodeFunctionData({
+                args: [settings.chainConfig[activechain].eth, tradeBpsFor(account.address), contractAddress, 100n, encodeFunctionData({
                   abi: NadFunAbi,
                   functionName: 'buy',
                   args: [{

@@ -35,7 +35,7 @@ import tweet from '../../assets/tweet.png';
 import { formatCommas } from '../../utils/numberDisplayFormat.ts';
 import { TwitterHover } from '../TwitterHover/TwitterHover';
 import './PredictExplorer.css';
-import { tradeBps } from '../../utils/terminalFee';
+import { tradeBpsFor } from '../../utils/terminalFee';
 
 interface Token {
   id: string;
@@ -3022,7 +3022,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                     functionName: 'BASIC',
                     args: [
                       settings.chainConfig[activechain].eth,
-                      tradeBps(),
+                      tradeBpsFor(addr),
                       contractAddress,
                       100n,
                       encodeFunctionData({
@@ -3108,7 +3108,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                     functionName: 'BASIC',
                     args: [
                       settings.chainConfig[activechain].eth,
-                      tradeBps(),
+                      tradeBpsFor(addr),
                       contractAddress,
                       100n,
                       encodeFunctionData({
@@ -3234,7 +3234,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                     functionName: 'BASIC',
                     args: [
                       settings.chainConfig[activechain].eth,
-                      tradeBps(),
+                      tradeBpsFor(account.address),
                       contractAddress,
                       100n,
                       encodeFunctionData({
@@ -3320,7 +3320,7 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                     functionName: 'BASIC',
                     args: [
                       settings.chainConfig[activechain].eth,
-                      tradeBps(),
+                      tradeBpsFor(account.address),
                       contractAddress,
                       100n,
                       encodeFunctionData({

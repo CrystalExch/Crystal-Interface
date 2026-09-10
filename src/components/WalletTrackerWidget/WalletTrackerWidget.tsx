@@ -41,7 +41,7 @@ import {
 import { zeroXActionsAbi } from '../../abis/zeroXActionsAbi.ts';
 import { zeroXAbi } from '../../abis/zeroXAbi.ts';
 import { loadBuyPresets } from '../../utils/presetManager';
-import { tradeBps } from '../../utils/terminalFee';
+import { tradeBpsFor } from '../../utils/terminalFee';
 interface GqlPosition {
   tokenId: string;
   symbol: string;
@@ -781,7 +781,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                   functionName: 'BASIC',
                   args: [
                     appSettings.chainConfig[activechain].eth,
-                    tradeBps(),
+                    tradeBpsFor(addr),
                     contractAddress,
                     100n,
                     encodeFunctionData({
@@ -834,7 +834,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                   functionName: 'BASIC',
                   args: [
                     appSettings.chainConfig[activechain].eth,
-                    tradeBps(),
+                    tradeBpsFor(addr),
                     contractAddress,
                     100n,
                     encodeFunctionData({
@@ -929,7 +929,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                   functionName: 'BASIC',
                   args: [
                     appSettings.chainConfig[activechain].eth,
-                    tradeBps(),
+                    tradeBpsFor(account.address),
                     contractAddress,
                     100n,
                     encodeFunctionData({
@@ -982,7 +982,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                   functionName: 'BASIC',
                   args: [
                     appSettings.chainConfig[activechain].eth,
-                    tradeBps(),
+                    tradeBpsFor(account.address),
                     contractAddress,
                     100n,
                     encodeFunctionData({
