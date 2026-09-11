@@ -287,22 +287,6 @@ import { ChevronDown, Play, RotateCcw, SearchIcon, Volume2 } from 'lucide-react'
 import stepaudio from './assets/step_audio.mp3';
 import backaudio from './assets/back_audio.mp3';
 
-// chart callbacks run inside setState updaters, so a throw from one aborts the
-// update and leaves the series frozen for the rest of the session. swallowing
-// silently would hide the next real bug, so the first rejection is reported
-let chartBarRejectionLogged = false;
-const emitChartBar = (cb: any, bar: any) => {
-  if (!cb) return;
-  try {
-    cb(bar);
-  } catch (e) {
-    if (!chartBarRejectionLogged) {
-      chartBarRejectionLogged = true;
-      console.warn('[chart] the series rejected a realtime bar; later ones are suppressed', e);
-    }
-  }
-};
-
 // import main app components
 // route pages load lazily so the entry bundle only carries the shared shell
 // and the clob trade layout; each page's code (and css) arrives on navigation.
@@ -2992,6 +2976,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const realtimeCallbackRef = useRef<any>({});
   const klineTargetsRef = useRef<Record<string, any>>({});
   const klineCurrentRef = useRef<Record<string, any>>({});
+  const klineRealtimeCallbackRefs = useRef<Record<string, any>>({});
   const klineRafRef = useRef<number | null>(null);
   const initialMousePosRef = useRef(0);
   const initialHeightRef = useRef(0);
@@ -3018,7 +3003,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     Object.keys(targets).forEach((key) => {
       const target = targets[key];
-      if (!target || !realtimeCallbackRef.current[key]) {
+      const callbackRef = klineRealtimeCallbackRefs.current[key] ?? realtimeCallbackRef;
+      if (!target || !callbackRef.current[key]) {
         return;
       }
 
@@ -3033,7 +3019,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           volume: 0,
         };
         klineCurrentRef.current[key] = seed;
-        realtimeCallbackRef.current[key](seed);
+        callbackRef.current[key](seed);
         hasActive = true;
         return;
       }
@@ -3059,10 +3045,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
       if (done) {
         klineCurrentRef.current[key] = { ...target };
-        realtimeCallbackRef.current[key](target);
+        callbackRef.current[key](target);
+        delete klineTargetsRef.current[key];
       } else {
         klineCurrentRef.current[key] = next;
-        realtimeCallbackRef.current[key](next);
+        callbackRef.current[key](next);
         hasActive = true;
       }
     });
@@ -3078,13 +3065,21 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     key: string,
     bar: any,
     options?: { immediate?: boolean },
+    callbackRef: any = realtimeCallbackRef,
   ) => {
     if (!key) return;
+    const previousTarget = klineTargetsRef.current[key];
+    const previousCallbackRef = klineRealtimeCallbackRefs.current[key] ?? realtimeCallbackRef;
+    if (previousTarget && previousTarget.time !== bar.time && previousCallbackRef.current[key]) {
+      klineCurrentRef.current[key] = { ...previousTarget };
+      previousCallbackRef.current[key](previousTarget);
+    }
     klineTargetsRef.current[key] = bar;
+    klineRealtimeCallbackRefs.current[key] = callbackRef;
     const focused = typeof document !== 'undefined' && !document.hidden;
     const shouldLerp = focused && !options?.immediate;
 
-    if (!realtimeCallbackRef.current[key]) {
+    if (!callbackRef.current[key]) {
       if (!shouldLerp) {
         klineCurrentRef.current[key] = { ...bar };
       }
@@ -3092,12 +3087,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }
 
     if (!shouldLerp) {
-      if (klineRafRef.current !== null) {
-        cancelAnimationFrame(klineRafRef.current);
-        klineRafRef.current = null;
-      }
       klineCurrentRef.current[key] = { ...bar };
-      realtimeCallbackRef.current[key](bar);
+      callbackRef.current[key](bar);
+      delete klineTargetsRef.current[key];
       return;
     }
 
@@ -6355,9 +6347,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }
   });
   const [memeTrades, setMemeTrades] = useState<LaunchpadTrade[]>([]);
+  const [memeChartData, setMemeChartData] = useState<[DataPoint[], string, boolean, any?]>([[], '', showChartOutliers]);
   const chartTradeIdsRef = useRef<Set<string>>(new Set());
-  const applyLiveTradeToChart = (tradeId: string, startPrice: number, endPrice: number, volNative: number) => {
-    const key = normTradeId(tradeId);
+  const applyLiveTradeToChart = (trade: any) => {
+    const key = normTradeId(trade.id);
     const seen = chartTradeIdsRef.current;
     if (seen.has(key)) return;
     seen.add(key);
@@ -6365,35 +6358,55 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       const it = seen.values();
       for (let k = 0; k < 1500; k++) seen.delete(it.next().value as string);
     }
-    setChartData((prev: any) => {
+    setMemeChartData((prev: any) => {
       if (!prev || !Array.isArray(prev) || prev.length < 2) return prev;
       const [bars, barKey, flag] = prev;
-      const resSecs = chartResolutionSeconds(barKey);
-      const now = Date.now();
-      const bucket = Math.floor(now / (resSecs * 1000)) * resSecs * 1000;
       const updated = [...bars];
-      const last = updated[updated.length - 1];
-      if (!last || last.time < bucket) {
-        const prevClose = last?.close ?? startPrice;
-        const open = prevClose;
-        const newBar = {
-          time: bucket,
-          open,
-          high: Math.max(open, Math.max(startPrice, endPrice)),
-          low: Math.min(open, Math.min(startPrice, endPrice)),
-          close: endPrice,
-          volume: volNative || 0,
+      const lastBarIndex = updated.length - 1;
+      const lastBar = updated[lastBarIndex];
+      const closePrice = Number(trade.price) / 1e9;
+      const rawVolume = Number(trade.nativeAmount) / 1e18 || 0;
+      const tradeTimeSec = Number(trade.time);
+      const flooredTradeTimeSec = Math.floor(tradeTimeSec / chartResolutionSeconds(barKey)) * chartResolutionSeconds(barKey);
+      const lastBarTimeSec = Math.floor(new Date(lastBar?.time).getTime() / 1000);
+      if (flooredTradeTimeSec === lastBarTimeSec) {
+        updated[lastBarIndex] = {
+          ...lastBar,
+          high: Math.max(lastBar.high, closePrice),
+          low: Math.min(lastBar.low, closePrice),
+          close: closePrice,
+          volume: (lastBar.volume || 0) + rawVolume,
         };
-        updated.push(newBar);
-        emitChartBar(memeRealtimeCallbackRef.current?.[barKey], newBar);
-      } else {
-        const cur = { ...last };
-        cur.high = Math.max(cur.high, Math.max(startPrice, endPrice));
-        cur.low = Math.min(cur.low, Math.min(startPrice, endPrice));
-        cur.close = endPrice;
-        cur.volume = (cur.volume || 0) + (volNative || 0);
-        updated[updated.length - 1] = cur;
-        emitChartBar(memeRealtimeCallbackRef.current?.[barKey], cur);
+        if (barKey) {
+          queueKlineUpdate(barKey, {
+            ...lastBar,
+            high: Math.max(lastBar.high, closePrice),
+            low: Math.min(lastBar.low, closePrice),
+            close: closePrice,
+            volume: (lastBar.volume || 0) + rawVolume,
+            lastClose: lastBar?.close ?? closePrice,
+          }, undefined, memeRealtimeCallbackRef);
+        }
+      } else if (!lastBar || flooredTradeTimeSec > lastBarTimeSec) {
+        updated.push({
+          time: flooredTradeTimeSec * 1000,
+          open: lastBar?.close ?? closePrice,
+          high: Math.max(lastBar?.close ?? closePrice, closePrice),
+          low: Math.min(lastBar?.close ?? closePrice, closePrice),
+          close: closePrice,
+          volume: rawVolume,
+        });
+        if (barKey) {
+          queueKlineUpdate(barKey, {
+            time: flooredTradeTimeSec * 1000,
+            open: lastBar?.close ?? closePrice,
+            high: Math.max(lastBar?.close ?? closePrice, closePrice),
+            low: Math.min(lastBar?.close ?? closePrice, closePrice),
+            close: closePrice,
+            volume: rawVolume,
+            lastClose: lastBar?.close ?? closePrice,
+          }, undefined, memeRealtimeCallbackRef);
+        }
       }
       if (updated.length > 1200) updated.splice(0, updated.length - 1200);
       return [updated, barKey, flag];
@@ -7095,15 +7108,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       const trackedNow = trackedAddressesRef.current.map((a) => a.toLowerCase());
       if (msg.kind !== 'snapshot') {
         [...added]
-          .sort((a: any, b: any) => num(a.time) - num(b.time))
+          .sort((a: any, b: any) => num(a.blockNumber) - num(b.blockNumber) || num(String(a.id ?? '').split('-').pop()) - num(String(b.id ?? '').split('-').pop()))
           .forEach((t: any) => {
-            const px = num(t.price) / 1e9;
-            applyLiveTradeToChart(String(t.id ?? ''), px, px, wei(t.nativeAmount));
+            applyLiveTradeToChart(t);
           });
       }
       const mapped = added.map((t: any) => ({
         id: String(t.id ?? ''),
         timestamp: num(t.time),
+        blockNumber: num(t.blockNumber),
         isBuy: !!t.isBuy,
         price: num(t.price) / 1e9,
         tokenAmount: wei(t.tokenAmount),
@@ -7120,7 +7133,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           byId.set(key, t);
         });
         return Array.from(byId.values())
-          .sort((a: any, b: any) => num(b.timestamp) - num(a.timestamp))
+          .sort((a: any, b: any) => num(b.blockNumber) - num(a.blockNumber) || num(String(b.id ?? '').split('-').pop()) - num(String(a.id ?? '').split('-').pop()))
           .slice(0, 100);
       });
     }));
@@ -7620,7 +7633,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     });
     memeDevTokenIdsRef.current = new Set();
     chartTradeIdsRef.current = new Set();
-    setChartData([[], '', true]);
+    setMemeChartData([[], '', true]);
 
     // 'full' = everything (token change, rebaseline), 'poll' = no series, ws-guarded
     // application, 'series' = klines + trades only, for interval/tracked switches
@@ -7747,9 +7760,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     : memeInterval.slice(0, -1);
 
           if (!isPoll) {
-            setChartData([bars, m.symbol + "MON" + resForChart, true, m.monUsd ?? null]);
+            setMemeChartData([bars, m.symbol + "MON" + resForChart, true, m.monUsd ?? null]);
           } else if (bars.length) {
-            setChartData((prev: any) => {
+            setMemeChartData((prev: any) => {
               const existing = Array.isArray(prev) ? prev[0] : null;
               if (Array.isArray(existing) && existing.length > 0) return prev;
               return [bars, m.symbol + "MON" + resForChart, true];
@@ -7996,7 +8009,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   ? staleInterval.slice(0, -1).toUpperCase() + "S"
                   : staleInterval.slice(0, -1);
         if (mode === 'full') {
-          setChartData([[], token.symbol + "MON" + resForChart, true]);
+          setMemeChartData([[], token.symbol + "MON" + resForChart, true]);
           setTokenData({ ...token, mini: [{ open: 0.000083878 * 1e9 }] });
           setMemeTrades([]);
           setMemeHolders([]);
@@ -15592,7 +15605,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             recipient as `0x${string}`,
                             sendAmountIn,
                           )
-                        });
+                        }, 100000n);
                         if (!validOneCT) {
                           txPending.current = true
                         }
@@ -15616,7 +15629,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             recipient as `0x${string}`,
                             sendAmountIn,
                           )
-                        });
+                        }, 100000n);
                         if (!validOneCT) {
                           txPending.current = true
                         }
@@ -18773,7 +18786,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             oneCTDepositAddress as `0x${string}`,
                             sendAmountIn,
                           )
-                        }, 0n, 0n, true, '', 0);
+                        }, 100000n, 0n, true, '', 0);
                         if (!validOneCT) {
                           txPending.current = true
                         }
@@ -18797,7 +18810,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             oneCTDepositAddress as `0x${string}`,
                             sendAmountIn,
                           )
-                        }, 0n, 0n, true, '', 0);
+                        }, 100000n, 0n, true, '', 0);
                         if (!validOneCT) {
                           txPending.current = true
                         }
@@ -24671,7 +24684,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       recipient as `0x${string}`,
                       amountIn,
                     )
-                  });
+                  }, 100000n);
                   if (!validOneCT) {
                     txPending.current = true
                   }
@@ -24695,7 +24708,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       recipient as `0x${string}`,
                       amountIn,
                     )
-                  });
+                  }, 100000n);
                   if (!validOneCT) {
                     txPending.current = true
                   }
@@ -26853,7 +26866,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 realtimeCallbackRef={memeRealtimeCallbackRef}
                 selectedInterval={memeSelectedInterval}
                 setSelectedInterval={setMemeSelectedInterval}
-                chartData={chartData}
+                chartData={memeChartData}
                 page={page}
                 similarTokens={memeSimilarTokens}
                 token={token}
@@ -26880,7 +26893,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               />
             }
           />
-          <Route path="/launchpad"
+          {/* <Route path="/launchpad"
             element={
               <TokenBoard
                 sendUserOperationAsync={sendUserOperationAsync}
@@ -26923,7 +26936,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 selectedIntervalRef={memeSelectedIntervalRef}
               />
             }
-          />
+          /> */}
           <Route path="/earn" element={<Navigate to={getEarnDefaultRoute()} replace />} />
           <Route path="/earn/*"
             element={
@@ -27238,7 +27251,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 lastRefGroupFetch={lastRefGroupFetch}
               />
             } />
-          <Route path="/launchpad/create"
+          {/* <Route path="/launchpad/create"
             element={
               <Launchpad
                 address={address}
@@ -27253,7 +27266,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 setpopup={setpopup}
                 activechain={activechain}
               />
-            } />
+            } /> */}
           {/* <Route path="/sneakylending"
             element={
               <Lending
