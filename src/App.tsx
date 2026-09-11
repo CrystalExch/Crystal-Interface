@@ -288,11 +288,6 @@ import stepaudio from './assets/step_audio.mp3';
 import backaudio from './assets/back_audio.mp3';
 
 // import main app components
-// route pages load lazily so the entry bundle only carries the shared shell
-// and the clob trade layout; each page's code (and css) arrives on navigation.
-// loaders are named so the hover prefetcher below can warm them early
-const loadPortfolio = () => import('./components/Portfolio/Portfolio.tsx');
-const Portfolio = lazy(loadPortfolio);
 import ChartComponent from './components/Chart/Chart.tsx';
 import TokenInfoPopupContent from './components/Header/ChartHeader/TokenInfo/TokenInfoPopup/TokenInfoPopupContent.tsx';
 import ChartOrderbookPanel from './components/ChartOrderbookPanel/ChartOrderbookPanel.tsx';
@@ -307,13 +302,34 @@ import PortfolioPopupGraph from './components/Portfolio/PortfolioGraph/Portfolio
 import ToggleSwitch from './components/ToggleSwitch/ToggleSwitch.tsx';
 import TooltipLabel from './components/TooltipLabel/TooltipLabel.tsx';
 import TransactionPopupManager from './components/TransactionPopupManager/TransactionPopupManager';
+import MemeTransactionPopupManager from './components/MemeTransactionPopup/MemeTransactionPopupManager';
 import MiniChart from './components/Header/ChartHeader/TokenInfo/MiniChart/MiniChart.tsx';
+import ImportWalletsPopup from './components/Tracker/ImportWalletsPopup.tsx';
+import TradingPresetsPopup from './components/Tracker/TradingPresetsPopup/TradingPresetsPopup';
+import LiveTradesSettingsPopup from './components/Tracker/LiveTradesSettingsPopup/LiveTradesSettingsPopup.tsx';
+import SimpleOrdersContainer from './components/SimpleOrdersContainer/SimpleOrdersContainer';
+import SidebarNav from './components/SidebarNav/SidebarNav';
+import { showLoadingPopup, updatePopup } from './components/MemeTransactionPopup/MemeTransactionPopupManager';
+import TrackerWidget from './components/TrackerWidget/TrackerWidget.tsx';
+import SpectraWidget, { Tooltip } from './components/SpectraWidget/SpectraWidget.tsx';
+import PNLWidget from './components/PNLWidget/PNLWidget.tsx';
+import WalletTrackerWidget from './components/WalletTrackerWidget/WalletTrackerWidget.tsx';
+import Footer from './components/Footer/Footer.tsx';
+import { usePortfolioData } from './components/Portfolio/PortfolioGraph/usePortfolioData.ts';
+import { useSharedContext } from './contexts/SharedContext.tsx';
+import CopyButton from './components/CopyButton/CopyButton.tsx';
+import { defaultMetrics } from './components/TokenExplorer/TokenData.ts';
+import { useTrackedWalletStorage } from './hooks/useTrackedWalletStorage.ts';
+
+// route pages load lazily so the entry bundle only carries the shared shell
+// and the clob trade layout; each page's code (and css) arrives on navigation.
+// loaders are named so the hover prefetcher below can warm them early
+const loadPortfolio = () => import('./components/Portfolio/Portfolio.tsx');
+const Portfolio = lazy(loadPortfolio);
 const loadLeaderboard = () => import('./components/Leaderboard/Leaderboard.tsx');
 const Leaderboard = lazy(loadLeaderboard);
 const loadReferrals = () => import('./components/Referrals/Referrals.tsx');
 const Referrals = lazy(loadReferrals);
-import SimpleOrdersContainer from './components/SimpleOrdersContainer/SimpleOrdersContainer';
-import SidebarNav from './components/SidebarNav/SidebarNav';
 const Lending = lazy(() => import('./components/Lending/Lending.tsx'));
 const loadLaunchpad = () => import('./components/Launchpad/Launchpad.tsx');
 const Launchpad = lazy(loadLaunchpad);
@@ -321,6 +337,18 @@ const loadTokenExplorer = () => import('./components/TokenExplorer/TokenExplorer
 const TokenExplorer = lazy(loadTokenExplorer);
 const loadMemeInterface = () => import('./components/MemeInterface/MemeInterface.tsx');
 const MemeInterface = lazy(loadMemeInterface);
+const loadTracker = () => import('./components/Tracker/Tracker.tsx');
+const Tracker = lazy(loadTracker);
+const loadEarn = () => import('./components/Earn/Earn.tsx');
+const Earn = lazy(loadEarn);
+const loadPerpsExplorer = () => import('./components/Perps/PerpsExplorer.tsx');
+const PerpsExplorer = lazy(loadPerpsExplorer);
+const PNLComponent = lazy(() => import('./components/PNLComponent/PNLComponent.tsx'));
+const MemeSearch = lazy(() => import('./components/MemeSearch/MemeSearch.tsx'));
+// const loadTokenBoard = () => import('./components/DegenToken/TokenBoard');
+// const TokenBoard = lazy(loadTokenBoard);
+// const loadTokenDetail = () => import('./components/DegenToken/TokenDetail');
+// const TokenDetail = lazy(loadTokenDetail);
 
 // the subgraph indexes whichever contract generation it was deployed against, so the
 // backend is the source of truth for markets and the subgraph is only a fallback
@@ -404,31 +432,6 @@ const fetchMergedPortfolio = async (addrs: string, signal?: AbortSignal, openOnl
   }
   return first;
 };
-import MemeTransactionPopupManager from './components/MemeTransactionPopup/MemeTransactionPopupManager';
-const loadTokenBoard = () => import('./components/DegenToken/TokenBoard');
-const TokenBoard = lazy(loadTokenBoard);
-const loadTokenDetail = () => import('./components/DegenToken/TokenDetail');
-const TokenDetail = lazy(loadTokenDetail);
-const loadTracker = () => import('./components/Tracker/Tracker.tsx');
-const Tracker = lazy(loadTracker);
-const loadEarn = () => import('./components/Earn/Earn.tsx');
-const Earn = lazy(loadEarn);
-const getEarnDefaultRoute = () => {
-  try {
-    return localStorage.getItem('crystal_earn_tab') === 'vaults'
-      ? '/earn/vaults'
-      : '/earn/liquidity';
-  } catch {
-    return '/earn/liquidity';
-  }
-};
-const loadPerpsExplorer = () => import('./components/Perps/PerpsExplorer.tsx');
-const PerpsExplorer = lazy(loadPerpsExplorer);
-const PNLComponent = lazy(() => import('./components/PNLComponent/PNLComponent.tsx'));
-import ImportWalletsPopup from './components/Tracker/ImportWalletsPopup.tsx';
-import TradingPresetsPopup from './components/Tracker/TradingPresetsPopup/TradingPresetsPopup';
-import LiveTradesSettingsPopup from './components/Tracker/LiveTradesSettingsPopup/LiveTradesSettingsPopup.tsx';
-const MemeSearch = lazy(() => import('./components/MemeSearch/MemeSearch.tsx'));
 
 // hovering (or focusing, or touching) an internal link warms that route's chunk
 // so navigation swaps the page in instead of showing the suspense fallback
@@ -437,10 +440,10 @@ const prefetchRouteChunk = (href: string) => {
   const pathname = href.split(/[?#]/)[0];
   let key = '';
   let load: (() => Promise<unknown>) | null = null;
-  if (pathname === '/launchpad') { key = 'board'; load = loadTokenBoard; }
-  else if (pathname === '/launchpad/create') { key = 'create'; load = loadLaunchpad; }
-  else if (pathname.startsWith('/launchpad/')) { key = 'detail'; load = loadTokenDetail; }
-  else if (pathname.startsWith('/meme/')) { key = 'meme'; load = loadMemeInterface; }
+  // if (pathname === '/launchpad') { key = 'board'; load = loadTokenBoard; }
+  // else if (pathname === '/launchpad/create') { key = 'create'; load = loadLaunchpad; }
+  // else if (pathname.startsWith('/launchpad/')) { key = 'detail'; load = loadTokenDetail; }
+  if (pathname.startsWith('/meme/')) { key = 'meme'; load = loadMemeInterface; }
   else if (pathname.startsWith('/spectra')) { key = 'spectra'; load = loadTokenExplorer; }
   else if (pathname.startsWith('/portfolio')) { key = 'portfolio'; load = loadPortfolio; }
   else if (pathname.startsWith('/trackers')) { key = 'trackers'; load = loadTracker; }
@@ -452,17 +455,6 @@ const prefetchRouteChunk = (href: string) => {
   prefetchedRoutes.add(key);
   load().catch(() => { prefetchedRoutes.delete(key); });
 };
-import { showLoadingPopup, updatePopup } from './components/MemeTransactionPopup/MemeTransactionPopupManager';
-import TrackerWidget from './components/TrackerWidget/TrackerWidget.tsx';
-import SpectraWidget, { Tooltip } from './components/SpectraWidget/SpectraWidget.tsx';
-import PNLWidget from './components/PNLWidget/PNLWidget.tsx';
-import WalletTrackerWidget from './components/WalletTrackerWidget/WalletTrackerWidget.tsx';
-import Footer from './components/Footer/Footer.tsx';
-import { usePortfolioData } from './components/Portfolio/PortfolioGraph/usePortfolioData.ts';
-import { useSharedContext } from './contexts/SharedContext.tsx';
-import CopyButton from './components/CopyButton/CopyButton.tsx';
-import { defaultMetrics } from './components/TokenExplorer/TokenData.ts';
-import { useTrackedWalletStorage } from './hooks/useTrackedWalletStorage.ts';
 
 type LaunchpadTrade = {
   id: string;
@@ -555,14 +547,25 @@ interface Position {
   bondingPercentage?: number;
 }
 
-type AudioGroups = 'swap' | 'order' | 'transfer' | 'approve';
-
 interface AudioGroupSettings {
   swap: boolean;
   order: boolean;
   transfer: boolean;
   approve: boolean;
 }
+
+interface AlertSettings {
+  soundAlertsEnabled: boolean;
+  volume: number;
+  sounds: {
+    newPairs: string;
+    pairMigrating: string;
+    migrated: string;
+    trade?: string;
+  };
+}
+
+type AudioGroups = 'swap' | 'order' | 'transfer' | 'approve';
 
 type State = {
   tokensByStatus: Record<Token['status'], Token[]>;
@@ -581,16 +584,132 @@ type Action =
   | { type: 'SHOW_TOKEN'; id: string }
   | { type: 'SET_LOADING'; id: string; loading: boolean; buttonType?: 'primary' | 'secondary' }
 
-interface AlertSettings {
-  soundAlertsEnabled: boolean;
-  volume: number;
-  sounds: {
-    newPairs: string;
-    pairMigrating: string;
-    migrated: string;
-    trade?: string;
+// adaptive slippage for vault deposits and withdrawals: track how fast the
+// vault's balances actually drift between polls, allow a headroom multiple of
+// that observed drift, and clamp so the signed minimum is never looser than 5%
+// or tighter than 0.5%. replaces the old fixed 50% floor, which authorized a
+// sandwich to take half the order without reverting.
+const VAULT_SLIPPAGE_WINDOW_SECS = 90;
+const VAULT_SLIPPAGE_HEADROOM = 3;
+const VAULT_SLIPPAGE_MIN_BPS = 50;
+const VAULT_SLIPPAGE_MAX_BPS = 500;
+const VAULT_SLIPPAGE_DEFAULT_BPS = 100;
+const vaultDriftBuffers = new Map<string, Array<{ ts: number; quote: bigint; base: bigint }>>();
+
+const vaultDriftRelBps = (prev: bigint, next: bigint): number => {
+  if (prev <= 0n) return 0;
+  const diff = next > prev ? next - prev : prev - next;
+  return Number((diff * 10000n) / prev);
+};
+
+const recordVaultDrift = (vault: string, quote: bigint, base: bigint) => {
+  const key = String(vault || '').toLowerCase();
+  if (!key) return;
+  const ts = Math.floor(Date.now() / 1000);
+  const buf = vaultDriftBuffers.get(key) ?? [];
+  const last = buf[buf.length - 1];
+  if (last && last.ts === ts && last.quote === quote && last.base === base) return;
+  buf.push({ ts, quote, base });
+  const cutoff = ts - VAULT_SLIPPAGE_WINDOW_SECS;
+  while (buf.length > 0 && buf[0].ts < cutoff) buf.shift();
+  vaultDriftBuffers.set(key, buf);
+};
+
+const vaultSlippageBps = (vault: string): number => {
+  const buf = vaultDriftBuffers.get(String(vault || '').toLowerCase());
+  if (!buf || buf.length < 2) return VAULT_SLIPPAGE_DEFAULT_BPS;
+  // only steps near the normal poll cadence count: a backgrounded tab or a route
+  // change leaves wide gaps whose accumulated drift says nothing about the few
+  // seconds between signing and inclusion
+  let maxStep = 0;
+  let steps = 0;
+  for (let i = 1; i < buf.length; i++) {
+    const dt = buf[i].ts - buf[i - 1].ts;
+    if (dt > 15) continue;
+    steps += 1;
+    maxStep = Math.max(
+      maxStep,
+      vaultDriftRelBps(buf[i - 1].quote, buf[i].quote),
+      vaultDriftRelBps(buf[i - 1].base, buf[i].base),
+    );
+  }
+  if (steps === 0) return VAULT_SLIPPAGE_DEFAULT_BPS;
+  const tol = Math.round(maxStep * VAULT_SLIPPAGE_HEADROOM);
+  return Math.min(VAULT_SLIPPAGE_MAX_BPS, Math.max(VAULT_SLIPPAGE_MIN_BPS, tol));
+};
+
+const applyVaultSlippageFloor = (amount: bigint, toleranceBps: number): bigint => {
+  const bps = BigInt(Math.min(VAULT_SLIPPAGE_MANUAL_MAX_BPS, Math.max(0, Math.round(toleranceBps))));
+  return (amount * (10000n - bps)) / 10000n;
+};
+
+// user-set slippage overrides auto: 'auto' or a percent string like '0.75',
+// clamped to 0.01%-10% when applied. invalid or empty input falls back to auto
+const VAULT_SLIPPAGE_MANUAL_MAX_BPS = 1000;
+const VAULT_SLIPPAGE_STORAGE_KEY = 'crystal_vault_slippage';
+
+const vaultManualSlippageValid = (setting: string): boolean => {
+  const pct = parseFloat(setting);
+  return Number.isFinite(pct) && pct > 0;
+};
+
+const VaultSlippageControl = ({ setting, onChange, autoBps }: { setting: string; onChange: (v: string) => void; autoBps: number }) => {
+  const { t } = useLanguage();
+
+  // the input owns its text so typing 0.55 never collides with the 0.5 preset
+  // and rewrites itself mid-keystroke; presets clear it explicitly
+  const [customText, setCustomText] = React.useState(() =>
+    setting === 'auto' || setting === '0.5' || setting === '1' ? '' : setting,
+  );
+  const chip = (active: boolean): React.CSSProperties => ({
+    padding: '1px 6px',
+    borderRadius: 5,
+    fontSize: 11,
+    lineHeight: '16px',
+    cursor: 'pointer',
+    border: active ? '1px solid #aaaecf' : '1px solid rgba(170,174,207,0.25)',
+    background: active ? 'rgba(170,174,207,0.15)' : 'transparent',
+    color: 'inherit',
+  });
+  const pickPreset = (v: string) => {
+    setCustomText('');
+    onChange(v);
   };
-}
+  const resolvedIsAuto = setting === 'auto' || !vaultManualSlippageValid(setting);
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <button type="button" style={chip(resolvedIsAuto)} onClick={() => pickPreset('auto')}>
+        {resolvedIsAuto ? `Auto (${(autoBps / 100).toFixed(2)}%)` : 'Auto'}
+      </button>
+      <button type="button" style={chip(setting === '0.5' && customText === '')} onClick={() => pickPreset('0.5')}>0.5%</button>
+      <button type="button" style={chip(setting === '1' && customText === '')} onClick={() => pickPreset('1')}>1%</button>
+      <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+        <input
+          type="text"
+          inputMode="decimal"
+          placeholder={t('custom')}
+          value={customText}
+          onChange={(e) => {
+            const v = e.target.value.replace(/[^0-9.]/g, '');
+            setCustomText(v);
+            onChange(v === '' ? 'auto' : v);
+          }}
+          style={{
+            width: 52,
+            padding: '1px 16px 1px 5px',
+            borderRadius: 5,
+            fontSize: 11,
+            lineHeight: '16px',
+            border: '1px solid rgba(170,174,207,0.25)',
+            background: 'transparent',
+            color: 'inherit',
+          }}
+        />
+        <span style={{ position: 'absolute', right: 5, fontSize: 11, opacity: 0.7, pointerEvents: 'none' }}>%</span>
+      </span>
+    </span>
+  );
+};
 
 const Loader = () => {
   const [ready, setReady] = useState(false);
@@ -749,133 +868,6 @@ const Loader = () => {
     </>
   );
 }
-
-// adaptive slippage for vault deposits and withdrawals: track how fast the
-// vault's balances actually drift between polls, allow a headroom multiple of
-// that observed drift, and clamp so the signed minimum is never looser than 5%
-// or tighter than 0.5%. replaces the old fixed 50% floor, which authorized a
-// sandwich to take half the order without reverting.
-const VAULT_SLIPPAGE_WINDOW_SECS = 90;
-const VAULT_SLIPPAGE_HEADROOM = 3;
-const VAULT_SLIPPAGE_MIN_BPS = 50;
-const VAULT_SLIPPAGE_MAX_BPS = 500;
-const VAULT_SLIPPAGE_DEFAULT_BPS = 100;
-const vaultDriftBuffers = new Map<string, Array<{ ts: number; quote: bigint; base: bigint }>>();
-
-const vaultDriftRelBps = (prev: bigint, next: bigint): number => {
-  if (prev <= 0n) return 0;
-  const diff = next > prev ? next - prev : prev - next;
-  return Number((diff * 10000n) / prev);
-};
-
-const recordVaultDrift = (vault: string, quote: bigint, base: bigint) => {
-  const key = String(vault || '').toLowerCase();
-  if (!key) return;
-  const ts = Math.floor(Date.now() / 1000);
-  const buf = vaultDriftBuffers.get(key) ?? [];
-  const last = buf[buf.length - 1];
-  if (last && last.ts === ts && last.quote === quote && last.base === base) return;
-  buf.push({ ts, quote, base });
-  const cutoff = ts - VAULT_SLIPPAGE_WINDOW_SECS;
-  while (buf.length > 0 && buf[0].ts < cutoff) buf.shift();
-  vaultDriftBuffers.set(key, buf);
-};
-
-const vaultSlippageBps = (vault: string): number => {
-  const buf = vaultDriftBuffers.get(String(vault || '').toLowerCase());
-  if (!buf || buf.length < 2) return VAULT_SLIPPAGE_DEFAULT_BPS;
-  // only steps near the normal poll cadence count: a backgrounded tab or a route
-  // change leaves wide gaps whose accumulated drift says nothing about the few
-  // seconds between signing and inclusion
-  let maxStep = 0;
-  let steps = 0;
-  for (let i = 1; i < buf.length; i++) {
-    const dt = buf[i].ts - buf[i - 1].ts;
-    if (dt > 15) continue;
-    steps += 1;
-    maxStep = Math.max(
-      maxStep,
-      vaultDriftRelBps(buf[i - 1].quote, buf[i].quote),
-      vaultDriftRelBps(buf[i - 1].base, buf[i].base),
-    );
-  }
-  if (steps === 0) return VAULT_SLIPPAGE_DEFAULT_BPS;
-  const tol = Math.round(maxStep * VAULT_SLIPPAGE_HEADROOM);
-  return Math.min(VAULT_SLIPPAGE_MAX_BPS, Math.max(VAULT_SLIPPAGE_MIN_BPS, tol));
-};
-
-const applyVaultSlippageFloor = (amount: bigint, toleranceBps: number): bigint => {
-  const bps = BigInt(Math.min(VAULT_SLIPPAGE_MANUAL_MAX_BPS, Math.max(0, Math.round(toleranceBps))));
-  return (amount * (10000n - bps)) / 10000n;
-};
-
-// user-set slippage overrides auto: 'auto' or a percent string like '0.75',
-// clamped to 0.01%-10% when applied. invalid or empty input falls back to auto
-const VAULT_SLIPPAGE_MANUAL_MAX_BPS = 1000;
-const VAULT_SLIPPAGE_STORAGE_KEY = 'crystal_vault_slippage';
-
-const vaultManualSlippageValid = (setting: string): boolean => {
-  const pct = parseFloat(setting);
-  return Number.isFinite(pct) && pct > 0;
-};
-
-const VaultSlippageControl = ({ setting, onChange, autoBps }: { setting: string; onChange: (v: string) => void; autoBps: number }) => {
-  const { t } = useLanguage();
-
-  // the input owns its text so typing 0.55 never collides with the 0.5 preset
-  // and rewrites itself mid-keystroke; presets clear it explicitly
-  const [customText, setCustomText] = React.useState(() =>
-    setting === 'auto' || setting === '0.5' || setting === '1' ? '' : setting,
-  );
-  const chip = (active: boolean): React.CSSProperties => ({
-    padding: '1px 6px',
-    borderRadius: 5,
-    fontSize: 11,
-    lineHeight: '16px',
-    cursor: 'pointer',
-    border: active ? '1px solid #aaaecf' : '1px solid rgba(170,174,207,0.25)',
-    background: active ? 'rgba(170,174,207,0.15)' : 'transparent',
-    color: 'inherit',
-  });
-  const pickPreset = (v: string) => {
-    setCustomText('');
-    onChange(v);
-  };
-  const resolvedIsAuto = setting === 'auto' || !vaultManualSlippageValid(setting);
-  return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-      <button type="button" style={chip(resolvedIsAuto)} onClick={() => pickPreset('auto')}>
-        {resolvedIsAuto ? `Auto (${(autoBps / 100).toFixed(2)}%)` : 'Auto'}
-      </button>
-      <button type="button" style={chip(setting === '0.5' && customText === '')} onClick={() => pickPreset('0.5')}>0.5%</button>
-      <button type="button" style={chip(setting === '1' && customText === '')} onClick={() => pickPreset('1')}>1%</button>
-      <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
-        <input
-          type="text"
-          inputMode="decimal"
-          placeholder={t('custom')}
-          value={customText}
-          onChange={(e) => {
-            const v = e.target.value.replace(/[^0-9.]/g, '');
-            setCustomText(v);
-            onChange(v === '' ? 'auto' : v);
-          }}
-          style={{
-            width: 52,
-            padding: '1px 16px 1px 5px',
-            borderRadius: 5,
-            fontSize: 11,
-            lineHeight: '16px',
-            border: '1px solid rgba(170,174,207,0.25)',
-            background: 'transparent',
-            color: 'inherit',
-          }}
-        />
-        <span style={{ position: 'absolute', right: 5, fontSize: 11, opacity: 0.7, pointerEvents: 'none' }}>%</span>
-      </span>
-    </span>
-  );
-};
 
 function App({ stateloading, setstateloading, addressinfoloading, setaddressinfoloading }: { stateloading: any, setstateloading: any, addressinfoloading: any, setaddressinfoloading: any }) {
   const lastProcessedTradeId = useRef<string | null>(null);
@@ -1595,6 +1587,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     setSubWallets([]);
     loadWalletsFromVault(scaAddress).then((vault) => {
       if (cancelled) return;
+      lastNonceGroupFetch.current = 0;
       setSubWallets(vault.wallets);
       // a failed decrypt leaves this false, so the persist effect stays parked and
       // the unreadable ciphertext is preserved for recovery
@@ -1874,7 +1867,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   }
 
   const sendUserOperationAsync = useCallback(
-    async (params: any, gasLimit: bigint = 0n, prioFee: bigint = 0n, mainWallet: boolean = false, pk: string = '', nonce: number = 0, noReceipt: boolean = false, returnReceipt: boolean = false, retryCount: number = 0, addr: string = '') => {
+    async (params: any, gasLimit: bigint = 0n, prioFee: bigint = 0n, mainWallet: boolean = false, pk: string = '', nonce: number = 0, noReceipt: boolean = false, returnReceipt: boolean = false, retryCount: number = 1, addr: string = '') => {
       let hash: `0x${string}`;
       let receipt: any;
       let err: any;
@@ -1955,9 +1948,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           const rejected = await broadcastError;
           if (rejected) err = new Error(rejected);
         }
-        if (retryCount > 0 && e?.message.includes("execution reverted")) {
+        console.log(e, gasLimit, prioFee)
+        if (retryCount > 0 && (e?.message.includes("execution reverted") || e?.message.includes("unknown reason"))) {
           const wallet = nonces.current.get(addr);
-          const retryParams = [params, gasLimit * 5n, prioFee, mainWallet, pk, wallet.nonce, noReceipt, returnReceipt, retryCount - 1, addr] as [
+          const retryParams = [params, gasLimit * 3n, prioFee / 2n, mainWallet, pk, wallet.nonce, noReceipt, returnReceipt, retryCount - 1, addr] as [
             any,
             bigint,
             bigint,
@@ -3813,6 +3807,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   const vaultChartData = vaultStrategyChartType === 'value' ? valueSeries : pnlSeries;
 
+  const getEarnDefaultRoute = () => {
+    try {
+      return localStorage.getItem('crystal_earn_tab') === 'vaults'
+        ? '/earn/vaults'
+        : '/earn/liquidity';
+    } catch {
+      return '/earn/liquidity';
+    }
+  };
+
   const calculateSharesFromPercentage = (percentage: string, userShares: any) => {
     if (!percentage || !userShares) return '0';
     const pct = parseFloat(percentage);
@@ -4894,7 +4898,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const saveSubWallets = useCallback((wallets: { address: string; privateKey: string; }[] | ((prevState: { address: string; privateKey: string; }[]) => { address: string; privateKey: string; }[])) => {
     setSubWallets((prevWallets) => {
       const newWallets = typeof wallets === 'function' ? wallets(prevWallets) : wallets;
-
+      lastNonceGroupFetch.current = 0;
       const deduplicated = deduplicateWallets(newWallets);
       return deduplicated;
     });
@@ -7263,6 +7267,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       const gone: string[] = Array.isArray(msg.removed) ? msg.removed : [];
       if (msg.kind === 'snapshot') rows.clear();
       else if (upserts.length === 0 && gone.length === 0) return;
+      if (address.toLowerCase() != upserts[0]?.address.toLowerCase()) return;
 
       // only a row that actually moved means a trade landed. the first frame is
       // the baseline, and a reconnect re-sends rows we already hold unchanged
@@ -7289,7 +7294,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         setLastTradeTs(lastTradeTsRef.current);
       }
       gone.forEach((k: any) => rows.delete(String(k ?? '').toLowerCase()));
-
       const byToken = new Map<string, any>();
       rows.forEach((r: any) => {
         const tokenId = String(r.token ?? '').toLowerCase();
@@ -27115,6 +27119,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 setSendTokenIn={setSendTokenIn}
                 positions={memePositions}
                 trackedWalletsRef={trackedWalletsRef}
+                onQuickBuy={handleQuickBuy}
+                sharedQuickAmounts={quickAmounts}
+                loadingTokens={teLoading}
               />
             } />
           <Route path="/markets"
@@ -27326,6 +27333,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             chainId: userchain,
           }}
           terminalRefetch={terminalRefetch}
+          onQuickBuy={handleQuickBuy}
+          quickAmounts={quickAmounts}
+          setQuickAmount={setQuickAmount}
+          activePresets={activePresets}
+          setActivePreset={setActivePreset}
+          loadingTokens={teLoading}
         />
         <SpectraWidget
           isOpen={isSpectraWidgetOpen}

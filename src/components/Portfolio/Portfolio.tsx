@@ -1404,7 +1404,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
         for (const transfer of transfers) {
           const wallet = nonces.current.get(walletAddress)
           const amountInWei = BigInt(Math.round(transfer.amount * 10 ** 18));
-          const gasLimit = await estimateGasFor(walletAddress, transfer.toAddress);
           const useNonce = await nextNonce(walletAddress);
           const params = [{
             uo: {
@@ -1412,7 +1411,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
               value: amountInWei,
               data: '0x'
             }
-          }, gasLimit, 0n, false, transfer.fromPrivateKey, useNonce]
+          }, 100000n, 0n, false, transfer.fromPrivateKey, useNonce]
           wallet?.pendingtxs.push(params);
           const sentAmount = transfer.amount;
           const transferPromise = sendUserOperationAsync(...params)

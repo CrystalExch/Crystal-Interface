@@ -750,7 +750,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
           const wallet = nonces.current.get(sourceAddr);
           const params = [
             { uo },
-            0n,
+            100000n,
             0n,
             false,
             sourceWallet.privateKey,
@@ -979,7 +979,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
           const wallet = nonces.current.get(sourceAddr);
           const params = [
             { uo },
-            0n,
+            100000n,
             0n,
             false,
             sourceWalletData.privateKey,

@@ -733,7 +733,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           const wallet = nonces.current.get(sourceAddr);
           const params = [
             { uo },
-            0n,
+            100000n,
             0n,
             false,
             sourceWallet.privateKey,
@@ -930,7 +930,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           const wallet = nonces.current.get(sourceAddr);
           const params = [
             { uo },
-            0n,
+            100000n,
             0n,
             false,
             sourceWalletData.privateKey,
@@ -2937,10 +2937,11 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               }
 
               const walletNonce = nonces.current.get(walletAddr);
+
               const params = [
                 { uo },
                 0n,
-                0n,
+                BigInt(parseInt(buyPriorityFee || '0') * 1e9),
                 false,
                 wallet.privateKey,
                 walletNonce?.nonce, false, false, 1, walletAddr

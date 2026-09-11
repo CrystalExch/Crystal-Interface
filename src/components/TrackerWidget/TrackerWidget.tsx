@@ -2,7 +2,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './TrackerWidget.css';
 
-import { AlertTokenRow, TweetCard, useTweetTracker, useQuickBuy, QuickBuyDeps } from './tweetTracker';
+import { AlertTokenRow, TweetCard, useTweetTracker, QuickBuyDeps } from './tweetTracker';
 import { DisplayDropdown, DisplaySettings, Tooltip, loadDisplaySettings, safeParse } from '../SpectraWidget/SpectraWidget';
 import circle from '../../assets/circle_handle.png';
 
@@ -12,6 +12,12 @@ interface TrackerWidgetProps extends QuickBuyDeps {
   ownerAddress?: string;
   onSnapChange?: (snapSide: 'left' | 'right' | null, width: number) => void;
   monUsdPrice?: number;
+  onQuickBuy?: (token: any, amount: string, buttonType?: 'primary' | 'secondary') => Promise<void> | void;
+  quickAmounts?: Record<'new' | 'graduating' | 'graduated', string>;
+  setQuickAmount?: (status: 'new' | 'graduating' | 'graduated', amount: string) => void;
+  activePresets?: Record<'new' | 'graduating' | 'graduated', number>;
+  setActivePreset?: (status: 'new' | 'graduating' | 'graduated', preset: number) => void;
+  loadingTokens?: Set<string>;
 }
 
 const HEADER_HEIGHT = 53;
@@ -19,7 +25,7 @@ const SIDEBAR_WIDTH = 50;
 const SNAP_THRESHOLD = 10;
 const SNAP_HOVER_TIME = 300;
 
-const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, ownerAddress, onSnapChange, monUsdPrice = 1, ...quickBuyDeps }) => {
+const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, ownerAddress, onSnapChange, monUsdPrice = 1, onQuickBuy, quickAmounts = { new: '1000', graduating: '1000', graduated: '1000' }, setQuickAmount = () => {}, activePresets = { new: 1, graduating: 1, graduated: 1 }, setActivePreset = () => {}, loadingTokens = new Set() }) => {
   const { t } = useLanguage();
 
   const widgetRef = useRef<HTMLDivElement>(null);
@@ -50,8 +56,6 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, ownerAdd
   useEffect(() => {
     localStorage.setItem('spectra-display-settings', JSON.stringify(displaySettings));
   }, [displaySettings]);
-  const { loadingTokens, handleQuickBuy, quickAmounts, quickAmountsSecond, setQuickAmountSecond, activePresetsSecond, setActivePresetSecond } = useQuickBuy(quickBuyDeps);
-
   useEffect(() => {
     localStorage.setItem('tracker-widget-position', JSON.stringify(position));
     localStorage.setItem('tracker-widget-size', JSON.stringify(size));
@@ -327,10 +331,10 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, ownerAdd
                 <DisplayDropdown
                   settings={displaySettings}
                   onSettingsChange={setDisplaySettings}
-                  quickAmountsSecond={quickAmountsSecond}
-                  setQuickAmountSecond={setQuickAmountSecond}
-                  activePresetsSecond={activePresetsSecond}
-                  setActivePresetSecond={setActivePresetSecond}
+                  quickAmountsSecond={quickAmounts}
+                  setQuickAmountSecond={setQuickAmount}
+                  activePresetsSecond={activePresets}
+                  setActivePresetSecond={setActivePreset}
                 />
               </div>
             </div>
@@ -415,9 +419,9 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, ownerAdd
                     displaySettings={displaySettings}
                     monUsdPrice={monUsdPrice}
                     quickbuyAmount={quickAmounts[alert.token.status]}
-                    quickbuyAmountSecond={quickAmountsSecond[alert.token.status]}
+                    quickbuyAmountSecond={quickAmounts[alert.token.status]}
                     loadingTokens={loadingTokens}
-                    handleQuickBuy={handleQuickBuy}
+                    handleQuickBuy={onQuickBuy ?? (() => {})}
                   />
                 ))
               )}
