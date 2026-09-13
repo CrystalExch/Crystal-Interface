@@ -8230,16 +8230,17 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         ...(token.id ? [token.id] : []),
         ...(sellToken?.tokenId ? [sellToken?.tokenId] : [])
       ];
-      const balanceWalletAddresses = Array.from([
+      const balanceWalletMap = new Map<string, string>();
+      for (const wallet of [
         scaAddress,
         ...subWallets.map(w => w.address),
         ...trackedWalletsRef.current.map((w: any) => w?.address),
         ...openPortfolioWalletsRef.current.values(),
-      ].reduce((wallets, wallet) => {
+      ]) {
         const value = String(wallet || '');
-        if (value && !wallets.has(value.toLowerCase())) wallets.set(value.toLowerCase(), value);
-        return wallets;
-      }, new Map<string, string>()).values());
+        if (value && !balanceWalletMap.has(value.toLowerCase())) balanceWalletMap.set(value.toLowerCase(), value);
+      }
+      const balanceWalletAddresses: string[] = Array.from(balanceWalletMap.values());
 
       if (address && (['launchpad', 'spectra', 'meme'].includes(location.pathname.split('/')[1]))) {
         try {
