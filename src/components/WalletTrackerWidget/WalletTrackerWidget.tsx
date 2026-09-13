@@ -40,7 +40,11 @@ import {
 } from '../MemeTransactionPopup/MemeTransactionPopupManager';
 import { zeroXActionsAbi } from '../../abis/zeroXActionsAbi.ts';
 import { zeroXAbi } from '../../abis/zeroXAbi.ts';
+import { CrystalDataHelperAbi } from '../../abis/CrystalDataHelperAbi.ts';
 import { loadBuyPresets } from '../../utils/presetManager';
+import { readContracts } from '@wagmi/core';
+import { config } from '../../wagmi.ts';
+
 interface GqlPosition {
   tokenId: string;
   symbol: string;
@@ -1141,35 +1145,23 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
 
   useEffect(() => {
     const fetchAllBalances = async () => {
-      if (!localWallets || localWallets.length === 0) return;
+      if (!localWallets || localWallets.length === 0 || !chainCfg?.balancegetter || !chainCfg?.eth) return;
 
       try {
-        const { getBalance } = await import('@wagmi/core');
-        const { config } = await import('../../wagmi');
-
-        const balancePromises = localWallets.map(async (wallet) => {
-          try {
-            const balance = await getBalance(config, {
-              address: wallet.address as `0x${string}`,
-            });
-            return {
-              address: wallet.address.toLowerCase(),
-              balance: Number(balance.value) / 1e18,
-            };
-          } catch (error) {
-            // a failed rpc read is not an empty wallet: reporting 0 made every
-            // tracked wallet look drained whenever the node was unreachable
-            console.error(`Failed to fetch balance for ${wallet.address}:`, error);
-            return {
-              address: wallet.address.toLowerCase(),
-              balance: null,
-            };
-          }
-        });
-
-        const results = await Promise.all(balancePromises);
-        // keep the previous reading when a refresh fails so the row does not
-        // flicker to unknown on a single bad tick
+        const reads = await readContracts(config, {
+          contracts: localWallets.map((wallet) => ({
+            abi: CrystalDataHelperAbi,
+            address: chainCfg.balancegetter as `0x${string}`,
+            functionName: 'batchBalanceOf',
+            args: [wallet.address as `0x${string}`, [chainCfg.eth as `0x${string}`]],
+          })),
+        }) as any[];
+        const results = localWallets.map((wallet, index) => ({
+          address: wallet.address.toLowerCase(),
+          balance: typeof reads[index]?.result?.[0] === 'bigint' ? Number(reads[index].result[0]) / 1e18 : null,
+        }));
+        // keep the last good reading when a refresh fails so a single bad tick
+        // does not blank every row
         setWalletBalances((prev) => {
           const next: { [address: string]: number | null } = { ...prev };
           results.forEach(({ address, balance }) => {
@@ -1183,12 +1175,12 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
     };
 
     if (!isOpen) return;
-
     fetchAllBalances();
     const interval = setInterval(fetchAllBalances, 30000);
 
     return () => clearInterval(interval);
-  }, [localWallets, isOpen]);
+  }, [localWallets, isOpen, chainCfg?.balancegetter, chainCfg?.eth]);
+
   useEffect(() => {
     if (hasInitiallyLoaded) {
       saveWidgetState({ position, size, isSnapped, activeTab, isOpen });

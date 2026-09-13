@@ -41,24 +41,13 @@ import {
 } from '../MemeTransactionPopup/MemeTransactionPopupManager';
 import { zeroXActionsAbi } from '../../abis/zeroXActionsAbi.ts';
 import { zeroXAbi } from '../../abis/zeroXAbi.ts';
+import { CrystalDataHelperAbi } from '../../abis/CrystalDataHelperAbi.ts';
 import { loadBuyPresets } from '../../utils/presetManager';
+import { readContracts } from '@wagmi/core';
+import { config } from '../../wagmi.ts';
+
 type TradeStatus = 'new' | 'graduating' | 'graduated';
 
-interface GqlPosition {
-  tokenId: string;
-  symbol: string;
-  name: string;
-  imageUrl: string;
-  boughtTokens: number;
-  soldTokens: number;
-  spentNative: number;
-  receivedNative: number;
-  remainingTokens: number;
-  remainingPct: number;
-  pnlNative: number;
-  lastPrice: number;
-  isOrderbook?: boolean;
-}
 export interface FilterState {
   transactionTypes: {
     buyMore: boolean;
@@ -90,7 +79,6 @@ interface TrackerProps {
   activechain?: string | number;
   settings?: any;
   allTrades?: any[];
-  launchpadPositions?: GqlPosition[];
   tokenList?: any[];
   marketsData?: any;
   tradesByMarket?: any;
@@ -110,7 +98,6 @@ interface TrackerProps {
   selectedWallets?: Set<string>;
   onMarketSelect?: (market: any) => void;
   setSendTokenIn?: (token: any) => void;
-  positions?: any[];
   trackedWalletsRef?: any;
   onQuickBuy?: (token: any, amount: string, buttonType?: 'primary' | 'secondary') => Promise<void> | void;
   sharedQuickAmounts?: Record<TradeStatus, string>;
@@ -326,7 +313,6 @@ const Tracker: React.FC<TrackerProps> = ({
   activechain = 'monad',
   settings,
   allTrades = [],
-  launchpadPositions,
   tokenList = [],
   marketsData = {},
   tradesByMarket = {},
@@ -342,7 +328,6 @@ const Tracker: React.FC<TrackerProps> = ({
   selectedWallets,
   onMarketSelect,
   setSendTokenIn,
-  positions = [],
   trackedWalletsRef,
   onQuickBuy,
   sharedQuickAmounts = { new: '1000', graduating: '1000', graduated: '1000' },
@@ -578,33 +563,21 @@ const Tracker: React.FC<TrackerProps> = ({
 
   useEffect(() => {
     const fetchAllBalances = async () => {
-      if (!localWallets || localWallets.length === 0) return;
+      if (!localWallets || localWallets.length === 0 || !chainCfg?.balancegetter || !chainCfg?.eth) return;
 
       try {
-        const { getBalance } = await import('@wagmi/core');
-        const { config } = await import('../../wagmi');
-
-        const balancePromises = localWallets.map(async (wallet) => {
-          try {
-            const balance = await getBalance(config, {
-              address: wallet.address as `0x${string}`,
-            });
-            return {
-              address: wallet.address.toLowerCase(),
-              balance: Number(balance.value) / 1e18,
-            };
-          } catch (error) {
-            // a failed rpc read is not an empty wallet: reporting 0 made every
-            // tracked wallet look drained whenever the node was unreachable
-            console.error(`Failed to fetch balance for ${wallet.address}:`, error);
-            return {
-              address: wallet.address.toLowerCase(),
-              balance: null,
-            };
-          }
-        });
-
-        const results = await Promise.all(balancePromises);
+        const reads = await readContracts(config, {
+          contracts: localWallets.map((wallet) => ({
+            abi: CrystalDataHelperAbi,
+            address: chainCfg.balancegetter as `0x${string}`,
+            functionName: 'batchBalanceOf',
+            args: [wallet.address as `0x${string}`, [chainCfg.eth as `0x${string}`]],
+          })),
+        }) as any[];
+        const results = localWallets.map((wallet, index) => ({
+          address: wallet.address.toLowerCase(),
+          balance: typeof reads[index]?.result?.[0] === 'bigint' ? Number(reads[index].result[0]) / 1e18 : null,
+        }));
         // keep the last good reading when a refresh fails so a single bad tick
         // does not blank every row
         setWalletBalances((prev) => {
@@ -623,7 +596,8 @@ const Tracker: React.FC<TrackerProps> = ({
     const interval = setInterval(fetchAllBalances, 30000);
 
     return () => clearInterval(interval);
-  }, [localWallets]);
+  }, [localWallets, chainCfg?.balancegetter, chainCfg?.eth]);
+
   useEffect(() => {
     const handleNotificationUpdate = (e: Event) => {
       const customEvent = e as CustomEvent;
@@ -1121,7 +1095,7 @@ const Tracker: React.FC<TrackerProps> = ({
                         ) : (
                           <>
                             <img src={lightning} className="wtw-quickbuy-icon" alt={t('boardBuy')} />
-                            {getQuickbuyAmount()}
+                            {getQuickbuyAmount()} MON
                           </>
                         )}
                       </button>
@@ -1880,7 +1854,6 @@ const Tracker: React.FC<TrackerProps> = ({
           onMarketSelect={onMarketSelect}
           setSendTokenIn={setSendTokenIn}
           setpopup={setpopup}
-          positions={positions}
           onSellPosition={(position, monAmount) => {
             console.log('Sell position:', position, monAmount);
           }}

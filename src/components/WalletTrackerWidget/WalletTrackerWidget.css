@@ -661,10 +661,11 @@
 
 .wtw-detail-trades-table-header,
 .wtw-detail-trades-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: 30px minmax(110px, 1.4fr) minmax(120px, 1.5fr) minmax(90px, 1.2fr) minmax(60px, .3fr);
   align-items: center;
   border-bottom: 1px solid rgba(179, 184, 249, 0.1);
-  padding: 6px 15px;
+  padding: 6px 24px 6px 15px;
   position: sticky;
   top: 0;
   background: rgb(6, 6, 6);
@@ -718,13 +719,14 @@
 }
 
 .wtw-detail-trades-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 30px minmax(110px, 1.4fr) minmax(120px, 1.5fr) minmax(90px, 1.2fr) minmax(60px, .3fr);
   align-items: center;
   position: relative;
   padding: 8px 15px;
   min-width: 520px;
   width: 100%;
-  height: 38px;
+  height: 45px;
 }
 
 .wtw-detail-trades-row:hover {
@@ -743,37 +745,10 @@
   align-items: center;
 }
 
-.wtw-detail-trades-time,
-.wtw-detail-trades-header-cell:nth-child(1) {
-  min-width: 30px;
-  flex: 0 0 30px;
-}
-
-.wtw-detail-trades-account,
-.wtw-detail-trades-header-cell.wtw-detail-trades-account {
-  min-width: 110px;
-  flex: 1.4;
-}
-
-.wtw-detail-trades-col:nth-child(3),
-.wtw-detail-trades-header-cell:nth-child(3) {
-  min-width: 120px;
-  flex: 1.5;
-}
-
-.wtw-detail-trades-col:nth-child(4),
-.wtw-detail-trades-header-cell:nth-child(4) {
-  min-width: 90px;
-  flex: 1.2;
-}
-
 .wtw-detail-trades-col:nth-child(5),
 .wtw-detail-trades-header-cell:nth-child(5) {
-  min-width: 60px;
-  flex: .3;
   justify-content: flex-end;
 }
-
 
 .wtw-detail-trades-avatar img {
   width: 100%;
@@ -1422,17 +1397,11 @@
   flex-shrink: 0;
 }
 
-
-
-
-
 .wtw-wallet-remove {
   display: flex;
   justify-content: flex-end;
   color: rgb(235, 112, 112);
 }
-
-
 
 .wtw-import-button,
 .wtw-export-button {
@@ -1473,7 +1442,7 @@
   border: none;
   border-radius: 20px;
   padding: 3px 8px;
-  height: 26px;
+  height: 30px;
   color: #0f0f12;
   font-size: 0.85rem;
   font-weight: 700;
@@ -1481,6 +1450,7 @@
   transition: all 0.2s;
   letter-spacing: -0.2px;
   white-space: nowrap;
+  margin-right: -8px;
 }
 
 .wtw-trade-quickbuy-btn:hover {

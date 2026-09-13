@@ -15,6 +15,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { formatCommas } from '../../utils/numberDisplayFormat';
 import txErrorMessage from '../../utils/txErrorMessage';
 import { settings } from '../../settings';
+import { CrystalDataHelperAbi } from '../../abis/CrystalDataHelperAbi';
 import './Portfolio.css';
 import { TrenchesPnlChart } from './TrenchesPnlChart';
 
@@ -33,7 +34,8 @@ import PredictPortfolio from './PredictPortfolio';
 import useSpotPortfolio from '../../hooks/useSpotPortfolio';
 import normalizeTicker from '../../utils/normalizeTicker';
 import { useNavigate } from 'react-router-dom';
-
+import { readContracts } from '@wagmi/core';
+import { config } from '../../wagmi.ts';
 
 const Tooltip: React.FC<{
   content: string;
@@ -292,7 +294,6 @@ interface PortfolioProps {
   handleSetChain: () => Promise<void>;
   createSubWallet?: any;
   positions?: Position[];
-  lastTradeTs?: Record<string, number>;
   onSellPosition?: any;
   scaAddress: any;
   nonces: any;
@@ -300,17 +301,11 @@ interface PortfolioProps {
   monUsdPrice: number;
   selectedWallets: any;
   setSelectedWallets: any;
-  onTrenchesWalletsChange?: (wallets: string[]) => void;
-  trenchesPositions?: Position[];
-  trenchesLoading?: boolean;
-  trenchesSummary?: any;
-  refreshTrenchesData?: () => void;
   setOneCTSigner: any;
   activeWalletPrivateKey: any;
   onPnlShare?: (data: any) => void;
   openEditOrderPopup: (order: any) => void;
   openEditOrderSizePopup: (order: any) => void;
-
 }
 
 type PortfolioTab = 'spot' | 'Perpetuals' | 'wallets' | 'trenches' | 'predict';
@@ -380,7 +375,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
   handleSetChain,
   createSubWallet,
   positions,
-  lastTradeTs,
   onSellPosition,
   scaAddress,
   nonces,
@@ -388,17 +382,11 @@ const Portfolio: React.FC<PortfolioProps> = ({
   monUsdPrice,
   selectedWallets,
   setSelectedWallets,
-  onTrenchesWalletsChange,
-  trenchesPositions,
-  trenchesLoading,
-  trenchesSummary,
-  refreshTrenchesData,
   setOneCTSigner,
   activeWalletPrivateKey,
   onPnlShare,
   openEditOrderPopup,
   openEditOrderSizePopup
-
 }) => {
   const { t } = useLanguage();
 
@@ -441,8 +429,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
   };
   const [showHiddenTokens, setShowHiddenTokens] = useState(false);
   const [isTrenchesWalletDropdownOpen, setIsTrenchesWalletDropdownOpen] = useState(false);
-  const trenchesSelectedWallets = selectedWallets as Set<string>;
-  const setTrenchesSelectedWallets = setSelectedWallets as any;
   const trenchesDropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const [trenchesSearchQuery, setTrenchesSearchQuery] = useState<string>('');
@@ -542,7 +528,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
       }
     }
   };
-  const [activeTab, setActiveTab] = useState<PortfolioTab>('spot');
+  const [activeTab, setActiveTab] = useState<PortfolioTab>(() => localStorage.getItem('portfolio_active_tab') as PortfolioTab || 'spot');
   const [activeSection, setActiveSection] = useState<
     'orders' | 'tradeHistory' | 'orderHistory'
   >('orders');
@@ -551,7 +537,9 @@ const Portfolio: React.FC<PortfolioProps> = ({
   const [walletsTabAvailable, setWalletsTabAvailable] = useState(
     () => typeof window === 'undefined' || window.innerWidth > 1020,
   );
+  
   useEffect(() => {
+    localStorage.setItem('portfolio_active_tab', activeTab)
     const handleTabOnResize = () => {
       const isMobileView = window.innerWidth <= 1020;
       setWalletsTabAvailable(!isMobileView);
@@ -711,16 +699,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
       setOrderCenterHeight(196.7);
     }
   };
+
   useEffect(() => {
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
-  useEffect(() => {
-    localStorage.setItem('crystal_trenches_selected_wallets', JSON.stringify(Array.from(trenchesSelectedWallets)));
-    if (onTrenchesWalletsChange) {
-      onTrenchesWalletsChange(Array.from(trenchesSelectedWallets));
-    }
-  }, [trenchesSelectedWallets, onTrenchesWalletsChange]);
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (trenchesDropdownRef.current && !trenchesDropdownRef.current.contains(event.target as Node)) {
@@ -736,39 +720,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [isTrenchesWalletDropdownOpen]);
-
-  const toggleTrenchesWalletSelection = useCallback(
-    (address: string) => {
-      const newSelected = new Set(trenchesSelectedWallets);
-      if (newSelected.has(address)) {
-        newSelected.delete(address);
-      } else {
-        newSelected.add(address);
-      }
-      setTrenchesSelectedWallets(newSelected);
-    },
-    [trenchesSelectedWallets],
-  );
-
-  const selectAllTrenchesWallets = useCallback(() => {
-    const allAddresses = new Set([...subWallets.map((w) => w.address)]);
-    setTrenchesSelectedWallets(allAddresses);
-  }, [subWallets, scaAddress]);
-
-  const unselectAllTrenchesWallets = useCallback(() => {
-    setTrenchesSelectedWallets(new Set());
-  }, []);
-
-  const selectAllTrenchesWithBalance = useCallback(() => {
-    const walletsWithBalance = [...subWallets]
-      .map(w => typeof w === 'string' ? w : w.address)
-      .filter((address) => {
-        const balance = getWalletBalance(address);
-        return balance > 0;
-      });
-    setTrenchesSelectedWallets(new Set(walletsWithBalance));
-  }, [subWallets, scaAddress]);
-
 
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
@@ -922,7 +873,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
     const fetchData = async () => {
       try {
         const response = await fetch(
-          `${settings.backend}/user/${spectatedAddress}?include_native=1`,
+          `${settings.backend}/user/${spectatedAddress}`,
           {
             method: 'GET',
             headers: { 'content-type': 'application/json' },
@@ -986,18 +937,20 @@ const Portfolio: React.FC<PortfolioProps> = ({
           const monAmount = Number(payload.native_balance) / 1e18;
           setSpectatorTotalValue((monAmount + positionsValue) * monUsdPrice);
         } else {
+          return;
           try {
-            const { getBalance } = await import('@wagmi/core');
-            const { config } = await import('../../wagmi');
-
-            const balance = await getBalance(config, {
-              address: spectatedAddress as `0x${string}`,
-            });
-
-            const monAmount = Number(balance.value) / 1e18;
+            const reads = await readContracts(config, {
+              contracts: [{
+                abi: CrystalDataHelperAbi,
+                address: settings.chainConfig[activechain].balancegetter as `0x${string}`,
+                functionName: 'batchBalanceOf',
+                args: [spectatedAddress as `0x${string}`, [settings.chainConfig[activechain].eth as `0x${string}`]],
+              }],
+            }) as any[];
+            const monAmount = Number(reads[0].result[0]) / 1e18;
             setSpectatorTotalValue((monAmount + positionsValue) * monUsdPrice);
           } catch (err) {
-            console.warn("Failed to fetch wagmi balance for spectator", err);
+            console.warn('Failed to fetch spectator balance', err);
             setSpectatorTotalValue(positionsValue * monUsdPrice);
           }
         }
@@ -1014,7 +967,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isSpectating, spectatedAddress, monUsdPrice]);
+  }, [isSpectating, spectatedAddress, monUsdPrice, activechain]);
 
   const isValidAddress = (addr: string) => {
     return /^0x[a-fA-F0-9]{40}$/.test(addr);
@@ -1641,9 +1594,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
     realized: number; buyVolume: number; sellVolume: number;
     trades: number; buyCount: number; sellCount: number;
   }>>({});
-
-  const tradeTsOf = (p: any) =>
-    (lastTradeTs ?? {})[String(p?.tokenId || '').toLowerCase()] || Number(p?.lastTradeTs ?? 0);
+  const [dailyPnlLoading, setDailyPnlLoading] = useState(false);
 
   const dailyPnlWallets = isSpectating && spectatedAddress
     ? [spectatedAddress]
@@ -1678,8 +1629,10 @@ const Portfolio: React.FC<PortfolioProps> = ({
     const wallets = dailyPnlWallets.filter(Boolean);
     if (wallets.length === 0) {
       setDailyPnl({});
+      setDailyPnlLoading(false);
       return;
     }
+    setDailyPnlLoading(true);
     try {
       const bodies = await Promise.all(wallets.map(async (addr) => {
         // days are bucketed in the viewer's own timezone: bucketing them in utc
@@ -1708,6 +1661,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
       setDailyPnl(merged);
     } catch (error) {
       console.error('daily pnl fetch failed', error);
+    } finally {
+      setDailyPnlLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSpectating, spectatedAddress, scaAddress, JSON.stringify(dailyPnlWallets)]);
@@ -1761,14 +1716,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
     return 0;
   };
-  const totalTrenchesSelectedBalance = useMemo(() => {
-    if (trenchesSelectedWallets.size === 0) {
-      return 0;
-    }
-    return Array.from(trenchesSelectedWallets).reduce((total, address) => {
-      return total + getWalletBalance(address);
-    }, 0);
-  }, [trenchesSelectedWallets, getWalletBalance]);
+
   interface SelectionRect {
     startX: number;
     startY: number;
@@ -2089,7 +2037,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
     });
   };
 
-
   const [selectedWalletsPerContainer, setSelectedWalletsPerContainer] = useState<{
     main: Set<string>;
     source: Set<string>;
@@ -2099,6 +2046,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
     source: new Set(),
     destination: new Set()
   });
+
   const updateSelection = (e: React.MouseEvent, container: HTMLElement, containerKey: 'main' | 'source' | 'destination') => {
     if (activeSelectionContainer !== containerKey || !selectionRect) return;
 
@@ -2143,6 +2091,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
 
     setPreviewSelection(newSelection);
   };
+
   const endSelection = () => {
     if (activeSelectionContainer && previewSelection.size > 0) {
       setSelectedWalletsPerContainer(prev => {
@@ -2160,7 +2109,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
     setSelectionRect(null);
     setDragStartPoint(null);
   };
-
 
   const handleMultiDragStart = (e: React.DragEvent, containerType: 'main' | 'source' | 'destination') => {
     e.stopPropagation();
@@ -2194,6 +2142,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
       timestamp: Date.now()
     }));
   };
+
   const handleMultiDrop = (e: React.DragEvent, targetZone: 'source' | 'destination' | 'main') => {
     e.preventDefault();
     e.stopPropagation();
@@ -3051,24 +3000,10 @@ const Portfolio: React.FC<PortfolioProps> = ({
     ? spectatorPositions
     : positions || [];
 
-  const usingTrenchesSummary = false;
-
-  const summaryTotalPnlNative = usingTrenchesSummary
-    ? Number(trenchesSummary.total_pnl_native ?? 0) / 1e18
-    : null;
-  const summaryRealizedPnlNative = usingTrenchesSummary
-    ? Number(trenchesSummary.realized_pnl_native ?? 0) / 1e18
-    : null;
-  const summaryUnrealizedPnlNative = usingTrenchesSummary
-    ? Number(trenchesSummary.unrealized_pnl_native ?? 0) / 1e18
-    : null;
-
   const sumUnrealized = (rows: any[]) => rows.reduce((sum, p) =>
     sum + (p.unrealizedNative ?? ((p.pnlNative || 0) - (p.realizedNative ?? 0))), 0);
 
-  const totalUnrealizedPnl = summaryUnrealizedPnlNative ?? sumUnrealized(activePositions)
-
-  const totalUnrealizedPnlNative = summaryUnrealizedPnlNative ?? sumUnrealized(activePositions)
+  const totalUnrealizedPnlNative = sumUnrealized(activePositions)
 
   const totalUnrealizedPnlUsd = totalUnrealizedPnlNative * monUsdPrice
 
@@ -3125,7 +3060,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
       { label: '<-50%', count: ranges.belowNeg50, color: 'rgb(247, 127, 125, 0.25)' }
     ];
   };
-  const totalRealizedPnlNative = summaryRealizedPnlNative ?? activePositions.reduce((sum, p) => {
+
+  const totalRealizedPnlNative = activePositions.reduce((sum, p) => {
     if (p.realizedNative !== undefined) return sum + p.realizedNative;
     if (Number(p.remainingTokens ?? 0) === 0) return sum + ((p.receivedNative || 0) - (p.spentNative || 0));
     return sum;
@@ -4073,7 +4009,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     className="trenches-pnl-calendar-button"
                     onClick={() => {
                       setShowPNLCalendar(true);
-                      fetchDailyPnl();
                     }}
                   >
                     <svg fill="#cfcfdfff" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="18" height="18"><path d="M 8 8 L 8 20 L 56 20 L 56 8 L 46 8 L 46 9 C 46 10.657 44.657 12 43 12 C 41.343 12 40 10.657 40 9 L 40 8 L 24 8 L 24 9 C 24 10.657 22.657 12 21 12 C 19.343 12 18 10.657 18 9 L 18 8 L 8 8 z M 8 22 L 8 56 L 56 56 L 56 24 L 52 23.832031 L 52 45 C 52 47 47 47 47 47 C 47 47 47 52 44 52 L 12 52 L 12 22.167969 L 8 22 z M 19 29 L 19 35 L 25 35 L 25 29 L 19 29 z M 29 29 L 29 35 L 35 35 L 35 29 L 29 29 z M 39 29 L 39 35 L 45 35 L 45 29 L 39 29 z M 19 39 L 19 45 L 25 45 L 25 39 L 19 39 z M 29 39 L 29 45 L 35 45 L 35 39 L 29 39 z M 39 39 L 39 45 L 45 45 L 45 39 L 39 39 z" /></svg>
@@ -4081,7 +4016,9 @@ const Portfolio: React.FC<PortfolioProps> = ({
                 </div>
 
                 <div className="trenches-pnl-chart">
-                  <TrenchesPnlChart dailyPnl={dailyPnl} monUsdPrice={monUsdPrice} />
+                  {dailyPnlLoading
+                    ? <Overlay isVisible={true} bgcolor="rgb(6,6,6)" height={30} maxLogoHeight={100} />
+                    : <TrenchesPnlChart dailyPnl={dailyPnl} monUsdPrice={monUsdPrice} />}
                 </div>
               </div>
 
@@ -4235,7 +4172,6 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                 tokenSymbol.includes(searchLower) ||
                                 tokenAddress.includes(searchLower);
                             })
-                            // biggest remaining bag first, valued in mon
                             .sort((a, b) => {
                               const worth = (p: any) =>
                                 (Number(p.remainingTokens ?? 0) / 1e18) * Number(p.lastPrice ?? 0);
@@ -4554,9 +4490,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                 tokenSymbol.includes(searchLower) ||
                                 tokenAddress.includes(searchLower);
                             })
-                            // most recently closed first. this has to be the last
-                            // sort in the chain or it gets overwritten
-                            .sort((a, b) => tradeTsOf(b) - tradeTsOf(a));
+                            .sort((a, b) => Number(b?.lastTradeTs ?? 0) - Number(a?.lastTradeTs ?? 0));
 
                           if (filteredHistory.length === 0) {
                             return (

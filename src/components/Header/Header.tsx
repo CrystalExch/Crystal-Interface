@@ -106,6 +106,7 @@ interface HeaderProps {
   selectedWallets: Set<string>;
   nonces: React.MutableRefObject<Map<string, any>>;
   scaAddress: string;
+  memePositions: any;
 }
 
 const Tooltip: React.FC<{
@@ -311,7 +312,8 @@ const Header: React.FC<HeaderProps> = ({
   onSharePNL,
   client,
   selectedWallets,
-  nonces
+  nonces,
+  memePositions
 }) => {
   const { t } = useLanguage();
 
@@ -1684,6 +1686,8 @@ const Header: React.FC<HeaderProps> = ({
           subWallets={subWallets}
           walletNames={walletNames}
           logout={logout}
+          address={account.address}
+          positions={memePositions}
         />
       )}
     </>

@@ -69,6 +69,7 @@ interface Position {
   remainingTokens: number;
   remainingPct: number;
   pnlNative: number;
+  lastTradeTs: number;
   lastPrice?: number;
 }
 
@@ -801,7 +802,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
 
   const sortedPositions = useMemo(
     () => [...(positions?.length ? positions : [])]
-      .sort((a: any, b: any) => (b.pnlNative ?? 0) - (a.pnlNative ?? 0))
+      .sort((a, b) => Number(b.remainingTokens) * (b.lastPrice || 0) - Number(a.remainingTokens) * (a.lastPrice || 0))
       .filter((p: any) => p.remainingTokens > 0n),
     [positions],
   );
@@ -1120,13 +1121,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
             <div className="meme-oc-header">
               <div className="meme-oc-header-cell">{t('token')}</div>
               <div
-                className="meme-oc-header-cell clickable"
-                style={{
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                }}
+                className="meme-oc-header-cell"
               >
                 {t('boardBought')}
               </div>
@@ -1431,13 +1426,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                   : 'Balance (MON)'}
               </div>
               <div
-                className="meme-oc-header-cell clickable"
-                style={{
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                }}
+                className="meme-oc-header-cell"
               >
                 {t('boughtAvgBuy')}
               </div>

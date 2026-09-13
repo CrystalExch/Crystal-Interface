@@ -16,6 +16,11 @@ import { TrenchesPnlChart } from '../../../Portfolio/TrenchesPnlChart';
 import './TraderPortfolioPopup.css';
 import { createPortal } from 'react-dom';
 import { tokenImageUrl } from '../../../../utils/tokenImage';
+import { readContracts } from '@wagmi/core';
+import { config } from '../../../../wagmi.ts';
+import { CrystalDataHelperAbi } from '../../../../abis/CrystalDataHelperAbi.ts';
+import { subscribeBackendChannel } from '../../../../utils/backendSocket.ts';
+import Overlay from '../../../Loading/LoadingComponent.tsx';
 
 interface Position {
   tokenId: string;
@@ -30,6 +35,7 @@ interface Position {
   remainingTokens: number;
   remainingPct: number;
   pnlNative: number;
+  lastTradeTs: number;
   realizedNative?: number;
   unrealizedNative?: number;
   lastPrice?: number;
@@ -54,6 +60,7 @@ interface TraderPortfolioPopupProps {
   walletNames?: { [address: string]: string };
   logout?: () => void;
   handleSellClick?: any;
+  address?: string;
 }
 
 const Tooltip: React.FC<{
@@ -280,7 +287,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
   onMarketSelect,
   setSendTokenIn,
   setpopup,
-  positions = [],
+  positions=[],
   onSellPosition,
   monUsdPrice,
   trackedWallets,
@@ -288,9 +295,16 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
   subWallets = [],
   walletNames = {},
   logout,
-  handleSellClick
+  handleSellClick,
+  address
 }) => {
   const { t } = useLanguage();
+  const popupIdRef = useRef(`portfolio-${Math.random().toString(36).slice(2)}`);
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('portfolio-popup-wallet-changed', { detail: { id: popupIdRef.current, address: traderAddress, open: true } }));
+    return () => window.dispatchEvent(new CustomEvent('portfolio-popup-wallet-changed', { detail: { id: popupIdRef.current, open: false } }));
+  }, [traderAddress]);
 
   const getWalletDisplayName = useCallback(() => {
     const tracked = trackedWallets?.find(
@@ -342,6 +356,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
   const nameInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState<'active' | 'history' | 'top100'>('active');
   const [searchQuery, setSearchQuery] = useState('');
+  const displayTraderPositions = address == traderAddress ? positions : traderPositions
 
   useEffect(() => {
     if (trackedWallets) {
@@ -371,9 +386,11 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
   useEffect(() => {
     if (!traderAddress) {
       setDailyPnl({});
+      setDailyPnlLoading(false);
       return;
     }
     const ac = new AbortController();
+    setDailyPnlLoading(true);
     (async () => {
       try {
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -400,44 +417,150 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
         setDailyPnl(merged);
       } catch {
         // an aborted or failed load leaves the previous series in place
+      } finally {
+        if (!ac.signal.aborted) setDailyPnlLoading(false);
       }
     })();
     return () => ac.abort();
   }, [traderAddress]);
 
+  const navigate = useNavigate();
+  const [isBlurred] = useState(false);
+  const [amountMode, setAmountMode] = useState<'MON' | 'USD'>('MON');
+  const [tokenImageErrors, setTokenImageErrors] = useState<Record<string, boolean>>({});
+  const [showPNLCalendar, setShowPNLCalendar] = useState(false);
+  const [currentCalendarDate, setCurrentCalendarDate] = useState(new Date());
+  const [dailyPnl, setDailyPnl] = useState<Record<string, {
+    realized: number; buyVolume: number; sellVolume: number;
+    trades: number; buyCount: number; sellCount: number;
+  }>>({});
+  const [dailyPnlLoading, setDailyPnlLoading] = useState(false);
+  const [pnl24h, setPnl24h] = useState<{ realized: number; unrealized: number } | null>(null);
+  const [totalAccountValue, setTotalAccountValue] = useState<number | null>(null);
+  const [traderMonBalance, setTraderMonBalance] = useState(0);
+  const userPositionsWsAtRef = useRef<number>(0);
+  const userPositionsRowsRef = useRef<Map<string, any>>(new Map());
+  const memePositionsSnapRef = useRef<string>('');
+
   useEffect(() => {
-    if (!traderAddress) return;
+    if (!traderAddress) { setPnl24h(null); return; }
+    const wallets = [String(traderAddress).toLowerCase()];
+
+    const rows = userPositionsRowsRef.current;
+    rows.clear();
+
+    const unsub = address?.toLowerCase() === traderAddress.toLowerCase() ? () => { } : subscribeBackendChannel('portfolio', 'user_positions', (msg: any) => {
+      const upserts: any[] = Array.isArray(msg.upserts) ? msg.upserts : [];
+      const gone: string[] = Array.isArray(msg.removed) ? msg.removed : [];
+      if (msg.kind === 'snapshot') rows.clear();
+      else if (upserts.length === 0 && gone.length === 0) return;
+      if (traderAddress.toLowerCase() != upserts[0]?.address.toLowerCase()) return;
+      // only a row that actually moved means a trade landed. the first frame is
+      // the baseline, and a reconnect re-sends rows we already hold unchanged
+      const now = Math.floor(Date.now() / 1000);
+      const touched: Record<string, number> = {};
+      upserts.forEach((r: any) => {
+        const key = `${String(r.address ?? '').toLowerCase()}:${String(r.token ?? '').toLowerCase()}`;
+        const tok = String(r.token ?? '').toLowerCase();
+        const prev = rows.get(key);
+        // an open position's row changes on every price tick because its
+        // unrealized pnl is live, so compare only what a trade can move
+        const fingerprint = (x: any) => !x ? '' : [
+          x.trade_count, x.balance_token, x.token_bought, x.token_sold,
+          x.native_spent, x.native_received,
+        ].join('|');
+        rows.set(key, r);
+      });
+
+      gone.forEach((k: any) => rows.delete(String(k ?? '').toLowerCase()));
+      const byToken = new Map<string, any>();
+      rows.forEach((r: any) => {
+        const tokenId = String(r.token ?? '').toLowerCase();
+        if (!tokenId) return;
+        if (!byToken.has(tokenId)) {
+          byToken.set(tokenId, {
+            tokenId: r.token,
+            symbol: r.symbol,
+            name: r.name,
+            metadataCID: r.metadata_cid,
+            imageUrl: r.metadata_cid || '',
+            boughtTokens: 0,
+            soldTokens: 0,
+            spentNative: 0,
+            receivedNative: 0,
+            remainingTokens: 0n,
+            lastPrice: 0,
+            market: r.market ?? '',
+            source: r.source === 1 ? 'nadfun' : 'crystal',
+            nadfunVersion: r.source === 1 ? Number(r.nadfunVersion ?? 1) : 0,
+            pnlNative: 0,
+            realizedNative: 0,
+            unrealizedNative: 0,
+          });
+        }
+        const agg = byToken.get(tokenId);
+        agg.boughtTokens += Number(r.token_bought ?? 0) / 1e18;
+        agg.soldTokens += Number(r.token_sold ?? 0) / 1e18;
+        agg.spentNative += Number(r.native_spent ?? 0) / 1e18;
+        agg.receivedNative += Number(r.native_received ?? 0) / 1e18;
+        agg.remainingTokens += BigInt(r.balance_token ?? 0);
+        agg.pnlNative += Number(r.total_pnl_native ?? 0) / 1e18;
+        agg.realizedNative += Number(r.realized_pnl_native ?? 0) / 1e18;
+        agg.lastTradeTs = Number(r.last_trade_ts ?? 0);
+        agg.unrealizedNative += Number(r.unrealized_pnl_native ?? 0) / 1e18;
+        const lp = Number(r.last_price_native ?? 0);
+        if (lp) agg.lastPrice = lp;
+        if (r.market) agg.market = r.market;
+      });
+
+      const all = Array.from(byToken.values()).map((pos: any) => ({
+        ...pos,
+        remainingPct: pos.boughtTokens > 0
+          ? ((Number(pos.remainingTokens ?? 0) / 1e18) / pos.boughtTokens) * 100
+          : 100,
+      }));
+      const sorted = all.sort((a: any, b: any) => Number(b.remainingTokens - a.remainingTokens));
+
+      userPositionsWsAtRef.current = Date.now();
+      const snap = JSON.stringify(sorted.map((p) => [p.tokenId, String(p.remainingTokens), Math.round((p.pnlNative || 0) * 1e6)]));
+      if (memePositionsSnapRef.current !== snap) {
+        memePositionsSnapRef.current = snap;
+        setTraderPositions(sorted);
+      }
+    }, wallets);
 
     let cancelled = false;
-    const ac = new AbortController();
     setIsLoadingPositions(true);
-
     (async () => {
       try {
-        const response = await fetch(
-          `${settings.backend}/user/${traderAddress}?include_native=1`,
-          {
-            method: 'GET',
-            headers: { 'content-type': 'application/json' },
-            signal: ac.signal,
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error('Failed to fetch trader positions');
-        }
-
-        const payload = await response.json();
-        const rows: any[] = payload.positions ?? [];
-
-        if (cancelled) return;
-
-        if (payload.native_balance != null) {
+        const res = await fetch(`${settings.backend}/user?addresses=${traderAddress.toLowerCase()}&merged=1`);
+        if (!res.ok) throw new Error('summary unavailable');
+        const body = await res.json();
+        const sum = body?.merged?.summary;
+        if (cancelled || !sum) return;
+        if (sum.native_balance != null) {
           nativeFromServerRef.current = true;
-          setTraderMonBalance(Number(payload.native_balance) / 1e18);
+          setTraderMonBalance(Number(sum.native_balance) / 1e18);
+        }
+        else {
+          try {
+            const reads = await readContracts(config, {
+              contracts: [{
+                abi: CrystalDataHelperAbi,
+                address: settings.chainConfig[activechain].balancegetter as `0x${string}`,
+                functionName: 'batchBalanceOf',
+                args: [traderAddress as `0x${string}`, [settings.chainConfig[activechain].eth as `0x${string}`]],
+              }],
+            }) as any[];
+            const monAmount = Number(reads[0].result[0]) / 1e18;
+            setTraderMonBalance(monAmount);
+          } catch (err) {
+            console.warn('Failed to fetch spectator balance', err);
+            setTraderMonBalance(0);
+          }
         }
 
-        const positions = rows.map((p) => {
+        const positions = body?.merged?.positions.map((p: any) => {
           const boughtTokens = Number(p.token_bought ?? 0) / 1e18;
           const soldTokens = Number(p.token_sold ?? 0) / 1e18;
           const spentNative = Number(p.native_spent ?? 0) / 1e18;
@@ -463,10 +586,11 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
             soldTokens,
             spentNative,
             receivedNative,
-            remainingTokens: balance,
+            remainingTokens: BigInt(p.balance_token ?? 0),
             lastPrice,
             remainingPct,
             pnlNative,
+            lastTradeTs: Number(p.last_trade_ts ?? 0),
             realizedNative: p.realized_pnl_native != null ? Number(p.realized_pnl_native) / 1e18 : undefined,
             unrealizedNative: p.unrealized_pnl_native != null ? Number(p.unrealized_pnl_native) / 1e18 : undefined,
             source: (Number(p.source) === 1 ? 'nadfun' : 'crystal') as 'crystal' | 'nadfun',
@@ -474,66 +598,33 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
           };
         });
 
-        const sorted = positions.sort((a, b) => (b.pnlNative ?? 0) - (a.pnlNative ?? 0));
+        const sorted = positions.sort((a: any, b: any) => (b.pnlNative ?? 0) - (a.pnlNative ?? 0));
         setTraderPositions(sorted);
-      } catch (error: any) {
-        if (error?.name === 'AbortError') return;
-        console.error('Failed to fetch trader positions:', error);
-        setTraderPositions([]);
+        setPnl24h({
+          realized: Number(sum.realized_pnl_24h_native ?? 0) / 1e18,
+          unrealized: Number(sum.unrealized_pnl_24h_native ?? 0) / 1e18,
+        });
+      } catch {
+        if (!cancelled) {
+          setTraderPositions([]);
+          setPnl24h(null);
+        }
       } finally {
         if (!cancelled) {
           setIsLoadingPositions(false);
         }
       }
     })();
-
-    return () => {
-      cancelled = true;
-      ac.abort();
-    };
-  }, [traderAddress]);
-  const navigate = useNavigate();
-  const [isBlurred] = useState(false);
-  const [amountMode, setAmountMode] = useState<'MON' | 'USD'>('MON');
-  const [tokenImageErrors, setTokenImageErrors] = useState<Record<string, boolean>>({});
-  const [showPNLCalendar, setShowPNLCalendar] = useState(false);
-  const [currentCalendarDate, setCurrentCalendarDate] = useState(new Date());
-  const [dailyPnl, setDailyPnl] = useState<Record<string, {
-    realized: number; buyVolume: number; sellVolume: number;
-    trades: number; buyCount: number; sellCount: number;
-  }>>({});
-  const [pnl24h, setPnl24h] = useState<{ realized: number; unrealized: number } | null>(null);
-  const [totalAccountValue, setTotalAccountValue] = useState<number | null>(null);
-  const [tokenBalances, setTokenBalances] = useState<{ [key: string]: string }>({});
-
-  useEffect(() => {
-    if (!traderAddress) { setPnl24h(null); return; }
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`${settings.backend}/user?addresses=${traderAddress.toLowerCase()}&merged=1&limit=1`);
-        if (!res.ok) throw new Error('summary unavailable');
-        const body = await res.json();
-        const sum = body?.merged?.summary;
-        if (cancelled || !sum) return;
-        setPnl24h({
-          realized: Number(sum.realized_pnl_24h_native ?? 0) / 1e18,
-          unrealized: Number(sum.unrealized_pnl_24h_native ?? 0) / 1e18,
-        });
-      } catch {
-        if (!cancelled) setPnl24h(null);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [traderAddress]);
+    return () => { cancelled = true; unsub(); };
+  }, [traderAddress, address, activechain]);
 
   const tabFilteredPositions = activeTab === 'active'
-    ? traderPositions.filter(p => p.remainingTokens > 0)
+    ? displayTraderPositions.filter(p => Number(p.remainingTokens) > 0).sort((a, b) => Number(b.remainingTokens) * (b.lastPrice || 0) - Number(a.remainingTokens) * (a.lastPrice || 0))
     : activeTab === 'history'
-      ? traderPositions.filter(p => p.remainingTokens === 0)
+      ? displayTraderPositions.filter(p => Number(p.remainingTokens) == 0).sort((a, b) => Number(b?.lastTradeTs ?? 0) - Number(a?.lastTradeTs ?? 0))
       : activeTab === 'top100'
-        ? traderPositions
-          .filter(p => p.remainingTokens === 0)
+        ? displayTraderPositions
+          .filter(p => Number(p.remainingTokens) == 0)
           .sort((a, b) => (b.pnlNative ?? 0) - (a.pnlNative ?? 0))
           .slice(0, 100)
         : [];
@@ -631,35 +722,13 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
     return `${fmt(v)}`;
   };
 
-  // one balance read per trader; the usd conversion below is pure arithmetic and
-  // must not re-trigger the rpc every time the mon price ticks. the rpc read is a
-  // fallback for when the positions fetch did not carry native_balance
-  const [traderMonBalance, setTraderMonBalance] = useState(0);
   useEffect(() => {
-    if (!traderAddress) return;
-    nativeFromServerRef.current = false;
-    let stale = false;
-    (async () => {
-      try {
-        const { getBalance } = await import('@wagmi/core');
-        const { config } = await import('../../../../wagmi');
-        const balance = await getBalance(config, {
-          address: traderAddress as `0x${string}`,
-        });
-        if (!stale && !nativeFromServerRef.current) setTraderMonBalance(Number(balance.value) / 1e18);
-      } catch (error) {
-        if (!stale && !nativeFromServerRef.current) setTraderMonBalance(0);
-      }
-    })();
-    return () => { stale = true; };
-  }, [traderAddress]);
-
-  useEffect(() => {
-    const positionsValue = traderPositions.reduce((sum, p) => {
-      return sum + (p.remainingTokens * (p.lastPrice || 0));
+    const positionsValue = displayTraderPositions.reduce((sum, p) => {
+      return sum + (Number(p.remainingTokens) / 1e18 * (p.lastPrice || 0));
     }, 0);
     setTotalAccountValue((traderMonBalance + positionsValue) * monUsdPrice);
-  }, [traderMonBalance, monUsdPrice, traderPositions]);
+  }, [traderMonBalance, monUsdPrice, displayTraderPositions]);
+  
   const handleBackdropClick = (e: React.MouseEvent) => {
     if (e.target === e.currentTarget) {
       onClose();
@@ -677,11 +746,11 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
     return () => document.removeEventListener('keydown', handleEscape);
   }, [onClose]);
 
-  const totalUnrealizedPnlNative = traderPositions?.reduce((sum, p) => {
+  const totalUnrealizedPnlNative = displayTraderPositions?.reduce((sum, p) => {
     if (p.unrealizedNative != null) return sum + p.unrealizedNative;
-    if (p.remainingTokens > 0 && p.boughtTokens > 0) {
-      const unrealizedValue = p.remainingTokens * (p.lastPrice || 0);
-      const spentOnRemaining = (p.remainingTokens / p.boughtTokens) * p.spentNative;
+    if (Number(p.remainingTokens) > 0 && p.boughtTokens > 0) {
+      const unrealizedValue = Number(p.remainingTokens) / 1e18 * (p.lastPrice || 0);
+      const spentOnRemaining = (Number(p.remainingTokens) / 1e18 / p.boughtTokens) * p.spentNative;
       return sum + (unrealizedValue - spentOnRemaining);
     }
     return sum;
@@ -690,9 +759,9 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
   const unrealizedClass = totalUnrealizedPnlNative >= 0 ? 'positive' : 'negative';
   const unrealizedSign = totalUnrealizedPnlNative >= 0 ? '+' : '-';
 
-  const totalRealizedPnlNative = traderPositions?.reduce((sum, p) => {
+  const totalRealizedPnlNative = displayTraderPositions?.reduce((sum, p) => {
     if (p.realizedNative != null) return sum + p.realizedNative;
-    if (p.remainingTokens === 0) return sum + (p.receivedNative - p.spentNative);
+    if (Number(p.remainingTokens) == 0) return sum + (p.receivedNative - p.spentNative);
     if (p.boughtTokens > 0) {
       const soldPortion = p.soldTokens / p.boughtTokens;
       return sum + (p.receivedNative - p.spentNative * soldPortion);
@@ -709,7 +778,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
   const realizedClass = totalRealizedPnlNative >= 0 ? 'positive' : 'negative';
   const realizedSign = totalRealizedPnlNative >= 0 ? '+' : '-';
 
-  const pnlRanges = traderPositions?.reduce((ranges, p) => {
+  const pnlRanges = displayTraderPositions?.reduce((ranges, p) => {
     if (p.spentNative === 0) return ranges;
 
     const pnlPercentage = (p.pnlNative / p.spentNative) * 100;
@@ -761,7 +830,8 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
         <div className="trader-popup-header">
           <div className="trader-popup-title">
             <div className="trader-address-container">
-              {isEditingName ? (
+              {traderAddress == address ? (<div className="rename-track-button you">Portfolio</div>) : 
+              isEditingName ? (
                 <div className="trader-name-input-container">
                   <span className="trader-emoji-preview">{selectedEmoji}</span>
                   <input
@@ -915,7 +985,9 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                 </button>
               </div>
               <div className="trenches-pnl-chart">
-                <TrenchesPnlChart dailyPnl={dailyPnl} monUsdPrice={monUsdPrice} />
+                {dailyPnlLoading
+                  ? <Overlay isVisible={true} bgcolor="rgb(6,6,6)" height={25} maxLogoHeight={100} />
+                  : <TrenchesPnlChart dailyPnl={dailyPnl} monUsdPrice={monUsdPrice} />}
               </div>
             </div>
 
@@ -924,8 +996,8 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                 <h3 className="trenches-performance-title">{t('performance')}</h3>
               </div>
               {(() => {
-                const totalPositions = traderPositions.length;
-                const activePositionsCount = traderPositions.filter(p => p.remainingTokens > 0).length;
+                const totalPositions = displayTraderPositions.length;
+                const activePositionsCount = displayTraderPositions.filter(p => p.remainingTokens > 0).length;
 
                 return (
                   <div className="trenches-performance-stats">
@@ -1193,7 +1265,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                               <div className="meme-remaining-container">
                                 <span className={`meme-remaining ${isBlurred ? 'blurred' : ''}`}>
                                   <img src={monadicon} className="meme-portfolio-monad-icon" />
-                                  {fmt(p.remainingTokens * (p.lastPrice || 0))}
+                                  {fmt(Number(p.remainingTokens) / 1e18 * (p.lastPrice || 0))}
                                 </span>
                                 <span className="meme-remaining-percentage">
                                   {p.remainingPct.toFixed(0)}%

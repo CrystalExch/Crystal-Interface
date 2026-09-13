@@ -1115,6 +1115,20 @@ const NAD_FUN_EVENTS = {
     signMessageAsync as any,
     trackerAccessRequested,
   );
+  const openPortfolioWalletsRef = useRef<Map<string, string>>(new Map());
+  const [portfolioWalletsVersion, setPortfolioWalletsVersion] = useState(0);
+
+  useEffect(() => {
+    const updateOpenPortfolioWallets = (event: Event) => {
+      const { id, address, open } = (event as CustomEvent).detail ?? {};
+      if (!id) return;
+      if (open && address) openPortfolioWalletsRef.current.set(id, String(address));
+      else openPortfolioWalletsRef.current.delete(id);
+      setPortfolioWalletsVersion(version => version + 1);
+    };
+    window.addEventListener('portfolio-popup-wallet-changed', updateOpenPortfolioWallets);
+    return () => window.removeEventListener('portfolio-popup-wallet-changed', updateOpenPortfolioWallets);
+  }, []);
 
   const [trackerWidgetSnap, setTrackerWidgetSnap] = useState<'left' | 'right' | null>(null);
   const [trackerWidgetWidth, setTrackerWidgetWidth] = useState(400);
@@ -2322,79 +2336,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }
     return vaultSlippageBps(vaultAddr);
   };
-  const [isVaultWithdrawSigning, setIsVaultWithdrawSigning] = useState(false); const [trenchesSelectedWallets, setTrenchesSelectedWallets] = useState<string[]>([]);
-  const [trenchesPositions, setTrenchesPositions] = useState<Position[]>([]);
-  const [trenchesLoading, setTrenchesLoading] = useState(false);
-  const [trenchesSummary, setTrenchesSummary] = useState<any>(null);
-
-  const fetchTrenchesPositions = useCallback(async (walletAddresses: string[]) => {
-    if (walletAddresses.length === 0) {
-      setTrenchesPositions([]);
-      setTrenchesSummary(null);
-      return;
-    }
-
-    setTrenchesLoading(true);
-
-    // one merged call: the server sums per token and carries pnl on the same
-    // cost basis the indexer maintains, so the client stops re-deriving it
-    try {
-      const addrs = walletAddresses.map(a => String(a || '').toLowerCase()).filter(Boolean).join(',');
-      // a backend that predates merged mode ignores the param and answers the
-      // per-wallet shape; only a body that actually carries `merged` counts,
-      // anything else falls through to the legacy fan-out below
-      const body = await fetchMergedPortfolio(addrs, undefined, true);
-      if (body?.merged) {
-        setTrenchesSummary(body.merged.summary ?? null);
-        const rows: any[] = body.merged.positions ?? [];
-        const mapped: Position[] = rows.map((p: any) => {
-          const boughtTokens = Number(p.token_bought ?? 0) / 1e18;
-          const balance = Number(p.balance_token ?? 0) / 1e18;
-          return {
-            tokenId: p.token,
-            symbol: p.symbol,
-            name: p.name,
-            metadataCID: p.metadata_cid,
-            imageUrl: p.metadata_cid || '',
-            boughtTokens,
-            soldTokens: Number(p.token_sold ?? 0) / 1e18,
-            spentNative: Number(p.native_spent ?? 0) / 1e18,
-            receivedNative: Number(p.native_received ?? 0) / 1e18,
-            remainingTokens: balance,
-            lastPrice: Number(p.last_price_native ?? 0),
-            remainingPct: boughtTokens > 0 ? (balance / boughtTokens) * 100 : 100,
-            pnlNative: Number(p.total_pnl_native ?? 0) / 1e18,
-            realizedNative: Number(p.realized_pnl_native ?? 0) / 1e18,
-            unrealizedNative: Number(p.unrealized_pnl_native ?? 0) / 1e18,
-            market: p.market ?? '',
-            source: p.source === 1 ? 'nadfun' : 'crystal',
-            nadfunVersion: p.source === 1 ? Number(p.nadfun_version ?? 1) : 0
-          };
-        });
-        setTrenchesPositions(mapped);
-        setTrenchesLoading(false);
-        return;
-      }
-    } catch (error) {
-      console.error('trenches fetch failed', error);
-      setTrenchesPositions([]);
-    } finally {
-      setTrenchesLoading(false);
-    }
-  }, []);
-
-  const trenchesScope = useCallback((wallets: string[]) => {
-    return [...new Set([
-      ...(scaAddress ? [String(scaAddress).toLowerCase()] : []),
-      ...wallets.map((w) => String(w || '').toLowerCase()),
-    ])].filter(Boolean);
-  }, [scaAddress]);
-
-  const handleTrenchesWalletsChange = useCallback((wallets: string[]) => {
-    setTrenchesSelectedWallets(wallets);
-    fetchTrenchesPositions(trenchesScope(wallets));
-  }, [fetchTrenchesPositions, trenchesScope]);
-
+  const [isVaultWithdrawSigning, setIsVaultWithdrawSigning] = useState(false);
   const updateNotificationPosition = (position: string) => {
     if (previewTimer) {
       clearTimeout(previewTimer);
@@ -6441,15 +6383,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const socketFedRef = useRef<Record<string, boolean>>({});
   // last time a per-token ws frame landed; the fallback polls skip their tick while these are fresh
   const tokenWsAtRef = useRef<number>(0);
-  const positionsWsAtRef = useRef<number>(0);
   const memePositionsSnapRef = useRef<string>('');
-  // the ws positions frame carries no trade time, so hold the one the rest
-  // payload gave us instead of blanking the column on every push
-  const lastTradeTsRef = useRef<Record<string, number>>({});
-  const [lastTradeTs, setLastTradeTs] = useState<Record<string, number>>({});
   // the server labels its first user_positions push a "delta" too, even though
   // it is the whole position set, so arrival alone cannot mean "just traded"
-  const positionsPrimedRef = useRef(false);
   const monUsdFromBackendRef = useRef(false);
   const monUsdCacheRef = useRef<{ at: number; usd: number | null }>({ at: 0, usd: null });
   const MON_USD_TTL_MS = 30000;
@@ -7039,7 +6975,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     // holders/top traders/dev tokens stay suppressed forever after the first ws frame
     socketFedRef.current = {};
     tokenWsAtRef.current = 0;
-    positionsWsAtRef.current = 0;
     let rebaselineTimer: any = null;
     // five channels detect the same gap independently, so coalesce them into one
     // refetch rather than five concurrent full token fetches
@@ -7220,7 +7155,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           { balance: 0, amountBought: 0, amountSold: 0, valueBought: 0, valueSold: 0, valueNet: 0 },
         );
         positionsFromSocketRef.current = true;
-        positionsWsAtRef.current = Date.now();
         setMemeUserStats((prev: any) => ({ ...prev, ...agg }));
       }, wallets));
     }
@@ -7231,36 +7165,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     };
   }, [token?.id, address]);
 
-  // wallet scoped positions push on the "portfolio" pseudo token: one
-  // subscription covers every token for the wallet set, so the merged rest
-  // poll becomes the fallback rather than the source
-  // one read on wallet change for the history that already happened; every
-  // trade after that arrives as a position delta above, so no polling
-  useEffect(() => {
-    if (!address) { lastTradeTsRef.current = {}; setLastTradeTs({}); return; }
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`${settings.backend}/portfolio/${String(address).toLowerCase()}/last-trades`);
-        if (!res.ok) return;
-        const body = await res.json();
-        if (cancelled) return;
-        const next: Record<string, number> = {};
-        Object.entries(body?.lastTrades ?? {}).forEach(([t, ts]) => { next[t.toLowerCase()] = Number(ts) || 0; });
-        lastTradeTsRef.current = { ...next, ...lastTradeTsRef.current };
-        setLastTradeTs(lastTradeTsRef.current);
-      } catch { }
-    })();
-    return () => { cancelled = true; };
-  }, [address]);
-  
   useEffect(() => {
     const wallets = address ? [String(address).toLowerCase()] : [];
     if (wallets.length === 0) return;
 
     const rows = userPositionsRowsRef.current;
     rows.clear();
-    positionsPrimedRef.current = false;
 
     const unsub = subscribeBackendChannel('portfolio', 'user_positions', (msg: any) => {
       const upserts: any[] = Array.isArray(msg.upserts) ? msg.upserts : [];
@@ -7272,7 +7182,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       // only a row that actually moved means a trade landed. the first frame is
       // the baseline, and a reconnect re-sends rows we already hold unchanged
       const now = Math.floor(Date.now() / 1000);
-      const touched: Record<string, number> = {};
       upserts.forEach((r: any) => {
         const key = `${String(r.address ?? '').toLowerCase()}:${String(r.token ?? '').toLowerCase()}`;
         const tok = String(r.token ?? '').toLowerCase();
@@ -7284,15 +7193,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           x.native_spent, x.native_received,
         ].join('|');
         const moved = prev !== undefined && fingerprint(prev) !== fingerprint(r);
-        const isNew = prev === undefined && positionsPrimedRef.current;
-        if (tok && msg.kind !== 'snapshot' && (moved || isNew)) touched[tok] = now;
         rows.set(key, r);
       });
-      positionsPrimedRef.current = true;
-      if (Object.keys(touched).length > 0) {
-        lastTradeTsRef.current = { ...lastTradeTsRef.current, ...touched };
-        setLastTradeTs(lastTradeTsRef.current);
-      }
+
       gone.forEach((k: any) => rows.delete(String(k ?? '').toLowerCase()));
       const byToken = new Map<string, any>();
       rows.forEach((r: any) => {
@@ -7327,7 +7230,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         agg.remainingTokens += BigInt(r.balance_token ?? 0);
         agg.pnlNative += Number(r.total_pnl_native ?? 0) / 1e18;
         agg.realizedNative += Number(r.realized_pnl_native ?? 0) / 1e18;
-        agg.lastTradeTs = lastTradeTsRef.current[tokenId] ?? 0;
+        agg.lastTradeTs = Number(r.last_trade_ts ?? 0);
         agg.unrealizedNative += Number(r.unrealized_pnl_native ?? 0) / 1e18;
         const lp = Number(r.last_price_native ?? 0);
         if (lp) agg.lastPrice = lp;
@@ -7366,14 +7269,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     return unsub;
   }, [address]);
-
-  // ordercenter push: the backend recomputes open orders, order history and
-  // trade history per block commit and pushes only when they changed, so the
-  // rest fetch is the initial paint and these frames keep it at chain head.
-  // refs carry the market context so a markets refresh never resubscribes  
-  useEffect(() => {
-    obMarketCtxRef.current = { addresstoMarket, markets };
-  }, [addresstoMarket, markets]);
 
   useEffect(() => {
     const wallet = String(address || '').toLowerCase();
@@ -7478,6 +7373,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     ];
     return () => { unsubs.forEach((fn) => fn()); };
   }, [address]);
+
+  // ordercenter push: the backend recomputes open orders, order history and
+  // trade history per block commit and pushes only when they changed, so the
+  // rest fetch is the initial paint and these frames keep it at chain head.
+  // refs carry the market context so a markets refresh never resubscribes  
+  useEffect(() => {
+    obMarketCtxRef.current = { addresstoMarket, markets };
+  }, [addresstoMarket, markets]);
 
   // the router's launchpad and clob trades are not scoped to a selected token, so
   // they need a subscription that isn't either. sub_launchpad below only covers the
@@ -8123,6 +8026,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         // fallback for older backends only
         try {
           const mergedBody = await fetchMergedPortfolio(uniqueAddresses.join(','), ac.signal);
+
           // only a response that actually carries `merged` counts; an older
           // backend ignores the param and must fall through to the legacy path
           if (mergedBody?.merged) {
@@ -8151,11 +8055,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 pnlNative: Number(p.total_pnl_native ?? 0) / 1e18,
                 realizedNative: Number(p.realized_pnl_native ?? 0) / 1e18,
                 unrealizedNative: Number(p.unrealized_pnl_native ?? 0) / 1e18,
-                lastTradeTs: (() => {
-                  const ts = Number(p.last_trade_ts ?? 0);
-                  if (ts) lastTradeTsRef.current[String(p.token || '').toLowerCase()] = ts;
-                  return ts;
-                })(),
+                lastTradeTs: Number(p.last_trade_ts ?? 0),
                 source: Number(p.source) === 1 ? 'nadfun' : 'crystal',
                 nadfunVersion: Number(p.nadfun_version ?? 0),
               };
@@ -8318,7 +8218,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       address,
       token.id,
       subWallets.length,
-      sellToken.tokenId
+      sellToken.tokenId,
+      trackedWallets.map((wallet: any) => String(wallet?.address || '').toLowerCase()).join(','),
+      portfolioWalletsVersion
     ],
     queryFn: async () => {
       let gasEstimateCall: any = null;
@@ -8328,6 +8230,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         ...(token.id ? [token.id] : []),
         ...(sellToken?.tokenId ? [sellToken?.tokenId] : [])
       ];
+      const balanceWalletAddresses = Array.from([
+        scaAddress,
+        ...subWallets.map(w => w.address),
+        ...trackedWalletsRef.current.map((w: any) => w?.address),
+        ...openPortfolioWalletsRef.current.values(),
+      ].reduce((wallets, wallet) => {
+        const value = String(wallet || '');
+        if (value && !wallets.has(value.toLowerCase())) wallets.set(value.toLowerCase(), value);
+        return wallets;
+      }, new Map<string, string>()).values());
 
       if (address && (['launchpad', 'spectra', 'meme'].includes(location.pathname.split('/')[1]))) {
         try {
@@ -8355,26 +8267,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
       const mainGroup: any = [
         {
-          disabled: !scaAddress,
-          to: balancegetter,
-          abi: CrystalDataHelperAbi,
-          functionName: 'batchBalanceOf',
-          args: [
-            scaAddress as `0x${string}`,
-            tokenAddresses
-          ]
-        },
-        ...subWallets.map(w => ({
-          disabled: !w.address,
-          to: balancegetter,
-          abi: CrystalDataHelperAbi,
-          functionName: 'batchBalanceOf',
-          args: [
-            w.address as `0x${string}`,
-            tokenAddresses
-          ]
-        })),
-        {
           disabled: !token.id,
           to: balancegetter,
           abi: CrystalDataHelperAbi,
@@ -8386,6 +8278,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       const groups: any = {
         mainGroup
       };
+
+      if (balanceWalletAddresses.length > 0 && tokenAddresses.length > 0) {
+        groups.walletBalances = [{
+          to: balancegetter,
+          abi: CrystalDataHelperAbi,
+          functionName: 'batchBatchBalanceOf',
+          args: [balanceWalletAddresses, balanceWalletAddresses.map(() => tokenAddresses)]
+        }];
+      }
 
       if (sellToken?.tokenId) {
         const sellGroup: any = [
@@ -8605,38 +8506,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }
       }
 
-      [{ address: scaAddress }].concat(subWallets as any).forEach((wallet, walletIndex) => {
-        const balanceMap: { [key: string]: bigint } = {};
-        let totalValue = 0;
-        tokenAddresses.forEach((tokenAddress, index) => {
-          if (groupResults?.mainGroup?.[walletIndex]?.result?.[index]) {
-            balanceMap[tokenAddress] = groupResults?.mainGroup?.[walletIndex]?.result?.[index] || 0n;
-
-            try {
-              const marketInfo = findMarketForToken(tokenAddress);
-              if (marketInfo && marketInfo.trades) {
-                const usdValue = calculateUSDValue(
-                  groupResults?.mainGroup?.[walletIndex]?.result?.[index],
-                  marketInfo.trades,
-                  tokenAddress,
-                  marketInfo.marketData
-                );
-                totalValue += usdValue;
-              }
-            } catch (error) {
-              console.log('Error calculating USD value for', tokenAddress, error);
-            }
-          }
-          else {
-            balanceMap[tokenAddress] = 0n;
-          }
+      const walletBalanceResults = groupResults?.walletBalances?.[0]?.result;
+      if (Array.isArray(walletBalanceResults)) {
+        setWalletTokenBalances((prev: any) => {
+          const next = { ...prev };
+          balanceWalletAddresses.forEach((wallet, walletIndex) => {
+            if (!Array.isArray(walletBalanceResults[walletIndex])) return;
+            next[wallet] = Object.fromEntries(tokenAddresses.map((tokenAddress, tokenIndex) => [
+              tokenAddress,
+              walletBalanceResults[walletIndex][tokenIndex] ?? 0n,
+            ]));
+          });
+          return next;
         });
-
-        setWalletTokenBalances((prev: any) => ({
-          ...prev,
-          [wallet.address]: balanceMap
-        }));
-      })
+      }
 
       if (groupResults?.mainGroup?.at(-1)?.result) {
         const reservesData = groupResults?.mainGroup?.at(-1)?.result;
@@ -10372,6 +10255,22 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 ],
               },
             ],
+          }] : []), ...(address?.slice(2) ? [{
+            jsonrpc: '2.0',
+            id: 0,
+            method: 'eth_getLogs',
+            params: [
+              {
+                fromBlock: startBlockNumber,
+                toBlock: endBlockNumber,
+                address: router,
+                topics: [
+                  '0xa195980963150be5fcca4acd6a80bf5a9de7f9c862258501b7c705e7d2c2d2f4',
+                  null,
+                  '0x000000000000000000000000' + address?.slice(2),
+                ],
+              },
+            ],
           }] : [])]),
         });
         const result = await req.json();
@@ -11106,6 +11005,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     };
 
     (async () => {
+      lastRefGroupFetch.current = 0;
       if (address) {
         setorders((orders) => [[], [], orders[2], []]);
         setTransactions([]);
@@ -26748,6 +26648,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         selectedWallets={selectedWallets}
         nonces={nonces}
         scaAddress={scaAddress}
+        memePositions={memePositions}
       />
       <div className="app-container" style={{
         marginLeft: (() => {
@@ -27073,15 +26974,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 nonces={nonces}
                 setOneCTDepositAddress={setOneCTDepositAddress}
                 positions={memePositions}
-                lastTradeTs={lastTradeTs}
                 monUsdPrice={monUsdPrice}
                 selectedWallets={selectedWallets}
                 setSelectedWallets={setSelectedWallets}
-                onTrenchesWalletsChange={handleTrenchesWalletsChange}
-                trenchesPositions={trenchesPositions}
-                trenchesLoading={trenchesLoading}
-                trenchesSummary={trenchesSummary}
-                refreshTrenchesData={() => fetchTrenchesPositions(trenchesScope(trenchesSelectedWallets))}
                 setOneCTSigner={setOneCTSigner}
                 activeWalletPrivateKey={oneCTSigner}
                 openEditOrderPopup={openEditOrderPopup}
@@ -27117,7 +27012,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 selectedWallets={selectedWallets}
                 onMarketSelect={onMarketSelect}
                 setSendTokenIn={setSendTokenIn}
-                positions={memePositions}
                 trackedWalletsRef={trackedWalletsRef}
                 onQuickBuy={handleQuickBuy}
                 sharedQuickAmounts={quickAmounts}

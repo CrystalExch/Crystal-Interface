@@ -21,11 +21,10 @@
   display: flex;
   flex-direction: column;
   max-height: 90vh;
-  max-width: 1200px;
+  max-width: 1100px;
   overflow: hidden;
   width: 100%;
 }
-
 
 .trader-trenches-activity-section {
   display: flex;
@@ -117,9 +116,6 @@
   flex: 1;
   flex-direction: column;
   overflow-y: auto;
-  margin: 24px;
-  border: 1px solid rgba(179, 184, 249, 0.1);
-  border-radius: 4px;
 }
 
 .trader-popup-content::-webkit-scrollbar {
@@ -475,6 +471,10 @@
   overflow: visible;
 }
 
+.rename-track-button.you {
+  cursor: default;
+}
+
 .rename-track-edit-icon {
   color: rgba(255, 255, 255, 0.9);
   opacity: 0;
@@ -490,6 +490,7 @@
   width: 12px;
   margin-left: 6px;
 }
+
 .trader-portfolio-skeleton-item {
   pointer-events: none;
 }

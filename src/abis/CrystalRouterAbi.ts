@@ -2762,7 +2762,7 @@ export const CrystalRouterAbi = [
         },
         {
           "internalType": "uint256",
-          "name": "ammPrice",
+          "name": "ammFee",
           "type": "uint256"
         }
       ],

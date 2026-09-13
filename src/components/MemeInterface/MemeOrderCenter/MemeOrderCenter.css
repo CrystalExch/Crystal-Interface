@@ -1563,7 +1563,7 @@
   letter-spacing: -0.5px;
 }
 
-.oc-meme-wallet-address:hover{
+.oc-meme-wallet-address:not(.current-user):hover {
   text-decoration: underline;
   cursor: pointer;
 }

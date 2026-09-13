@@ -75,7 +75,10 @@ export const usePortfolioData = (
   }, [tokenList, tokenBalances, marketsData]);
 
   useEffect(() => {
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
     const fetchData = async () => {
+      if (cancelled) return;
       if (!address) {
         setState((prev) => ({
           ...prev,
@@ -100,9 +103,9 @@ export const usePortfolioData = (
         const cutoff = Math.floor(Date.now() / 1000) - chartDays * 86400;
         const stepSecs = chartDays === 1 ? 1800 : chartDays === 7 ? 5400 : chartDays === 14 ? 10800 : 43200;
         const inRange = points.filter((p: any) => Number(p.t) >= cutoff);
-        const newest = inRange.length > 0 ? Number(inRange[inRange.length - 1].t) : 0;
-        return inRange
-          .filter((p: any) => Number(p.t) % stepSecs === 0 || Number(p.t) === newest)
+        const sampled = new Map<number, any>();
+        inRange.forEach((p: any) => sampled.set(Math.floor(Number(p.t) / stepSecs), p));
+        return Array.from(sampled.values())
           .map((p: any) => {
             const dt = new Date(Number(p.t) * 1000);
             const pad = (n: number) => String(n).padStart(2, '0');
@@ -148,6 +151,7 @@ export const usePortfolioData = (
           const res = await fetch(`${settings.backend}/spot/${addrKey}`);
           if (res.ok) {
             const body = await res.json();
+            if (cancelled) return;
             // the backend only carries wallets that have interacted with
             // crystal; anything else renders empty instead of burning a few
             // hundred archive reads on a wallet we do not serve
@@ -179,12 +183,12 @@ export const usePortfolioData = (
               if (graphComplete) {
                 cache.set(cacheKey, serverChart, {}, chartDays);
               } else if (typeof document === 'undefined' || !document.hidden) {
-                setTimeout(() => { fetchData(); }, 5000);
+                retryTimer = setTimeout(fetchData, 5000);
               }
               return;
             }
             if (!graphComplete && (typeof document === 'undefined' || !document.hidden)) {
-              setTimeout(() => { fetchData(); }, 5000);
+              retryTimer = setTimeout(fetchData, 5000);
             }
           }
         } catch {
@@ -195,12 +199,16 @@ export const usePortfolioData = (
       // the server series is the only data path. when it is unreachable the
       // chart stays on what it has, or shows empty, rather than falling back to
       // hundreds of guessed-block archive reads that drew a wrong series anyway
-      setState((prev) => ({ ...prev, portChartLoading: false }));
+      if (!cancelled) setState((prev) => ({ ...prev, portChartLoading: false }));
     };
 
     fetchData();
 
-  }, [shouldFetchGraph, activeAddress, chartDays, marketsData.length]);
+    return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [address, shouldFetchGraph, activeAddress, chartDays, marketsData.length]);
 
   return { ...state, firstActivityTs };
 };

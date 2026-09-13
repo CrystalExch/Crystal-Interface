@@ -3285,7 +3285,6 @@
   padding: 8px;
   display: flex;
   flex-direction: column;
-  cursor: pointer;
   transition: all 0.2s;
   height: 85px;
   width: 100%;
