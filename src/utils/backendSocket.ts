@@ -250,12 +250,22 @@ export const subscribeBackendChannel = (
     const stillWanted = Array.from(subscriptions).some(
       s => s.token === normalized && s.channel === channel,
     );
-    if (!stillWanted && socket && socket.readyState === WebSocket.OPEN) {
+    const open = !!socket && socket.readyState === WebSocket.OPEN;
+    if (!stillWanted && open) {
       queueControlFrame(normalized, channel, 'unsub');
     }
     if (subscriptions.size === 0) {
       if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
       teardown();
+      return;
+    }
+    // the server holds one wallet set per socket and replaces it on every subscribe frame that
+    // carries addresses, so a consumer leaving with wallets nobody else asked for has to send the
+    // narrower set back, or the server keeps streaming that wallet until the socket closes
+    const remaining = addressesForToken(normalized);
+    const leftWithWallets = cleanAddresses.some(a => !remaining.includes(a));
+    if (stillWanted && open && leftWithWallets && remaining.length > 0) {
+      sendSubscribe(normalized, Array.from(activeTokenChannels().get(normalized) ?? []), remaining);
     }
   };
 };
