@@ -450,11 +450,15 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
     rows.clear();
 
     const unsub = address?.toLowerCase() === traderAddress.toLowerCase() ? () => { } : subscribeBackendChannel('portfolio', 'user_positions', (msg: any) => {
-      const upserts: any[] = Array.isArray(msg.upserts) ? msg.upserts : [];
-      const gone: string[] = Array.isArray(msg.removed) ? msg.removed : [];
+      // the viewer's own wallet shares this socket, so a frame can carry both wallets'
+      // rows: keep the trader's rather than judging the frame by its first row
+      const trader = traderAddress.toLowerCase();
+      const upserts: any[] = (Array.isArray(msg.upserts) ? msg.upserts : [])
+        .filter((r: any) => String(r?.address ?? '').toLowerCase() === trader);
+      const gone: string[] = (Array.isArray(msg.removed) ? msg.removed : [])
+        .filter((k: any) => String(k ?? '').toLowerCase().startsWith(`${trader}:`));
       if (msg.kind === 'snapshot') rows.clear();
       else if (upserts.length === 0 && gone.length === 0) return;
-      if (traderAddress.toLowerCase() != upserts[0]?.address.toLowerCase()) return;
       // only a row that actually moved means a trade landed. the first frame is
       // the baseline, and a reconnect re-sends rows we already hold unchanged
       const now = Math.floor(Date.now() / 1000);

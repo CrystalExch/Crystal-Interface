@@ -589,6 +589,9 @@ type Action =
 // that observed drift, and clamp so the signed minimum is never looser than 5%
 // or tighter than 0.5%. replaces the old fixed 50% floor, which authorized a
 // sandwich to take half the order without reverting.
+// a surface subscribes first and takes the socket's snapshot as its initial load; the http
+// load of the same rows runs only if that snapshot has not arrived within this window
+const SOCKET_FIRST_MS = 2000;
 const VAULT_SLIPPAGE_WINDOW_SECS = 90;
 const VAULT_SLIPPAGE_HEADROOM = 3;
 const VAULT_SLIPPAGE_MIN_BPS = 50;
@@ -6379,6 +6382,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const rebaselineRef = useRef<((isPoll?: boolean) => void) | null>(null);
   const positionsFromSocketRef = useRef<boolean>(false);
   const userPositionsWsAtRef = useRef<number>(0);
+  const userPositionsSubscribedAtRef = useRef<number>(0);
   const userPositionsRowsRef = useRef<Map<string, any>>(new Map());
   const socketFedRef = useRef<Record<string, boolean>>({});
   // last time a per-token ws frame landed; the fallback polls skip their tick while these are fresh
@@ -6674,7 +6678,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       }
     };
 
-    loadTokens();
+    let tokensSnapshotSeen = false;
+    const tokensHttpFallback = setTimeout(() => { if (!tokensSnapshotSeen) loadTokens(); }, SOCKET_FIRST_MS);
     fullReloadTokensRef.current = () => { loadTokens(); };
 
     // the tokens ws channel is the primary feed
@@ -6692,6 +6697,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     const unsubTokensChannel = subscribeBackendChannel('tokens', 'tokens' as any, (msg: any) => {
       const seq = Number(msg.seq ?? 0);
       if (msg.kind === 'snapshot') {
+        tokensSnapshotSeen = true;
+        clearTimeout(tokensHttpFallback);
+        tokensAbort?.abort();
+        setIsTokenExplorerLoading(false);
+        setstateloading(false);
+        setaddressinfoloading(false);
         tokensWsSeq = seq;
         tokensRaw.clear();
         const tokens: Token[] = [];
@@ -6859,6 +6870,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     return () => {
       cancelled = true;
+      clearTimeout(tokensHttpFallback);
       tokensAbort?.abort();
       unsubTokensChannel();
       if (explorerPingIntervalRef.current) {
@@ -7171,13 +7183,19 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     const rows = userPositionsRowsRef.current;
     rows.clear();
+    userPositionsSubscribedAtRef.current = Date.now();
 
     const unsub = subscribeBackendChannel('portfolio', 'user_positions', (msg: any) => {
-      const upserts: any[] = Array.isArray(msg.upserts) ? msg.upserts : [];
-      const gone: string[] = Array.isArray(msg.removed) ? msg.removed : [];
+      // one socket can carry several wallets' rows in a frame (a trader popup adds its
+      // wallet to this connection), so keep the rows for this wallet rather than judging
+      // the whole frame by its first row
+      const mine = address.toLowerCase();
+      const upserts: any[] = (Array.isArray(msg.upserts) ? msg.upserts : [])
+        .filter((r: any) => String(r?.address ?? '').toLowerCase() === mine);
+      const gone: string[] = (Array.isArray(msg.removed) ? msg.removed : [])
+        .filter((k: any) => String(k ?? '').toLowerCase().startsWith(`${mine}:`));
       if (msg.kind === 'snapshot') rows.clear();
       else if (upserts.length === 0 && gone.length === 0) return;
-      if (address.toLowerCase() != upserts[0]?.address.toLowerCase()) return;
 
       // only a row that actually moved means a trade landed. the first frame is
       // the baseline, and a reconnect re-sends rows we already hold unchanged
@@ -7981,11 +7999,22 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     let cancelled = false;
     let runAbort: AbortController | null = null;
+    let socketFirstRetry: ReturnType<typeof setTimeout> | null = null;
 
     const run = async () => {
       // the user_positions socket keeps the list live; while its frames are
       // fresh the poll would only duplicate the same rows
       const cachedPositions = memePositionsRef.current;
+      if (cachedPositions.length === 0) {
+        // an empty snapshot is still an answer; only a socket that has said nothing
+        // for the whole window hands the initial load to http
+        if (Date.now() - userPositionsWsAtRef.current < 30000) return;
+        if (Date.now() - userPositionsSubscribedAtRef.current < SOCKET_FIRST_MS) {
+          if (socketFirstRetry) clearTimeout(socketFirstRetry);
+          socketFirstRetry = setTimeout(() => { socketFirstRetry = null; if (!cancelled) run(); }, SOCKET_FIRST_MS);
+          return;
+        }
+      }
       if (cachedPositions.length > 0) {
         const cachedId = (token.id || '').toLowerCase();
         const curp = cachedPositions.find((p: any) => String(p.tokenId || '').toLowerCase() === cachedId);
@@ -8112,6 +8141,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return () => {
       cancelled = true;
       runAbort?.abort();
+      if (socketFirstRetry) clearTimeout(socketFirstRetry);
       clearInterval(pollId);
     };
   }, [address, token.id, location.pathname.split('/')[1]]);
