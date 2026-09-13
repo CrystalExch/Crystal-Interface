@@ -303,7 +303,9 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('portfolio-popup-wallet-changed', { detail: { id: popupIdRef.current, address: traderAddress, open: true } }));
-    return () => window.dispatchEvent(new CustomEvent('portfolio-popup-wallet-changed', { detail: { id: popupIdRef.current, open: false } }));
+    return () => {
+      window.dispatchEvent(new CustomEvent('portfolio-popup-wallet-changed', { detail: { id: popupIdRef.current, open: false } }));
+    };
   }, [traderAddress]);
 
   const getWalletDisplayName = useCallback(() => {

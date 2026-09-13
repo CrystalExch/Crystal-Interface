@@ -328,6 +328,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
   const [tradesSortField, setTradesSortField] = useState<'type' | 'amount' | 'tokenAmount' | 'time' | null>(null);
   const [tradesSortDirection, setTradesSortDirection] = useState<'asc' | 'desc'>('desc');
   const [activeTab, setActiveTab] = useState<'trades' | 'holders'>('trades');
+  const [showUSD, setShowUSD] = useState(false);
   const [holderSearch, setHolderSearch] = useState('');
   const [remoteHolders, setRemoteHolders] = useState<{ rows: any[]; total: number } | null>(null);
 
@@ -1303,6 +1304,8 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
             <MemeChart
               token={token}
               data={chartData}
+              showUSD={showUSD}
+              onShowUSDChange={setShowUSD}
               selectedInterval={selectedInterval}
               setSelectedInterval={setSelectedInterval}
               realtimeCallbackRef={realtimeCallbackRef}
