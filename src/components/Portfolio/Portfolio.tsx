@@ -3294,7 +3294,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     </div>
                     <div className="stat-row">
                       {t('activeOrders')}
-                      <span className={`account-stat-value`}>
+                      <span className={`account-stat-value ${isBlurred ? 'blurred' : ''}`}>
                         {portChartLoading ? (
                           <div className="port-loading" style={{ width: 80 }} />
                         ) : (

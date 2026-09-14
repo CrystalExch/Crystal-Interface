@@ -1578,7 +1578,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       }
 
                       const xTicks = (() => {
-                        const labels = chartData.map((p: any) => p?.name).filter(Boolean);
+                        const labels = Array.from(new Set(chartData.map((p: any) => p?.name).filter(Boolean)));
                         const maxTicks = 7;
                         if (labels.length <= maxTicks) return labels;
                         const step = (labels.length - 1) / (maxTicks - 1);

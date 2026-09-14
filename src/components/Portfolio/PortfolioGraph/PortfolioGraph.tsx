@@ -13,7 +13,6 @@ import {
 import { Payload } from 'recharts/types/component/DefaultTooltipContent';
 
 import { useSharedContext } from '../../../contexts/SharedContext';
-import { ScaledDataPoint } from './types';
 import { formatNumber } from '../../../utils/formatNumber';
 
 
@@ -31,6 +30,11 @@ interface PortfolioGraphProps {
   setChartDays: any;
   isBlurred: boolean;
   accountAgeDays?: number | null;
+}
+
+export interface ScaledDataPoint {
+  time: string;
+  value: number;
 }
 
 export interface GraphHoverReadout {
@@ -255,10 +259,11 @@ const PortfolioGraph: React.FC<PortfolioGraphProps> = memo(
 
       switch (chartDays) {
         case 7:
+          return Math.floor(7 * 1736 / window.innerWidth);
         case 14:
           return Math.floor(7 * 1736 / window.innerWidth);
         case 30:
-          return Math.floor(1736 / window.innerWidth);
+          return Math.floor(4 * 1736 / window.innerWidth);
         default:
           return Math.floor(7 * 1736 / window.innerWidth);
       }

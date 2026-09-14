@@ -2,10 +2,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import PortfolioCache from './portfolioCache';
 
-import { PortfolioData } from './types';
-
 import { settings } from '../../../settings.ts';
 import normalizeTicker from '../../../utils/normalizeTicker';
+
+export interface ScaledDataPoint {
+  time: string;
+  value: number;
+}
+
+export interface PortfolioData {
+  chartData: ScaledDataPoint[];
+  balanceResults: Record<string, any>;
+  portChartLoading: boolean;
+  firstActivityTs?: number | null;
+  chartDays: any;
+}
 
 export const usePortfolioData = (
   address: string | undefined,
@@ -23,6 +34,7 @@ export const usePortfolioData = (
     chartData: [],
     balanceResults: {},
     portChartLoading: false,
+    chartDays: 1,
   });
   const cache = PortfolioCache.getInstance();
   // the raw hourly server series, kept so a range switch resamples locally with
@@ -101,7 +113,7 @@ export const usePortfolioData = (
       // safe to run ahead of the finer buckets arriving
       const resampleServerPoints = (points: any[]) => {
         const cutoff = Math.floor(Date.now() / 1000) - chartDays * 86400;
-        const stepSecs = chartDays === 1 ? 1800 : chartDays === 7 ? 5400 : chartDays === 14 ? 10800 : 43200;
+        const stepSecs = chartDays === 1 ? 1800 : chartDays === 7 ? 5400 : chartDays === 14 ? 10800 : 21600;
         const inRange = points.filter((p: any) => Number(p.t) >= cutoff);
         const sampled = new Map<number, any>();
         inRange.forEach((p: any) => sampled.set(Math.floor(Number(p.t) / stepSecs), p));
@@ -124,8 +136,8 @@ export const usePortfolioData = (
       // a fresh raw series serves every range instantly with no loading state
       const addrKey = String(address).toLowerCase();
       const raw = rawPointsRef.current;
-      if (raw && raw.addr === addrKey && raw.complete && raw.points.length > 0 && Date.now() - raw.at < 60_000) {
-        setState({ chartData: pinTail(resampleServerPoints(raw.points), raw.total), balanceResults: {}, portChartLoading: false });
+      if (raw && raw.addr === addrKey && raw.complete && raw.points.length > 0 && Date.now() - raw.at < 600_000) {
+        setState({ chartData: pinTail(resampleServerPoints(raw.points), raw.total), balanceResults: {}, portChartLoading: false, chartDays: chartDays });
         return;
       }
 
@@ -136,6 +148,7 @@ export const usePortfolioData = (
           chartData: cachedData.chartData,
           balanceResults: cachedData.balanceResults,
           portChartLoading: false,
+          chartDays: chartDays
         });
         return;
       }
@@ -156,7 +169,7 @@ export const usePortfolioData = (
             // crystal; anything else renders empty instead of burning a few
             // hundred archive reads on a wallet we do not serve
             if (body?.supported === false) {
-              setState({ chartData: [], balanceResults: {}, portChartLoading: false });
+              setState({ chartData: [], balanceResults: {}, portChartLoading: false, chartDays: chartDays });
               return;
             }
             const fa = Number(body?.summary?.firstActivityTs ?? 0);
@@ -179,7 +192,7 @@ export const usePortfolioData = (
                 complete: graphComplete,
                 total: hasServerTotal ? serverTotal : undefined,
               };
-              setState({ chartData: serverChart, balanceResults: {}, portChartLoading: false });
+              setState({ chartData: serverChart, balanceResults: {}, portChartLoading: false, chartDays: chartDays });
               if (graphComplete) {
                 cache.set(cacheKey, serverChart, {}, chartDays);
               } else if (typeof document === 'undefined' || !document.hidden) {

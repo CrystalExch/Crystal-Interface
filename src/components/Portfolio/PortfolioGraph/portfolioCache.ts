@@ -1,4 +1,14 @@
-import { CacheEntry, ScaledDataPoint } from './types';
+export interface ScaledDataPoint {
+  time: string;
+  value: number;
+}
+
+export interface CacheEntry {
+  chartData: ScaledDataPoint[];
+  balanceResults: Record<string, any>;
+  timestamp: number;
+  chartDays: number;
+}
 
 export class PortfolioCache {
   private static instance: PortfolioCache;

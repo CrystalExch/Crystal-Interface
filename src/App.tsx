@@ -2723,7 +2723,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [originalOrderSize, setOriginalOrderSize] = useState<bigint>(0n);
   const [editOrderSizeUseWrappedMon, setEditOrderSizeUseWrappedMon] = useState(false);
   const [isEditingSizeSigning, setIsEditingSizeSigning] = useState(false);
-  const { chartData: portGraph, portChartLoading, firstActivityTs: portFirstActivityTs } = usePortfolioData(
+  const { chartData: portGraph, portChartLoading, firstActivityTs: portFirstActivityTs, chartDays: portChartDays } = usePortfolioData(
     address,
     Object.values(tokendict),
     chartDays,
@@ -15801,7 +15801,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       isPopup={true}
                       chartData={portGraph}
                       portChartLoading={portChartLoading}
-                      chartDays={chartDays}
+                      chartDays={portChartDays}
                       setChartDays={setChartDays}
                       isBlurred={isBlurred}
                       accountAgeDays={portFirstActivityTs ? Math.floor((Date.now() / 1000 - portFirstActivityTs) / 86400) : null}
@@ -26963,7 +26963,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 totalVolume={totalVolume}
                 chartData={portGraph}
                 portChartLoading={portChartLoading}
-                chartDays={chartDays}
+                chartDays={portChartDays}
                 setChartDays={setChartDays}
                 totalClaimableFees={totalClaimableFees}
                 claimableFees={claimableFees}

@@ -103,16 +103,16 @@ const Earn: React.FC<EarnProps> = (props) => {
         <div className="portfolio-tab-selector" style={{height: '100%'}}>
           <div className="earn-toggle" data-active={activeTab}>
             <button
-              className={`earn-toggle-tab ${activeTab === 'liquidity' ? 'active' : ''}`}
-              onClick={() => handleTabChange('liquidity')}
-            >
-              {t('liquidityPools')}
-            </button>
-            <button
               className={`earn-toggle-tab ${activeTab === 'vaults' ? 'active' : ''}`}
               onClick={() => handleTabChange('vaults')}
             >
               {t('vaults')}
+            </button>
+            <button
+              className={`earn-toggle-tab ${activeTab === 'liquidity' ? 'active' : ''}`}
+              onClick={() => handleTabChange('liquidity')}
+            >
+              {t('liquidityPools')}
             </button>
           </div>
         </div>

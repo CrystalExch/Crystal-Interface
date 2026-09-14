@@ -67,7 +67,7 @@
   border-bottom: 1.5px solid #d8dcff;
 }
 
-.earn-toggle[data-active=vaults]::before {
+.earn-toggle[data-active=liquidity]::before {
  transform: translateX(134px);
 }
 
