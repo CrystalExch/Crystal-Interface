@@ -1,18 +1,26 @@
-import { Plus } from "lucide-react";
 import type React from "react";
+import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useLanguage } from "../../contexts/LanguageContext";
 import PreDepositVaults, { type PreDepositVaultsProps } from "./PreDepositVaults";
 
 import "../Earn/Earn.css";
 
-type PreDepositProps = Omit<PreDepositVaultsProps, "currentRoute" | "onRouteChange">;
+type PreDepositProps = Omit<PreDepositVaultsProps, "currentRoute" | "onRouteChange"> & {
+  setVaultListStatusFilter: (filter: "Active" | "Closed" | "All") => void;
+  setVaultListSearchQuery: (query: string) => void;
+};
 
-const PreDeposit: React.FC<PreDepositProps> = (props) => {
+const PreDeposit: React.FC<PreDepositProps> = ({ setVaultListStatusFilter, setVaultListSearchQuery, ...props }) => {
   const { t } = useLanguage();
 
   const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    setVaultListStatusFilter("Active");
+    setVaultListSearchQuery("");
+  }, [setVaultListStatusFilter, setVaultListSearchQuery]);
 
   return (
     <div className="earn-page-container">
@@ -31,20 +39,6 @@ const PreDeposit: React.FC<PreDepositProps> = (props) => {
             </button>
           </div>
         </div>
-        <button
-          type="button"
-          className="create-vault-button"
-          onClick={() => {
-            if (!props.account.connected) {
-              props.setpopup(4);
-            } else {
-              props.setpopup(29);
-            }
-          }}
-        >
-          <Plus size={16} />
-          {t("createVault")}
-        </button>
       </div>
 
       <div className="earn-content">

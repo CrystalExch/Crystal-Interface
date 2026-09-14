@@ -26890,57 +26890,60 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             element={
               <PreDeposit
                 setpopup={setpopup}
-                onSelectToken={(token) => {
-                  setSelectedToken(token);
-                  setTimeout(() => setSelectedToken(null), 100);
-                }}
-                setOnSelectTokenCallback={setOnSelectTokenCallback}
                 tokendict={tokendict}
-                address={address}
                 connected={connected}
-                tradesByMarket={orders[2]}
-                account={{
-                  connected: connected,
-                  address: address,
-                  chainId: userchain,
-                }}
-                sendUserOperationAsync={sendUserOperationAsync}
                 activechain={activechain}
-                setChain={handleSetChain}
-                isVaultWithdrawSigning={isVaultWithdrawSigning}
-                setIsVaultWithdrawSigning={setIsVaultWithdrawSigning}
-                crystalVaultsAddress={crystalVaults}
                 formatUSDDisplay={formatUSDDisplay}
                 calculateUSDValue={calculateUSDValue}
+                tradesByMarket={orders[2]}
                 getMarket={getMarket}
                 vaultList={vaultList}
-                vaultListSearchQuery={vaultListSearchQuery}
-                setVaultListSearchQuery={setVaultListSearchQuery}
-                vaultListStatusFilter={vaultListStatusFilter}
                 setVaultListStatusFilter={setVaultListStatusFilter}
-                vaultListSortBy={vaultListSortBy}
-                vaultListSortOrder={vaultListSortOrder}
-                onVaultListSortChange={(sortBy, order) => {
-                  setVaultListSortBy(sortBy);
-                  setVaultListSortOrder(order);
-                }}
-                onVaultActionSettled={requestVaultRefreshBurst}
+                setVaultListSearchQuery={setVaultListSearchQuery}
                 isLoading={isVaultsLoading}
                 depositors={depositors}
                 depositHistory={depositHistory}
                 withdrawHistory={withdrawHistory}
                 selectedVaultStrategy={selectedVaultStrategy}
                 setSelectedVaultStrategy={setSelectedVaultStrategy}
-                valueSeries={valueSeries}
-                pnlSeries={pnlSeries}
-                seriesLoading={seriesLoading}
-                seriesError={seriesError}
-                activeVaultPerformance={activeVaultPerformance}
-                vaultStrategyTimeRange={vaultStrategyTimeRange}
-                setVaultStrategyTimeRange={setVaultStrategyTimeRange}
-                vaultStrategyChartType={vaultStrategyChartType}
-                setVaultStrategyChartType={setVaultStrategyChartType}
-                chartData={vaultStrategyChartType === 'value' ? valueSeries : pnlSeries}
+                deposit={{
+                  amounts: vaultDepositAmounts,
+                  inputs: vaultInputStrings,
+                  exceedsBalance: { quote: vaultQuoteExceedsBalance, base: vaultBaseExceedsBalance },
+                  maxHint: vaultMaxHint,
+                  step: depositVaultStep,
+                  error: depositVaultError,
+                  signing: isVaultDepositSigning,
+                  canSubmit: !!isVaultDepositEnabled(),
+                  buttonText: getVaultDepositButtonText(),
+                  assetMode: vaultDepositAssetMode,
+                  wrappedTicker: wethticker,
+                  nativeTicker: ethticker,
+                  nativeAddress: eth,
+                  isWrappedNativeSide: isVaultWrappedNativeSide,
+                  assetAddress: vaultDepositAssetAddress,
+                  tokenData: vaultDepositTokenData,
+                  walletBalance: (side) => vaultDepositWalletBalance(side),
+                  usdValue: (side, amount) => {
+                    const market = getMarket(selectedVault?.quoteAsset, selectedVault?.baseAsset);
+                    const nativeKey = (ticker: string) => (ticker === wethticker ? ethticker : ticker);
+                    return formatUSDDisplay(
+                      calculateUSDValue(
+                        amount,
+                        orders[2][nativeKey(market?.baseAsset) + nativeKey(market?.quoteAsset)],
+                        side === 'quote' ? selectedVault?.quoteAsset : selectedVault?.baseAsset,
+                        market,
+                      ),
+                    );
+                  },
+                  slippageControl: (
+                    <VaultSlippageControl setting={vaultSlippageSetting} onChange={updateVaultSlippageSetting} />
+                  ),
+                  onAmountChange: handleVaultDepositAmountChange,
+                  onMax: handleVaultDepositMax,
+                  onAssetModeChange: handleVaultDepositAssetModeChange,
+                  onSubmit: handleVaultDeposit,
+                }}
               />
             } />
           <Route path="/portfolio"

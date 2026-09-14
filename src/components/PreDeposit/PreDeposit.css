@@ -1,0 +1,467 @@
+.predeposit-page {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px 40px;
+  box-sizing: border-box;
+}
+
+.predeposit-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.predeposit-card {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-height: 118px;
+  padding: 16px;
+  box-sizing: border-box;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: rgba(170, 174, 207, 0.02);
+  border: 1px solid rgba(179, 184, 249, 0.1);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.predeposit-card:hover {
+  background: rgba(170, 174, 207, 0.05);
+  border-color: rgba(179, 184, 249, 0.22);
+}
+
+.predeposit-card:focus-visible {
+  outline: 1px solid #d8dcff;
+  outline-offset: 2px;
+}
+
+.predeposit-card-skeleton {
+  cursor: default;
+  animation: predeposit-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes predeposit-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.predeposit-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.predeposit-assets {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.predeposit-asset-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #060606;
+  background: #16161c;
+  flex-shrink: 0;
+}
+
+.predeposit-asset-icon + .predeposit-asset-icon {
+  margin-left: -8px;
+}
+
+.predeposit-asset-icon-empty {
+  display: inline-block;
+}
+
+.predeposit-pair {
+  margin-left: 10px;
+  color: #fff;
+  font-size: 1rem;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.predeposit-status {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  letter-spacing: -0.2px;
+}
+
+.predeposit-status-active {
+  color: rgb(67, 254, 154);
+  background: rgba(67, 254, 154, 0.08);
+}
+
+.predeposit-status-locked {
+  color: #f2c46d;
+  background: rgba(242, 196, 109, 0.08);
+}
+
+.predeposit-status-closed {
+  color: rgb(235, 112, 112);
+  background: rgba(235, 112, 112, 0.08);
+}
+
+.predeposit-card-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.predeposit-card-stats dt,
+.predeposit-info-label {
+  display: block;
+  color: #e0e8fd90;
+  font-size: 0.7rem;
+  letter-spacing: -0.2px;
+}
+
+.predeposit-card-stats dd {
+  margin: 4px 0 0;
+  color: #fff;
+  font-size: 0.95rem;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.predeposit-empty {
+  margin: 0;
+  padding: 40px 0;
+  color: #e0e8fd90;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.predeposit-breadcrumb {
+  margin-bottom: 16px;
+}
+
+.predeposit-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
+}
+
+.predeposit-detail-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.predeposit-section {
+  padding: 16px;
+  background: rgba(170, 174, 207, 0.02);
+  border: 1px solid rgba(179, 184, 249, 0.1);
+  border-radius: 8px;
+}
+
+.predeposit-section-title,
+.predeposit-panel-title {
+  margin: 0 0 12px;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 400;
+  letter-spacing: -0.3px;
+}
+
+.predeposit-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+}
+
+.predeposit-info-value {
+  display: block;
+  margin: 4px 0 0;
+  color: #fff;
+  font-size: 0.9rem;
+  letter-spacing: -0.3px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.predeposit-info-block {
+  margin-top: 14px;
+}
+
+.predeposit-socials {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.predeposit-socials a {
+  color: #aaaecf;
+  font-size: 0.85rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.predeposit-socials a:hover {
+  color: #d8dcff;
+}
+
+.predeposit-table-scroll {
+  overflow-x: auto;
+}
+
+.predeposit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.predeposit-table th {
+  padding: 0 8px 8px;
+  color: #e0e8fd90;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid rgba(179, 184, 249, 0.08);
+}
+
+.predeposit-table td {
+  padding: 8px;
+  color: #ffffffda;
+  white-space: nowrap;
+  border-bottom: 1px solid rgba(179, 184, 249, 0.05);
+}
+
+.predeposit-table tr:last-child td {
+  border-bottom: none;
+}
+
+.predeposit-asset-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.predeposit-asset-cell img {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+
+.predeposit-kind-deposit {
+  color: rgb(67, 254, 154) !important;
+}
+
+.predeposit-kind-withdraw {
+  color: rgb(235, 112, 112) !important;
+}
+
+.predeposit-tx-link {
+  display: inline-flex;
+  color: #b7bad8;
+}
+
+.predeposit-tx-link:hover {
+  color: #73758b;
+}
+
+.predeposit-muted {
+  margin: 0;
+  color: #e0e8fd90;
+  font-size: 0.8rem;
+}
+
+.predeposit-deposit-panel {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: #060606;
+  border: 1px solid rgba(179, 184, 249, 0.15);
+  border-radius: 8px;
+}
+
+.predeposit-panel-title {
+  margin-bottom: 2px;
+  font-size: 1rem;
+}
+
+.predeposit-input {
+  padding: 10px 12px;
+  border: 1px solid rgba(179, 184, 249, 0.15);
+  border-radius: 6px;
+  transition: border-color 0.2s ease;
+}
+
+.predeposit-input:focus-within {
+  border-color: rgba(179, 184, 249, 0.35);
+}
+
+.predeposit-input.error {
+  border-color: rgba(235, 112, 112, 0.6);
+}
+
+.predeposit-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.predeposit-input-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  color: #fff;
+  font-size: 1.4rem;
+  font-weight: 300;
+  letter-spacing: -0.5px;
+  background: transparent;
+  border: none;
+  outline: none;
+}
+
+.predeposit-input-row input:disabled {
+  opacity: 0.5;
+}
+
+.predeposit-token {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  color: #fff;
+  font-size: 0.9rem;
+}
+
+.predeposit-token img {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+
+.predeposit-input-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  color: #e0e8fd90;
+  font-size: 0.75rem;
+}
+
+.predeposit-input.error .predeposit-usd {
+  color: rgb(235, 112, 112);
+}
+
+.predeposit-balance {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.predeposit-balance img {
+  width: 12px;
+  height: 12px;
+  opacity: 0.7;
+}
+
+.predeposit-max {
+  padding: 0 0 0 4px;
+  color: #aaaecf;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.predeposit-max:hover:not(:disabled) {
+  color: #d8dcff;
+}
+
+.predeposit-max:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.predeposit-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 2px;
+  color: #e0e8fd90;
+  font-size: 0.8rem;
+}
+
+.predeposit-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.predeposit-summary-value {
+  color: #ffffffda;
+}
+
+.predeposit-progress {
+  padding: 4px 0;
+}
+
+.predeposit-submit {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 4px;
+}
+
+.predeposit-error {
+  margin: 0;
+  color: rgb(235, 112, 112);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1020px) {
+  .predeposit-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .predeposit-deposit-panel {
+    position: static;
+    order: -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .predeposit-page {
+    padding: 0 12px 32px;
+  }
+
+  .predeposit-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .predeposit-info-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
