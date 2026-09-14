@@ -4253,8 +4253,6 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 <button
                   type="button"
                   className="meme-trade-currency meme-limit-price-unit"
-                  aria-label={`Enter market cap in ${limitPriceMode}`}
-                  title={`Enter market cap in ${limitPriceMode}`}
                   onClick={handleToggleCurrency}
                 >
                   {limitPriceMode === 'MON' ? (

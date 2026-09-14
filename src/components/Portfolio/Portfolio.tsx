@@ -41,7 +41,8 @@ const Tooltip: React.FC<{
   content: string;
   children: React.ReactNode;
   position?: 'top' | 'bottom' | 'left' | 'right';
-}> = ({ content, children, position = 'top' }) => {
+  offset?: number;
+}> = ({ content, children, position = 'top', offset = 0}) => {
   const [shouldRender, setShouldRender] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
@@ -164,7 +165,7 @@ const Tooltip: React.FC<{
           className={`tooltip tooltip-${position} ${isVisible ? 'tooltip-entering' : isLeaving ? 'tooltip-leaving' : ''}`}
           style={{
             position: 'absolute',
-            top: `${tooltipPosition.top}px`,
+            top: `${tooltipPosition.top-offset}px`,
             left: `${tooltipPosition.left}px`,
             transform: `${position === 'top' || position === 'bottom'
               ? 'translateX(-50%)'
@@ -187,7 +188,9 @@ const Tooltip: React.FC<{
     </div>
   );
 };
+
 type SortDirection = 'asc' | 'desc';
+
 interface SortConfig {
   column: string;
   direction: SortDirection;
@@ -205,6 +208,7 @@ interface TokenType {
 interface TradesByMarket {
   [key: string]: any[];
 }
+
 interface Position {
   tokenId: string;
   symbol?: string;
@@ -5076,18 +5080,16 @@ const Portfolio: React.FC<PortfolioProps> = ({
                             : realizedUsd > 0 ? 'rgb(67, 254, 154)' : 'rgb(247, 127, 125)';
 
                           days.push(
-                            <div
-                              key={`day-${day}`}
-                              className={`pnl-calendar-day ${isPastOrToday ? 'past-or-today' : ''}`}
-                              title={dayData ? `${dayData.trades} trades` : undefined}
-                            >
-                              <div className="pnl-calendar-day-number">{day}</div>
-                              <div className="pnl-calendar-day-pnl" style={pnlColor ? { color: pnlColor } : undefined}>
-                                {dayData
-                                  ? `${realizedUsd >= 0 ? '+' : '-'}$${formatNumberWithCommas(Math.abs(realizedUsd), 2)}`
-                                  : '$0'}
+                            <Tooltip key={`day-${day}`} content={`${dayData?.trades ?? 0} trades`} offset={-30}>
+                              <div className={`pnl-calendar-day ${isPastOrToday ? 'past-or-today' : ''}`}>
+                                <div className="pnl-calendar-day-number">{day}</div>
+                                <div className="pnl-calendar-day-pnl" style={pnlColor ? { color: pnlColor } : undefined}>
+                                  {dayData
+                                    ? `${realizedUsd >= 0 ? '+' : '-'}$${formatNumberWithCommas(Math.abs(realizedUsd), 2)}`
+                                    : '$0'}
+                                </div>
                               </div>
-                            </div>
+                            </Tooltip>
                           );
                         }
 

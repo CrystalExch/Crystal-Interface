@@ -68,7 +68,7 @@ const Tooltip: React.FC<{
   children: React.ReactNode;
   position?: 'top' | 'bottom' | 'left' | 'right';
   offset?: number;
-}> = ({ content, children, position = 'top', offset = 10 }) => {
+}> = ({ content, children, position = 'top', offset = 5 }) => {
   const [shouldRender, setShouldRender] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
@@ -919,7 +919,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
             </div>
           </div>
           <div className="trader-portfolio-popup-actions">
-            {walletInfo?.isSubWallet && (
+            {traderAddress == address && (
               <Tooltip content="Disconnect">
                 <button
                   className="popup-disconnect-button"
@@ -1486,18 +1486,16 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                           : realizedUsd > 0 ? 'rgb(67, 254, 154)' : 'rgb(247, 127, 125)';
 
                         days.push(
-                          <div
-                            key={`day-${day}`}
-                            className={`pnl-calendar-day ${isPastOrToday ? 'past-or-today' : ''}`}
-                            title={dayData ? `${dayData.trades} trades` : undefined}
-                          >
-                            <div className="pnl-calendar-day-number">{day}</div>
-                            <div className="pnl-calendar-day-pnl" style={pnlColor ? { color: pnlColor } : undefined}>
-                              {dayData
-                                ? `${realizedUsd >= 0 ? '+' : '-'}$${formatNumberWithCommas(Math.abs(realizedUsd), 2)}`
-                                : '$0'}
+                          <Tooltip key={`day-${day}`} content={`${dayData?.trades ?? 0} trades`} offset={-20}>
+                            <div className={`pnl-calendar-day ${isPastOrToday ? 'past-or-today' : ''}`}>
+                              <div className="pnl-calendar-day-number">{day}</div>
+                              <div className="pnl-calendar-day-pnl" style={pnlColor ? { color: pnlColor } : undefined}>
+                                {dayData
+                                  ? `${realizedUsd >= 0 ? '+' : '-'}$${formatNumberWithCommas(Math.abs(realizedUsd), 2)}`
+                                  : '$0'}
+                              </div>
                             </div>
-                          </div>
+                          </Tooltip>
                         );
                       }
 

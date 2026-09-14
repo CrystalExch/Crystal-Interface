@@ -71,7 +71,7 @@ export default function SlippageSettingsPopup({
             {slippageWarning && <div className="slippage-popup-warning">{slippageWarning}</div>}
           </div>
 
-          <div className="slippage-popup-group disabled" title={t('boardComingSoon')}>
+          <div className="slippage-popup-group disabled">
             <div className="slippage-popup-label-row">
               <label className="slippage-popup-label">{t('boardFrontRun')}</label>
               <span className="slippage-popup-soon">{t('boardComingSoon')}</span>

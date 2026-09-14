@@ -122,7 +122,7 @@ function AddressCard({ address }: { address: string }) {
         />
       </div>
       <div className="predict-bridge-address-row">
-        <span className="predict-bridge-address" title={address}>
+        <span className="predict-bridge-address">
           {address}
         </span>
         <CopyButton text={address} />
@@ -157,7 +157,7 @@ function StatusList({ transactions, emptyLabel }: { transactions: any[]; emptyLa
                 {STATUS_LABELS[status] || status || 'Pending'}
               </span>
               {tx?.originTxHash && (
-                <span className="predict-bridge-status-hash" title={String(tx.originTxHash)}>
+                <span className="predict-bridge-status-hash">
                   {shortAddress(String(tx.originTxHash))}
                 </span>
               )}

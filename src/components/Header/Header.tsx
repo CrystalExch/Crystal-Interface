@@ -746,7 +746,7 @@ const Header: React.FC<HeaderProps> = ({
   };
 
   const handleOpenPortfolio = () => {
-    if (isTradeRoute || ['/earn/liquidity', '/earn/vaults'].includes(location.pathname)) {
+    if (isTradeRoute || ['/earn/liquidity', '/earn/vaults'].some(route => location.pathname === route || location.pathname.startsWith(`${route}/`))) {
       setpopup(4);
     }
     else {
@@ -892,7 +892,6 @@ const Header: React.FC<HeaderProps> = ({
                         e.stopPropagation();
                         setIsEditingCopiedAmount(true);
                       }}
-                      title={t('editAmount')}
                     >
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
@@ -908,7 +907,6 @@ const Header: React.FC<HeaderProps> = ({
                     e.stopPropagation();
                     // handleQuickBuy(copiedToken, copiedTokenBuyAmount);
                   }}
-                  title={t('quickBuy2')}
                 >
                   <svg width="25" height="25" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M13 10h5l-6 8v-6H7l6-8z" />

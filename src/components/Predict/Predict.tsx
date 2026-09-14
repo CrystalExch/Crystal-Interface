@@ -3458,7 +3458,6 @@ const Predict: React.FC<PredictProps> = ({
               <h1 className="predict-event-title">{eventTitle}</h1>
               <span
                 className={`predict-event-status-pill ${isResolved ? 'resolved' : 'live'}`}
-                title={statusTitle}
               >
                 {statusLabel}
               </span>
@@ -4296,7 +4295,7 @@ const Predict: React.FC<PredictProps> = ({
                               <span className={`predict-event-activity-side ${sideClass}`}>
                                 {sideLabel}
                               </span>
-                              <span className="predict-event-activity-outcome" title={tradeOutcome}>
+                              <span className="predict-event-activity-outcome">
                                 {tradeOutcome}
                               </span>
                             </div>

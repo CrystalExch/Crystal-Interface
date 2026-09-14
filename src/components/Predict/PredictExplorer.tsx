@@ -5584,7 +5584,6 @@ const PredictExplorer: React.FC<PredictExplorerProps> = ({
                       <div className="predict-trade-stream-item-header">
                         <span
                           className="predict-trade-stream-market"
-                          title={market}
                         >
                           {market.length > 30
                             ? market.substring(0, 30) + '...'

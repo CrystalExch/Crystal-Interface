@@ -1625,12 +1625,11 @@ const Tracker: React.FC<TrackerProps> = ({
                 </button>
                 <button
                   className={`wtw-tab socials-subtab ${socialsTab === 'list' ? 'active' : ''}`}
-                  title={t('myListInfo')}
                   onClick={() => setSocialsTab('list')}
                 >
                   {t('myList')}
                 </button>
-                <span title={t('comingSoon')} style={{ display: 'inline-flex', cursor: 'not-allowed' }}>
+                <span style={{ display: 'inline-flex', cursor: 'not-allowed' }}>
                   <button
                     className="wtw-tab socials-subtab"
                     disabled

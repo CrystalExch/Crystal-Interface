@@ -31,14 +31,14 @@ const VolumeTierBadge: React.FC<VolumeTierBadgeProps> = ({ address, showProgress
 
   if (!showProgress) {
     return (
-      <div className="volume-tier-inline" title={title}>
+      <div className="volume-tier-inline">
         {chip}
       </div>
     );
   }
 
   return (
-    <div className="vt-status" data-tier={current.tier} title={title}>
+    <div className="vt-status" data-tier={current.tier}>
       <div className="vt-status-head">
         <span className="vt-status-scale">
           {compactUsd(volume)}

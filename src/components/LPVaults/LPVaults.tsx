@@ -960,7 +960,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       toggleServerSort('tvl');
                     }
                   }}
-                  title={t('sortByTvl')}
                 >
                   <span style={{ display: 'inline-flex', alignItems: 'center' }}>
                     TVL
@@ -982,7 +981,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       toggleServerSort('user_position');
                     }
                   }}
-                  title={t('sortByYourPositionValue')}
                 >
                   <span style={{ display: 'inline-flex', alignItems: 'center' }}>
                     {t('yourPosition')}
@@ -1088,7 +1086,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     </div>
 
                     <div className="col vault-deposits-col" data-label="Deposit Cap">
-                      <span className="deposits-value" title="deposits revert once total shares reach 20x the owner's stake">
+                      <span className="deposits-value">
                         {(() => {
                           if (vault?.closed) return '—';
                           const cap = effectiveCapUsd(vault, calculateTVL(vault));
@@ -1165,7 +1163,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     return (
                       <button
                         className={`vault-detail-deposit-btn ${!connected || depositBlockReason ? 'disabled' : ''}`}
-                        title={depositBlockReason ?? undefined}
                         onClick={() => {
                           if (!connected) {
                             setpopup(4);
@@ -1223,7 +1220,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                             setShowManagementMenu(!showManagementMenu);
                           }}
                           disabled={!!stableSelectedVault?.closed}
-                          title={stableSelectedVault?.closed ? 'Vault is closed' : undefined}
                         >
                           {t('vaultActions')}
                           <ChevronDown size={14} className={showManagementMenu ? 'open' : ''} />
@@ -1253,7 +1249,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                               className={`vault-management-option vault-close-option ${!stableSelectedVaultCanClose ? 'disabled' : ''}`}
                               onClick={() => handleVaultManagement('close')}
                               disabled={!stableSelectedVaultCanClose}
-                              title={stableSelectedVaultCloseDisabledReason || undefined}
                             >
                               {t('closeVault')}
                             </button>
@@ -1302,7 +1297,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                   </div>
                   <div className="vault-metric">
                     <span className="vault-metric-label">{t('depositCap')}</span>
-                    <span className="vault-metric-value" title="deposits revert once total shares reach 20x the owner's stake">
+                    <span className="vault-metric-value">
                       {(() => {
                         // a closed vault has no meaningful cap — show a dash like APY
                         if (stableSelectedVault?.closed) return '—';
@@ -1317,9 +1312,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                   <div className="vault-metric">
                     <span
                       className="vault-metric-label"
-                      title={stableSelectedVault.apyBasis === 'strategy'
-                        ? t('strategyBasisHint')
-                        : t('usdBasisHint')}
                     >
                       {`APY${apyWindowLabel(stableSelectedVault.apyWindowSecs) ? ` (${apyWindowLabel(stableSelectedVault.apyWindowSecs)})` : ''}`}
                     </span>

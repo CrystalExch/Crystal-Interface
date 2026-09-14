@@ -1847,7 +1847,6 @@ const LP: React.FC<LPProps> = ({
                     togglePoolSort('tvl');
                   }
                 }}
-                title={t('sortByTvl')}
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center' }}>
                   TVL
@@ -1868,7 +1867,6 @@ const LP: React.FC<LPProps> = ({
                     togglePoolSort('volume');
                   }
                 }}
-                title={t('sortBy24hVolume')}
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center' }}>
                   {t('n24hVolume')}
@@ -1890,7 +1888,6 @@ const LP: React.FC<LPProps> = ({
                     togglePoolSort('apy');
                   }
                 }}
-                title={t('sortBy24hApyEstimated')}
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center' }}>
                   {t('n24hApyEst')}
