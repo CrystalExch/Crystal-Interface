@@ -26912,7 +26912,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   exceedsBalance: { quote: vaultQuoteExceedsBalance, base: vaultBaseExceedsBalance },
                   maxHint: vaultMaxHint,
                   step: depositVaultStep,
-                  error: depositVaultError,
                   signing: isVaultDepositSigning,
                   canSubmit: !!isVaultDepositEnabled(),
                   buttonText: getVaultDepositButtonText(),
