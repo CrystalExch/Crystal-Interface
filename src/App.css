@@ -785,10 +785,6 @@ html {
   color: #ffffffc4;
 }
 
-.navlink:hover {
-  color: #ffffffc4;
-}
-
 .current-pro-text {
   margin-left: 0.25rem;
 }
@@ -803,7 +799,7 @@ html {
 
 .main-content-wrapper.simple-view .sliding-tab-indicator {
   border-radius: 6px;
-  border: 1.5px solid rgb(20 20 24);
+  border: 1.5px solid rgba(179, 184, 249, 0.1);
   box-shadow: none;
   height: 100%;
   opacity: 1;
@@ -2623,7 +2619,7 @@ body {
 }
 
 .main-content-wrapper.simple-view .swapmodal {
-  border: 1.5px solid rgb(20 20 24);
+  border: 1.5px solid rgba(179, 184, 249, 0.1);
   border-radius: 10px;
   padding: 0;
   padding-bottom: 11px;

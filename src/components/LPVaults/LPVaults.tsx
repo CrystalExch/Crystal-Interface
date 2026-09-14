@@ -1946,7 +1946,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                                       width="13"
                                       height="13"
                                       viewBox="0 0 24 24"
-                                      fill="currentColor"
+                                      fill="#d8dcff"
                                       onMouseEnter={(e) =>
                                       (e.currentTarget.style.color =
                                         '#73758b')
@@ -2027,7 +2027,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                                       width="13"
                                       height="13"
                                       viewBox="0 0 24 24"
-                                      fill="currentColor"
+                                      fill="#d8dcff"
                                       onMouseEnter={(e) =>
                                       (e.currentTarget.style.color =
                                         '#73758b')

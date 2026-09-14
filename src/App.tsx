@@ -5745,7 +5745,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         if (baseIn <= 0) break;
 
         const effectivePrice = tLow * 100000 * (10 ** baseDecimals) / (makerRebate * 10 ** quoteDecimals);
-        const size = amountsQuote == 'Quote' ? baseIn / (10 ** quoteDecimals) : baseIn / effectivePrice / (10 ** baseDecimals)
+        const size = amountsQuote == 'Quote' ? baseIn / (10 ** quoteDecimals) : baseIn / effectivePrice / (10 ** quoteDecimals)
         bids.push({
           price: effectivePrice,
           size: size,
@@ -5767,7 +5767,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         if (baseOut <= 0) break;
 
         const effectivePrice = tHigh * makerRebate * (10 ** baseDecimals) / (100000 * 10 ** quoteDecimals);
-        const size = amountsQuote == 'Quote' ? baseOut / (10 ** quoteDecimals) : baseOut / effectivePrice / (10 ** baseDecimals)
+        const size = amountsQuote == 'Quote' ? baseOut / (10 ** quoteDecimals) : baseOut / effectivePrice / (10 ** quoteDecimals)
         asks.push({
           price: effectivePrice,
           size: size,
@@ -12983,7 +12983,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     if (isRefreshing) return;
     setIsRefreshing(true);
     setStateIsLoading(true);
-    await refetch()
+    await Promise.all([refetch(), new Promise(resolve => setTimeout(resolve, 500))]);
     setIsRefreshing(false);
   }, [isRefreshing, refetch]);
 
