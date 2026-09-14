@@ -584,79 +584,7 @@ type Action =
   | { type: 'SHOW_TOKEN'; id: string }
   | { type: 'SET_LOADING'; id: string; loading: boolean; buttonType?: 'primary' | 'secondary' }
 
-// adaptive slippage for vault deposits and withdrawals: track how fast the
-// vault's balances actually drift between polls, allow a headroom multiple of
-// that observed drift, and clamp so the signed minimum is never looser than 5%
-// or tighter than 0.5%. replaces the old fixed 50% floor, which authorized a
-// sandwich to take half the order without reverting.
-// a surface subscribes first and takes the socket's snapshot as its initial load; the http
-// load of the same rows runs only if that snapshot has not arrived within this window
-const SOCKET_FIRST_MS = 2000;
-const VAULT_SLIPPAGE_WINDOW_SECS = 90;
-const VAULT_SLIPPAGE_HEADROOM = 3;
-const VAULT_SLIPPAGE_MIN_BPS = 50;
-const VAULT_SLIPPAGE_MAX_BPS = 500;
-const VAULT_SLIPPAGE_DEFAULT_BPS = 100;
-const vaultDriftBuffers = new Map<string, Array<{ ts: number; quote: bigint; base: bigint }>>();
-
-const vaultDriftRelBps = (prev: bigint, next: bigint): number => {
-  if (prev <= 0n) return 0;
-  const diff = next > prev ? next - prev : prev - next;
-  return Number((diff * 10000n) / prev);
-};
-
-const recordVaultDrift = (vault: string, quote: bigint, base: bigint) => {
-  const key = String(vault || '').toLowerCase();
-  if (!key) return;
-  const ts = Math.floor(Date.now() / 1000);
-  const buf = vaultDriftBuffers.get(key) ?? [];
-  const last = buf[buf.length - 1];
-  if (last && last.ts === ts && last.quote === quote && last.base === base) return;
-  buf.push({ ts, quote, base });
-  const cutoff = ts - VAULT_SLIPPAGE_WINDOW_SECS;
-  while (buf.length > 0 && buf[0].ts < cutoff) buf.shift();
-  vaultDriftBuffers.set(key, buf);
-};
-
-const vaultSlippageBps = (vault: string): number => {
-  const buf = vaultDriftBuffers.get(String(vault || '').toLowerCase());
-  if (!buf || buf.length < 2) return VAULT_SLIPPAGE_DEFAULT_BPS;
-  // only steps near the normal poll cadence count: a backgrounded tab or a route
-  // change leaves wide gaps whose accumulated drift says nothing about the few
-  // seconds between signing and inclusion
-  let maxStep = 0;
-  let steps = 0;
-  for (let i = 1; i < buf.length; i++) {
-    const dt = buf[i].ts - buf[i - 1].ts;
-    if (dt > 15) continue;
-    steps += 1;
-    maxStep = Math.max(
-      maxStep,
-      vaultDriftRelBps(buf[i - 1].quote, buf[i].quote),
-      vaultDriftRelBps(buf[i - 1].base, buf[i].base),
-    );
-  }
-  if (steps === 0) return VAULT_SLIPPAGE_DEFAULT_BPS;
-  const tol = Math.round(maxStep * VAULT_SLIPPAGE_HEADROOM);
-  return Math.min(VAULT_SLIPPAGE_MAX_BPS, Math.max(VAULT_SLIPPAGE_MIN_BPS, tol));
-};
-
-const applyVaultSlippageFloor = (amount: bigint, toleranceBps: number): bigint => {
-  const bps = BigInt(Math.min(VAULT_SLIPPAGE_MANUAL_MAX_BPS, Math.max(0, Math.round(toleranceBps))));
-  return (amount * (10000n - bps)) / 10000n;
-};
-
-// user-set slippage overrides auto: 'auto' or a percent string like '0.75',
-// clamped to 0.01%-10% when applied. invalid or empty input falls back to auto
-const VAULT_SLIPPAGE_MANUAL_MAX_BPS = 1000;
-const VAULT_SLIPPAGE_STORAGE_KEY = 'crystal_vault_slippage';
-
-const vaultManualSlippageValid = (setting: string): boolean => {
-  const pct = parseFloat(setting);
-  return Number.isFinite(pct) && pct > 0;
-};
-
-const VaultSlippageControl = ({ setting, onChange, autoBps }: { setting: string; onChange: (v: string) => void; autoBps: number }) => {
+const VaultSlippageControl = ({ setting, onChange, autoBps=100 }: { setting: string; onChange: (v: string) => void; autoBps?: number }) => {
   const { t } = useLanguage();
 
   // the input owns its text so typing 0.55 never collides with the 0.5 preset
@@ -677,6 +605,10 @@ const VaultSlippageControl = ({ setting, onChange, autoBps }: { setting: string;
   const pickPreset = (v: string) => {
     setCustomText('');
     onChange(v);
+  };
+  const vaultManualSlippageValid = (setting: string): boolean => {
+    const pct = parseFloat(setting);
+    return Number.isFinite(pct) && pct > 0;
   };
   const resolvedIsAuto = setting === 'auto' || !vaultManualSlippageValid(setting);
   return (
@@ -2319,7 +2251,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [isVaultDepositSigning, setIsVaultDepositSigning] = useState(false);
   const [vaultSlippageSetting, setVaultSlippageSetting] = useState<string>(() => {
     try {
-      return localStorage.getItem(VAULT_SLIPPAGE_STORAGE_KEY) || 'auto';
+      return localStorage.getItem('crystal_vault_slippage') || 'auto';
     } catch {
       return 'auto';
     }
@@ -2327,17 +2259,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const updateVaultSlippageSetting = (v: string) => {
     setVaultSlippageSetting(v);
     try {
-      localStorage.setItem(VAULT_SLIPPAGE_STORAGE_KEY, v);
+      localStorage.setItem('crystal_vault_slippage', v);
     } catch { }
   };
   const resolveVaultSlippageBps = (vaultAddr: string) => {
-    if (vaultSlippageSetting !== 'auto') {
       const pct = parseFloat(vaultSlippageSetting);
       if (Number.isFinite(pct) && pct > 0) {
-        return Math.min(VAULT_SLIPPAGE_MANUAL_MAX_BPS, Math.max(1, Math.round(pct * 100)));
+        return Math.min(1000, Math.max(1, Math.round(pct * 100)));
       }
-    }
-    return vaultSlippageBps(vaultAddr);
+      return 1000;
   };
   const [isVaultWithdrawSigning, setIsVaultWithdrawSigning] = useState(false);
   const updateNotificationPosition = (position: string) => {
@@ -3712,7 +3642,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         const quoteBalance = BigInt(String(decoded?.[0] ?? 0));
         const baseBalance = BigInt(String(decoded?.[1] ?? 0));
         const vaddr = String(selectedVaultStrategy).toLowerCase();
-        recordVaultDrift(vaddr, quoteBalance, baseBalance);
 
         setVaultList((prev: any[]) =>
           (Array.isArray(prev) ? prev : []).map((v: any) => {
@@ -3750,7 +3679,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     };
   }, [selectedVaultStrategy, HTTP_URL, location.pathname, setVaultList]);
 
-  const vaultChartData = vaultStrategyChartType === 'value' ? valueSeries : pnlSeries;
+  const applyVaultSlippageFloor = (amount: bigint, toleranceBps: number): bigint => {
+    const bps = BigInt(Math.min(1000, Math.max(0, Math.round(toleranceBps))));
+    return (amount * (10000n - bps)) / 10000n;
+  };
 
   const getEarnDefaultRoute = () => {
     try {
@@ -6679,7 +6611,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     };
 
     let tokensSnapshotSeen = false;
-    const tokensHttpFallback = setTimeout(() => { if (!tokensSnapshotSeen) loadTokens(); }, SOCKET_FIRST_MS);
+    const tokensHttpFallback = setTimeout(() => { if (!tokensSnapshotSeen) loadTokens(); }, 2000);
     fullReloadTokensRef.current = () => { loadTokens(); };
 
     // the tokens ws channel is the primary feed
@@ -8009,9 +7941,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         // an empty snapshot is still an answer; only a socket that has said nothing
         // for the whole window hands the initial load to http
         if (Date.now() - userPositionsWsAtRef.current < 30000) return;
-        if (Date.now() - userPositionsSubscribedAtRef.current < SOCKET_FIRST_MS) {
+        if (Date.now() - userPositionsSubscribedAtRef.current < 2000) {
           if (socketFirstRetry) clearTimeout(socketFirstRetry);
-          socketFirstRetry = setTimeout(() => { socketFirstRetry = null; if (!cancelled) run(); }, SOCKET_FIRST_MS);
+          socketFirstRetry = setTimeout(() => { socketFirstRetry = null; if (!cancelled) run(); }, 2000);
           return;
         }
       }
@@ -18103,7 +18035,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         <VaultSlippageControl
                           setting={vaultSlippageSetting}
                           onChange={updateVaultSlippageSetting}
-                          autoBps={vaultSlippageBps(String(selectedVault?.address ?? selectedVaultStrategy ?? ''))}
                         />
                       </div>
                     </div>
@@ -18368,7 +18299,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       <VaultSlippageControl
                         setting={vaultSlippageSetting}
                         onChange={updateVaultSlippageSetting}
-                        autoBps={vaultSlippageBps(String(selectedVault?.address ?? selectedVaultStrategy ?? ''))}
                       />
                     </div>
                   </div>
@@ -26938,7 +26868,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 setVaultStrategyTimeRange={setVaultStrategyTimeRange}
                 vaultStrategyChartType={vaultStrategyChartType}
                 setVaultStrategyChartType={setVaultStrategyChartType}
-                chartData={vaultChartData}
+                chartData={vaultStrategyChartType === 'value' ? valueSeries : pnlSeries}
               />
             } />
           <Route path="/portfolio"
