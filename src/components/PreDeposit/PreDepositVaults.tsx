@@ -109,6 +109,8 @@ const formatTimestamp = (value: any) => {
   return `${pad(dt.getMonth() + 1)}/${pad(dt.getDate())}, ${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}`;
 };
 
+const socialHref = (link: string) => (/^https?:\/\//i.test(link) ? link : `https://${link}`);
+
 const formatPercent = (ratio: number) => `${(Number.isFinite(ratio) ? ratio * 100 : 0).toFixed(2)}%`;
 
 const effectiveCapUsd = (vault: any, tvl: number): number | null => {
@@ -160,6 +162,7 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
     return next;
   }, [vaultList, selectedVaultStrategy]);
 
+  const [activity, setActivity] = useState<"history" | "depositors">("history");
   const [deepLinkMissAddr, setDeepLinkMissAddr] = useState<string | null>(null);
   useEffect(() => {
     if (!currentRoute.startsWith("/pre-deposit")) return;
@@ -361,7 +364,7 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
       <div className="predeposit-detail-grid">
         <div className="predeposit-detail-main">
           <section className="predeposit-section">
-            <div className="predeposit-info-grid">
+            <div className="predeposit-overview-stats">
               <div>
                 <span className="predeposit-info-label">{t("vaultLeader")}</span>
                 <span className="predeposit-info-value">{shortAddress(vault.owner)}</span>
@@ -370,62 +373,82 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
                 <span className="predeposit-info-label">{t("lockup")}</span>
                 <span className="predeposit-info-value">{lockup > 0 ? formatLockupDuration(lockup) : t("none")}</span>
               </div>
+              <div className="predeposit-overview-balances">
+                <span className="predeposit-info-label">{t("vaultBalance")}</span>
+                {(
+                  [
+                    [vault.quoteAsset, vault.quoteTicker, vault.quoteBalance],
+                    [vault.baseAsset, vault.baseTicker, vault.baseBalance],
+                  ] as const
+                ).map(([asset, ticker, balance]) => (
+                  <span key={asset} className="predeposit-info-value predeposit-balance-line">
+                    {tokenIcon(asset) && <img src={tokenIcon(asset)} alt="" />}
+                    {formatDisplayValue(BigInt(balance ?? 0), tokenDecimals(asset))} {tokenTicker(asset, ticker)}
+                  </span>
+                ))}
+              </div>
             </div>
-            {vault.desc && (
-              <div className="predeposit-info-block">
-                <span className="predeposit-info-label">{t("description")}</span>
-                <p className="predeposit-info-value">{vault.desc}</p>
+            {(vault.desc || socials.length > 0) && (
+              <div className="predeposit-overview-about">
+                {vault.desc && <p className="predeposit-description">{vault.desc}</p>}
+                {socials.length > 0 && (
+                  <div className="predeposit-socials">
+                    {socials.map((link: string) => (
+                      <a key={link} href={socialHref(link)} target="_blank" rel="noopener noreferrer">
+                        {link.replace(/^https?:\/\//i, "")}
+                      </a>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
-            {socials.length > 0 && (
-              <div className="predeposit-info-block">
-                <span className="predeposit-info-label">{t("socials")}</span>
-                <div className="predeposit-socials">
-                  {socials.map((link: string) => (
-                    <a key={link} href={link} target="_blank" rel="noopener noreferrer">
-                      {link}
-                    </a>
-                  ))}
+          </section>
+
+          <section className="predeposit-section">
+            <div className="predeposit-tabs" role="tablist">
+              {(
+                [
+                  ["history", t("history"), history.length],
+                  ["depositors", "Depositors", (depositors || []).length],
+                ] as const
+              ).map(([key, label, count]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={activity === key}
+                  className={`predeposit-tab ${activity === key ? "active" : ""}`}
+                  onClick={() => setActivity(key)}
+                >
+                  {label}
+                  <span className="predeposit-tab-count">{count}</span>
+                </button>
+              ))}
+            </div>
+            {activity === "depositors" ? (
+              (depositors || []).length === 0 ? (
+                <p className="predeposit-muted">{t("noDepositorsYet")}</p>
+              ) : (
+                <div className="predeposit-table-scroll">
+                  <table className="predeposit-table">
+                    <thead>
+                      <tr>
+                        <th>{t("boardAccount")}</th>
+                        <th>{t("vaultShare")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {depositors.map((depositor: any) => (
+                        <tr key={depositor.id}>
+                          <td>{depositor.account?.id ? shortAddress(depositor.account.id) : ""}</td>
+                          <td>{formatPercent(totalShares > 0 ? Number(depositor?.shares ?? 0) / totalShares : 0)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              </div>
-            )}
-          </section>
-
-          <section className="predeposit-section">
-            <h3 className="predeposit-section-title">{t("balances")}</h3>
-            <div className="predeposit-table-scroll">
-              <table className="predeposit-table">
-                <thead>
-                  <tr>
-                    <th>{t("asset")}</th>
-                    <th>{t("vaultBalance")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(
-                    [
-                      [vault.quoteAsset, vault.quoteTicker, vault.quoteBalance],
-                      [vault.baseAsset, vault.baseTicker, vault.baseBalance],
-                    ] as const
-                  ).map(([asset, ticker, balance]) => (
-                    <tr key={asset}>
-                      <td>
-                        <span className="predeposit-asset-cell">
-                          {tokenIcon(asset) && <img src={tokenIcon(asset)} alt="" />}
-                          {tokenTicker(asset, ticker)}
-                        </span>
-                      </td>
-                      <td>{formatDisplayValue(BigInt(balance ?? 0), tokenDecimals(asset))}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section className="predeposit-section">
-            <h3 className="predeposit-section-title">{t("history")}</h3>
-            {history.length === 0 ? (
+              )
+            ) : history.length === 0 ? (
               <p className="predeposit-muted">{t("noDepositsYet")}</p>
             ) : (
               <div className="predeposit-table-scroll">
@@ -460,32 +483,6 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
                             <ExternalLink size={13} />
                           </a>
                         </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-
-          <section className="predeposit-section">
-            <h3 className="predeposit-section-title">Depositors</h3>
-            {(depositors || []).length === 0 ? (
-              <p className="predeposit-muted">{t("noDepositorsYet")}</p>
-            ) : (
-              <div className="predeposit-table-scroll">
-                <table className="predeposit-table">
-                  <thead>
-                    <tr>
-                      <th>{t("boardAccount")}</th>
-                      <th>{t("vaultShare")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {depositors.map((depositor: any) => (
-                      <tr key={depositor.id}>
-                        <td>{depositor.account?.id ? shortAddress(depositor.account.id) : ""}</td>
-                        <td>{formatPercent(totalShares > 0 ? Number(depositor?.shares ?? 0) / totalShares : 0)}</td>
                       </tr>
                     ))}
                   </tbody>

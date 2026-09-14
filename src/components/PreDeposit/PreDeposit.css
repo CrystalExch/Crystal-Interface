@@ -195,7 +195,6 @@
   border-radius: 8px;
 }
 
-.predeposit-section-title,
 .predeposit-panel-title {
   margin: 0 0 12px;
   color: #fff;
@@ -204,10 +203,10 @@
   letter-spacing: -0.3px;
 }
 
-.predeposit-info-grid {
+.predeposit-overview-stats {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 24px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 24px;
 }
 
 .predeposit-info-value {
@@ -220,15 +219,77 @@
   overflow-wrap: anywhere;
 }
 
-.predeposit-info-block {
+.predeposit-balance-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.predeposit-balance-line img {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+
+.predeposit-overview-about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
   margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(179, 184, 249, 0.08);
+}
+
+.predeposit-description {
+  margin: 0;
+  color: #ffffffda;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .predeposit-socials {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 4px;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.predeposit-tabs {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(179, 184, 249, 0.08);
+}
+
+.predeposit-tab {
+  margin-bottom: -1px;
+  padding: 0 0 10px;
+  color: #e0e8fd90;
+  font: inherit;
+  font-size: 0.9rem;
+  letter-spacing: -0.3px;
+  background: none;
+  border: none;
+  border-bottom: 1.5px solid transparent;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.predeposit-tab:hover {
+  color: #d8dcff;
+}
+
+.predeposit-tab.active {
+  color: #fff;
+  border-bottom-color: #d8dcff;
+}
+
+.predeposit-tab-count {
+  margin-left: 6px;
+  color: #e0e8fd60;
+  font-size: 0.75rem;
 }
 
 .predeposit-socials a {
@@ -270,18 +331,6 @@
 
 .predeposit-table tr:last-child td {
   border-bottom: none;
-}
-
-.predeposit-asset-cell {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.predeposit-asset-cell img {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
 }
 
 .predeposit-kind-deposit {
@@ -516,7 +565,11 @@
     font-size: 1.15rem;
   }
 
-  .predeposit-info-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .predeposit-overview-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .predeposit-overview-balances {
+    grid-column: 1 / -1;
   }
 }
