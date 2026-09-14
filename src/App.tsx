@@ -341,6 +341,8 @@ const loadTracker = () => import('./components/Tracker/Tracker.tsx');
 const Tracker = lazy(loadTracker);
 const loadEarn = () => import('./components/Earn/Earn.tsx');
 const Earn = lazy(loadEarn);
+const loadPreDeposit = () => import('./components/PreDeposit/PreDeposit.tsx');
+const PreDeposit = lazy(loadPreDeposit);
 const loadPerpsExplorer = () => import('./components/Perps/PerpsExplorer.tsx');
 const PerpsExplorer = lazy(loadPerpsExplorer);
 const PNLComponent = lazy(() => import('./components/PNLComponent/PNLComponent.tsx'));
@@ -451,6 +453,7 @@ const prefetchRouteChunk = (href: string) => {
   else if (pathname.startsWith('/leaderboard')) { key = 'leaderboard'; load = loadLeaderboard; }
   else if (pathname.startsWith('/referrals')) { key = 'referrals'; load = loadReferrals; }
   else if (pathname.startsWith('/earn')) { key = 'earn'; load = loadEarn; }
+  else if (pathname.startsWith('/pre-deposit')) { key = 'pre-deposit'; load = loadPreDeposit; }
   if (!load || prefetchedRoutes.has(key)) return;
   prefetchedRoutes.add(key);
   load().catch(() => { prefetchedRoutes.delete(key); });
@@ -1027,6 +1030,8 @@ const NAD_FUN_EVENTS = {
   const userchain = alchemyconfig?._internal?.wagmiConfig?.state?.connections?.entries()?.next()?.value?.[1]?.chainId || client?.chain?.id
   const location = useLocation();
   const navigate = useNavigate();
+  const onVaultsPage = location.pathname.startsWith('/earn/vaults') || location.pathname.startsWith('/pre-deposit');
+  const onVaultListPage = ['earn', 'pre-deposit'].includes(location.pathname.split('/')[1]);
   const [isTrackerWidgetOpen, setIsTrackerWidgetOpen] = useState(false);
   const [isSpectraWidgetOpen, setIsSpectraWidgetOpen] = useState(() => {
     const saved = localStorage.getItem('spectra-widget-open');
@@ -3062,12 +3067,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   // vault data is push-invalidated: the vaults channel signals a change and the
   // parameterized fetches re-run with their current filters, replacing polls
   useEffect(() => {
-    if (!['earn'].includes(location.pathname.split('/')[1])) return;
+    if (!onVaultListPage) return;
     const unsub = subscribeBackendChannel('vaults', 'vaults', () => {
       setVaultRefreshNonce((n) => n + 1);
     });
     return unsub;
-  }, [location.pathname.split('/')[1] === 'earn']);
+  }, [onVaultListPage]);
 
   const vaultRefreshTimersRef = useRef<number[]>([]);
   const [depositors, setDepositors] = useState<any[]>([]);
@@ -3605,7 +3610,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   }, []);
 
   useEffect(() => {
-    if (!location.pathname.startsWith('/earn/vaults')) return;
+    if (!onVaultsPage) return;
     if (!selectedVaultStrategy) return;
 
     let cancelled = false;
@@ -4195,7 +4200,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   // fetch vaults list
   useEffect(() => {
-    if (!['earn'].includes(location.pathname.split('/')[1])) return;
+    if (!onVaultListPage) return;
     let cancelled = false;
     const listAbort = new AbortController();
 
@@ -4464,13 +4469,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       cancelled = true;
       listAbort.abort();
     };
-  }, [address, activechain, tokendict, vaultListStatusFilter, vaultListSortBy, vaultListSortOrder, vaultListSearchQueryDebounced, vaultRefreshNonce, !['earn'].includes(location.pathname.split('/')[1])]);
+  }, [address, activechain, tokendict, vaultListStatusFilter, vaultListSortBy, vaultListSortOrder, vaultListSearchQueryDebounced, vaultRefreshNonce, !onVaultListPage]);
 
   // details when a vault is selected
   useEffect(() => {
     // gate on the vaults tab, not /earn: switching to liquidity pools must stop
     // this poll instead of leaving it running for an unrendered panel
-    if (!location.pathname.startsWith('/earn/vaults')) return;
+    if (!onVaultsPage) return;
     let cancelled = false;
     let inFlight = false;
     const detailAbort = new AbortController();
@@ -4663,12 +4668,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       detailAbort.abort();
       window.clearInterval(intervalId);
     };
-  }, [selectedVaultStrategy, address, vaultRefreshNonce, !location.pathname.startsWith('/earn/vaults')]);
+  }, [selectedVaultStrategy, address, vaultRefreshNonce, !onVaultsPage]);
 
   // sole owner of the vault chart history: refetches on vault/range change and
   // after a tx (nonce), with a slow refresh instead of the old 5s re-download
   useEffect(() => {
-    if (!location.pathname.startsWith('/earn/vaults')) return;
+    if (!onVaultsPage) return;
     if (!selectedVaultStrategy) return;
 
     let cancelled = false;
@@ -4761,7 +4766,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       historyAbort?.abort();
       window.clearInterval(refreshId);
     };
-  }, [vaultStrategyTimeRange, selectedVaultStrategy, vaultRefreshNonce, !location.pathname.startsWith('/earn/vaults')]);
+  }, [vaultStrategyTimeRange, selectedVaultStrategy, vaultRefreshNonce, !onVaultsPage]);
 
   const findMarketForToken = useCallback((tokenAddress: string) => {
     for (const [marketKey, marketData] of Object.entries(markets)) {
@@ -9346,6 +9351,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }
         break;
       }
+      case location.pathname.startsWith('/pre-deposit'):
+        if (location.pathname === '/pre-deposit') {
+          title = 'Pre-Deposit | Crystal';
+        } else {
+          const vaultAddress = location.pathname.split('/')[2];
+          if (vaultAddress) {
+            title = `Vault ${vaultAddress.slice(0, 8)}... | Crystal`;
+          }
+        }
+        break;
       case location.pathname.startsWith('/earn/vaults'):
         if (location.pathname === '/earn/vaults') {
           title = 'Vaults | Crystal';
@@ -26838,6 +26853,63 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 setIsVaultWithdrawSigning={setIsVaultWithdrawSigning}
                 crystalVaultsAddress={crystalVaults}
                 router={router}
+                formatUSDDisplay={formatUSDDisplay}
+                calculateUSDValue={calculateUSDValue}
+                getMarket={getMarket}
+                vaultList={vaultList}
+                vaultListSearchQuery={vaultListSearchQuery}
+                setVaultListSearchQuery={setVaultListSearchQuery}
+                vaultListStatusFilter={vaultListStatusFilter}
+                setVaultListStatusFilter={setVaultListStatusFilter}
+                vaultListSortBy={vaultListSortBy}
+                vaultListSortOrder={vaultListSortOrder}
+                onVaultListSortChange={(sortBy, order) => {
+                  setVaultListSortBy(sortBy);
+                  setVaultListSortOrder(order);
+                }}
+                onVaultActionSettled={requestVaultRefreshBurst}
+                isLoading={isVaultsLoading}
+                depositors={depositors}
+                depositHistory={depositHistory}
+                withdrawHistory={withdrawHistory}
+                selectedVaultStrategy={selectedVaultStrategy}
+                setSelectedVaultStrategy={setSelectedVaultStrategy}
+                valueSeries={valueSeries}
+                pnlSeries={pnlSeries}
+                seriesLoading={seriesLoading}
+                seriesError={seriesError}
+                activeVaultPerformance={activeVaultPerformance}
+                vaultStrategyTimeRange={vaultStrategyTimeRange}
+                setVaultStrategyTimeRange={setVaultStrategyTimeRange}
+                vaultStrategyChartType={vaultStrategyChartType}
+                setVaultStrategyChartType={setVaultStrategyChartType}
+                chartData={vaultStrategyChartType === 'value' ? valueSeries : pnlSeries}
+              />
+            } />
+          <Route path="/pre-deposit/*"
+            element={
+              <PreDeposit
+                setpopup={setpopup}
+                onSelectToken={(token) => {
+                  setSelectedToken(token);
+                  setTimeout(() => setSelectedToken(null), 100);
+                }}
+                setOnSelectTokenCallback={setOnSelectTokenCallback}
+                tokendict={tokendict}
+                address={address}
+                connected={connected}
+                tradesByMarket={orders[2]}
+                account={{
+                  connected: connected,
+                  address: address,
+                  chainId: userchain,
+                }}
+                sendUserOperationAsync={sendUserOperationAsync}
+                activechain={activechain}
+                setChain={handleSetChain}
+                isVaultWithdrawSigning={isVaultWithdrawSigning}
+                setIsVaultWithdrawSigning={setIsVaultWithdrawSigning}
+                crystalVaultsAddress={crystalVaults}
                 formatUSDDisplay={formatUSDDisplay}
                 calculateUSDValue={calculateUSDValue}
                 getMarket={getMarket}
