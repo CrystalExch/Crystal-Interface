@@ -43,6 +43,17 @@ interface ChartCanvasProps {
   perps: boolean;
 }
 
+// 30m is deliberately absent: /orderbook/klines only accepts these resolutions,
+// and an unmapped one simply skips paging rather than requesting a rejected res
+const SPOT_RES_SECONDS: Record<string, number> = {
+  '1': 60,
+  '5': 300,
+  '15': 900,
+  '60': 3600,
+  '240': 14400,
+  '1D': 86400,
+};
+
 const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
   data,
   activeMarket,
@@ -74,6 +85,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
   const chartRef = useRef<HTMLDivElement>(null);
   const [chartReady, setChartReady] = useState(false);
   const dataRef = useRef<any>({});
+  const olderPagesRef = useRef<Set<string>>(new Set());
   const activeMarketRef = useRef(activeMarket);
   const tradeHistoryRef = useRef(tradehistory);
   const marksRef = useRef<any>();
@@ -687,7 +699,51 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
               });
             }
 
-            let bars = dataRef.current[key];
+            let bars = [...(dataRef.current[key] || [])].sort(
+              (a: any, b: any) => a.time - b.time,
+            );
+
+            // the prop-fed cache is one window and the klines endpoint only ever
+            // returned its newest page, so scrolling past the oldest bar handed tv
+            // an empty array and the chart stopped dead there. fetch the page before
+            // it and keep the result so the same boundary is never asked for twice
+            const oldestMs = !perps && bars.length ? Number(bars[0].time) : null;
+            if (oldestMs !== null && to * 1000 <= oldestMs) {
+              const marketAddr = activeMarketRef.current?.address;
+              const resSec = SPOT_RES_SECONDS[resolution];
+              const pageKey = `${key}|${Math.floor(oldestMs / 1000)}`;
+              if (marketAddr && resSec && !olderPagesRef.current.has(pageKey)) {
+                olderPagesRef.current.add(pageKey);
+                try {
+                  const r = await fetch(
+                    `${settings.backend}/orderbook/klines/${marketAddr}` +
+                    `?res=${resSec}&before_ts=${Math.floor(oldestMs / 1000)}&limit=1000`,
+                  );
+                  if (r.ok) {
+                    const body = await r.json();
+                    const priceFactor = Number(activeMarketRef.current?.priceFactor) || 1;
+                    const baseDecimals = Number(activeMarketRef.current?.baseDecimals) || 18;
+                    const older = (body?.klines ?? []).map((k: any) => ({
+                      time: Number(k.time) * 1000,
+                      open: Number(k.open) / priceFactor,
+                      high: Number(k.high) / priceFactor,
+                      low: Number(k.low) / priceFactor,
+                      close: Number(k.close) / priceFactor,
+                      volume: Number(k.baseVolume ?? 0) / 10 ** baseDecimals,
+                    }));
+                    if (older.length) {
+                      const merged = new Map<number, any>();
+                      for (const b of [...older, ...bars]) merged.set(b.time, b);
+                      bars = Array.from(merged.values()).sort(
+                        (a: any, b: any) => a.time - b.time,
+                      );
+                      dataRef.current[key] = bars;
+                    }
+                  }
+                } catch { }
+              }
+            }
+
             const nextTime =
             bars
               .map((bar: any) => bar.time / 1000)
@@ -699,10 +755,12 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
               );
             }
             setTimeout(() => {
-              if (!perps || (bars && bars.length)) {
+              if (bars && bars.length) {
                 onHistoryCallback(bars, { noData: false });
               } else {
-                onHistoryCallback([], { nextTime, noData: true });
+                // an empty page with noData:false makes tv stall instead of either
+                // drawing or paging; it has to be told the range is exhausted
+                onHistoryCallback([], { nextTime, noData: nextTime == null });
               }
             }, 0);
           } catch (error) {
