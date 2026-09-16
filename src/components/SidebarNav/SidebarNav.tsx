@@ -293,7 +293,6 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
             </div>
           )}
         </div>
-
       </div>
 
       {isMobile && (

@@ -38,7 +38,7 @@ import { hmac } from '@noble/hashes/hmac';
 import { sha256 } from '@noble/hashes/sha256';
 import { useLanguage } from './contexts/LanguageContext';
 import getAddress from './utils/getAddress.ts';
-import { vaultFactoryCandidates, mergedLegacyFactories, pickVaultFactory } from './utils/vaultFactory';
+import { vaultFactoryCandidates, pickVaultFactory } from './utils/vaultFactory';
 import VaultSelect from './components/LPVaults/VaultSelect';
 import { loadWalletsFromVault, saveWalletsToVault } from './utils/walletVault.ts';
 import {
@@ -1347,8 +1347,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     const primary = cfg?.crystalVaults as `0x${string}`;
     // supports both the historic single-legacy field and an arbitrary-length
     // list, so every past factory generation stays routable
-    const legacies = mergedLegacyFactories(cfg?.crystalVaultsLegacy, cfg?.crystalVaultsLegacyList);
-    const candidates = vaultFactoryCandidates(primary, legacies);
+    const candidates = vaultFactoryCandidates(primary, cfg?.crystalVaultsLegacyList);
     if (candidates.length <= 1 || !vault) return primary;
     try {
       const known = await readContracts(config, {

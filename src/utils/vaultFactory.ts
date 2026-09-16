@@ -32,21 +32,6 @@ export function vaultFactoryCandidates(
 }
 
 /**
- * Merge the single-legacy config field and the list field into one legacy set.
- *
- * Existing configs only carry `crystalVaultsLegacy` (one address); newer ones
- * can carry `crystalVaultsLegacyList` (many). Supporting both means a config can
- * migrate to the list form without a flag day, and a config that sets both
- * still ends up with every generation, deduped.
- */
-export function mergedLegacyFactories(
-  legacy: string | undefined | null,
-  legacyList: readonly (string | undefined | null)[] | undefined | null,
-): string[] {
-  return vaultFactoryCandidates(undefined, [legacy, ...(legacyList ?? [])]);
-}
-
-/**
  * Choose the factory that owns a vault from the getVault() quoteAsset each
  * candidate reported. A factory that does not know the vault returns the zero
  * address (or reverts, surfaced here as null/empty). The first candidate in
