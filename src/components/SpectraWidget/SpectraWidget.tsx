@@ -281,6 +281,11 @@ const formatPrice = (p: number, noDecimals = false) => {
 };
 
 const formatTimeAgo = (createdTimestamp: number): string => {
+  // a missing timestamp is not an age: reading 0 as a real one renders the
+  // seconds since the epoch, which showed as ~20704d and gained a day every day
+  if (!(createdTimestamp > 0)) {
+    return '—';
+  }
   const now = Math.floor(Date.now() / 1000);
   const ageSec = now - createdTimestamp;
 
@@ -1122,7 +1127,7 @@ export const TokenCardBase: React.FC<{
                   <span
                     className="spectra-time-created"
                     style={{
-                      color: (Math.floor(Date.now() / 1000) - token.created) > 21600
+                      color: token.created > 0 && (Math.floor(Date.now() / 1000) - token.created) > 21600
                         ? '#f77f7d'
                         : 'rgb(67, 254, 154)'
                     }}
