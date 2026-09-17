@@ -149,6 +149,8 @@ const Earn: React.FC<EarnProps> = (props) => {
             setChain={props.setChain}
             address={props.address}
             refetch={props.refetch}
+            calculateUSDValue={props.calculateUSDValue}
+            getMarket={props.getMarket}
           />
         ) : (
           <LPVaults

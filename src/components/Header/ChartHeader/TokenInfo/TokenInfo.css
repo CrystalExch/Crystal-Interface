@@ -369,6 +369,9 @@
   font-size: 0.8rem;
   font-weight: 400;
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .market-type {
@@ -490,7 +493,7 @@
     opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1),
     transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   visibility: hidden;
-  width: 340px;
+  width: 385px;
   z-index: 10;
   border-bottom-right-radius: 8px;
 }
@@ -556,6 +559,7 @@
 .market-info {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .market-volume {

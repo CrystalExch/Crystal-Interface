@@ -38,6 +38,8 @@ interface LPProps {
   setChain: () => void;
   address: string;
   refetch?: () => void;
+  calculateUSDValue: any;
+  getMarket: any;
 }
 
 const feePctLabel = (takerFee: any): string => {
@@ -129,6 +131,8 @@ const LP: React.FC<LPProps> = ({
   setChain,
   address,
   refetch,
+  calculateUSDValue,
+  getMarket
 }) => {
   const { t } = useLanguage();
 
@@ -166,7 +170,7 @@ const LP: React.FC<LPProps> = ({
   const [poolSortDir, setPoolSortDir] = useState<'asc' | 'desc'>('desc');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [selectedTokens, setSelectedTokens] = useState<Token[]>([]);
-  const [activeFilter, setActiveFilter] = useState<'All' | 'LSTs' | 'Stables' | 'Unverified' | 'Verified'>('All');
+  const [activeFilter, setActiveFilter] = useState<'All' | 'Graduated' | 'Majors' | 'LSTs' | 'Stables' | 'Unverified' | 'Verified'>('All');
 
   const [activeVaultDetailTab, setActiveVaultDetailTab] = useState<'deposit' | 'withdraw'>('deposit');
   const [vaultInputStrings, setVaultInputStrings] = useState<{ base: string, quote: string }>({
@@ -875,54 +879,42 @@ const LP: React.FC<LPProps> = ({
     const formattedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return `${formattedInteger}.${decimalPart}`;
   };
+
   const formatUsd = (value: number): string => {
     if (!Number.isFinite(value) || value <= 0) return '$0.00';
     if (value < 0.01) return '<$0.01';
     if (value >= 1e12) return `$${(value / 1e12).toFixed(2)}T`;
     if (value >= 1e9) return `$${(value / 1e9).toFixed(2)}B`;
     if (value >= 1e6) return `$${(value / 1e6).toFixed(2)}M`;
-    return `$${value.toFixed(2)}`;
+    return `$${value.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
   };
 
-  const calculateUSD = (
-    amountRaw: string,
-    symbol: string
-  ): string => {
-    if (!amountRaw || parseFloat(amountRaw) === 0) return '$0.00';
-    const entry = Object.values(tokendict).find((t: any) => t.ticker === symbol);
-    if (!entry) return '$0.00';
-    const decimals = Number(entry.decimals);
-    const amount = parseFloat(amountRaw) * Math.pow(10, decimals);
-
-    const directKey = `${symbol}USDC`;
-    let market = markets[directKey];
-    let trades = tradesByMarket[directKey];
-    if (!market || !trades) {
-      const viaMON = `${symbol}MON`;
-      market = markets[viaMON];
-      trades = tradesByMarket[viaMON];
-    }
-    if (!market || !trades) return '$0.00';
-
-    const price = fetchLatestPrice(trades, market);
-    if (!price) return '$0.00';
-
-    let usd = 0;
-    if (market.quoteAsset === 'USDC') {
-      usd = (amount / Math.pow(10, decimals)) * price;
-    } else {
-      const monKey = `MONUSDC`;
-      const monMarket = markets[monKey];
-      const monTrades = tradesByMarket[monKey];
-      const monPrice = monTrades && fetchLatestPrice(monTrades, monMarket);
-      if (!monPrice) return '$0.00';
-      usd = (amount / Math.pow(10, decimals)) * price * monPrice;
-    }
-
-    if (usd >= 1e12) return `$${(usd / 1e12).toFixed(2)}T`;
-    if (usd >= 1e9) return `$${(usd / 1e9).toFixed(2)}B`;
-    if (usd >= 1e6) return `$${(usd / 1e6).toFixed(2)}M`;
-    return `$${usd.toFixed(2)}`;
+  const vaultDepositUsd = (type: 'base' | 'quote'): number => {
+    const baseKey = Object.keys(tokendict).find((key) =>
+      key.toLowerCase() === String(selectedVaultData?.baseAddress || '').toLowerCase() ||
+      String(tokendict[key]?.address || '').toLowerCase() === String(selectedVaultData?.baseAddress || '').toLowerCase()
+    ) || Object.keys(tokendict).find((key) => tokendict[key]?.ticker === selectedVaultData?.baseAsset);
+    const quoteKey = Object.keys(tokendict).find((key) =>
+      key.toLowerCase() === String(selectedVaultData?.quoteAddress || '').toLowerCase() ||
+      String(tokendict[key]?.address || '').toLowerCase() === String(selectedVaultData?.quoteAddress || '').toLowerCase()
+    ) || Object.keys(tokendict).find((key) => tokendict[key]?.ticker === selectedVaultData?.quoteAsset);
+    if (!baseKey || !quoteKey) return 0;
+    const market = getMarket(quoteKey, baseKey);
+    if (!market) return 0;
+    return calculateUSDValue(
+      BigInt(vaultDepositAmounts[type] || 0),
+      tradesByMarket[
+        (({ baseAsset, quoteAsset }) =>
+          (baseAsset === settings.chainConfig[activechain].wethticker
+            ? settings.chainConfig[activechain].ethticker
+            : baseAsset) +
+          (quoteAsset === settings.chainConfig[activechain].wethticker
+            ? settings.chainConfig[activechain].ethticker
+            : quoteAsset))(market)
+      ],
+      tokendict[type === 'base' ? baseKey : quoteKey]?.address || (type === 'base' ? baseKey : quoteKey),
+      market,
+    );
   };
 
   let filteredVaults: any[] = [];
@@ -997,6 +989,14 @@ const LP: React.FC<LPProps> = ({
   } else if (activeFilter === 'Stables') {
     filteredVaults = filteredVaults.filter((m: any) =>
       STABLE_TICKERS.includes(m.baseAsset) && STABLE_TICKERS.includes(m.quoteAsset)
+    );
+  } else if (activeFilter === 'Graduated') {
+    filteredVaults = filteredVaults.filter((m: any) =>
+      m.quoteAsset == 'MON' && !LST_TICKERS.includes(m.baseAsset)
+    );
+  } else if (activeFilter === 'Majors') {
+    filteredVaults = filteredVaults.filter((m: any) =>
+      m.quoteAsset == 'USDC' && !LST_TICKERS.includes(m.baseAsset)
     );
   }
 
@@ -1285,8 +1285,32 @@ const LP: React.FC<LPProps> = ({
       // Input strings are display-rounded; the stored raw amounts keep full precision.
       const amountQuoteDesired = BigInt(vaultDepositAmounts.quote || 0);
       const amountBaseDesired = BigInt(vaultDepositAmounts.base || 0);
+      const nativeAddress = settings.chainConfig[activechain]?.eth?.toLowerCase();
+      let quoteAllowance = -1n;
+      let baseAllowance = -1n;
+      try {
+        const reads: any[] = [];
+        if (selectedVaultData.quoteAddress?.toLowerCase() !== nativeAddress) {
+          reads.push({ abi: TokenAbi, address: selectedVaultData.quoteAddress as `0x${string}`, functionName: 'allowance', args: [address as `0x${string}`, router as `0x${string}`] });
+        }
+        if (selectedVaultData.baseAddress?.toLowerCase() !== nativeAddress) {
+          reads.push({ abi: TokenAbi, address: selectedVaultData.baseAddress as `0x${string}`, functionName: 'allowance', args: [address as `0x${string}`, router as `0x${string}`] });
+        }
+        if (reads.length > 0) {
+          const res = (await readContracts(config, { contracts: reads })) as any[];
+          let i = 0;
+          if (selectedVaultData.quoteAddress?.toLowerCase() !== nativeAddress) {
+            if (res[i]?.status === 'success') quoteAllowance = BigInt(res[i].result ?? 0);
+            i += 1;
+          }
+          if (selectedVaultData.baseAddress?.toLowerCase() !== nativeAddress && res[i]?.status === 'success') {
+            baseAllowance = BigInt(res[i].result ?? 0);
+          }
+        }
+      } catch { }
 
-      if (selectedVaultData?.baseAddress?.toLowerCase() !== settings.chainConfig[activechain]?.eth?.toLowerCase() && vaultInputStrings.base && parseFloat(vaultInputStrings.base) > 0) {
+      if (selectedVaultData.baseAddress?.toLowerCase() !== nativeAddress && amountBaseDesired > 0n &&
+        !(baseAllowance >= 0n && baseAllowance >= amountBaseDesired)) {
         setDepositVaultStep('approve-base');
         const approveFirstUo = {
           target: selectedVaultData?.baseAddress as `0x${string}`,
@@ -1309,7 +1333,8 @@ const LP: React.FC<LPProps> = ({
         await sendUserOperationAsync({ uo: approveFirstUo });
       }
 
-      if (selectedVaultData?.quoteAddress?.toLowerCase() !== settings.chainConfig[activechain]?.eth?.toLowerCase() && vaultInputStrings.quote && parseFloat(vaultInputStrings.quote) > 0) {
+      if (selectedVaultData.quoteAddress?.toLowerCase() !== nativeAddress && amountQuoteDesired > 0n &&
+        !(quoteAllowance >= 0n && quoteAllowance >= amountQuoteDesired)) {
         setDepositVaultStep('approve-quote');
         const approveSecondUo = {
           target: selectedVaultData?.quoteAddress as `0x${string}`,
@@ -1334,7 +1359,6 @@ const LP: React.FC<LPProps> = ({
 
       setDepositVaultStep('depositing');
 
-      const nativeAddress = settings.chainConfig[activechain]?.eth?.toLowerCase();
       const ethValue =
         selectedVaultData.baseAddress?.toLowerCase() == nativeAddress
           ? amountBaseDesired
@@ -1700,7 +1724,7 @@ const LP: React.FC<LPProps> = ({
           </div>
           <div className="lp-filter-search-container">
             <div className="lp-filters">
-              {(['All', 'LSTs', 'Stables', 'Unverified', 'Verified'] as const).map((filter) => (
+              {(['All', 'Graduated', 'Majors'] as const).map((filter) => (
                 <button
                   key={filter}
                   className={`lp-filter-button ${activeFilter === filter ? 'active' : ''}`}
@@ -2112,7 +2136,7 @@ const LP: React.FC<LPProps> = ({
                         <div className="lp-detail-stat">
                           <span className="lp-stat-label">TVL</span>
                           <span className="lp-stat-value">
-                            {`$${customRound(Number(selectedVaultData.tvlUsd ?? 0), 2).toLocaleString()}`}
+                            {formatUsd(Number(selectedVaultData.tvlUsd ?? 0))}
                           </span>
                         </div>
                         <div className="lp-detail-stat">
@@ -2124,7 +2148,7 @@ const LP: React.FC<LPProps> = ({
                         <div className="lp-detail-stat">
                           <span className="lp-stat-label">{t('yourBalance')}</span>
                           <span className="lp-stat-value">
-                            {`$${customRound(Number(selectedVaultData.userBalanceUsd ?? 0), 2).toLocaleString()}`}
+                            {formatUsd(Number(selectedVaultData.userBalanceUsd ?? 0))}
                           </span>
                         </div>
                       </div>
@@ -2264,7 +2288,7 @@ const LP: React.FC<LPProps> = ({
                               </div>
                               <div className="lp-deposit-balance-wrapper">
                                 <div className={`lp-deposit-usd-value ${vaultFirstTokenExceedsBalance ? 'lp-usd-value-balance-error' : ''}`}>
-                                  {calculateUSD(vaultInputStrings.base, selectedVaultData.baseAsset)}
+                                  {formatUsd(vaultDepositUsd('base'))}
                                 </div>
                                 <div className="deposit-balance">
                                   <div className="deposit-balance-value">
@@ -2301,7 +2325,7 @@ const LP: React.FC<LPProps> = ({
                               </div>
                               <div className="lp-deposit-balance-wrapper">
                                 <div className={`lp-deposit-usd-value ${vaultSecondTokenExceedsBalance ? 'lp-usd-value-balance-error' : ''}`}>
-                                  {calculateUSD(vaultInputStrings.quote, selectedVaultData.quoteAsset)}
+                                  {formatUsd(vaultDepositUsd('quote'))}
                                 </div>
                                 <div className="deposit-balance">
                                   <div className="deposit-balance-value">
@@ -2331,14 +2355,7 @@ const LP: React.FC<LPProps> = ({
                             <div className="deposit-summary-row">
                               <span className="deposit-summary-row-title">{t('totalValue')}</span>
                               <span>
-                                {(() => {
-                                  const firstUSD = calculateUSD(vaultInputStrings.base, selectedVaultData.baseAsset);
-                                  const secondUSD = calculateUSD(vaultInputStrings.quote, selectedVaultData.quoteAsset);
-                                  const firstValue = parseFloat(firstUSD.replace('$', '')) || 0;
-                                  const secondValue = parseFloat(secondUSD.replace('$', '')) || 0;
-                                  const total = firstValue + secondValue;
-                                  return `$${total.toFixed(2)}`;
-                                })()}
+                                {formatUsd(vaultDepositUsd('base') + vaultDepositUsd('quote'))}
                               </span>
                             </div>
                           </div>

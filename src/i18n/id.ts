@@ -1,5 +1,6 @@
 // ID ui strings, split out of LanguageContext so only the active locale ships
 const id: Record<string, string> = {
+    graduated: 'Graduated',
     boardTipHint: 'Biaya prioritas per gas',
     boardHolders: 'Pemegang',
     boardSearchAddress: 'Cari alamat',

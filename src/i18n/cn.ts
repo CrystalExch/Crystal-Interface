@@ -1,5 +1,6 @@
 // CN ui strings, split out of LanguageContext so only the active locale ships
 const cn: Record<string, string> = {
+    graduated: 'Graduated',
     boardTipHint: '每单位 gas 的优先费',
     boardHolders: '持有者',
     boardSearchAddress: '搜索地址',

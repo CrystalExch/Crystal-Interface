@@ -1,5 +1,6 @@
 // RU ui strings, split out of LanguageContext so only the active locale ships
 const ru: Record<string, string> = {
+    graduated: 'Graduated',
     boardTipHint: 'Приоритетная комиссия за газ',
     boardHolders: 'Держатели',
     boardSearchAddress: 'Поиск адреса',

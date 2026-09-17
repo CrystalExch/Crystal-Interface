@@ -1,5 +1,6 @@
 // EN ui strings, split out of LanguageContext so only the active locale ships
 const en: Record<string, string> = {
+    graduated: 'Graduated',
     boardTipHint: 'Priority fee per gas',
     boardHolders: 'Holders',
     boardSearchAddress: 'Search address',

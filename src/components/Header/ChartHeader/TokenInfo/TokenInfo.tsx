@@ -1125,12 +1125,12 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
     switch (activeFilter) {
       case 'favorites':
         return favorites.includes(market.baseAddress.toLowerCase());
-      case 'lsts':
-        return market.pair.includes('aprMON') || market.pair.includes('sMON') || market.pair.includes('shMON');
+      case 'graduated':
+        return market.quoteAsset == 'MON' && !(market.pair.includes('aprMON') || market.pair.includes('sMON') || market.pair.includes('shMON'))
       case 'stablecoins':
         return market.pair.includes('AUSD');
-      case 'memes':
-        return market.pair.includes('YAKI') || market.pair.includes('CHOG') || market.pair.includes('DAK');
+      case 'lsts':
+        return market.pair.includes('aprMON') || market.pair.includes('sMON') || market.pair.includes('shMON');
       case 'all':
       default:
         return true;
@@ -2362,7 +2362,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
               </div>
 
               <div className="market-filter-tabs" ref={filterTabsRef}>
-                {['all', 'favorites', 'lsts', 'stablecoins', 'memes'].map((filter) => (
+                {['all', 'favorites', 'graduated', 'stablecoins', 'lsts'].map((filter) => (
                   <button
                     key={filter}
                     className={`filter-tab ${activeFilter === filter ? 'active' : ''}`}
@@ -2464,7 +2464,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                         </button>
 
                         <div className="market-pair-section">
-                          <img src={market.image} className="market-icon" />
+                          <img src={tokenImageUrl(market.image, 100)} className="market-icon" />
                           <div className="market-info">
                             <div className="market-pair-container">
                               <span className="market-pair">{market.pair}</span>

@@ -435,9 +435,9 @@ const vaultPnlTone = (pnl: any): string => {
   return vaultPnlUsd(pnl) >= 0 ? 'metric-positive' : 'metric-negative';
 };
 
-const vaultPnlText = (pnl: any): string => {
+const vaultPnlText = (pnl: any, formatUSDDisplay: any): string => {
   if (!pnl) return '—';
-  const money = (v: number) => `${v >= 0 ? '+' : '-'}$${Math.abs(v).toFixed(2)}`;
+  const money = (v: number) => `${v >= 0 ? '+' : '-'}${formatUSDDisplay(Math.abs(v))}`;
   // closed-out position: a single realized number
   if (pnl.entryNav == null) {
     const realized = Number(pnl.realizedPnlUsd ?? 0);
@@ -1338,7 +1338,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     <span
                       className={`vault-metric-value ${vaultPnlTone(stableSelectedVault.userPnl)}`}
                     >
-                      {vaultPnlText(stableSelectedVault.userPnl)}
+                      {vaultPnlText(stableSelectedVault.userPnl, formatUSDDisplay)}
                     </span>
                   </div>
                   <div className="vault-metric">

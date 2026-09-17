@@ -1,5 +1,6 @@
 // KR ui strings, split out of LanguageContext so only the active locale ships
 const kr: Record<string, string> = {
+    graduated: 'Graduated',
     boardTipHint: '가스당 우선 수수료',
     boardHolders: '보유자',
     boardSearchAddress: '주소 검색',

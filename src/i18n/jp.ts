@@ -1,5 +1,6 @@
 // JP ui strings, split out of LanguageContext so only the active locale ships
 const jp: Record<string, string> = {
+    graduated: 'Graduated',
     boardTipHint: 'ガスあたりの優先手数料',
     boardHolders: '保有者',
     boardSearchAddress: 'アドレスを検索',

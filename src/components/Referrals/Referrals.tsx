@@ -346,7 +346,13 @@ const Referrals: React.FC<ReferralProps> = ({
       try {
         setIsSigning(true);
         const claimTokens = Array.from(
-          new Set(Object.keys(claimableFees || {}) as `0x${string}`[]),
+          new Set(
+            Object.keys(claimableFees || {}).map((token) =>
+              token.toLowerCase() === settings.chainConfig[activechain].weth.toLowerCase()
+                ? settings.chainConfig[activechain].eth
+                : token,
+            ) as `0x${string}`[],
+          ),
         );
         if (claimTokens.length === 0) {
           setIsSigning(false);

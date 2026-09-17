@@ -1,5 +1,6 @@
 // PH ui strings, split out of LanguageContext so only the active locale ships
 const ph: Record<string, string> = {
+    graduated: 'Graduated',
     boardTipHint: 'Priority fee kada gas',
     boardHolders: 'Mga May-ari',
     boardSearchAddress: 'Maghanap ng address',

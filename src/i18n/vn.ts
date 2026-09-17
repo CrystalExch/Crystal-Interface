@@ -1,5 +1,6 @@
 // VN ui strings, split out of LanguageContext so only the active locale ships
 const vn: Record<string, string> = {
+    graduated: 'Graduated',
     boardTipHint: 'Phí ưu tiên mỗi gas',
     boardHolders: 'Người nắm giữ',
     boardSearchAddress: 'Tìm địa chỉ',
