@@ -222,7 +222,7 @@ import { formatDisplay, formatSig } from './components/OrderCenter/utils/formatD
 import { loadBuyPresets, loadSellPresets, saveBuyPresets, updateBuyPreset, updateSellPreset } from './utils/presetManager';
 import { DEFAULT_GRAPH_URL, DEFAULT_RPC_URL, settings } from './settings.ts';
 import { subscribeBackendChannel } from './utils/backendSocket';
-import { tradeBpsFor } from './utils/terminalFee';
+import { tradeBpsFor, loadTerminalFees } from './utils/terminalFee';
 
 // import abis
 import { CrystalDataHelperAbi } from './abis/CrystalDataHelperAbi';
@@ -1519,6 +1519,18 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const connected = address != undefined
   const [currentWalletIcon, setCurrentWalletIcon] = useState(walleticon);
   const [subWallets, setSubWallets] = useState<Array<{ address: string, privateKey: string }>>([]);
+  const terminalFeeAddressKey = Array.from(new Set(
+    [address, scaAddress, ...subWallets.map((w) => w.address)]
+      .map((a) => String(a ?? '').toLowerCase())
+      .filter((a) => a.length === 42),
+  )).sort().join(',');
+  useEffect(() => {
+    if (!terminalFeeAddressKey) return;
+    const addresses = terminalFeeAddressKey.split(',');
+    loadTerminalFees(settings.backend, addresses);
+    const refresh = setInterval(() => loadTerminalFees(settings.backend, addresses), 300000);
+    return () => clearInterval(refresh);
+  }, [terminalFeeAddressKey]);
   // the vault decrypts asynchronously, and the persist effect below runs on mount.
   // without this gate an empty initial state would be written over the stored keys
   const [selectedWallets, setSelectedWallets] = useState<Set<string>>(() =>

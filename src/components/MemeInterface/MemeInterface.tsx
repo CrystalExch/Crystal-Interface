@@ -44,7 +44,7 @@ import { tokenImageUrl } from '../../utils/tokenImage';
 import { buildNadFunV2SellActions } from '../../utils/nadfunV2';
 import approve from '../../scripts/approve';
 import _swap from '../../scripts/swap';
-import { tradeBpsFor, BPS } from '../../utils/terminalFee';
+import { tradeBpsFor, terminalFeeBpsFor, BPS } from '../../utils/terminalFee';
 
 const NO_MATCH_FILTER = ['0x0000000000000000000000000000000000000000'];
 
@@ -2533,7 +2533,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+                  args: [settings.chainConfig[activechain].eth, terminalFeeBpsFor(walletAddr), settings.chainConfig[activechain].feeAddress, 0n, '0x'],
                 }))
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
@@ -2702,7 +2702,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+                  args: [settings.chainConfig[activechain].eth, terminalFeeBpsFor(walletAddr), settings.chainConfig[activechain].feeAddress, 0n, '0x'],
                 }))
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
@@ -2925,7 +2925,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'BASIC',
-              args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+              args: [settings.chainConfig[activechain].eth, terminalFeeBpsFor(account.address), settings.chainConfig[activechain].feeAddress, 0n, '0x'],
             }))
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
@@ -3057,7 +3057,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'BASIC',
-              args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+              args: [settings.chainConfig[activechain].eth, terminalFeeBpsFor(account.address), settings.chainConfig[activechain].feeAddress, 0n, '0x'],
             }))
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
@@ -3172,7 +3172,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'BASIC',
-              args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+              args: [settings.chainConfig[activechain].eth, terminalFeeBpsFor(account.address), settings.chainConfig[activechain].feeAddress, 0n, '0x'],
             }))
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,

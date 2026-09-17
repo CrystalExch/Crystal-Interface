@@ -22,7 +22,7 @@ import { buildNadFunV2SellActions } from '../../utils/nadfunV2';
 
 import './TokenDetail.css';
 import SlippageSettingsPopup from './SlippageSettingsPopup/SlippageSettingsPopup';
-import { tradeBpsFor } from '../../utils/terminalFee';
+import { tradeBpsFor, terminalFeeBpsFor } from '../../utils/terminalFee';
 
 type SendUserOperation = (
   args: { uo: { target: `0x${string}`; data: `0x${string}`; value?: bigint } },
@@ -767,7 +767,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
     actions.push(encodeFunctionData({
       abi: zeroXActionsAbi,
       functionName: 'BASIC',
-      args: [cfg.eth, 100n, cfg.feeAddress, 0n, '0x'],
+      args: [cfg.eth, terminalFeeBpsFor(account.address), cfg.feeAddress, 0n, '0x'],
     }));
     actions.push(encodeFunctionData({
       abi: zeroXActionsAbi,
@@ -854,7 +854,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
     actions.push(encodeFunctionData({
       abi: zeroXActionsAbi,
       functionName: 'BASIC',
-      args: [cfg.eth, 100n, cfg.feeAddress, 0n, '0x'],
+      args: [cfg.eth, terminalFeeBpsFor(account.address), cfg.feeAddress, 0n, '0x'],
     }));
     actions.push(encodeFunctionData({
       abi: zeroXActionsAbi,
