@@ -76,7 +76,6 @@ interface HeaderProps {
   tokenList?: any[];
   logout: () => void;
   tokenBalances: { [address: string]: bigint };
-  lastRefGroupFetch: any;
   tokenData?: any;
   monUsdPrice: number;
   sendUserOperationAsync?: any;
@@ -290,7 +289,6 @@ const Header: React.FC<HeaderProps> = ({
   terminalRefetch,
   tokenList = [],
   logout,
-  lastRefGroupFetch,
   tokenData,
   monUsdPrice,
   sendUserOperationAsync,
@@ -720,7 +718,6 @@ const Header: React.FC<HeaderProps> = ({
   const handleSetActiveWallet = (privateKey: string) => {
     if (!isWalletActive(privateKey)) {
       setOneCTSigner(privateKey);
-      lastRefGroupFetch.current = 0;
       lastNonceGroupFetch.current = 0;
       setTimeout(() => refetch(), 0);
       if (terminalRefetch) {
@@ -730,7 +727,6 @@ const Header: React.FC<HeaderProps> = ({
     else {
       if (!client) {
         setOneCTSigner('')
-        lastRefGroupFetch.current = 0;
         lastNonceGroupFetch.current = 0;
         setTimeout(() => refetch(), 0);
       }

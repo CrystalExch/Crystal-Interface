@@ -369,7 +369,7 @@ const Referrals: React.FC<ReferralProps> = ({
           await waitForTxReceipt(hash.hash);
         }
         
-        lastRefGroupFetch.current = 0;
+        lastRefGroupFetch.current[0] = 0;
         refetch();
       } catch (error) {
         console.error('Claim fees error:', error);

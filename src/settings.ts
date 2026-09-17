@@ -250,13 +250,13 @@ export const settings: any = {
           decimals: BigInt(6),
           image: iconusdc,
         },
-        '0x00000000eFE302BEAA2b3e6e1b18d08D69a9012a': {
-          ticker: 'AUSD',
-          name: 'Agora Dollar',
-          address: '0x00000000eFE302BEAA2b3e6e1b18d08D69a9012a',
-          decimals: BigInt(6),
-          image: iconausd,
-        },
+        // '0x00000000eFE302BEAA2b3e6e1b18d08D69a9012a': {
+        //   ticker: 'AUSD',
+        //   name: 'Agora Dollar',
+        //   address: '0x00000000eFE302BEAA2b3e6e1b18d08D69a9012a',
+        //   decimals: BigInt(6),
+        //   image: iconausd,
+        // },
         // '0x01bFF41798a0BcF287b996046Ca68b395DbC1071': {
         //   ticker: 'XAUt0',
         //   name: 'Tether Gold',

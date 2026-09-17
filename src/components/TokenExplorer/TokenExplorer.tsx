@@ -3877,7 +3877,6 @@ interface TokenExplorerProps {
   refetch: () => void;
   activechain: number;
   logout: () => void;
-  lastRefGroupFetch: any;
   lastNonceGroupFetch: any;
   isBlurred?: boolean;
   account: {
@@ -3932,7 +3931,6 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
   // refetch,
   activechain,
   // logout,
-  // lastRefGroupFetch,
   // lastNonceGroupFetch,
   isBlurred = false,
   account,

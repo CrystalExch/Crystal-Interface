@@ -2849,7 +2849,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const initialMousePosRef = useRef(0);
   const initialHeightRef = useRef(0);
   const txPending = useRef(false);
-  const lastRefGroupFetch = useRef(0);
+  const lastRefGroupFetch = useRef([0, address]);
   const lastNonceGroupFetch = useRef(0);
   const nonces = useRef<any>(new Map())
   const blockNumber = useRef(0n);
@@ -5142,8 +5142,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         mainGroup
       };
 
-      if (Date.now() - lastRefGroupFetch.current >= 9500) {
-        lastRefGroupFetch.current = Date.now();
+      if (lastRefGroupFetch.current[1] != address || (Date.now() - (lastRefGroupFetch.current[0] as any) >= 9500)) {
+        lastRefGroupFetch.current[0] = Date.now();
+        lastRefGroupFetch.current[1] = address
         groups.refGroup = refGroup;
       }
 
@@ -10967,7 +10968,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     };
 
     (async () => {
-      lastRefGroupFetch.current = 0;
       if (address) {
         setorders((orders) => [[], [], orders[2], []]);
         setTransactions([]);
@@ -26585,7 +26585,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         tokenList={memoizedTokenList}
         logout={logout}
         tokenBalances={tokenBalances}
-        lastRefGroupFetch={lastRefGroupFetch}
         tokenData={token}
         monUsdPrice={monUsdPrice}
         sendUserOperationAsync={sendUserOperationAsync}
@@ -26657,7 +26656,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 refetch={refetch}
                 activechain={activechain}
                 logout={logout}
-                lastRefGroupFetch={lastRefGroupFetch}
                 lastNonceGroupFetch={lastNonceGroupFetch}
                 isBlurred={isBlurred}
                 account={accountObj}
