@@ -621,6 +621,7 @@ const en: Record<string, string> = {
   none: "None",
   noVaultsFoundMatchingYourCriteria: "No vaults found matching your criteria.",
   vaults: "Vaults",
+  preDeposit: "Pre-Deposit",
   withdraw: "Withdraw",
   unlocksIn: "Unlocks in",
   vaultActions: "Vault Actions",

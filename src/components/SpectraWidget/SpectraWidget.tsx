@@ -42,6 +42,7 @@ import { HexColorPicker } from 'react-colorful';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { settings } from '../../settings';
 import { loadBuyPresets } from '../../utils/presetManager';
+import { tradeBpsFor } from '../../utils/terminalFee';
 
 
 const crystal = '/CrystalLogo.png';
@@ -281,6 +282,11 @@ const formatPrice = (p: number, noDecimals = false) => {
 };
 
 const formatTimeAgo = (createdTimestamp: number): string => {
+  // a missing timestamp is not an age: reading 0 as a real one renders the
+  // seconds since the epoch, which showed as ~20704d and gained a day every day
+  if (!(createdTimestamp > 0)) {
+    return '—';
+  }
   const now = Math.floor(Date.now() / 1000);
   const ageSec = now - createdTimestamp;
 
@@ -1122,7 +1128,7 @@ export const TokenCardBase: React.FC<{
                   <span
                     className="spectra-time-created"
                     style={{
-                      color: (Math.floor(Date.now() / 1000) - token.created) > 21600
+                      color: token.created > 0 && (Math.floor(Date.now() / 1000) - token.created) > 21600
                         ? '#f77f7d'
                         : 'rgb(67, 254, 154)'
                     }}
@@ -3390,7 +3396,7 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
                   encodeFunctionData({
                     abi: zeroXActionsAbi,
                     functionName: 'BASIC',
-                    args: [settings.chainConfig[activechain].eth, 9900n, contractAddress as `0x${string}`, 100n, encodeFunctionData({
+                    args: [settings.chainConfig[activechain].eth, tradeBpsFor(recipient), contractAddress as `0x${string}`, 100n, encodeFunctionData({
                       abi: NadFunAbi,
                       functionName: isV2 ? 'buyWithNative' : 'buy',
                       args: [{

@@ -32,6 +32,7 @@ import { NadFunAbi } from '../../abis/NadFun.ts';
 import { zeroXActionsAbi } from '../../abis/zeroXActionsAbi.ts';
 import { zeroXAbi } from '../../abis/zeroXAbi.ts';
 import { settings as appSettings } from '../../settings';
+import { tradeBpsFor } from '../../utils/terminalFee';
 
 interface Language {
   code: string;
@@ -742,7 +743,7 @@ const Header: React.FC<HeaderProps> = ({
   };
 
   const handleOpenPortfolio = () => {
-    if (isTradeRoute || ['/earn/liquidity', '/earn/vaults'].some(route => location.pathname === route || location.pathname.startsWith(`${route}/`))) {
+    if (isTradeRoute || ['/earn/liquidity', '/earn/vaults', '/pre-deposit'].some(route => location.pathname === route || location.pathname.startsWith(`${route}/`))) {
       setpopup(4);
     }
     else {
