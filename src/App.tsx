@@ -222,6 +222,7 @@ import { formatDisplay, formatSig } from './components/OrderCenter/utils/formatD
 import { loadBuyPresets, loadSellPresets, saveBuyPresets, updateBuyPreset, updateSellPreset } from './utils/presetManager';
 import { DEFAULT_GRAPH_URL, DEFAULT_RPC_URL, settings } from './settings.ts';
 import { subscribeBackendChannel } from './utils/backendSocket';
+import { tradeBpsFor } from './utils/terminalFee';
 
 // import abis
 import { CrystalDataHelperAbi } from './abis/CrystalDataHelperAbi';
@@ -8957,7 +8958,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeBpsFor(addr), contractAddress, 100n, encodeFunctionData({
                     abi: NadFunAbi,
                     functionName: 'buy',
                     args: [{
@@ -8999,7 +9000,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeBpsFor(addr), contractAddress, 100n, encodeFunctionData({
                     abi: NadFunAbi,
                     functionName: 'buy',
                     args: [{
@@ -9079,7 +9080,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeBpsFor(address), contractAddress, 100n, encodeFunctionData({
                     abi: NadFunAbi,
                     functionName: 'buy',
                     args: [{
@@ -9121,7 +9122,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeBpsFor(address), contractAddress, 100n, encodeFunctionData({
                     abi: NadFunAbi,
                     functionName: 'buy',
                     args: [{
