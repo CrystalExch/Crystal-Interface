@@ -72,10 +72,10 @@ export const settings: any = {
       weth: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A',
       usdc: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603',
       balancegetter: '0xebf5B146e57DcB4Be92778BeB4a79A781951Aee1' as `0x${string}`,
-      router: '0x23dF569a15b8c0C2BbDDFf0a9B312c58F4893F97' as `0x${string}`,
+      router: '0x6571F8A7c9CEC8Fed629A9A39Ee00e8d33252f53' as `0x${string}`,
       referralManager: '0xebf5B146e57DcB4Be92778BeB4a79A781951Aee1' as `0x${string}`,
-      launchpadRouter: '0x23dF569a15b8c0C2BbDDFf0a9B312c58F4893F97' as `0x${string}`,
-      crystalVaults: "0xaE1cc58D968DBaFb80aFDd90Fe08b23aF5e2C70b" as `0x${string}`,
+      launchpadRouter: '0x6571F8A7c9CEC8Fed629A9A39Ee00e8d33252f53' as `0x${string}`,
+      crystalVaults: "0x17233abbe5248Fb1265E95f9117032e9E82cd134" as `0x${string}`,
       crystalVaultsLegacyList: [] as `0x${string}`[],
       multicall3: '0xcA11bde05977b3631167028862bE2a173976CA11' as `0x${string}`,
       firstblock: 0,
@@ -106,7 +106,7 @@ export const settings: any = {
           baseAddress: '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',
           quoteDecimals: BigInt(6),
           baseDecimals: BigInt(18),
-          address: '0x2952103916be2eEC57e1CB9B794fD3a30299f07a'.toLowerCase(),
+          address: '0x011DbE5cf6beDC0E18d8797Ae848b4492A409308'.toLowerCase(),
           marketType: 2,
           precision: 5,
           scaleFactor: BigInt(10 ** 21),
@@ -130,7 +130,7 @@ export const settings: any = {
           baseAddress: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A',
           quoteDecimals: BigInt(6),
           baseDecimals: BigInt(18),
-          address: '0x2952103916be2eEC57e1CB9B794fD3a30299f07a'.toLowerCase(),
+          address: '0x011DbE5cf6beDC0E18d8797Ae848b4492A409308'.toLowerCase(),
           marketType: 2,
           precision: 5,
           scaleFactor: BigInt(10 ** 21),
@@ -201,7 +201,7 @@ export const settings: any = {
           baseAddress: '0xd18B7EC58Cdf4876f6AFebd3Ed1730e4Ce10414b',
           quoteDecimals: BigInt(6),
           baseDecimals: BigInt(8),
-          address: '0x27005D434fD45bDBA740ab6D6C61dF02a83f39dD'.toLowerCase(),
+          address: '0xe44D234F9147cf15c0d214A499b2145eB849A6f6'.toLowerCase(),
           marketType: 0,
           scaleFactor: BigInt(10 ** 3),
           priceFactor: BigInt(10),
@@ -215,10 +215,10 @@ export const settings: any = {
         },
       },
       addresstomarket: Object.fromEntries([
-        ['0x2952103916be2eEC57e1CB9B794fD3a30299f07a', 'MONUSDC'],
+        ['0x011DbE5cf6beDC0E18d8797Ae848b4492A409308', 'MONUSDC'],
         // ['0x6C46B8B533C957658A0A0b88Dd4e62cf0e3E731f', 'AUSDUSDC'],
         // ['0x97614f94D2d6cc4aC9596F63720c290F7831C8A3', 'XAUt0USDC'],
-        ['0x27005D434fD45bDBA740ab6D6C61dF02a83f39dD', 'cbBTCUSDC']
+        ['0xe44D234F9147cf15c0d214A499b2145eB849A6f6', 'cbBTCUSDC']
       ].map(([key, value]) => [key.toLowerCase(), value])),
       tokendict: {
         '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE': {
