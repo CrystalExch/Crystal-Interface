@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLanguage } from '../../../contexts/LanguageContext';
 import './SortArrow.css';
 
 interface SortArrowProps {
@@ -12,6 +13,7 @@ const SortArrow: React.FC<SortArrowProps> = ({
   onClick,
   className = '',
 }) => {
+  const { t } = useLanguage();
   return (
     <span
       className={`sort-arrow-container ${className}`}
@@ -21,7 +23,7 @@ const SortArrow: React.FC<SortArrowProps> = ({
       }}
       role="button"
       tabIndex={0}
-      aria-label={`Sort ${sortDirection === 'asc' ? 'ascending' : 'descending'}`}
+      aria-label={sortDirection === 'asc' ? t('sortAscending') : t('sortDescending')}
     >
       {sortDirection && (
         <svg

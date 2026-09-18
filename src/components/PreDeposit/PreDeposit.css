@@ -18,27 +18,68 @@
   box-sizing: border-box;
 }
 
+.predeposit-heading {
+  margin: 0 0 1.25rem;
+  color: #fff;
+  font-size: 2rem;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -1px;
+}
+
+.predeposit-label {
+  color: #e0e8fd90;
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: -0.2px;
+}
+
+.predeposit-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #e0e8fdcc;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.predeposit-link svg {
+  opacity: 0.55;
+}
+
+.predeposit-link:hover {
+  color: #fff;
+}
+
 .predeposit-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(460px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr));
   gap: 1rem;
+}
+
+.predeposit-card-grid > .predeposit-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.predeposit-card,
+.predeposit-box {
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid rgba(179, 184, 249, 0.1);
+  border-radius: 8px;
 }
 
 .predeposit-card {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 1.5rem;
-  min-height: 170px;
-  padding: 1.25rem 1.5rem;
-  box-sizing: border-box;
-  border: 1px solid rgba(179, 184, 249, 0.1);
-  border-radius: 8px;
   cursor: pointer;
-  transition: background-color 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .predeposit-card:hover {
+  border-color: rgba(179, 184, 249, 0.18);
   background-color: #2d2d3124;
 }
 
@@ -47,72 +88,294 @@
   outline-offset: 2px;
 }
 
+.predeposit-card-body,
+.predeposit-fill {
+  padding: 1.25rem 1.25rem 1.1rem;
+}
+
 .predeposit-card-top {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  margin-bottom: 1.25rem;
 }
 
-.predeposit-card .vault-strategy-metrics {
+.predeposit-card-name {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.predeposit-card-name h1,
+.predeposit-card-name h3 {
+  margin: 0;
+  overflow: hidden;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.predeposit-card-name > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.85rem;
+  color: #e0e8fd90;
+  font-size: 0.75rem;
+}
+
+.predeposit-summary .predeposit-card-top {
+  margin-bottom: 1.5rem;
+}
+
+.predeposit-summary .predeposit-card-name h1 {
+  font-size: 1.35rem;
+  letter-spacing: -0.5px;
+}
+
+.predeposit-summary .vault-token-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.predeposit-card-status {
+  margin-left: auto;
+  font-size: 0.85rem;
+}
+
+.predeposit-fill-head {
+  display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 1rem 2rem;
-  margin-top: 0;
+  align-items: flex-start;
+  gap: 0.75rem 1.5rem;
 }
 
-.predeposit-detail-grid {
+.predeposit-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.predeposit-figure-end {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.predeposit-hero {
+  color: #fff;
+  font-size: 1.6rem;
+  font-weight: 300;
+  line-height: 1.1;
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.predeposit-summary .predeposit-hero {
+  font-size: 2.6rem;
+  letter-spacing: -1.5px;
+}
+
+.predeposit-cap {
+  color: #e0e8fdcc;
+  font-size: 1.1rem;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+
+.predeposit-bar {
+  height: 6px;
+  margin-top: 1.1rem;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(179, 184, 249, 0.08);
+}
+
+.predeposit-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: #aaaecf;
+  transition: width 0.6s ease;
+}
+
+.predeposit-fill-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-top: 0.65rem;
+  color: #fff;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.predeposit-fill-foot > span,
+.predeposit-card-foot > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.predeposit-card.vault-loading .vault-skeleton-value:first-child {
+  width: 140px;
+  height: 26px;
+}
+
+.predeposit-card.vault-loading .predeposit-bar {
+  margin-top: 1rem;
+}
+
+.predeposit-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 2.25rem;
+  margin-top: auto;
+  padding: 0.8rem 1.25rem;
+  border-top: 1px solid rgba(179, 184, 249, 0.1);
+  color: #fff;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.predeposit-card-chevron {
+  margin-left: auto;
+  color: #e0e8fd60;
+  transition:
+    color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.predeposit-card:hover .predeposit-card-chevron {
+  color: #e0e8fdcc;
+  transform: translateX(2px);
+}
+
+.predeposit-breadcrumb {
+  margin-bottom: 1.25rem;
+}
+
+.predeposit-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-areas: "main panel";
   gap: 1rem;
   align-items: start;
 }
 
-.predeposit-detail-main {
-  min-width: 0;
-}
-
-.vault-strategy-description.predeposit-vault-info {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 0.75rem 2.5rem;
-  width: 100%;
-  min-width: 0;
-  max-width: none;
-  box-sizing: border-box;
-}
-
-.predeposit-vault-info .description-header,
-.predeposit-vault-info .vault-socials,
-.predeposit-vault-info-field {
+.predeposit-main {
+  grid-area: main;
   display: flex;
   flex-direction: column;
-  margin: 0;
-}
-
-.predeposit-vault-info-text {
-  flex: 1 1 12rem;
+  align-items: flex-start;
+  gap: 0.75rem;
   min-width: 0;
 }
 
-.predeposit-vault-info .description-text {
-  margin: 0;
-  overflow-wrap: anywhere;
+.predeposit-summary {
+  align-self: stretch;
 }
 
-.predeposit-vault-info-links {
+.predeposit-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border-top: 1px solid rgba(179, 184, 249, 0.1);
+  color: #fff;
+}
+
+.predeposit-stat {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.75rem;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.9rem 1.25rem;
+}
+
+.predeposit-stat + .predeposit-stat {
+  border-left: 1px solid rgba(179, 184, 249, 0.1);
+}
+
+.predeposit-stat dt,
+.predeposit-stat dd {
+  margin: 0;
+}
+
+.predeposit-stat dd {
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.predeposit-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #e0e8fd90;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.predeposit-more:hover {
+  color: #fff;
+}
+
+.predeposit-deposit-panel .modal-header {
+  margin-bottom: 0;
+  padding: 1rem 1rem 0.25rem;
+}
+
+.predeposit-deposit-panel .modal-body {
+  padding-top: 0.5rem;
+}
+
+.predeposit-deposit-panel .withdraw-preview,
+.predeposit-deposit-panel .deposit-summary {
+  display: flex;
+  flex-direction: column;
+  margin: 0.85rem 0 0;
+  padding: 0.85rem 5px 0;
+  border-top: 1px solid rgba(179, 184, 249, 0.08);
+}
+
+.predeposit-deposit-panel .withdraw-preview {
+  gap: 0.4rem;
+}
+
+.predeposit-deposit-panel .withdraw-token-preview {
+  gap: 0.35rem;
+}
+
+.predeposit-deposit-panel .deposit-summary {
+  gap: 0.65rem;
+}
+
+.predeposit-deposit-panel .deposit-summary .preview-title {
+  margin-bottom: 0;
 }
 
 .modal-content.predeposit-deposit-panel {
+  grid-area: panel;
   position: sticky;
   top: 1rem;
   width: 100%;
   min-width: 0;
   max-width: none;
   max-height: none;
+  border-color: rgba(179, 184, 249, 0.1);
+  border-radius: 8px;
   box-shadow: none;
 }
 
@@ -123,13 +386,15 @@
     overflow-y: visible;
   }
 
-  .predeposit-detail-grid {
+  .predeposit-layout {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "main"
+      "panel";
   }
 
   .modal-content.predeposit-deposit-panel {
     position: static;
-    order: -1;
   }
 }
 
@@ -142,17 +407,29 @@
     padding: 0 12px 32px;
   }
 
-  .predeposit-card {
-    min-height: 0;
-    padding: 1rem;
+  .predeposit-heading {
+    font-size: 1.6rem;
   }
 
-  .predeposit-detail-main .vault-strategy-tabs-container {
-    overflow-x: auto;
-    scrollbar-width: none;
+  .predeposit-card-body,
+  .predeposit-fill {
+    padding: 1rem 1rem 0.9rem;
   }
 
-  .predeposit-detail-main .vault-strategy-tabs-container::-webkit-scrollbar {
-    display: none;
+  .predeposit-card-foot {
+    gap: 0.5rem 1.5rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .predeposit-hero {
+    font-size: 1.4rem;
+  }
+
+  .predeposit-summary .predeposit-hero {
+    font-size: 2rem;
+  }
+
+  .predeposit-stat {
+    padding: 0.8rem 1rem;
   }
 }

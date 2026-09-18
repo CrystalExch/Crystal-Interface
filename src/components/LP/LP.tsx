@@ -1504,15 +1504,15 @@ const LP: React.FC<LPProps> = ({
 
   const getVaultDepositButtonText = () => {
     if (vaultFirstTokenExceedsBalance || vaultSecondTokenExceedsBalance) {
-      return 'Insufficient Balance';
+      return t('insufficientBalanceBtn');
     }
-    return 'Deposit';
+    return t('deposit');
   };
   const getWithdrawButtonText = () => {
     if (withdrawExceedsBalance || (withdrawPercentage && parseFloat(withdrawPercentage) > 100)) {
-      return 'Insufficient Balance';
+      return t('insufficientBalanceBtn');
     }
-    return 'Withdraw';
+    return t('withdraw');
   };
 
   const getFavoriteTokens = () => {
@@ -1730,7 +1730,7 @@ const LP: React.FC<LPProps> = ({
                   className={`lp-filter-button ${activeFilter === filter ? 'active' : ''}`}
                   onClick={() => setActiveFilter(filter)}
                 >
-                  {filter}
+                  {filter === 'Graduated' ? t('boardGraduated') : filter === 'Majors' ? t('lpMajors') : t('all')}
                 </button>
               ))}
             </div>
@@ -1760,7 +1760,7 @@ const LP: React.FC<LPProps> = ({
                 <input
                   ref={searchInputRef}
                   type="text"
-                  placeholder={selectedTokens.length === 0 ? "Search" : ""}
+                  placeholder={selectedTokens.length === 0 ? t('search') : ''}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="lp-search-field"
@@ -1952,7 +1952,7 @@ const LP: React.FC<LPProps> = ({
                       onClick={() => showVaultDetail(vault)}
                     >
                     <div className="lp-summary">
-                      <div className="lp-col lp-asset-col" data-label="Pool">
+                      <div className="lp-col lp-asset-col" data-label={t('pool')}>
                         <div className="lp-token-pair-icons">
                           <img
                             src={imgFor(vault.baseAddress)}
@@ -1990,19 +1990,19 @@ const LP: React.FC<LPProps> = ({
                         </div>
                       </div>
 
-                      <div className="lp-col lp-supply-apy-col" data-label="24h Volume">
+                      <div className="lp-col lp-supply-apy-col" data-label={t('n24hVolume')}>
                         <div className="lp-supply-apy-value">
                           {formatUsd(vol24)}
                         </div>
                       </div>
 
-                      <div className="lp-col lp-borrowed-col" data-label="24h Fees">
+                      <div className="lp-col lp-borrowed-col" data-label={t('n24hFees')}>
                         <div className="lp-borrowed-value">
                           {formatUsd(fees24)}
                         </div>
                       </div>
 
-                      <div className="lp-col lp-borrow-apy-col" data-label="24h APY (est.)">
+                      <div className="lp-col lp-borrow-apy-col" data-label={t('apy24hEst')}>
                         <div className="lp-borrow-apy-value">
                           {`${customRound(apy24, 2).toLocaleString()}%`}
                         </div>
@@ -2172,7 +2172,7 @@ const LP: React.FC<LPProps> = ({
                             className="time-range-select-button"
                             onClick={() => setShowLpRangeDropdown(!showLpRangeDropdown)}
                           >
-                            {lpChartRange}
+                            {lpChartRange === 'All' ? t('all') : lpChartRange}
                             <ChevronDown size={14} className={showLpRangeDropdown ? 'open' : ''} />
                           </button>
                           <div className={`time-range-dropdown-portal ${showLpRangeDropdown ? 'visible' : ''}`}>
@@ -2185,7 +2185,7 @@ const LP: React.FC<LPProps> = ({
                                   setShowLpRangeDropdown(false);
                                 }}
                               >
-                                {range}
+                                {range === 'All' ? t('all') : range}
                               </button>
                             ))}
                           </div>
@@ -2218,7 +2218,7 @@ const LP: React.FC<LPProps> = ({
                             <Tooltip
                               cursor={{ stroke: '#2b2b2bff', strokeWidth: 1 }}
                               contentStyle={{ background: 'none', border: 'none', color: '#aaaecf', fontSize: '0.8rem', lineHeight: '.9' }}
-                              formatter={(v: any) => [`$${Number(v).toLocaleString()}`, 'Value']}
+                              formatter={(v: any) => [`$${Number(v).toLocaleString()}`, t('value')]}
                               labelFormatter={(l: any) => {
                                 const d = new Date(Number(l || 0) * 1000);
                                 if (Number.isNaN(d.getTime())) return String(l);

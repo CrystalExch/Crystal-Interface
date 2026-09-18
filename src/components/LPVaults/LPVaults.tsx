@@ -26,6 +26,7 @@ import { formatSig } from '../OrderCenter/utils';
 import SortArrow from '../OrderCenter/SortArrow/SortArrow';
 
 import './LPVaults.css';
+import './VaultDetail.css';
 import { createPortal } from 'react-dom';
 
 interface LPVaultsProps {
@@ -408,6 +409,23 @@ const effectiveCapUsd = (vault: any, tvl: number): number | null => {
   }
 };
 
+const socialHref = (link: string) => (/^https?:\/\//i.test(link) ? link : `https://${link}`);
+
+const socialParts = (link: string) => {
+  try {
+    const url = new URL(socialHref(link));
+    const host = url.hostname.replace(/^www\./, '').toLowerCase();
+    const path = url.pathname.replace(/^\/+|\/+$/g, '');
+    const handle = path.split('/')[0] || '';
+    if ((host === 'twitter.com' || host === 'x.com') && handle) return { name: 'X', text: `@${handle}` };
+    if ((host === 't.me' || host === 'telegram.me') && handle) return { name: 'Telegram', text: `@${handle}` };
+    if (host === 'discord.gg' || host.endsWith('discord.com')) return { name: 'Discord', text: path || host };
+    return { name: '', text: path ? `${host}/${path}` : host };
+  } catch {
+    return { name: '', text: link };
+  }
+};
+
 const apyWindowLabel = (secs: any): string => {
   const s = Number(secs || 0);
   if (!s) return '';
@@ -422,9 +440,9 @@ const apyDisplay = (pct: any, mode?: any): string => {
   return `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`;
 };
 
-const apyHeading = (mode: any, secs: any): string => {
+const apyHeading = (mode: any, secs: any, returnLabel = 'Return'): string => {
   const win = apyWindowLabel(secs);
-  const head = mode === 'period' ? 'Return' : 'APY';
+  const head = mode === 'period' ? returnLabel : 'APY';
   return win ? `${head} (${win})` : head;
 };
 
@@ -640,10 +658,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
     return `${formattedInteger}.${decimalPart}`;
   };
 
-  const calculateTVL = (vault: any) => {
-    const tvl = Number(vault?.tvlUsd);
-    if (Number.isFinite(tvl) && tvl > 0) return tvl;
-
+  const legValuesUsd = (vault: any): { quote: number; base: number } | null => {
     try {
       const m = getMarket(vault?.quoteAsset, vault?.baseAsset);
       // tradesByMarket keys use the native ticker, so WMON must map to MON here
@@ -658,12 +673,28 @@ const LPVaults: React.FC<LPVaultsProps> = ({
             ? settings.chainConfig[activechain].ethticker
             : quoteAsset))(m);
 
-      const q = calculateUSDValue(vault.quoteBalance, tradesByMarket[k], vault?.quoteAsset, m);
-      const b = calculateUSDValue(vault.baseBalance, tradesByMarket[k], vault?.baseAsset, m);
-      return q + b;
+      const quote = Number(calculateUSDValue(vault.quoteBalance, tradesByMarket[k], vault?.quoteAsset, m));
+      const base = Number(calculateUSDValue(vault.baseBalance, tradesByMarket[k], vault?.baseAsset, m));
+      if (!Number.isFinite(quote) || !Number.isFinite(base) || quote < 0 || base < 0) return null;
+      return { quote, base };
     } catch {
-      return 0;
+      return null;
     }
+  };
+
+  const calculateTVL = (vault: any) => {
+    const tvl = Number(vault?.tvlUsd);
+    if (Number.isFinite(tvl) && tvl > 0) return tvl;
+    const legs = legValuesUsd(vault);
+    return legs ? legs.quote + legs.base : 0;
+  };
+
+  const capProgress = (vault: any) => {
+    const tvl = calculateTVL(vault);
+    const capUsd = vault?.closed ? null : effectiveCapUsd(vault, tvl);
+    const fillPct = capUsd && capUsd > 0 ? Math.min(100, Math.max(0, (tvl / capUsd) * 100)) : 0;
+    const remainingUsd = capUsd != null ? Math.max(0, capUsd - tvl) : 0;
+    return { tvl, capUsd, fillPct, remainingUsd };
   };
 
   const calculateUserPositionValue = (vault: any) => {
@@ -932,7 +963,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       className={`filter-button ${vaultListStatusFilter === filter ? 'active' : ''}`}
                       onClick={() => setVaultListStatusFilter(filter)}
                     >
-                      {filter}
+                      {filter === 'Active' ? t('vaultStatusActive') : filter === 'Closed' ? t('vaultStatusClosed') : t('all')}
                     </button>
                   ))}
                 </div>
@@ -1006,15 +1037,15 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     key={`skeleton-vault-${index}`}
                     className="vault-row vault-loading"
                   >
-                    <div className="col vault-name-col" data-label="Vault">
+                    <div className="col vault-name-col" data-label={t('vault')}>
                       <div className="vault-name-container">
                         <div className="vault-skeleton vault-skeleton-name"></div>
                       </div>
                     </div>
-                    <div className="col vault-leader-col" data-label="Leader">
+                    <div className="col vault-leader-col" data-label={t('leader')}>
                       <div className="vault-skeleton vault-skeleton-leader"></div>
                     </div>
-                    <div className="col vault-tokens-col" data-label="Assets">
+                    <div className="col vault-tokens-col" data-label={t('assets')}>
                       <div className="vault-tokens">
                         <div className="vault-skeleton vault-skeleton-token-icon"></div>
                         <div className="vault-skeleton vault-skeleton-token-icon"></div>
@@ -1023,16 +1054,16 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     <div className="col vault-apy-col" data-label="TVL">
                       <div className="vault-skeleton vault-skeleton-value"></div>
                     </div>
-                    <div className="col vault-deposits-col" data-label="Deposit Cap">
+                    <div className="col vault-deposits-col" data-label={t('depositCap')}>
                       <div className="vault-skeleton vault-skeleton-value"></div>
                     </div>
-                    <div className="col vault-your-deposits-col" data-label="Your Position">
+                    <div className="col vault-your-deposits-col" data-label={t('yourPosition')}>
                       <div className="vault-skeleton vault-skeleton-value"></div>
                     </div>
-                    <div className="col vault-age-col" data-label="Status">
+                    <div className="col vault-age-col" data-label={t('status')}>
                       <div className="vault-skeleton vault-skeleton-status"></div>
                     </div>
-                    <div className="col vault-actions-col" data-label="Snapshot">
+                    <div className="col vault-actions-col" data-label={t('snapshot')}>
                       <div className="vault-skeleton vault-skeleton-chart"></div>
                     </div>
                   </div>
@@ -1044,7 +1075,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     className="vault-row"
                     onClick={() => showVaultStrategyDetail(vault.address)}
                   >
-                    <div className="col vault-name-col" data-label="Vault">
+                    <div className="col vault-name-col" data-label={t('vault')}>
                       <div className="vault-name-container">
                         <h3 className="vault-name">{vault.name}</h3>
                         {vault.isCreator && (
@@ -1052,7 +1083,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                         )}
                       </div>
                     </div>
-                    <div className="col vault-leader-col" data-label="Leader">
+                    <div className="col vault-leader-col" data-label={t('leader')}>
                       <div className="vault-leader">
                         <span className="leader-token-name">
                           {String(vault.owner || '').slice(0, 6)}...{String(vault.owner || '').slice(-4)}
@@ -1060,7 +1091,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       </div>
                     </div>
 
-                    <div className="col vault-tokens-col" data-label="Assets">
+                    <div className="col vault-tokens-col" data-label={t('assets')}>
                       <div className="vault-tokens">
                         <TooltipLabel content={getTokenName(vault.quoteAsset, vault.quoteTicker)}>
                           <div className="quote-token">
@@ -1091,7 +1122,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       </span>
                     </div>
 
-                    <div className="col vault-deposits-col" data-label="Deposit Cap">
+                    <div className="col vault-deposits-col" data-label={t('depositCap')}>
                       <span className="deposits-value">
                         {(() => {
                           if (vault?.closed) return '—';
@@ -1099,30 +1130,30 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                           if (cap != null) return formatUSDDisplay(cap);
                           return BigInt(vault.maxShares) === 0n
                             ? t('none')
-                            : `${formatDisplayValue(BigInt(vault.maxShares), 0)} shares`;
+                            : `${formatDisplayValue(BigInt(vault.maxShares), 0)} ${t('shares')}`;
                         })()}
                       </span>
                     </div>
 
-                    <div className="col vault-your-deposits-col" data-label="Your Position">
+                    <div className="col vault-your-deposits-col" data-label={t('yourPosition')}>
                       <span className="deposits-value">
                         {formatUSDDisplay(calculateUserPositionValue(vault))}
                       </span>
                     </div>
 
-                    <div className="col vault-age-col" data-label="Status">
+                    <div className="col vault-age-col" data-label={t('status')}>
                       <span
                         className={`age-value ${vault.closed ? 'closed' : vault.locked ? 'locked' : 'active'}`}
                       >
                         {vault.closed
-                          ? 'Closed'
+                          ? t('vaultStatusClosed')
                           : vault.locked
-                            ? 'Locked'
-                            : 'Active'}
+                            ? t('vaultStatusLocked')
+                            : t('vaultStatusActive')}
                       </span>
                     </div>
 
-                    <div className="col vault-actions-col" data-label="Snapshot">
+                    <div className="col vault-actions-col" data-label={t('snapshot')}>
                       <VaultSnapshot vaultId={vault.id} snapshot={vault.snapshot} />
                     </div>
                   </div>
@@ -1137,7 +1168,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
         )}
 
         {selectedVaultStrategy && stableSelectedVault && (
-          <div className="vault-strategy-detail">
+          <div className="vault-strategy-detail vd-detail">
             <div className="vault-strategy-header">
               <div className="vault-strategy-breadcrumb-container">
                 <div className="add-liquidity-breadcrumb">
@@ -1238,8 +1269,8 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                             disabled={!!stableSelectedVault?.closed}
                           >
                             {stableSelectedVault?.locked
-                              ? 'Enable Deposits (Unlock)'
-                              : 'Disable Deposits (Lock)'}
+                              ? t('enableDepositsUnlock')
+                              : t('disableDepositsLock')}
                           </button>
                           <button
                             className={`vault-management-option ${stableSelectedVault?.closed ? 'disabled' : ''}`}
@@ -1247,8 +1278,8 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                             disabled={!!stableSelectedVault?.closed}
                           >
                             {stableSelectedVault?.decreaseOnWithdraw
-                              ? 'Disable Decrease On Withdraw'
-                              : 'Enable Decrease On Withdraw'}
+                              ? t('disableDecreaseOnWithdraw')
+                              : t('enableDecreaseOnWithdraw')}
                           </button>
                           <div className={`vault-close-lock-wrapper ${stableSelectedVaultCloseLockedByTimer ? 'locked' : ''}`}>
                             <button
@@ -1270,152 +1301,168 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                 </div>
               </div>
 
-              <div className="vault-strategy-sticky-bar">
-                <div className="vault-strategy-info">
-                  <div className="vault-strategy-name">
-                    {stableSelectedVault.name}
-                  </div>
-                  <div className="vault-strategy-contract">
-                    <span className="contract-label">{t('vaultAddress')}</span>
-                    <span className="contract-address">
-                      {getAddress(stableSelectedVault.address).slice(0, 6)}...
-                      {getAddress(stableSelectedVault.address).slice(-4)}
-                    </span>
-                    <a
-                      className="copy-address-btn"
-                      href={`${explorer}/address/${stableSelectedVault.address}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <ExternalLink size={14} />
-                    </a>
-                  </div>
-                </div>
-
-                <div className="vault-strategy-metrics">
-                  <div className="vault-metric">
-                    <span className="vault-metric-label">
-                      {t('totalValueLocked')}
-                    </span>
-                    <span className="vault-metric-value">
-                      {formatUSDDisplay(calculateTVL(stableSelectedVault))}
-                    </span>
-                  </div>
-                  <div className="vault-metric">
-                    <span className="vault-metric-label">{t('depositCap')}</span>
-                    <span className="vault-metric-value">
-                      {(() => {
-                        // a closed vault has no meaningful cap — show a dash like APY
-                        if (stableSelectedVault?.closed) return '—';
-                        const cap = effectiveCapUsd(stableSelectedVault, calculateTVL(stableSelectedVault));
-                        if (cap != null) return formatUSDDisplay(cap);
-                        return BigInt(stableSelectedVault.maxShares) === 0n
-                          ? '—'
-                          : `${formatDisplayValue(BigInt(stableSelectedVault.maxShares), 0)} shares`;
-                      })()}
-                    </span>
-                  </div>
-                  <div className="vault-metric">
-                    <span
-                      className="vault-metric-label"
-                    >
-                      {apyHeading(stableSelectedVault.apyMode, stableSelectedVault.apyWindowSecs)}
-                    </span>
-                    <span
-                      className={`vault-metric-value ${stableSelectedVault.apyPct != null && Number.isFinite(Number(stableSelectedVault.apyPct)) ? (Number(stableSelectedVault.apyPct) >= 0 ? 'metric-positive' : 'metric-negative') : ''}`}
-                    >
-                      {stableSelectedVault.apyPct != null
-                        ? apyDisplay(stableSelectedVault.apyPct, stableSelectedVault.apyMode)
-                        : '—'}
-                    </span>
-                  </div>
-                  <div className="vault-metric">
-                    <span className="vault-metric-label">
-                      {t('yourPositionValue')}
-                    </span>
-                    <span className="vault-metric-value">
-                      {formatUSDDisplay(
-                        calculateUserPositionValue(stableSelectedVault),
-                      )}
-                    </span>
-                  </div>
-                  <div className="vault-metric">
-                    <span className="vault-metric-label">Your PnL</span>
-                    <span
-                      className={`vault-metric-value ${vaultPnlTone(stableSelectedVault.userPnl)}`}
-                    >
-                      {vaultPnlText(stableSelectedVault.userPnl, formatUSDDisplay)}
-                    </span>
-                  </div>
-                  <div className="vault-metric">
-                    <span className="vault-metric-label">{t('status')}</span>
-                    <span
-                      className={`vault-metric-value ${stableSelectedVault.closed ? 'metric-negative' : stableSelectedVault.locked ? 'metric-warning' : 'metric-positive'}`}
-                    >
-                      {stableSelectedVault.closed
-                        ? 'Closed'
-                        : stableSelectedVault.locked
-                          ? 'Locked'
-                          : 'Active'}
-                    </span>
-                  </div>
+              <div className="vd-head">
+                <div className="vd-title">{stableSelectedVault.name}</div>
+                <div className="vd-subline">
+                  <span className="vd-pair">
+                    {getTokenIcon(stableSelectedVault.baseAsset) && (
+                      <img src={getTokenIcon(stableSelectedVault.baseAsset)} alt="" />
+                    )}
+                    {getTokenIcon(stableSelectedVault.quoteAsset) && (
+                      <img src={getTokenIcon(stableSelectedVault.quoteAsset)} alt="" />
+                    )}
+                    {getTokenTicker(stableSelectedVault.baseAsset, stableSelectedVault.baseTicker)}/
+                    {getTokenTicker(stableSelectedVault.quoteAsset, stableSelectedVault.quoteTicker)}
+                  </span>
+                  <a
+                    className="vd-link"
+                    href={`${explorer}/address/${stableSelectedVault.address}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {getAddress(stableSelectedVault.address).slice(0, 6)}...
+                    {getAddress(stableSelectedVault.address).slice(-4)}
+                    <ExternalLink size={12} />
+                  </a>
                 </div>
               </div>
             </div>
 
-            <div className="vault-strategy-content">
+            {(() => {
+              const { tvl, capUsd, fillPct, remainingUsd } = capProgress(stableSelectedVault);
+              const apyPct = stableSelectedVault.apyPct;
+              const apyKnown = apyPct != null && Number.isFinite(Number(apyPct));
+              const lockup = Number(stableSelectedVault?.lockup ?? 0);
+              return (
+                <section className="vd-box vd-summary">
+                  <div className="vd-fill">
+                    <div className="vd-fill-head">
+                      <div className="vd-figure">
+                        <span className="vd-label">{t('totalValueLocked')}</span>
+                        <span className="vd-hero">{formatUSDDisplay(tvl)}</span>
+                      </div>
+                      <div className="vd-figure vd-figure-end">
+                        <span className="vd-label">{t('depositCap')}</span>
+                        <span className="vd-cap">
+                          {capUsd != null
+                            ? formatUSDDisplay(capUsd)
+                            : stableSelectedVault?.closed || BigInt(stableSelectedVault.maxShares ?? 0) === 0n
+                              ? '—'
+                              : `${formatDisplayValue(BigInt(stableSelectedVault.maxShares), 0)} ${t('shares')}`}
+                        </span>
+                      </div>
+                    </div>
+                    {capUsd != null && (
+                      <>
+                        <div
+                          className="vd-bar"
+                          role="progressbar"
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={Number(fillPct.toFixed(2))}
+                        >
+                          <div
+                            className="vd-bar-fill"
+                            style={{ width: `${fillPct > 0 ? Math.max(fillPct, 0.6) : 0}%` }}
+                          />
+                        </div>
+                        <div className="vd-fill-foot">
+                          <span>
+                            <span className="vd-label">{t('capFilled')}</span>
+                            {fillPct.toFixed(2)}%
+                          </span>
+                          <span>
+                            <span className="vd-label">{t('remaining')}</span>
+                            {formatUSDDisplay(remainingUsd)}
+                          </span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  <dl className="vd-stats">
+                    <div className="vd-stat">
+                      <dt className="vd-label">
+                        {apyHeading(stableSelectedVault.apyMode, stableSelectedVault.apyWindowSecs, t('periodReturn'))}
+                      </dt>
+                      <dd className={apyKnown ? (Number(apyPct) >= 0 ? 'metric-positive' : 'metric-negative') : ''}>
+                        {apyPct != null ? apyDisplay(apyPct, stableSelectedVault.apyMode) : '—'}
+                      </dd>
+                    </div>
+                    <div className="vd-stat">
+                      <dt className="vd-label">{t('yourPositionValue')}</dt>
+                      <dd>{formatUSDDisplay(calculateUserPositionValue(stableSelectedVault))}</dd>
+                    </div>
+                    <div className="vd-stat">
+                      <dt className="vd-label">{t('yourPnl')}</dt>
+                      <dd className={vaultPnlTone(stableSelectedVault.userPnl)}>
+                        {vaultPnlText(stableSelectedVault.userPnl, formatUSDDisplay)}
+                      </dd>
+                    </div>
+                    <div className="vd-stat">
+                      <dt className="vd-label">{t('lockup')}</dt>
+                      <dd>{lockup > 0 ? formatLockupDuration(lockup) : '—'}</dd>
+                    </div>
+                    <div className="vd-stat">
+                      <dt className="vd-label">{t('vaultDepositors')}</dt>
+                      <dd>{depositors.length}</dd>
+                    </div>
+                    <div className="vd-stat">
+                      <dt className="vd-label">{t('status')}</dt>
+                      <dd
+                        className={stableSelectedVault.closed ? 'metric-negative' : stableSelectedVault.locked ? 'metric-warning' : 'metric-positive'}
+                      >
+                        {stableSelectedVault.closed ? t('vaultStatusClosed') : stableSelectedVault.locked ? t('vaultStatusLocked') : t('vaultStatusActive')}
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+              );
+            })()}
+
+            <div className="vault-strategy-content vd-content">
               <div className="vault-strategy-overview">
-                <div className="vault-strategy-description">
-                  <div className="description-header">
-                    <span className="leader-label">{t('vaultLeader')}</span>
-                    <span className="leader-address">
-                      {getAddress(stableSelectedVault.owner).slice(0, 6)}...
-                      {getAddress(stableSelectedVault.owner).slice(-4)}
-                    </span>
-                  </div>
-                  <span className="vault-description">{t('description')}</span>
-                  <p className="description-text">{stableSelectedVault.desc}</p>
-                  {Number(stableSelectedVault?.lockup ?? 0) > 0 && (
-                    <>
-                      <span className="vault-description">{t('lockup')}</span>
-                      <p className="description-text vault-lockup-description-text">
-                        {formatLockupDuration(Number(stableSelectedVault?.lockup ?? 0))}
-                      </p>
-                    </>
-                  )}
-                  {stableSelectedVaultOwnerIsViewer && (
-                    <>
-                      <span className="vault-description">{t('decreaseOnWithdraw')}</span>
-                      <p className="description-text vault-lockup-description-text">
-                        {stableSelectedVault?.decreaseOnWithdraw ? 'On' : 'Off'}
-                      </p>
-                    </>
-                  )}
-                  <div className="vault-socials">
-                    {(stableSelectedVault.social1 || stableSelectedVault.social2) && (
-                      <span className="vault-description">{t('socials')}</span>
+                <div className="vault-strategy-description vd-about">
+                  <div className="vd-section-title">{t('about')}</div>
+                  {stableSelectedVault.desc && <p className="vd-about-text">{stableSelectedVault.desc}</p>}
+                  <dl className="vd-meta">
+                    <div className="vd-meta-row">
+                      <dt className="vd-label">{t('vaultLeader')}</dt>
+                      <dd>
+                        <a
+                          className="vd-link"
+                          href={`${explorer}/address/${stableSelectedVault.owner}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {getAddress(stableSelectedVault.owner).slice(0, 6)}...
+                          {getAddress(stableSelectedVault.owner).slice(-4)}
+                          <ExternalLink size={12} />
+                        </a>
+                      </dd>
+                    </div>
+                    {stableSelectedVaultOwnerIsViewer && (
+                      <div className="vd-meta-row">
+                        <dt className="vd-label">{t('decreaseOnWithdraw')}</dt>
+                        <dd>{stableSelectedVault?.decreaseOnWithdraw ? t('toggleOn') : t('toggleOff')}</dd>
+                      </div>
                     )}
-                    {stableSelectedVault.social1 && (
-                      <a
-                        href={stableSelectedVault.social1}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="twitter-link-description"
-                      >
-                        {stableSelectedVault.social1}
-                      </a>
-                    )}
-                    {stableSelectedVault.social2 && (
-                      <a
-                        href={stableSelectedVault.social2}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="twitter-link-description"
-                      >
-                        {stableSelectedVault.social2}
-                      </a>
-                    )}
-                  </div>
+                    {[stableSelectedVault.social1, stableSelectedVault.social2]
+                      .filter(Boolean)
+                      .map((link: string) => {
+                        const parts = socialParts(link);
+                        return (
+                          <div key={link} className="vd-meta-row">
+                            <dt className="vd-label">{parts.name || t('website')}</dt>
+                            <dd>
+                              <a className="vd-link" href={socialHref(link)} target="_blank" rel="noopener noreferrer">
+                                {parts.text}
+                                <ExternalLink size={12} />
+                              </a>
+                            </dd>
+                          </div>
+                        );
+                      })}
+                  </dl>
                 </div>
 
                 <div className="vault-strategy-performance">
@@ -1450,7 +1497,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                           className="time-range-select-button"
                           onClick={() => setShowTimeRangeDropdown(!showTimeRangeDropdown)}
                         >
-                          {vaultStrategyTimeRange === 'All' ? 'All' : vaultStrategyTimeRange}
+                          {vaultStrategyTimeRange === 'All' ? t('all') : vaultStrategyTimeRange}
                           <ChevronDown size={14} className={showTimeRangeDropdown ? 'open' : ''} />
                         </button>
                         <div
@@ -1639,12 +1686,12 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                               contentStyle={{ background: 'none', border: 'none', color: '#aaaecf', fontSize: '0.8rem', lineHeight: '.9' }}
                               formatter={(v: any) =>
                                 vaultStrategyChartType === 'value'
-                                  ? [`$${Number(v).toLocaleString()}`, 'Value']
+                                  ? [`$${Number(v).toLocaleString()}`, t('value')]
                                   : [
                                       <span style={{ color: Number(v) >= 0 ? 'rgb(67, 254, 154)' : 'rgb(235, 112, 112)' }}>
                                         {Number(v) < 0 ? '-' : ''}${Math.abs(Number(v)).toLocaleString()}
                                       </span>,
-                                      'PnL',
+                                      t('pnl'),
                                     ]
                               }
                               labelFormatter={(l: any) => String(l)}
@@ -1698,7 +1745,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                         className={`vault-strategy-type ${activeVaultStrategyTab === tab ? 'active' : ''}`}
                         onClick={() => setActiveVaultStrategyTab(tab as any)}
                       >
-                        {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                        {({ Balances: t('balances'), Depositors: t('depositorsTab'), 'Deposit History': t('depositHistoryTab'), 'Withdraw History': t('withdrawHistoryTab') } as Record<string, string>)[tab]}
                       </div>
                     ))}
                   </div>
@@ -1708,108 +1755,63 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                   />
                 </div>
                 <div className="vault-tab-content">
-                  {activeVaultStrategyTab === 'Balances' && (
-                    <div className="balances-tab">
-                      <div className="vault-holdings">
-                        <div className="vault-holdings-table">
-                          <div className="vault-holdings-header">
-                            <div className="vault-holdings-col-header">
-                              {t('asset')}
+                  {activeVaultStrategyTab === 'Balances' &&
+                    (() => {
+                      const legs = legValuesUsd(stableSelectedVault);
+                      const legTotal = legs ? legs.quote + legs.base : 0;
+                      const holdingRows = [
+                        {
+                          side: 'quote',
+                          asset: stableSelectedVault.quoteAsset,
+                          ticker: stableSelectedVault.quoteTicker,
+                          balance: stableSelectedVault.quoteBalance,
+                          usd: legs?.quote,
+                        },
+                        {
+                          side: 'base',
+                          asset: stableSelectedVault.baseAsset,
+                          ticker: stableSelectedVault.baseTicker,
+                          balance: stableSelectedVault.baseBalance,
+                          usd: legs?.base,
+                        },
+                      ];
+                      return (
+                        <div className="balances-tab vd-balances">
+                          <div className="vd-holdings">
+                            <div className="vd-holdings-head">
+                              <span>{t('asset')}</span>
+                              <span>{t('vaultBalance')}</span>
+                              <span>{t('value')}</span>
+                              <span>{t('holdingWeight')}</span>
+                              <span>{t('yourBalance')}</span>
                             </div>
-                            <div className="vault-holdings-col-header">
-                              {t('symbol')}
-                            </div>
-                            <div className="vault-holdings-col-header">
-                              {t('vaultBalance')}
-                            </div>
-                            <div className="vault-holdings-col-header">
-                              {t('yourBalance')}
-                            </div>
-                          </div>
-                          <div className="vault-holdings-row">
-                            <div className="vault-holding-asset">
-                              {getTokenIcon(stableSelectedVault.quoteAsset) && (
-                                <img
-                                  src={getTokenIcon(stableSelectedVault.quoteAsset)}
-                                  className="vault-holding-icon"
-                                />
-                              )}
-                              <span>
-                                {getTokenName(stableSelectedVault.quoteAsset, stableSelectedVault.quoteTicker)}
-                              </span>
-                            </div>
-                            <div className="vault-holdings-col">
-                              {getTokenTicker(stableSelectedVault.quoteAsset, stableSelectedVault.quoteTicker)}
-                            </div>
-                            <div className="vault-holdings-col">
-                              {formatDisplayValue(
-                                BigInt(stableSelectedVault.quoteBalance),
-                                Number(
-                                  tokendict[stableSelectedVault?.quoteAsset]
-                                    ?.decimals || 18,
-                                ),
-                              )}
-                            </div>
-                            <div className="vault-holdings-col">
-                              {formatDisplayValue(
-                                BigInt(
-                                  stableSelectedVault.totalShares
-                                    ? (stableSelectedVault.quoteBalance *
-                                      stableSelectedVault.userShares) /
-                                    stableSelectedVault.totalShares
-                                    : 0n,
-                                ),
-                                Number(
-                                  tokendict[stableSelectedVault?.quoteAsset]
-                                    ?.decimals || 18,
-                                ),
-                              )}
-                            </div>
-                          </div>
-                          <div className="vault-holdings-row">
-                            <div className="vault-holding-asset">
-                              {getTokenIcon(stableSelectedVault.baseAsset) && (
-                                <img
-                                  src={getTokenIcon(stableSelectedVault.baseAsset)}
-                                  className="vault-holding-icon"
-                                />
-                              )}
-                              <span>
-                                {getTokenName(stableSelectedVault.baseAsset, stableSelectedVault.baseTicker)}
-                              </span>
-                            </div>
-                            <div className="vault-holdings-col">
-                              {getTokenTicker(stableSelectedVault.baseAsset, stableSelectedVault.baseTicker)}
-                            </div>
-                            <div className="vault-holdings-col">
-                              {formatDisplayValue(
-                                BigInt(stableSelectedVault.baseBalance),
-                                Number(
-                                  tokendict[stableSelectedVault?.baseAsset]
-                                    ?.decimals || 18,
-                                ),
-                              )}
-                            </div>
-                            <div className="vault-holdings-col">
-                              {formatDisplayValue(
-                                BigInt(
-                                  stableSelectedVault.totalShares
-                                    ? (stableSelectedVault.baseBalance *
-                                      stableSelectedVault.userShares) /
-                                    stableSelectedVault.totalShares
-                                    : 0n,
-                                ),
-                                Number(
-                                  tokendict[stableSelectedVault?.baseAsset]
-                                    ?.decimals || 18,
-                                ),
-                              )}
-                            </div>
+                            {holdingRows.map((r) => {
+                              const decimals = Number(tokendict[r.asset]?.decimals || 18);
+                              const total = BigInt(stableSelectedVault.totalShares || 0);
+                              const mine =
+                                total > 0n
+                                  ? (BigInt(r.balance ?? 0) * BigInt(stableSelectedVault.userShares || 0)) / total
+                                  : 0n;
+                              return (
+                                <div key={r.side} className="vd-holding">
+                                  <span className="vd-holding-asset">
+                                    {getTokenIcon(r.asset) && <img src={getTokenIcon(r.asset)} alt="" />}
+                                    <span className="vd-holding-ticker">{getTokenTicker(r.asset, r.ticker)}</span>
+                                    <span className="vd-holding-name">{getTokenName(r.asset, r.ticker)}</span>
+                                  </span>
+                                  <span>{formatDisplayValue(BigInt(r.balance ?? 0), decimals)}</span>
+                                  <span className="vd-muted">{r.usd != null ? formatUSDDisplay(r.usd) : '—'}</span>
+                                  <span className="vd-muted">
+                                    {legTotal > 0 && r.usd != null ? `${((r.usd / legTotal) * 100).toFixed(1)}%` : '—'}
+                                  </span>
+                                  <span>{formatDisplayValue(mine, decimals)}</span>
+                                </div>
+                              );
+                            })}
                           </div>
                         </div>
-                      </div>
-                    </div>
-                  )}
+                      );
+                    })()}
 
                   {activeVaultStrategyTab === 'Depositors' && (
                     <div className="balances-tab">

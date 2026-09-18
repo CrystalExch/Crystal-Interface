@@ -618,7 +618,7 @@ const VaultSlippageControl = ({ setting, onChange, autoBps=100 }: { setting: str
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
       <button type="button" style={chip(resolvedIsAuto)} onClick={() => pickPreset('auto')}>
-        {resolvedIsAuto ? `Auto (${(autoBps / 100).toFixed(2)}%)` : 'Auto'}
+        {resolvedIsAuto ? `${t('slippageAuto')} (${(autoBps / 100).toFixed(2)}%)` : t('slippageAuto')}
       </button>
       <button type="button" style={chip(setting === '0.5' && customText === '')} onClick={() => pickPreset('0.5')}>0.5%</button>
       <button type="button" style={chip(setting === '1' && customText === '')} onClick={() => pickPreset('1')}>1%</button>
@@ -3940,22 +3940,22 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   const getVaultDepositButtonText = () => {
     if (vaultQuoteExceedsBalance || vaultBaseExceedsBalance) {
-      return 'Insufficient Balance';
+      return t('insufficientBalanceBtn');
     }
     if (!vaultDepositAmounts) {
-      return 'Enter Amounts';
+      return t('enterAmounts');
     }
-    return 'Deposit';
+    return t('deposit');
   };
 
   const getWithdrawButtonText = () => {
     if (withdrawExceedsBalance) {
-      return 'Insufficient Shares';
+      return t('insufficientShares');
     }
     if (!withdrawPreview) {
-      return 'Enter Amount';
+      return t('enterAmountTitle');
     }
-    return 'Withdraw';
+    return t('withdraw');
   };
 
   const handleVaultDeposit = async () => {
@@ -4121,7 +4121,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     } catch (e: any) {
       console.error('Vault deposit error:', e);
-      setDepositVaultError(e?.message || 'An error occurred while depositing. Please try again.');
+      setDepositVaultError(e?.message || t('errVaultDepositFailed'));
       setDepositVaultStep('idle');
     } finally {
       setIsVaultDepositSigning(false);
@@ -4191,7 +4191,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     } catch (e: any) {
       console.error('Vault withdrawal error:', e);
-      setWithdrawVaultError(e?.message || 'An error occurred while withdrawing. Please try again.');
+      setWithdrawVaultError(e?.message || t('errVaultWithdrawFailed'));
       setWithdrawVaultStep('idle');
     } finally {
       setIsVaultWithdrawSigning(false);
@@ -17856,7 +17856,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             {isVaultWrappedNativeSide('quote') ? (
                               <VaultSelect
                                 compact
-                                ariaLabel="Quote deposit asset"
+                                ariaLabel={t('quoteDepositAsset')}
                                 value={vaultDepositAssetMode.quote}
                                 onChange={(v) => handleVaultDepositAssetModeChange('quote', v as 'wrapped' | 'native')}
                                 options={[
@@ -17928,7 +17928,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             {isVaultWrappedNativeSide('base') ? (
                               <VaultSelect
                                 compact
-                                ariaLabel="Base deposit asset"
+                                ariaLabel={t('baseDepositAsset')}
                                 value={vaultDepositAssetMode.base}
                                 onChange={(v) => handleVaultDepositAssetModeChange('base', v as 'wrapped' | 'native')}
                                 options={[
@@ -18109,7 +18109,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           </div>
                           <div className="step-progress-content">
                             <div className="step-progress-title">
-                              {t('approve')} {vaultDepositTokenData('quote')?.ticker || 'Quote Token'}
+                              {t('approve')} {vaultDepositTokenData('quote')?.ticker || t('quoteTokenFallback')}
                             </div>
                             <div className="step-progress-description">{t('grantVaultContractPermission')}</div>
                           </div>
@@ -18133,7 +18133,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           </div>
                           <div className="step-progress-content">
                             <div className="step-progress-title">
-                              {t('approve')} {vaultDepositTokenData('base')?.ticker || 'Base Token'}
+                              {t('approve')} {vaultDepositTokenData('base')?.ticker || t('baseTokenFallback')}
                             </div>
                             <div className="step-progress-description">{t('grantVaultContractPermission')}</div>
                           </div>
@@ -19074,7 +19074,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             value=""
                             onClick={() => setCreateVaultForm(prev => ({ ...prev, showMarketDropdown: !prev.showMarketDropdown }))}
                             className="form-input market-selector-input"
-                            placeholder={createVaultForm.selectedMarket ? "" : "Select trading market..."}
+                            placeholder={createVaultForm.selectedMarket ? '' : t('selectTradingMarket')}
                             readOnly
                           />
                           <button
@@ -19263,7 +19263,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           </div>
                           <div className="step-progress-content">
                             <div className="step-progress-title">
-                              {t('approve')} {tokendict[createVaultForm.quoteAsset]?.ticker || 'Quote Token'}
+                              {t('approve')} {tokendict[createVaultForm.quoteAsset]?.ticker || t('quoteTokenFallback')}
                             </div>
                             <div className="step-progress-description">{t('grantVaultContractPermission')}</div>
                           </div>
@@ -19287,7 +19287,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           </div>
                           <div className="step-progress-content">
                             <div className="step-progress-title">
-                              {t('approve')} {tokendict[createVaultForm.baseAsset]?.ticker || 'Base Token'}
+                              {t('approve')} {tokendict[createVaultForm.baseAsset]?.ticker || t('baseTokenFallback')}
                             </div>
                             <div className="step-progress-description">{t('grantVaultContractPermission')}</div>
                           </div>
@@ -19362,7 +19362,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       await new Promise(resolve => setTimeout(resolve, 500)); // Small delay for UX
 
                       if (!createVaultForm.quoteAsset.startsWith('0x') || !createVaultForm.baseAsset.startsWith('0x')) {
-                        throw new Error('Invalid token addresses. Please provide valid contract addresses.');
+                        throw new Error(t('errInvalidTokenAddresses'));
                       }
 
                       const quoteAssetData = Object.values(tokendict).find((t) =>
@@ -19373,7 +19373,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       );
 
                       if (!quoteAssetData || !baseAssetData) {
-                        throw new Error('One or both tokens not found in token dictionary. Please ensure you\'re using valid token addresses.');
+                        throw new Error(t('errTokensNotFound'));
                       }
 
                       const quoteDecimals = Number(quoteAssetData.decimals || 18);
@@ -19390,7 +19390,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           const num = Number(amount) / 10 ** decimals;
                           return num.toFixed(2);
                         };
-                        throw new Error(`Insufficient ${quoteAssetData.ticker} balance. Required: ${createVaultForm.amountQuote}, Available: ${formatBalance(quoteBalance, quoteDecimals)}`);
+                        throw new Error(t('errInsufficientTokenBalance').replace('{ticker}', quoteAssetData.ticker).replace('{required}', createVaultForm.amountQuote).replace('{available}', formatBalance(quoteBalance, quoteDecimals)));
                       }
 
                       if (baseBalance < amountBase) {
@@ -19398,7 +19398,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           const num = Number(amount) / 10 ** decimals;
                           return num.toFixed(2);
                         };
-                        throw new Error(`Insufficient ${baseAssetData.ticker} balance. Required: ${createVaultForm.amountBase}, Available: ${formatBalance(baseBalance, baseDecimals)}`);
+                        throw new Error(t('errInsufficientTokenBalance').replace('{ticker}', baseAssetData.ticker).replace('{required}', createVaultForm.amountBase).replace('{available}', formatBalance(baseBalance, baseDecimals)));
                       }
 
                       try {
@@ -19421,10 +19421,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           const bMin = BigInt(minRes[2].result ?? 0) || globalMin;
                           const fmt = (v: bigint, dec: number) => (Number(v) / 10 ** dec).toString();
                           if (amountQuote <= qMin) {
-                            throw new Error(`${quoteAssetData.ticker} amount must be greater than ${fmt(qMin, quoteDecimals)} ${quoteAssetData.ticker}.`);
+                            throw new Error(t('errAmountBelowMin').split('{ticker}').join(quoteAssetData.ticker).replace('{min}', fmt(qMin, quoteDecimals)));
                           }
                           if (amountBase <= bMin) {
-                            throw new Error(`${baseAssetData.ticker} amount must be greater than ${fmt(bMin, baseDecimals)} ${baseAssetData.ticker}.`);
+                            throw new Error(t('errAmountBelowMin').split('{ticker}').join(baseAssetData.ticker).replace('{min}', fmt(bMin, baseDecimals)));
                           }
                         }
                       } catch (e: any) {
@@ -19551,7 +19551,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
                     } catch (e: any) {
                       console.error('Vault creation error:', e);
-                      setCreateVaultError(e?.message || 'An error occurred while creating the vault. Please try again.');
+                      setCreateVaultError(e?.message || t('errCreateVaultFailed'));
                       setCreateVaultStep('idle');
                     } finally {
                       setIsVaultDepositSigning(false);
@@ -19570,7 +19570,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       <div className="loading-spinner" />
                     </div>
                   ) : (
-                    'Create Vault'
+                    t('createVault')
                   )}
                 </button>
               </div>
