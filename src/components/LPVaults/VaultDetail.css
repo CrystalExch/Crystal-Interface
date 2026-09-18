@@ -248,54 +248,9 @@
   font-size: 0.85rem;
 }
 
-.vd-balances {
-  padding: 1.1rem 1.25rem 0.75rem;
-  box-sizing: border-box;
-}
-
-.vd-holdings {
-  display: flex;
-  flex-direction: column;
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.vd-holdings-head,
-.vd-holding {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, 1fr));
-  align-items: center;
-  gap: 1rem;
-}
-
-.vd-holdings-head {
-  padding-bottom: 0.5rem;
-  color: #e0e8fd90;
-  font-size: 0.75rem;
-}
-
-.vd-holding {
-  padding: 0.6rem 0;
-  border-top: 1px solid rgba(179, 184, 249, 0.06);
-  color: #fff;
-}
-
-.vd-holdings-head > span:not(:first-child),
-.vd-holding > span:not(:first-child) {
-  text-align: right;
-}
-
-.vd-holding-asset {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-.vd-holding-asset img {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
+.vd-content .vd-holdings .vault-holdings-header,
+.vd-content .vd-holdings .vault-holdings-row {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .vd-holding-name {
@@ -377,9 +332,5 @@
 
   .vd-content .vd-about {
     padding: 1rem;
-  }
-
-  .vd-balances {
-    padding: 1rem 1rem 0.5rem;
   }
 }

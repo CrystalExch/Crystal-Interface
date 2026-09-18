@@ -18,7 +18,7 @@ const SIDES: Side[] = ["quote", "base"];
 const DEPOSIT_STEPS = ["idle", "validating", "approve-quote", "approve-base", "depositing", "success"] as const;
 type DepositStep = (typeof DEPOSIT_STEPS)[number];
 const SKELETON_CARDS = ["skeleton-first", "skeleton-second"];
-const CARD_FOOT_METRICS = ["your-position", "lockup"];
+const CARD_STATS = ["apy", "your-position", "share", "lockup"];
 
 export interface PreDepositDeposit {
   amounts: { shares: bigint; quote: bigint; base: bigint };
@@ -165,6 +165,20 @@ const TvlBackdrop = ({ series }: { series: any }) => {
       />
     </svg>
   );
+};
+
+const apyWindowLabel = (secs: any): string => {
+  const s = Number(secs || 0);
+  if (!s) return "";
+  const days = s / 86400;
+  return days >= 2 ? `${Math.round(days)}d` : `${Math.max(1, Math.round(s / 3600))}h`;
+};
+
+const apyDisplay = (pct: any, mode?: any): string => {
+  const n = Number(pct);
+  if (pct == null || !Number.isFinite(n)) return "—";
+  if (mode !== "period" && n > 999) return ">+999%";
+  return `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`;
 };
 
 const effectiveCapUsd = (vault: any, tvl: number): number | null => {
@@ -474,6 +488,35 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
     );
   };
 
+  const renderApyStat = (vault: any) => {
+    const n = Number(vault?.apyPct);
+    const known = vault?.apyPct != null && Number.isFinite(n);
+    const win = apyWindowLabel(vault?.apyWindowSecs);
+    const head = vault?.apyMode === "period" ? t("periodReturn") : "APY";
+    return (
+      <div className="predeposit-stat">
+        <dt className="predeposit-label">{win ? `${head} (${win})` : head}</dt>
+        <dd className={known ? (n >= 0 ? "metric-positive" : "metric-negative") : ""}>
+          {apyDisplay(vault?.apyPct, vault?.apyMode)}
+        </dd>
+      </div>
+    );
+  };
+
+  const userSharePctText = (vault: any) => {
+    let pct = Number(vault?.userSharePct);
+    if (!Number.isFinite(pct) || pct <= 0) {
+      try {
+        const user = BigInt(vault?.userShares ?? 0);
+        const total = BigInt(vault?.totalShares ?? 0);
+        pct = total > 0n && user > 0n ? Number(user) / Number(total) : 0;
+      } catch {
+        pct = 0;
+      }
+    }
+    return `${(pct * 100).toFixed(2)}%`;
+  };
+
   const statusClass = (vault: any) =>
     vault?.closed ? "metric-negative" : vault?.locked ? "metric-warning" : "metric-positive";
   const statusText = (vault: any) =>
@@ -529,9 +572,11 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
                     <div className="vault-skeleton vault-skeleton-value" />
                     <div className="vault-skeleton predeposit-skeleton-chart" />
                   </div>
-                  <div className="predeposit-card-foot">
-                    {CARD_FOOT_METRICS.map((metric) => (
-                      <div key={metric} className="vault-skeleton vault-skeleton-value" />
+                  <div className="predeposit-stats predeposit-stats-4">
+                    {CARD_STATS.map((metric) => (
+                      <div key={metric} className="predeposit-stat">
+                        <div className="vault-skeleton vault-skeleton-value" />
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -581,17 +626,21 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
                       </div>
                       {renderCapFill(vault)}
                     </div>
-                    <div className="predeposit-card-foot">
-                      <span>
-                        <span className="predeposit-label">{t("yourPosition")}</span>
-                        {formatUSDDisplay(calculateUserPositionValue(vault))}
-                      </span>
-                      <span>
-                        <span className="predeposit-label">{t("lockup")}</span>
-                        {cardLockup > 0 ? formatLockupDuration(cardLockup) : "—"}
-                      </span>
-                      <ChevronRight size={16} className="predeposit-card-chevron" />
-                    </div>
+                    <dl className="predeposit-stats predeposit-stats-4">
+                      {renderApyStat(vault)}
+                      <div className="predeposit-stat">
+                        <dt className="predeposit-label">{t("yourPosition")}</dt>
+                        <dd>{formatUSDDisplay(calculateUserPositionValue(vault))}</dd>
+                      </div>
+                      <div className="predeposit-stat">
+                        <dt className="predeposit-label">{t("shareOfVault")}</dt>
+                        <dd>{userSharePctText(vault)}</dd>
+                      </div>
+                      <div className="predeposit-stat">
+                        <dt className="predeposit-label">{t("lockup")}</dt>
+                        <dd>{cardLockup > 0 ? formatLockupDuration(cardLockup) : "—"}</dd>
+                      </div>
+                    </dl>
                   </div>
                 );
               })}
@@ -694,7 +743,8 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
               {renderCapFill(vault)}
             </div>
 
-            <dl className="predeposit-stats">
+            <dl className="predeposit-stats predeposit-stats-4">
+              {renderApyStat(vault)}
               <div className="predeposit-stat">
                 <dt className="predeposit-label">{t("yourPositionValue")}</dt>
                 <dd>{formatUSDDisplay(calculateUserPositionValue(vault))}</dd>

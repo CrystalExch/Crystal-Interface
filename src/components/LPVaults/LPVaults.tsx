@@ -1776,14 +1776,14 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                         },
                       ];
                       return (
-                        <div className="balances-tab vd-balances">
-                          <div className="vd-holdings">
-                            <div className="vd-holdings-head">
-                              <span>{t('asset')}</span>
-                              <span>{t('vaultBalance')}</span>
-                              <span>{t('value')}</span>
-                              <span>{t('holdingWeight')}</span>
-                              <span>{t('yourBalance')}</span>
+                        <div className="balances-tab">
+                          <div className="vault-holdings-table vd-holdings">
+                            <div className="vault-holdings-header">
+                              <div className="vault-holdings-col-header">{t('asset')}</div>
+                              <div className="vault-holdings-col-header">{t('vaultBalance')}</div>
+                              <div className="vault-holdings-col-header">{t('value')}</div>
+                              <div className="vault-holdings-col-header">{t('holdingWeight')}</div>
+                              <div className="vault-holdings-col-header">{t('yourBalance')}</div>
                             </div>
                             {holdingRows.map((r) => {
                               const decimals = Number(tokendict[r.asset]?.decimals || 18);
@@ -1793,18 +1793,22 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                                   ? (BigInt(r.balance ?? 0) * BigInt(stableSelectedVault.userShares || 0)) / total
                                   : 0n;
                               return (
-                                <div key={r.side} className="vd-holding">
-                                  <span className="vd-holding-asset">
-                                    {getTokenIcon(r.asset) && <img src={getTokenIcon(r.asset)} alt="" />}
-                                    <span className="vd-holding-ticker">{getTokenTicker(r.asset, r.ticker)}</span>
+                                <div key={r.side} className="vault-holdings-row">
+                                  <div className="vault-holding-asset">
+                                    {getTokenIcon(r.asset) && (
+                                      <img src={getTokenIcon(r.asset)} className="vault-holding-icon" alt="" />
+                                    )}
+                                    <span>{getTokenTicker(r.asset, r.ticker)}</span>
                                     <span className="vd-holding-name">{getTokenName(r.asset, r.ticker)}</span>
-                                  </span>
-                                  <span>{formatDisplayValue(BigInt(r.balance ?? 0), decimals)}</span>
-                                  <span className="vd-muted">{r.usd != null ? formatUSDDisplay(r.usd) : '—'}</span>
-                                  <span className="vd-muted">
+                                  </div>
+                                  <div className="vault-holdings-col">
+                                    {formatDisplayValue(BigInt(r.balance ?? 0), decimals)}
+                                  </div>
+                                  <div className="vault-holdings-col">{r.usd != null ? formatUSDDisplay(r.usd) : '—'}</div>
+                                  <div className="vault-holdings-col">
                                     {legTotal > 0 && r.usd != null ? `${((r.usd / legTotal) * 100).toFixed(1)}%` : '—'}
-                                  </span>
-                                  <span>{formatDisplayValue(mine, decimals)}</span>
+                                  </div>
+                                  <div className="vault-holdings-col">{formatDisplayValue(mine, decimals)}</div>
                                 </div>
                               );
                             })}

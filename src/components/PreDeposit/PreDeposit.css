@@ -215,40 +215,18 @@
   font-variant-numeric: tabular-nums;
 }
 
-.predeposit-card-foot > span {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.45rem;
-}
-
 .predeposit-card.vault-loading .vault-skeleton-value:first-child {
   width: 140px;
   height: 26px;
 }
 
-.predeposit-card-foot {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem 2.25rem;
+.predeposit-card > .predeposit-stats {
   margin-top: auto;
-  padding: 0.8rem 1.25rem;
-  border-top: 1px solid rgba(179, 184, 249, 0.1);
-  color: #fff;
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
 }
 
-.predeposit-card-chevron {
-  margin-left: auto;
-  color: #e0e8fd60;
-  transition:
-    color 0.2s ease,
-    transform 0.2s ease;
-}
-
-.predeposit-card:hover .predeposit-card-chevron {
-  color: #e0e8fdcc;
-  transform: translateX(2px);
+.predeposit-card.vault-loading .predeposit-stat .vault-skeleton-value {
+  width: 60px;
+  height: 14px;
 }
 
 .predeposit-breadcrumb {
@@ -300,6 +278,15 @@
 
 .predeposit-stat + .predeposit-stat {
   border-left: 1px solid rgba(179, 184, 249, 0.1);
+}
+
+.predeposit-stats-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.predeposit-stats-4 .predeposit-stat {
+  padding-right: 1rem;
+  padding-left: 1rem;
 }
 
 .predeposit-stat dt,
@@ -438,9 +425,20 @@
     margin-left: -1rem;
   }
 
-  .predeposit-card-foot {
-    gap: 0.5rem 1.5rem;
-    padding: 0.75rem 1rem;
+  .predeposit-stats-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .predeposit-stats-4 .predeposit-stat + .predeposit-stat {
+    border-left: 0;
+  }
+
+  .predeposit-stats-4 .predeposit-stat:nth-child(even) {
+    border-left: 1px solid rgba(179, 184, 249, 0.1);
+  }
+
+  .predeposit-stats-4 .predeposit-stat:nth-child(n + 3) {
+    border-top: 1px solid rgba(179, 184, 249, 0.1);
   }
 
   .predeposit-hero {
