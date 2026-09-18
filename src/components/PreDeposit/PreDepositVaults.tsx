@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import type React from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import walleticon from "../../assets/wallet_icon.svg";
 import { useLanguage } from "../../contexts/LanguageContext";
@@ -102,6 +102,69 @@ const shortAddress = (value: string) => {
   } catch {
     return String(value || "");
   }
+};
+
+const socialHref = (link: string) => (/^https?:\/\//i.test(link) ? link : `https://${link}`);
+
+const socialParts = (link: string) => {
+  try {
+    const url = new URL(socialHref(link));
+    const host = url.hostname.replace(/^www\./, "").toLowerCase();
+    const path = url.pathname.replace(/^\/+|\/+$/g, "");
+    const handle = path.split("/")[0] || "";
+    if ((host === "twitter.com" || host === "x.com") && handle) return { name: "X", text: `@${handle}` };
+    if ((host === "t.me" || host === "telegram.me") && handle) return { name: "Telegram", text: `@${handle}` };
+    if (host === "discord.gg" || host.endsWith("discord.com")) return { name: "Discord", text: path || host };
+    return { name: "", text: path ? `${host}/${path}` : host };
+  } catch {
+    return { name: "", text: link };
+  }
+};
+
+const TvlBackdrop = ({ series }: { series: any }) => {
+  const gradientId = `tvl-backdrop-${useId().replace(/:/g, "")}`;
+  const pts = (Array.isArray(series) ? series : [])
+    .map((p: any) => ({ ts: Number(p?.[0]), value: Number(p?.[1]) }))
+    .filter((p) => Number.isFinite(p.ts) && Number.isFinite(p.value))
+    .sort((a, b) => a.ts - b.ts);
+  if (pts.length < 2) return <div className="predeposit-backdrop" aria-hidden="true" />;
+  let lo = Number.POSITIVE_INFINITY;
+  let hi = Number.NEGATIVE_INFINITY;
+  for (const p of pts) {
+    if (p.value < lo) lo = p.value;
+    if (p.value > hi) hi = p.value;
+  }
+  const mid = (lo + hi) / 2;
+  const minSpan = Math.max(Math.abs(mid) * 0.02, 1e-9);
+  if (hi - lo < minSpan) {
+    lo = mid - minSpan / 2;
+    hi = mid + minSpan / 2;
+  }
+  const t0 = pts[0].ts;
+  const tSpan = pts[pts.length - 1].ts - t0 || 1;
+  const x = (ts: number) => (((ts - t0) / tSpan) * 100).toFixed(2);
+  const y = (v: number) => (38 - ((v - lo) / (hi - lo)) * 24).toFixed(2);
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(p.ts)},${y(p.value)}`).join(" ");
+  const color = pts[pts.length - 1].value >= pts[0].value ? "#aaaecf" : "rgb(235, 112, 112)";
+  return (
+    <svg className="predeposit-backdrop" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity={0.16} />
+          <stop offset="100%" stopColor={color} stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      <path d={`${line} L100,40 L0,40 Z`} fill={`url(#${gradientId})`} />
+      <path
+        d={line}
+        fill="none"
+        stroke={color}
+        strokeOpacity={0.6}
+        strokeWidth={1.25}
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
 };
 
 const effectiveCapUsd = (vault: any, tvl: number): number | null => {
@@ -391,16 +454,9 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
       : `${formatDisplayValue(BigInt(vault.maxShares), 0)} shares`;
   };
 
-  const capProgress = (vault: any) => {
+  const renderCapFill = (vault: any) => {
     const tvl = calculateTVL(vault);
     const capUsd = vault?.closed ? null : effectiveCapUsd(vault, tvl);
-    const fillPct = capUsd && capUsd > 0 ? Math.min(100, Math.max(0, (tvl / capUsd) * 100)) : 0;
-    const remainingUsd = capUsd != null ? Math.max(0, capUsd - tvl) : 0;
-    return { tvl, capUsd, fillPct, remainingUsd };
-  };
-
-  const renderCapFill = (vault: any) => {
-    const { tvl, capUsd, fillPct, remainingUsd } = capProgress(vault);
     return (
       <>
         <div className="predeposit-fill-head">
@@ -413,29 +469,7 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
             <span className="predeposit-cap">{capUsd != null ? formatUSDDisplay(capUsd) : depositCapText(vault)}</span>
           </div>
         </div>
-        {capUsd != null && (
-          <>
-            <div
-              className="predeposit-bar"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Number(fillPct.toFixed(2))}
-            >
-              <div className="predeposit-bar-fill" style={{ width: `${fillPct > 0 ? Math.max(fillPct, 0.6) : 0}%` }} />
-            </div>
-            <div className="predeposit-fill-foot">
-              <span>
-                <span className="predeposit-label">{t("capFilled")}</span>
-                {fillPct.toFixed(2)}%
-              </span>
-              <span>
-                <span className="predeposit-label">{t("remaining")}</span>
-                {formatUSDDisplay(remainingUsd)}
-              </span>
-            </div>
-          </>
-        )}
+        <TvlBackdrop series={vault?.snapshot?.tvl} />
       </>
     );
   };
@@ -493,7 +527,7 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
                       <div className="vault-skeleton vault-skeleton-name" />
                     </div>
                     <div className="vault-skeleton vault-skeleton-value" />
-                    <div className="predeposit-bar" />
+                    <div className="vault-skeleton predeposit-skeleton-chart" />
                   </div>
                   <div className="predeposit-card-foot">
                     {CARD_FOOT_METRICS.map((metric) => (
@@ -675,14 +709,32 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
               </div>
             </dl>
 
-            <button
-              type="button"
-              className="predeposit-more"
-              onClick={() => onRouteChange?.(`/earn/vaults/${vault.address}`)}
-            >
-              {t("viewFullVault")}
-              <ChevronRight size={14} />
-            </button>
+            <div className="predeposit-card-links">
+              {[vault.social1, vault.social2].filter(Boolean).map((link: string) => {
+                const parts = socialParts(link);
+                return (
+                  <a
+                    key={link}
+                    className="predeposit-link"
+                    href={socialHref(link)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span className="predeposit-label">{parts.name || t("website")}</span>
+                    {parts.text}
+                    <ExternalLink size={11} />
+                  </a>
+                );
+              })}
+              <button
+                type="button"
+                className="predeposit-more"
+                onClick={() => onRouteChange?.(`/earn/vaults/${vault.address}`)}
+              >
+                {t("viewFullVault")}
+                <ChevronRight size={14} />
+              </button>
+            </div>
           </section>
         </div>
 
