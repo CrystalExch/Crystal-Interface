@@ -674,16 +674,16 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
                 <dd>{Array.isArray(depositors) ? depositors.length : "—"}</dd>
               </div>
             </dl>
-          </section>
 
-          <button
-            type="button"
-            className="predeposit-more"
-            onClick={() => onRouteChange?.(`/earn/vaults/${vault.address}`)}
-          >
-            {t("viewFullVault")}
-            <ChevronRight size={14} />
-          </button>
+            <button
+              type="button"
+              className="predeposit-more"
+              onClick={() => onRouteChange?.(`/earn/vaults/${vault.address}`)}
+            >
+              {t("viewFullVault")}
+              <ChevronRight size={14} />
+            </button>
+          </section>
         </div>
 
         <aside className="modal-content vault-action-modal predeposit-deposit-panel">
