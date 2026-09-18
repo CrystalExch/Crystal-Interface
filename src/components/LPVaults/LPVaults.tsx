@@ -415,11 +415,17 @@ const apyWindowLabel = (secs: any): string => {
   return days >= 2 ? `${Math.round(days)}d` : `${Math.max(1, Math.round(s / 3600))}h`;
 };
 
-const apyDisplay = (pct: any): string => {
+const apyDisplay = (pct: any, mode?: any): string => {
   const n = Number(pct);
   if (!Number.isFinite(n)) return '—';
-  if (n > 999) return '>+999%';
+  if (mode !== 'period' && n > 999) return '>+999%';
   return `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`;
+};
+
+const apyHeading = (mode: any, secs: any): string => {
+  const win = apyWindowLabel(secs);
+  const head = mode === 'period' ? 'Return' : 'APY';
+  return win ? `${head} (${win})` : head;
 };
 
 const vaultPnlUsd = (pnl: any): number => {
@@ -1313,13 +1319,13 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     <span
                       className="vault-metric-label"
                     >
-                      {`APY${apyWindowLabel(stableSelectedVault.apyWindowSecs) ? ` (${apyWindowLabel(stableSelectedVault.apyWindowSecs)})` : ''}`}
+                      {apyHeading(stableSelectedVault.apyMode, stableSelectedVault.apyWindowSecs)}
                     </span>
                     <span
                       className={`vault-metric-value ${stableSelectedVault.apyPct != null && Number.isFinite(Number(stableSelectedVault.apyPct)) ? (Number(stableSelectedVault.apyPct) >= 0 ? 'metric-positive' : 'metric-negative') : ''}`}
                     >
                       {stableSelectedVault.apyPct != null
-                        ? apyDisplay(stableSelectedVault.apyPct)
+                        ? apyDisplay(stableSelectedVault.apyPct, stableSelectedVault.apyMode)
                         : '—'}
                     </span>
                   </div>

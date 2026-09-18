@@ -4269,6 +4269,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             apyPct: v?.apyPct ?? null,
             apyWindowSecs: v?.apyWindowSecs ?? null,
             apyBasis: v?.apyBasis ?? null,
+            apyMode: v?.apyMode ?? null,
           };
         };
 
@@ -4345,6 +4346,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   apyPct: mapped.apyPct ?? old.apyPct,
                   apyWindowSecs: mapped.apyWindowSecs ?? old.apyWindowSecs,
                   apyBasis: mapped.apyBasis ?? old.apyBasis,
+                  apyMode: mapped.apyMode ?? old.apyMode,
                 };
               });
             });
@@ -4616,6 +4618,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             apyPct: data?.apyPct ?? baseVault?.apyPct ?? null,
             apyWindowSecs: data?.apyWindowSecs ?? baseVault?.apyWindowSecs ?? null,
             apyBasis: data?.apyBasis ?? baseVault?.apyBasis ?? null,
+            apyMode: data?.apyMode ?? baseVault?.apyMode ?? null,
             effectiveMaxShares: BigInt(String(data?.vault?.params?.effectiveMaxShares ?? baseVault?.effectiveMaxShares ?? 0)),
             ownerShares: BigInt(String(data?.vault?.params?.ownerShares ?? baseVault?.ownerShares ?? 0)),
             userPnl: data?.userBalance?.pnl ?? null,
@@ -4645,6 +4648,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   apyPct: nextSelected.apyPct,
                   apyWindowSecs: nextSelected.apyWindowSecs,
                   apyBasis: nextSelected.apyBasis,
+                  apyMode: nextSelected.apyMode,
                   effectiveMaxShares: nextSelected.effectiveMaxShares,
                   ownerShares: nextSelected.ownerShares,
                   userPnl: nextSelected.userPnl,

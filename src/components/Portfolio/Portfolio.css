@@ -3824,6 +3824,11 @@
   color: #aaaecf;
 }
 
+.meme-oc-section-content[data-section="activity"] .meme-portfolio-token-icon {
+  border: none;
+  padding: 0;
+}
+
 .activity-token-fallback {
   align-items: center;
   background-color: rgba(35, 34, 41, 0.7);
