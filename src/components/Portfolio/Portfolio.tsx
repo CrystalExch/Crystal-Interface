@@ -233,7 +233,7 @@ interface Position {
 interface WalletDragItem {
   address: string;
   privateKey: string;
-  name: string;
+  name?: string;
   balance: number;
   index: number;
   sourceZone?: 'source' | 'destination';
@@ -2121,7 +2121,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
     const walletsInContainer = getWalletsForContainer(containerType);
     const selectedWalletsData = walletsInContainer
       .filter((w) => {
-        return selectedWalletsPerContainer[containerType].has(w.address);
+        return w.address !== scaAddress && selectedWalletsPerContainer[containerType].has(w.address);
       })
       .map((w, arrayIndex) => {
         const actualIndex = containerType === 'main'
@@ -2502,6 +2502,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
   );
 
   const renderWalletItem = (wallet: any, index: number, containerType: 'main' | 'source' | 'destination', containerKey: string) => {
+    const isMainWallet = wallet.address == scaAddress;
     const isSelected = selectedWalletsPerContainer[containerType].has(wallet.address);
     const isPreviewSelected = previewSelection.has(wallet.address);
     const isDragging = dragReorderState.draggedIndex === index && dragReorderState.draggedContainer === containerType;
@@ -2511,9 +2512,13 @@ const Portfolio: React.FC<PortfolioProps> = ({
       <div
         key={wallet.address}
         data-wallet-address={wallet.address}
-        className={`draggable-wallet-item ${isSelected ? 'selected' : ''} ${isPreviewSelected ? 'preview-selected' : ''} ${isDragging ? 'dragging' : ''} ${isMultiDrag && isSelected ? 'multi-drag-ghost' : ''} ${(isSelected || isPreviewSelected) ? 'handle-visible' : ''}`}
-        draggable
+        className={`draggable-wallet-item ${isMainWallet ? 'fixed-wallet-item' : ''} ${isSelected ? 'selected' : ''} ${isPreviewSelected ? 'preview-selected' : ''} ${isDragging ? 'dragging' : ''} ${isMultiDrag && isSelected ? 'multi-drag-ghost' : ''} ${(isSelected || isPreviewSelected) ? 'handle-visible' : ''}`}
+        draggable={!isMainWallet}
         onDragStart={(e) => {
+          if (isMainWallet) {
+            e.preventDefault();
+            return;
+          }
           setDropPreviewLine(null);
           setDragReorderState(prev => ({
             ...prev,
@@ -3515,11 +3520,11 @@ const Portfolio: React.FC<PortfolioProps> = ({
                     disabled={subWallets.length >= 1}
                     onClick={createSubWallet}
                   >
-                    {t('createSubwallet')}
+                    {t('enable1ct')}
                   </button>
                 </div>
               </div>
-              {subWallets.length === 0 && false ? (
+              {subWallets.length === 0 ? (
                 <div className="no-wallets-container">
                   <div className="no-wallets-message">
                     <h4>{t('noSubWalletsFound')}</h4>
@@ -3529,10 +3534,11 @@ const Portfolio: React.FC<PortfolioProps> = ({
                         className="create-wallet-cta-button"
                         onClick={createSubWallet}
                       >
-                        {t('createSubwallet')}
+                        {t('enable1ct')}
                       </button>
                       <button
                         className="import-wallet-cta-button"
+                        disabled={subWallets.length >= 0}
                         onClick={openImportModal}
                       >
                         {t('importWallet')}
@@ -3624,11 +3630,17 @@ const Portfolio: React.FC<PortfolioProps> = ({
                       <button
                         className="clear-zone-button"
                         onClick={() => {
+                          if (!destinationWallets.some(w => w.address === scaAddress)) {
+                            const newWalletNames = { ...walletNames, [scaAddress]: 'Main Wallet' };
+                            setWalletNames(newWalletNames);
+                            localStorage.setItem('crystal_wallet_names', JSON.stringify(newWalletNames));
+                            window.dispatchEvent(new CustomEvent('walletNamesUpdated', { detail: newWalletNames }));
+                          }
                           setDestinationWallets(prev => {
                             if (prev.some(w => w.address === scaAddress)) {
                               return prev.filter(w => w.address != scaAddress)
                             }
-                            return [...prev, { address: scaAddress, balance: Number(walletTokenBalances?.[scaAddress]?.[settings.chainConfig[activechain].eth]) / 10 ** 18, name: "Main Wallet", type: "mainWallet", privateKey: "", index: 0, sourceZone: undefined }];
+                            return [...prev, { address: scaAddress, balance: Number(walletTokenBalances?.[scaAddress]?.[settings.chainConfig[activechain].eth]) / 10 ** 18, privateKey: "", index: 0, sourceZone: undefined }];
                           });
                         }}
                       >

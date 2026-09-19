@@ -610,6 +610,15 @@
   transform: translateY(0);
 }
 
+.draggable-wallet-item.fixed-wallet-item,
+.draggable-wallet-item.fixed-wallet-item:active {
+  cursor: default;
+}
+
+.draggable-wallet-item.fixed-wallet-item .wallet-drag-handle-icon {
+  visibility: hidden;
+}
+
 .wallet-drag-name {
   color: #fff;
   font-size: .9rem;
@@ -2430,6 +2439,11 @@
   font-size: .8rem;
   height: 28px;
   cursor: pointer;
+}
+
+.import-wallet-cta-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
 }
 
 .create-wallet-cta-button {

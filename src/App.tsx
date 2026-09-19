@@ -1854,9 +1854,22 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         hash = keccak256(signedTx as `0x${string}`);
 
         const RPC_URLS = settings.chainConfig[activechain].RPC_URLS;
-        broadcastError = sprayRawTransaction(RPC_URLS, signedTx);
+        RPC_URLS.forEach((url: any) => {
+          fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            mode: 'no-cors',
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id: 0,
+              method: 'eth_sendRawTransaction',
+              params: [signedTx]
+            })
+          }).catch();
+        });
       }
       else if (validOneCT && !mainWallet) {
+        addr = onectclient.address
         gasLimit = gasLimit > 0n ? gasLimit : 1000000n;
         const wallet = nonces.current.get(onectclient.address);
         nonce = wallet.nonce
@@ -1876,7 +1889,19 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         hash = keccak256(signedTx as `0x${string}`);
 
         const RPC_URLS = settings.chainConfig[activechain].RPC_URLS;
-        broadcastError = sprayRawTransaction(RPC_URLS, signedTx);
+        RPC_URLS.forEach((url: any) => {
+          fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            mode: 'no-cors',
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id: 0,
+              method: 'eth_sendRawTransaction',
+              params: [signedTx]
+            })
+          }).catch();
+        });
       }
       else {
         hash = await rawSendUserOperationAsync(params, prioFee, gasLimit)
@@ -1893,15 +1918,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             })]),
             waitForTransactionReceipt(config, { hash, pollingInterval: noReceipt ? 2000 : 500 }).then((r) => {
               txReceiptResolvers.current.delete(hash);
-              hash = r.transactionHash;
+              if (r?.transactionHash) {
+                hash = r.transactionHash;
+              }
               receipt = r
             }),
             new Promise((_, reject) =>
               setTimeout(
-                // a timeout is not a failure: the transaction is signed and broadcast,
-                // it just has not been seen land yet, so carry the hash and let the
-                // caller report it as pending rather than telling the user it failed
-                () => reject(Object.assign(new Error('transaction still pending'), { pending: true, hash })),
+                () => reject(new Error('transaction timeout; retry with a higher priority fee')),
                 !pk && !(validOneCT && !mainWallet) ? 20000 : 3000,
               )
             ),
@@ -1914,8 +1938,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           const rejected = await broadcastError;
           if (rejected) err = new Error(rejected);
         }
-        console.log(e, gasLimit, prioFee)
-        if (retryCount > 0 && (e?.message.includes("execution reverted") || e?.message.includes("unknown reason"))) {
+        console.log(err, gasLimit, prioFee)
+        if (retryCount > 0 && (!!pk || (validOneCT && !mainWallet)) && (err?.message.includes("execution reverted") || err?.message.includes("unknown reason"))) {
           const wallet = nonces.current.get(addr);
           const retryParams = [params, gasLimit * 3n, prioFee / 2n, mainWallet, pk, wallet.nonce, noReceipt, returnReceipt, retryCount - 1, addr] as [
             any,
@@ -1929,7 +1953,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             number,
             string
           ];
-          if (wallet) wallet.nonce += 1;
+          if (wallet && !!pk) wallet.nonce += 1;
           wallet?.pendingtxs.push(retryParams);
           const res: any = await sendUserOperationAsync(...retryParams)
           if (wallet)
@@ -23830,13 +23854,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 }
                 await refetch()
               } catch (error: any) {
-                const stillPending = error?.pending === true;
-                if (stillPending) console.warn('spot order not seen land yet:', error?.hash)
-                else console.error('spot order failed:', txErrorMessage(error), error)
                 if (!(error instanceof TransactionExecutionError)) {
                   newTxPopup(
                     error?.hash ?? hash?.hash ?? hash,
-                    stillPending ? "limitPending" : "limitFailed",
+                    "limitFailed",
                     tokenIn == eth ? eth : tokenIn,
                     tokenOut == eth ? eth : tokenOut,
                     customRound(Number(amountIn) / 10 ** Number(tokendict[tokenIn == eth ? eth : tokenIn].decimals), 3),

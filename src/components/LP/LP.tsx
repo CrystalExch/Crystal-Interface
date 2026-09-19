@@ -1326,7 +1326,7 @@ const LP: React.FC<LPProps> = ({
               type: "function",
             }],
             functionName: "approve",
-            args: [router as `0x${string}`, MaxUint256],
+            args: [router as `0x${string}`, amountBaseDesired],
           }),
           value: 0n,
         };
@@ -1350,7 +1350,7 @@ const LP: React.FC<LPProps> = ({
               type: "function",
             }],
             functionName: "approve",
-            args: [router as `0x${string}`, MaxUint256],
+            args: [router as `0x${string}`, amountQuoteDesired],
           }),
           value: 0n,
         };
@@ -1376,8 +1376,8 @@ const LP: React.FC<LPProps> = ({
             account.address,
             amountQuoteDesired,
             amountBaseDesired,
-            0n,
-            0n,
+            amountQuoteDesired * 99000n / 100000n,
+            amountBaseDesired * 99000n / 100000n,
           ],
         }),
         value: ethValue,
