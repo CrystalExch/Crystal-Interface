@@ -22,7 +22,6 @@ import { buildNadFunV2SellActions } from '../../utils/nadfunV2';
 
 import './TokenDetail.css';
 import SlippageSettingsPopup from './SlippageSettingsPopup/SlippageSettingsPopup';
-import { tradeBpsFor, terminalFeeBpsFor } from '../../utils/terminalFee';
 
 type SendUserOperation = (
   args: { uo: { target: `0x${string}`; data: `0x${string}`; value?: bigint } },
@@ -639,7 +638,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
     actions.push(encodeFunctionData({
       abi: zeroXActionsAbi,
       functionName: 'BASIC',
-      args: [cfg.eth, tradeBpsFor(account.address), contractAddress, 100n, encodeFunctionData({
+      args: [cfg.eth, 9900n, contractAddress, 100n, encodeFunctionData({
         abi: NadFunAbi,
         functionName: 'buyWithNative',
         args: [{
@@ -684,7 +683,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
     actions.push(encodeFunctionData({
       abi: zeroXActionsAbi,
       functionName: 'BASIC',
-      args: [cfg.eth, tradeBpsFor(account.address), contractAddress, 100n, encodeFunctionData({
+      args: [cfg.eth, 9900n, contractAddress, 100n, encodeFunctionData({
         abi: NadFunAbi,
         functionName: 'buy',
         args: [{
