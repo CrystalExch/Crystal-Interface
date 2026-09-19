@@ -3564,7 +3564,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       const withdrawLocked = userBal ? Boolean(userBal?.withdrawLocked) : null;
       const withdrawUnlockAt = userBal ? Number(userBal?.withdrawUnlockAt ?? 0) : null;
       const withdrawLockupRemaining = userBal ? Number(userBal?.withdrawLockupRemaining ?? 0) : null;
-
       setVaultList((prev: any[]) =>
         (Array.isArray(prev) ? prev : []).map((v: any) =>
           String(v?.address || '').toLowerCase() === String(vaddr).toLowerCase()
@@ -4235,6 +4234,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           const qAddr = safeAddr(v?.quoteAsset ?? v?.quote);
           const bAddr = safeAddr(v?.baseAsset ?? v?.base);
           const owner = String(v?.owner || '').toLowerCase();
+
           return {
             id: safeAddr(v?.id ?? v?.address),
             address: safeAddr(v?.address ?? v?.id),
@@ -4513,6 +4513,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         const summaryRes = await fetch(summaryUrl, { method: 'GET', signal: detailAbort.signal });
         if (!summaryRes.ok) throw new Error(`backend ${summaryRes.status}`);
         const data = await summaryRes.json();
+
         // a late response for the previous vault must not fill this vault's tables
         if (cancelled) { inFlight = false; return; }
 

@@ -1888,14 +1888,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
               <div className="meme-interface-token-metric">
                 <span className="meme-interface-metric-label">{t('liquidity')}</span>
                 {(() => {
-                  const nativeReserve = Number(memeTokenData?.reserveQuote || 0);
-                  const tokenReserve = Number(memeTokenData?.reserveBase || 0);
-                  const isCurve = memeTokenData?.status !== 'graduated' && nativeReserve > 0 && tokenReserve > 0;
-                  // On a bonding curve reserveQuote is virtual and includes V0, which is not withdrawable.
-                  // V0 = k / 1e27, so real exit liquidity is reserveQuote - V0.
-                  const v0 = isCurve ? (nativeReserve * tokenReserve) / 1e27 : 0;
-                  const withdrawable = isCurve ? Math.max(0, nativeReserve - v0) : nativeReserve * 2;
-                  const liquidityValue = withdrawable * monUsdPrice / 10 ** 18;
+                  const liquidityValue = Number(memeTokenData?.reserveQuote || 0) * 2 * monUsdPrice / 10 ** 18;
                   const isLowLiquidity = liquidityValue < 8000;
                   const liquidityContent = (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1px' }}>
