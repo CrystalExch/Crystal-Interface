@@ -1056,21 +1056,8 @@ const NAD_FUN_EVENTS = {
     signMessageAsync as any,
     trackerAccessRequested,
   );
-  const openPortfolioWalletsRef = useRef<Map<string, string>>(new Map());
-  const [portfolioWalletsVersion, setPortfolioWalletsVersion] = useState(0);
 
-  useEffect(() => {
-    const updateOpenPortfolioWallets = (event: Event) => {
-      const { id, address, open } = (event as CustomEvent).detail ?? {};
-      if (!id) return;
-      if (open && address) openPortfolioWalletsRef.current.set(id, String(address));
-      else openPortfolioWalletsRef.current.delete(id);
-      setPortfolioWalletsVersion(version => version + 1);
-    };
-    window.addEventListener('portfolio-popup-wallet-changed', updateOpenPortfolioWallets);
-    return () => window.removeEventListener('portfolio-popup-wallet-changed', updateOpenPortfolioWallets);
-  }, []);
-
+  const [openPortfolioWallet, setOpenPortfolioWallet] = useState('');
   const [trackerWidgetSnap, setTrackerWidgetSnap] = useState<'left' | 'right' | null>(null);
   const [trackerWidgetWidth, setTrackerWidgetWidth] = useState(400);
 
@@ -8229,7 +8216,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       subWallets.length,
       sellToken.tokenId,
       trackedWallets.map((wallet: any) => String(wallet?.address || '').toLowerCase()).join(','),
-      portfolioWalletsVersion
+      openPortfolioWallet
     ],
     queryFn: async () => {
       let gasEstimateCall: any = null;
@@ -8244,7 +8231,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         scaAddress,
         ...subWallets.map(w => w.address),
         ...trackedWalletsRef.current.map((w: any) => w?.address),
-        ...openPortfolioWalletsRef.current.values(),
+        openPortfolioWallet,
       ]) {
         const value = String(wallet || '');
         if (value && !balanceWalletMap.has(value.toLowerCase())) balanceWalletMap.set(value.toLowerCase(), value);
@@ -26599,6 +26586,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         </>
       )}
       <Header
+        setOpenPortfolioWallet={setOpenPortfolioWallet}
         forceOneCT={!!user && (user as any).type !== 'eoa'}
         onWithdrawOneCT={withdrawOneCTFunds}
         isWithdrawingOneCT={isWithdrawingOneCT}
@@ -26737,6 +26725,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             path="/meme/:tokenAddress"
             element={
               <MemeInterface
+                setOpenPortfolioWallet={setOpenPortfolioWallet}
                 sliderMode={'spot' === 'spot' ? spotSliderMode : trenchesSliderMode}
                 sliderPresets={'spot' === 'spot' ? spotSliderPresets : trenchesSliderPresets}
                 sliderIncrement={'spot' === 'spot' ? spotSliderIncrement : trenchesSliderIncrement}
@@ -27057,6 +27046,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           <Route path="/trackers"
             element={
               <Tracker
+                setOpenPortfolioWallet={setOpenPortfolioWallet}
                 trackedWallets={trackedWallets}
                 onWalletsChange={setTrackedWallets}
                 ownerAddress={scaAddress}
@@ -27353,6 +27343,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           onSnapChange={handlePNLWidgetSnapChange}
         />
         <WalletTrackerWidget
+          setOpenPortfolioWallet={setOpenPortfolioWallet}
           isOpen={isWalletTrackerWidgetOpen}
           onClose={() => setIsWalletTrackerWidgetOpen(false)}
           onSnapChange={handleWalletTrackerWidgetSnapChange}

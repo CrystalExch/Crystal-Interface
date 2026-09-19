@@ -126,6 +126,7 @@ interface MemeOrderCenterProps {
   onShareDataSelected?: (shareData: any) => void;
   sellToken: any;
   setSellToken: any;
+  setOpenPortfolioWallet: React.Dispatch<React.SetStateAction<string>>;
 }
 
 interface DevToken {
@@ -610,7 +611,8 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
   trackedWallets,
   onShareDataSelected,
   sellToken,
-  setSellToken
+  setSellToken,
+  setOpenPortfolioWallet
 }) => {
   const { t } = useLanguage();
 
@@ -2574,6 +2576,8 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
       {popupAddr && (
         <TraderPortfolioPopup
           traderAddress={popupAddr}
+          setOpenPortfolioWallet={setOpenPortfolioWallet}
+          walletTokenBalances={walletTokenBalances}
           onClose={() => setPopupAddr(null)}
           tokenList={tokenList}
           marketsData={marketsData}

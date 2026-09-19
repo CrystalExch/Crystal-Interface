@@ -153,6 +153,7 @@ interface MemeInterfaceProps {
   sellToken: any;
   setSellToken: any;
   usedRefAddress: `0x${string}`;
+  setOpenPortfolioWallet: React.Dispatch<React.SetStateAction<string>>;
 }
 
 const PAGE_SIZE = 100;
@@ -404,7 +405,8 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
   volume,
   sellToken,
   setSellToken,
-  usedRefAddress
+  usedRefAddress,
+  setOpenPortfolioWallet
 }) => {
   const { t } = useLanguage();
 
@@ -3453,6 +3455,8 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             style={{ display: isTradesTabVisible ? 'none' : 'flex' }}
           >
             <MemeTradesComponent
+              setOpenPortfolioWallet={setOpenPortfolioWallet}
+              walletTokenBalances={walletTokenBalances}
               tokenList={tokenList}
               trades={trades}
               tokendict={tokendict}
@@ -3484,6 +3488,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
           className={`meme-ordercenter ${mobileActiveView !== 'ordercenter' ? 'mobile-hidden' : ''}`}
         >
           <MemeOrderCenter
+            setOpenPortfolioWallet={setOpenPortfolioWallet}
             orderCenterHeight={orderCenterHeight}
             isVertDragging={isVertDragging}
             isOrderCenterVisible={true}

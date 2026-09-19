@@ -96,6 +96,7 @@ interface WalletTrackerWidgetProps {
   setSendTokenIn?: (token: any) => void;
   positions?: any[];
   trackedWalletsRef?: any;
+  setOpenPortfolioWallet: React.Dispatch<React.SetStateAction<string>>;
 }
 
 type TrackerTab = 'wallets' | 'trades' | 'monitor';
@@ -363,6 +364,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
   setSendTokenIn,
   positions = [],
   trackedWalletsRef,
+  setOpenPortfolioWallet,
 }) => {
   const { t } = useLanguage();
 
@@ -2434,6 +2436,8 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
       {selectedWalletAddress && (
         <TraderPortfolioPopup
           traderAddress={selectedWalletAddress}
+          setOpenPortfolioWallet={setOpenPortfolioWallet}
+          walletTokenBalances={walletTokenBalances}
           onClose={() => setSelectedWalletAddress(null)}
           tokenList={tokenList}
           marketsData={marketsData}

@@ -102,6 +102,7 @@ interface TrackerProps {
   onQuickBuy?: (token: any, amount: string, buttonType?: 'primary' | 'secondary') => Promise<void> | void;
   sharedQuickAmounts?: Record<TradeStatus, string>;
   loadingTokens?: Set<string>;
+  setOpenPortfolioWallet: React.Dispatch<React.SetStateAction<string>>;
 }
 
 type TrackerTab = 'wallets' | 'trades' | 'socials';
@@ -332,6 +333,7 @@ const Tracker: React.FC<TrackerProps> = ({
   onQuickBuy,
   sharedQuickAmounts = { new: '1000', graduating: '1000', graduated: '1000' },
   loadingTokens = new Set(),
+  setOpenPortfolioWallet,
 }) => {
   const { t } = useLanguage();
 
@@ -1847,6 +1849,8 @@ const Tracker: React.FC<TrackerProps> = ({
       {selectedWalletAddress && (
         <TraderPortfolioPopup
           traderAddress={selectedWalletAddress}
+          setOpenPortfolioWallet={setOpenPortfolioWallet}
+          walletTokenBalances={walletTokenBalances}
           onClose={() => setSelectedWalletAddress(null)}
           tokenList={tokenList}
           marketsData={marketsData}

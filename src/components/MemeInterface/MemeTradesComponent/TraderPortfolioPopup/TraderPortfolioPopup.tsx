@@ -61,6 +61,8 @@ interface TraderPortfolioPopupProps {
   logout?: () => void;
   handleSellClick?: any;
   address?: string;
+  setOpenPortfolioWallet: React.Dispatch<React.SetStateAction<string>>;
+  walletTokenBalances: { [address: string]: any };
 }
 
 const Tooltip: React.FC<{
@@ -215,6 +217,7 @@ const Tooltip: React.FC<{
     </div>
   );
 };
+
 const copyToClipboard = async (text: string, label = 'Address copied') => {
   const txId = `copy-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
   try {
@@ -279,6 +282,7 @@ const copyToClipboard = async (text: string, label = 'Address copied') => {
     }
   }
 };
+
 const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
   traderAddress,
   onClose,
@@ -296,17 +300,23 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
   walletNames = {},
   logout,
   handleSellClick,
-  address
+  address,
+  setOpenPortfolioWallet,
+  walletTokenBalances
 }) => {
   const { t } = useLanguage();
-  const popupIdRef = useRef(`portfolio-${Math.random().toString(36).slice(2)}`);
 
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent('portfolio-popup-wallet-changed', { detail: { id: popupIdRef.current, address: traderAddress, open: true } }));
+    if (!traderAddress) return;
+
+    setOpenPortfolioWallet(traderAddress);
+
     return () => {
-      window.dispatchEvent(new CustomEvent('portfolio-popup-wallet-changed', { detail: { id: popupIdRef.current, open: false } }));
+      setOpenPortfolioWallet((current) =>
+        current === traderAddress ? '' : current
+      );
     };
-  }, [traderAddress]);
+  }, [traderAddress, setOpenPortfolioWallet]);
 
   const getWalletDisplayName = useCallback(() => {
     const tracked = trackedWallets?.find(
@@ -732,7 +742,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
     const positionsValue = displayTraderPositions.reduce((sum, p) => {
       return sum + (Number(p.remainingTokens) / 1e18 * (p.lastPrice || 0));
     }, 0);
-    setTotalAccountValue((traderMonBalance + positionsValue) * monUsdPrice);
+    setTotalAccountValue((Number(walletTokenBalances?.[traderAddress]?.[settings.chainConfig[activechain]?.eth] ?? 0) / 1e18 + positionsValue) * monUsdPrice);
   }, [traderMonBalance, monUsdPrice, displayTraderPositions]);
   
   const handleBackdropClick = (e: React.MouseEvent) => {

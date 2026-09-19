@@ -1,5 +1,5 @@
 import { useLanguage } from '../../../contexts/LanguageContext';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Dispatch, SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import filledcup from '../../../assets/filledcup.svg';
@@ -265,6 +265,8 @@ interface Props {
   positions: any[];
   onSellPosition?: (position: Position, monAmount: string, isPercent: boolean) => void;
   onShareDataSelected?: (shareData: any) => void;
+  setOpenPortfolioWallet: Dispatch<SetStateAction<string>>;
+  walletTokenBalances: { [address: string]: any };
 }
 
 export default function MemeTradesComponent({
@@ -291,6 +293,8 @@ export default function MemeTradesComponent({
   positions,
   onSellPosition,
   onShareDataSelected,
+  setOpenPortfolioWallet,
+  walletTokenBalances,
 }: Props) {
   const { t } = useLanguage();
 
@@ -968,6 +972,8 @@ export default function MemeTradesComponent({
       {popupAddr && (
         <TraderPortfolioPopup
           traderAddress={popupAddr}
+          setOpenPortfolioWallet={setOpenPortfolioWallet}
+          walletTokenBalances={walletTokenBalances}
           onClose={() => setPopupAddr(null)}
           tokenList={tokenList}
           marketsData={marketsData}

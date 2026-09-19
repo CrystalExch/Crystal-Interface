@@ -107,6 +107,7 @@ interface HeaderProps {
   nonces: React.MutableRefObject<Map<string, any>>;
   scaAddress: string;
   memePositions: any;
+  setOpenPortfolioWallet: React.Dispatch<React.SetStateAction<string>>;
 }
 
 const Tooltip: React.FC<{
@@ -312,7 +313,8 @@ const Header: React.FC<HeaderProps> = ({
   client,
   selectedWallets,
   nonces,
-  memePositions
+  memePositions,
+  setOpenPortfolioWallet
 }) => {
   const { t } = useLanguage();
 
@@ -682,15 +684,14 @@ const Header: React.FC<HeaderProps> = ({
     if (num >= 1) return num.toLocaleString("en-US", { maximumFractionDigits: decimals });
     return num.toFixed(Math.min(decimals, 8));
   };
+  
   const getWalletTokenCount = (address: string) => {
     const balances = walletTokenBalances[address];
     if (!balances) return 0;
 
-    const ethAddress = settings.chainConfig[activechain]?.eth;
     let count = 0;
-
     for (const [tokenAddr, balance] of Object.entries(balances)) {
-      if (tokenAddr !== ethAddress && balance && BigInt(balance.toString()) > 0n) {
+      if (tokenAddr !== settings.chainConfig[activechain]?.eth && balance && BigInt(balance.toString()) > 0n) {
         count++;
       }
     }
@@ -701,9 +702,8 @@ const Header: React.FC<HeaderProps> = ({
     const balances = walletTokenBalances[address];
     if (!balances || !tokenList.length) return 0;
 
-    const ethToken = tokenList.find(t => t.address === settings.chainConfig[activechain]?.eth);
-    if (ethToken && balances[ethToken.address]) {
-      return Number(balances[ethToken.address]) / 10 ** Number(ethToken.decimals);
+    if (balances[settings.chainConfig[activechain]?.eth]) {
+      return Number(balances[settings.chainConfig[activechain]?.eth]) / 10 ** Number(18);
     }
     return 0;
   };
@@ -1348,6 +1348,8 @@ const Header: React.FC<HeaderProps> = ({
       {isTraderPortfolioOpen && displayAddress && (
         <TraderPortfolioPopup
           traderAddress={displayAddress}
+          setOpenPortfolioWallet={setOpenPortfolioWallet}
+          walletTokenBalances={walletTokenBalances}
           onClose={() => setIsTraderPortfolioOpen(false)}
           tokenList={tokenList}
           marketsData={marketsData || []}
