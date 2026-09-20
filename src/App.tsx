@@ -220,6 +220,8 @@ import { formatTime } from './utils/formatTime.ts';
 import { formatCommas, formatSubscript } from './utils/numberDisplayFormat';
 import { formatDisplay, formatSig } from './components/OrderCenter/utils/formatDisplay.ts';
 import { loadBuyPresets, loadSellPresets, saveBuyPresets, updateBuyPreset, updateSellPreset } from './utils/presetManager';
+import LaunchGate from './components/LaunchGate';
+import { LAUNCH_HOME, LAUNCH_LOCKED } from './launchMode';
 import { DEFAULT_GRAPH_URL, DEFAULT_RPC_URL, settings } from './settings.ts';
 import { subscribeBackendChannel } from './utils/backendSocket';
 
@@ -4817,7 +4819,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   // on market select
   const onMarketSelect = useCallback((market: { quoteAddress: any; baseAddress: any; }) => {
-    if (!['swap', 'limit', 'send', 'scale', 'market'].includes(location.pathname.slice(1))) {
+    if (!LAUNCH_LOCKED && !['swap', 'limit', 'send', 'scale', 'market'].includes(location.pathname.slice(1))) {
       if (simpleView) {
         navigate('/swap');
       }
@@ -13579,10 +13581,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         const newSimpleView = !simpleView;
         setSimpleView(newSimpleView);
 
-        if (newSimpleView) {
-          navigate('/swap');
-        } else {
-          navigate('/market');
+        if (!LAUNCH_LOCKED) {
+          navigate(newSimpleView ? '/swap' : '/market');
         }
         return;
       }
@@ -26670,10 +26670,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           return total > 0 ? `${total}px` : '0px';
         })(),
       }}>
+        <LaunchGate />
         <Suspense fallback={<div className="route-chunk-loading" />}>
         <Routes>
-          <Route path="/" element={<Navigate to="/market" replace />} />
-          <Route path="*" element={<Navigate to="/market" replace />} />
+          <Route path="/" element={<Navigate to={LAUNCH_LOCKED ? LAUNCH_HOME : "/market"} replace />} />
+          <Route path="*" element={<Navigate to={LAUNCH_LOCKED ? LAUNCH_HOME : "/market"} replace />} />
           <Route path="/spectra"
             element={
               <TokenExplorer

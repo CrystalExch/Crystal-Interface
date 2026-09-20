@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import GatedLink from './GatedLink';
 import './SidebarNav.css';
 import { useLanguage } from '../../contexts/LanguageContext';
 import candlestick from '../../assets/candlestick.png';
@@ -122,13 +123,13 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
           onMouseLeave={handleSidebarMouseLeave}
         >
           {!isMobile && (
-            <Link to="/" className="sidebar-logo" onClick={handleLinkClick}>
+            <GatedLink to="/" className="sidebar-logo" onClick={handleLinkClick}>
               <img src={backgroundlesslogo} className="sidebar-logo-image" />
               <span className={`sidebar-logo-text ${isResizing ? 'no-transition' : ''}`}>CRYSTAL</span>
-            </Link>
+            </GatedLink>
           )}
           <div className="sidebar-links">
-            <Link
+            <GatedLink
               to="/market"
               className={`view-mode-button ${path === '/market' || (isTradingPage && !simpleView) ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
               onClick={(e) => {
@@ -142,8 +143,8 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
             >
               <img src={candlestick} className="sidebar-icon" />
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('trade')}</span>
-            </Link>
-            {/* <Link
+            </GatedLink>
+            {/* <GatedLink
               to="/perps"
               className={`page-mode-button ${path.startsWith('/perps') 
                   ? 'active'
@@ -153,16 +154,16 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
             >
               <img src={perps} className="sidebar-icon" />
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('Perpetuals')}</span>
-            </Link> */}
-            <Link
+            </GatedLink> */}
+            <GatedLink
               to="/spectra"
               className={`page-mode-button ${path === '/spectra' ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
               onClick={handleLinkClick}
             >
               <img src={explorer} className="sidebar-icon" />
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('spectra')}</span>
-            </Link>
-            <Link
+            </GatedLink>
+            <GatedLink
               to="/swap"
               className={`view-mode-button ${path === '/swap' || (isTradingPage && simpleView) ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
               onClick={(e) => {
@@ -176,8 +177,8 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
             >
               <img src={swap} className="sidebar-icon" />
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('swap')}</span>
-            </Link>
-            <Link
+            </GatedLink>
+            <GatedLink
               to="/earn"
               className={`page-mode-button ${path === '/earn' || path.startsWith('/earn/liquidity') || path.startsWith('/earn/vaults')
                   ? 'active'
@@ -189,8 +190,8 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>
                 {t('earn')}
               </span>
-            </Link>
-            <Link
+            </GatedLink>
+            <GatedLink
               to="/pre-deposit"
               className={`page-mode-button ${path.startsWith('/pre-deposit') ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
               onClick={handleLinkClick}
@@ -199,52 +200,52 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>
                 {t('preDeposit')}
               </span>
-            </Link>
-            <Link
+            </GatedLink>
+            <GatedLink
               to="/portfolio"
               className={`page-mode-button ${path === '/portfolio' ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
               onClick={handleLinkClick}
             >
               <img src={portfolio} className="sidebar-icon" />
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('portfolio')}</span>
-            </Link>
+            </GatedLink>
             {!isMobile && (
-              <Link
+              <GatedLink
                 to="/referrals"
                 className={`page-mode-button ${path === '/referrals' ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
                 onClick={handleLinkClick}
               >
                 <img src={referrals} className="sidebar-icon" />
                 <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('referrals')}</span>
-              </Link>
+              </GatedLink>
             )}
-            {!isMobile && <Link
+            {!isMobile && <GatedLink
               to="/trackers"
               className={`page-mode-button ${path === '/trackers' ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
               onClick={handleLinkClick}
             >
               <img src={tracker} className="sidebar-icon" />
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('Trackers')}</span>
-            </Link>}
+            </GatedLink>}
             {/* leaderboard is hidden until its backend lands
             {!isMobile && (
-              <Link
+              <GatedLink
                 to="/leaderboard"
                 className={`page-mode-button ${path === '/leaderboard' ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
                 onClick={handleLinkClick}
               >
                 <img src={leaderboard} className="sidebar-icon" />
                 <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('leaderboard')}</span>
-              </Link>
+              </GatedLink>
             )} */}
-            {/* <Link
+            {/* <GatedLink
               to="/lending"
               className={`page-mode-button ${path === '/lending' ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
               onClick={handleLinkClick}
             >
               <img src={vaults} className="sidebar-icon" />
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('Lending')}</span>
-            </Link> */}
+            </GatedLink> */}
 
             {isMobile && (
               <button
@@ -334,33 +335,33 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
             </div>
 
             <div className="mobile-menu-content">
-              <Link
+              <GatedLink
                 to="/referrals"
                 className="mobile-menu-item"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 <img src={referrals} className="mobile-menu-icon" />
                 <span>{t('referrals')}</span>
-              </Link>
+              </GatedLink>
 
-              <Link
+              <GatedLink
                 to="/trackers"
                 className="mobile-menu-item"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 <img src={tracker} className="mobile-menu-icon" />
                 <span>{t('Trackers')}</span>
-              </Link>
+              </GatedLink>
 
               {/* leaderboard is hidden until its backend lands
-              <Link
+              <GatedLink
                 to="/leaderboard"
                 className="mobile-menu-item"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 <img src={leaderboard} className="mobile-menu-icon" />
                 <span>{t('leaderboard')}</span>
-              </Link> */}
+              </GatedLink> */}
 
               <a
                 href="https://docs.crystal.exchange"
