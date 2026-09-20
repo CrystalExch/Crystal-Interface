@@ -6335,8 +6335,8 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                         </svg>
                         <span>
                           {!activeWalletPrivateKey
-                            ? 'Enable 1CT'
-                            : 'Add Wallet'}
+                            ? t('enable1ct')
+                            : t('addWallet')}
                         </span>
                       </div>
                     )}

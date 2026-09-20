@@ -871,6 +871,8 @@ const jp: Record<string, string> = {
   oneClickTrading: "ワンクリック取引",
   approveTransactionsInstantlyFromAnEmbeddedWallet: "埋め込みウォレットから即座に取引を承認",
   enable1ct: "1CTを有効化",
+  enable1ctFirst: "先に1CTを有効化",
+  managePresets: "プリセットを管理",
   createNewVault: "新しい保管庫を作成",
   vaultName: "保管庫名",
   enterVaultName: "保管庫名を入力",

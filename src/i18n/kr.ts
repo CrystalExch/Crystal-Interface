@@ -871,6 +871,8 @@ const kr: Record<string, string> = {
   oneClickTrading: "원클릭 트레이딩",
   approveTransactionsInstantlyFromAnEmbeddedWallet: "내장 지갑에서 즉시 거래를 승인하세요",
   enable1ct: "1CT 활성화",
+  enable1ctFirst: "먼저 1CT를 활성화하세요",
+  managePresets: "프리셋 관리",
   createNewVault: "새 볼트 만들기",
   vaultName: "볼트 이름",
   enterVaultName: "볼트 이름 입력",

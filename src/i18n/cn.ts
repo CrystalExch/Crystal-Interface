@@ -871,6 +871,8 @@ const cn: Record<string, string> = {
   oneClickTrading: "一键交易",
   approveTransactionsInstantlyFromAnEmbeddedWallet: "通过内嵌钱包即时批准交易",
   enable1ct: "启用 1CT",
+  enable1ctFirst: "请先启用 1CT",
+  managePresets: "管理预设",
   createNewVault: "创建新金库",
   vaultName: "金库名称",
   enterVaultName: "输入金库名称",

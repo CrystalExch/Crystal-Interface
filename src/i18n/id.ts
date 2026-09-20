@@ -875,6 +875,8 @@ const id: Record<string, string> = {
   oneClickTrading: "Trading Satu Klik",
   approveTransactionsInstantlyFromAnEmbeddedWallet: "Setujui transaksi seketika dari dompet tertanam",
   enable1ct: "Aktifkan 1CT",
+  enable1ctFirst: "Aktifkan 1CT dulu",
+  managePresets: "Kelola Preset",
   createNewVault: "Buat Vault Baru",
   vaultName: "Nama Vault",
   enterVaultName: "Masukkan nama vault",

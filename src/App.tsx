@@ -18984,7 +18984,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             <span style={{ opacity: 0 }}>{t('enable1ct')}</span>
                           </div>
                         ) : (
-                          'Enable 1CT'
+                          t('enable1ct')
                         )}
                       </button>
                     </div>

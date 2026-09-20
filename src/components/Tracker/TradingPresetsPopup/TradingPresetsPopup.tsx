@@ -123,7 +123,7 @@ const TradingPresetsPopup: React.FC<TradingPresetsPopupProps> = ({ onClose, buyP
                 className={`trading-preset-tab ${activePreset === preset ? 'active' : ''}`}
                 onClick={() => handlePresetChange(preset)}
               >
-                PRESET {preset}
+                {t(`preset${preset}`)}
               </button>
             ))}
           </div>

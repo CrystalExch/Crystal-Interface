@@ -2466,7 +2466,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
           </div>
 
           <div className="meme-oc-right-controls">
-            <Tooltip content="Enable 1CT First" disabled={!!activeWalletPrivateKey} className="meme-oc-quickbuy-tooltip">
+            <Tooltip content={t('enable1ctFirst')} disabled={!!activeWalletPrivateKey} className="meme-oc-quickbuy-tooltip">
               <button
                 onClick={onToggleWidget}
                 className={`meme-oc-quickbuy-button ${isWidgetOpen ? 'active' : ''}`}

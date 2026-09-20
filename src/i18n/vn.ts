@@ -871,6 +871,8 @@ const vn: Record<string, string> = {
   oneClickTrading: "Giao dịch một chạm",
   approveTransactionsInstantlyFromAnEmbeddedWallet: "Phê duyệt giao dịch tức thì từ ví tích hợp",
   enable1ct: "Bật 1CT",
+  enable1ctFirst: "Bật 1CT trước",
+  managePresets: "Quản lý preset",
   createNewVault: "Tạo kho mới",
   vaultName: "Tên kho",
   enterVaultName: "Nhập tên kho",

@@ -871,6 +871,8 @@ const ph: Record<string, string> = {
   oneClickTrading: "One-Click Trading",
   approveTransactionsInstantlyFromAnEmbeddedWallet: "Aprubahan agad ang mga transaksyon mula sa embedded wallet",
   enable1ct: "I-enable ang 1CT",
+  enable1ctFirst: "I-enable muna ang 1CT",
+  managePresets: "Pamahalaan ang Presets",
   createNewVault: "Gumawa ng Bagong Vault",
   vaultName: "Pangalan ng Vault",
   enterVaultName: "Ilagay ang pangalan ng vault",

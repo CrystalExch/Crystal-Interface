@@ -871,6 +871,8 @@ const es: Record<string, string> = {
   oneClickTrading: "Trading con un clic",
   approveTransactionsInstantlyFromAnEmbeddedWallet: "Aprueba transacciones al instante desde una cartera integrada",
   enable1ct: "Activar 1CT",
+  enable1ctFirst: "Activa 1CT primero",
+  managePresets: "Gestionar presets",
   createNewVault: "Crear nueva bóveda",
   vaultName: "Nombre de la bóveda",
   enterVaultName: "Introduce el nombre de la bóveda",

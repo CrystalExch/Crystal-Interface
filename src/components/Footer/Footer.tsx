@@ -415,7 +415,7 @@ const Footer: React.FC<FooterProps> = ({
       <div className="footer-content-left">
         <div className="footer-left">
           <div className="footer-left-side">
-            <Tooltip content="Manage Presets">
+            <Tooltip content={t('managePresets')}>
               <div
                 className="footer-preset-button"
                 onClick={() => setpopup(37)}
@@ -678,7 +678,7 @@ const Footer: React.FC<FooterProps> = ({
                           <line x1="12" y1="5" x2="12" y2="19"></line>
                           <line x1="5" y1="12" x2="19" y2="12"></line>
                         </svg>
-                        <span>{!activeWalletPrivateKey ? 'Enable 1CT' : 'Add Wallet'}</span>
+                        <span>{!activeWalletPrivateKey ? t('enable1ct') : t('addWallet')}</span>
                       </div>
                     )}
                   </div>

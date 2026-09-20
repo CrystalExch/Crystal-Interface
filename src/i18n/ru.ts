@@ -872,6 +872,8 @@ const ru: Record<string, string> = {
   oneClickTrading: "Торговля в один клик",
   approveTransactionsInstantlyFromAnEmbeddedWallet: "Мгновенно подтверждайте транзакции из встроенного кошелька",
   enable1ct: "Включить 1CT",
+  enable1ctFirst: "Сначала включите 1CT",
+  managePresets: "Управление пресетами",
   createNewVault: "Создать хранилище",
   vaultName: "Название хранилища",
   enterVaultName: "Введите название хранилища",

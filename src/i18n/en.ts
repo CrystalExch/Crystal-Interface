@@ -873,6 +873,8 @@ const en: Record<string, string> = {
   oneClickTrading: "One-Click Trading",
   approveTransactionsInstantlyFromAnEmbeddedWallet: "Approve transactions instantly from an embedded wallet",
   enable1ct: "Enable 1CT",
+  enable1ctFirst: "Enable 1CT First",
+  managePresets: "Manage Presets",
   withdrawToMain: "Withdraw to Main",
   withdrawingToMain: "Withdrawing...",
   createNewVault: "Create New Vault",
