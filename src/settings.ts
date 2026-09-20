@@ -1,3 +1,4 @@
+import { contractSet } from './contractSet';
 import iconmonad from './assets/iconmonad.png';
 import iconwmonad from './assets/iconwmonad.png';
 import iconusdc from './assets/iconusdc.png';
@@ -30,7 +31,7 @@ export const settings: any = {
   useAdv: true,
   graphKey: '95767afd668f34593027c5487b67523e',
   perpsEndpoint: 'https://api.hyperliquid.xyz/info',
-  backend: 'https://crystal-api-dev.yellowfield-3f176fc9.japaneast.azurecontainerapps.io',
+  backend: contractSet.backend,
   chains: [
     {
       id: 143,
@@ -72,11 +73,11 @@ export const settings: any = {
       weth: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A',
       usdc: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603',
       balancegetter: '0xebf5B146e57DcB4Be92778BeB4a79A781951Aee1' as `0x${string}`,
-      router: '0x4De0D89d8DE993cD8a71a836BBD4fbB57436bfc3' as `0x${string}`,
+      router: contractSet.router as `0x${string}`,
       referralManager: '0xebf5B146e57DcB4Be92778BeB4a79A781951Aee1' as `0x${string}`,
-      launchpadRouter: '0x4De0D89d8DE993cD8a71a836BBD4fbB57436bfc3' as `0x${string}`,
-      crystalVaults: "0xc0f461758fEad3D77971e7d5386cE0dBde03d9c8" as `0x${string}`,
-      crystalVaultsLegacyList: [] as `0x${string}`[],
+      launchpadRouter: contractSet.router as `0x${string}`,
+      crystalVaults: contractSet.vaultFactory as `0x${string}`,
+      crystalVaultsLegacyList: [...contractSet.vaultFactoryLegacy] as `0x${string}`[],
       multicall3: '0xcA11bde05977b3631167028862bE2a173976CA11' as `0x${string}`,
       firstblock: 0,
       ethticker: 'MON',
@@ -106,13 +107,13 @@ export const settings: any = {
           baseAddress: '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',
           quoteDecimals: BigInt(6),
           baseDecimals: BigInt(18),
-          address: '0x0176CdcE62f9ce4c95DD2aC12D113C4E620a956E'.toLowerCase(),
-          marketType: 2,
+          address: contractSet.monUsdcMarket.toLowerCase(),
+          marketType: contractSet.monUsdcMarketType,
           precision: 5,
           scaleFactor: BigInt(10 ** 21),
           priceFactor: BigInt(1000000000),
           tickSize: BigInt(1),
-          minSize: BigInt(1000000),
+          minSize: contractSet.monUsdcMinSize,
           maxPrice: BigInt(1000000000000000),
           fee: BigInt(99970),
           makerRebate: BigInt(99995),
@@ -130,13 +131,13 @@ export const settings: any = {
           baseAddress: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A',
           quoteDecimals: BigInt(6),
           baseDecimals: BigInt(18),
-          address: '0x0176CdcE62f9ce4c95DD2aC12D113C4E620a956E'.toLowerCase(),
-          marketType: 2,
+          address: contractSet.monUsdcMarket.toLowerCase(),
+          marketType: contractSet.monUsdcMarketType,
           precision: 5,
           scaleFactor: BigInt(10 ** 21),
           priceFactor: BigInt(1000000000),
           tickSize: BigInt(1),
-          minSize: BigInt(1000000),
+          minSize: contractSet.monUsdcMinSize,
           maxPrice: BigInt(1000000000000000),
           fee: BigInt(99970),
           makerRebate: BigInt(99995),
@@ -215,7 +216,7 @@ export const settings: any = {
         // },
       },
       addresstomarket: Object.fromEntries([
-        ['0x0176CdcE62f9ce4c95DD2aC12D113C4E620a956E', 'MONUSDC'],
+        [contractSet.monUsdcMarket, 'MONUSDC'],
         // ['0x6C46B8B533C957658A0A0b88Dd4e62cf0e3E731f', 'AUSDUSDC'],
         // ['0x97614f94D2d6cc4aC9596F63720c290F7831C8A3', 'XAUt0USDC'],
         // ['0xe44D234F9147cf15c0d214A499b2145eB849A6f6', 'cbBTCUSDC']
