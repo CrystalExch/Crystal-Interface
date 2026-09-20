@@ -44,6 +44,7 @@ import { CrystalDataHelperAbi } from '../../abis/CrystalDataHelperAbi.ts';
 import { loadBuyPresets } from '../../utils/presetManager';
 import { readContracts } from '@wagmi/core';
 import { config } from '../../wagmi.ts';
+import { tradeBpsFor } from '../../utils/terminalFee';
 
 interface GqlPosition {
   tokenId: string;
@@ -786,7 +787,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                   functionName: 'BASIC',
                   args: [
                     appSettings.chainConfig[activechain].eth,
-                    9900n,
+                    tradeBpsFor(addr),
                     contractAddress,
                     100n,
                     encodeFunctionData({
@@ -839,7 +840,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                   functionName: 'BASIC',
                   args: [
                     appSettings.chainConfig[activechain].eth,
-                    9900n,
+                    tradeBpsFor(addr),
                     contractAddress,
                     100n,
                     encodeFunctionData({
@@ -934,7 +935,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                   functionName: 'BASIC',
                   args: [
                     appSettings.chainConfig[activechain].eth,
-                    9900n,
+                    tradeBpsFor(account.address),
                     contractAddress,
                     100n,
                     encodeFunctionData({
@@ -987,7 +988,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
                   functionName: 'BASIC',
                   args: [
                     appSettings.chainConfig[activechain].eth,
-                    9900n,
+                    tradeBpsFor(account.address),
                     contractAddress,
                     100n,
                     encodeFunctionData({

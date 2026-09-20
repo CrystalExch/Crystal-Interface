@@ -32,6 +32,7 @@ import { NadFunAbi } from '../../abis/NadFun.ts';
 import { zeroXActionsAbi } from '../../abis/zeroXActionsAbi.ts';
 import { zeroXAbi } from '../../abis/zeroXAbi.ts';
 import { settings as appSettings } from '../../settings';
+import { tradeBpsFor } from '../../utils/terminalFee';
 
 interface Language {
   code: string;
