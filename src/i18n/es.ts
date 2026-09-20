@@ -1387,6 +1387,7 @@ const es: Record<string, string> = {
   vaultDepositors: "Depositantes",
   holdingWeight: "Peso",
   periodReturn: "Rendimiento",
+  sinceLaunch: "desde el lanzamiento",
   yourPnl: "Tu PnL",
   viewFullVault: "Ver bóveda completa",
   vaultStatusActive: "Activa",

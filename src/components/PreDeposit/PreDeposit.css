@@ -295,6 +295,7 @@
 }
 
 .predeposit-stat dd {
+  margin-top: auto;
   overflow: hidden;
   font-size: 1rem;
   font-weight: 300;

@@ -1387,6 +1387,7 @@ const vn: Record<string, string> = {
   vaultDepositors: "Người gửi",
   holdingWeight: "Tỷ trọng",
   periodReturn: "Lợi nhuận",
+  sinceLaunch: "từ khi ra mắt",
   yourPnl: "PnL của bạn",
   viewFullVault: "Xem toàn bộ kho",
   vaultStatusActive: "Hoạt động",

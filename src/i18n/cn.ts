@@ -1387,6 +1387,7 @@ const cn: Record<string, string> = {
   vaultDepositors: "存款人数",
   holdingWeight: "占比",
   periodReturn: "收益率",
+  sinceLaunch: "自上线以来",
   yourPnl: "你的盈亏",
   viewFullVault: "查看完整金库",
   vaultStatusActive: "运行中",

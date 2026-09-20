@@ -491,8 +491,9 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
   const renderApyStat = (vault: any) => {
     const n = Number(vault?.apyPct);
     const known = vault?.apyPct != null && Number.isFinite(n);
-    const win = apyWindowLabel(vault?.apyWindowSecs);
-    const head = vault?.apyMode === "period" ? t("periodReturn") : "APY";
+    const period = vault?.apyMode === "period";
+    const win = period ? t("sinceLaunch") : apyWindowLabel(vault?.apyWindowSecs);
+    const head = period ? t("periodReturn") : "APY";
     return (
       <div className="predeposit-stat">
         <dt className="predeposit-label">{win ? `${head} (${win})` : head}</dt>

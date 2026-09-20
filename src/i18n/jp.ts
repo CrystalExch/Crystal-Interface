@@ -1387,6 +1387,7 @@ const jp: Record<string, string> = {
   vaultDepositors: "預入者数",
   holdingWeight: "比率",
   periodReturn: "リターン",
+  sinceLaunch: "ローンチ以降",
   yourPnl: "あなたの損益",
   viewFullVault: "保管庫の詳細を表示",
   vaultStatusActive: "稼働中",

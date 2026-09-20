@@ -1391,6 +1391,7 @@ const id: Record<string, string> = {
   vaultDepositors: "Penyetor",
   holdingWeight: "Bobot",
   periodReturn: "Imbal Hasil",
+  sinceLaunch: "sejak diluncurkan",
   yourPnl: "PnL Anda",
   viewFullVault: "Lihat vault lengkap",
   vaultStatusActive: "Aktif",

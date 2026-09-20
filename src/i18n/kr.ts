@@ -1387,6 +1387,7 @@ const kr: Record<string, string> = {
   vaultDepositors: "예치자 수",
   holdingWeight: "비중",
   periodReturn: "수익률",
+  sinceLaunch: "출시 이후",
   yourPnl: "내 손익",
   viewFullVault: "볼트 전체 보기",
   vaultStatusActive: "활성",

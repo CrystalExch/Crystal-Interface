@@ -1387,6 +1387,7 @@ const ph: Record<string, string> = {
   vaultDepositors: "Mga Depositor",
   holdingWeight: "Bahagdan",
   periodReturn: "Kita",
+  sinceLaunch: "mula nang ilunsad",
   yourPnl: "Iyong PnL",
   viewFullVault: "Tingnan ang buong vault",
   vaultStatusActive: "Aktibo",

@@ -1388,6 +1388,7 @@ const ru: Record<string, string> = {
   vaultDepositors: "Вкладчики",
   holdingWeight: "Доля",
   periodReturn: "Доходность",
+  sinceLaunch: "с запуска",
   yourPnl: "Ваш PnL",
   viewFullVault: "Подробнее о хранилище",
   vaultStatusActive: "Активно",
