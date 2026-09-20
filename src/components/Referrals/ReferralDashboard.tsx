@@ -2,7 +2,6 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useState } from 'react';
 import { Share2 } from 'lucide-react';
 import EnterCode from './EnterACode';
-import ReferralResources from './ReferralResources';
 // hidden until it reads real standings instead of mock rows
 // import Leaderboard from './Leaderboard';
 import SeasonCard from './SeasonCard';
@@ -248,9 +247,6 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
               />
             </div>
           </div>
-
-          {/* Marketing Resources */}
-          <ReferralResources />
         </div>
         {/* )} */}
       </div>

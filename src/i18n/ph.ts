@@ -230,7 +230,7 @@ const ph: Record<string, string> = {
     noSelfRefer: "Hindi mo puwedeng gamitin ang sarili mong code",
     customizeWarning: "Pag binago mo ang custom link, hindi na gagana ang luma.",
     createWarning: "Gumawa ng custom referral link",
-    referralSubtitle: "Makakuha ng 25% fee discount gamit ang referral code!",
+    referralSubtitle: "Gamitin ang code ng kaibigan o creator — kikita sila ng bahagi ng iyong trading fees, at may sarili kang bonus pagsapit ng 10,000 puntos.",
     yourLink: "Iyong referral link:",
     createCode: "Gumawa ng referral code",
     signTxn: "Pirmahan ang Tx",

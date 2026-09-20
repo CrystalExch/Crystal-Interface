@@ -230,7 +230,7 @@ const cn: Record<string, string> = {
     noSelfRefer: "您不能使用自己的推荐码",
     customizeWarning: "如果您更改自定义链接，之前的链接将停止工作。",
     createWarning: "创建自定义推荐链接",
-    referralSubtitle: "使用朋友或创作者的推荐码获得25%的费用折扣！",
+    referralSubtitle: "使用好友或创作者的推荐码 — 他们可分得你交易手续费的一部分，你达到 10,000 积分时也会获得奖励。",
     yourLink: "您的推荐链接：",
     createCode: "创建推荐码",
     signTxn: "签署交易",

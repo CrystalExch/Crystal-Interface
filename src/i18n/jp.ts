@@ -230,7 +230,7 @@ const jp: Record<string, string> = {
     noSelfRefer: "自分の紹介コードは使用できません",
     customizeWarning: "カスタムリンクを変更すると、以前のリンクが機能しなくなります。",
     createWarning: "カスタム紹介リンクを作成",
-    referralSubtitle: "友人やクリエイターの紹介コードを使用して25％の手数料割引を受けましょう！",
+    referralSubtitle: "友人やクリエイターのコードを使うと、相手はあなたの取引手数料の一部を受け取り、あなたも10,000ポイント到達時にボーナスを獲得できます。",
     yourLink: "あなたの紹介リンク：",
     createCode: "紹介コードを作成",
     signTxn: "トランザクションに署名",

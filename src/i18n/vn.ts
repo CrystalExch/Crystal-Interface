@@ -230,7 +230,7 @@ const vn: Record<string, string> = {
     noSelfRefer: 'Không thể dùng mã của chính bạn',
     customizeWarning: 'Link cũ sẽ ngưng khi thay đổi.',
     createWarning: 'Tạo link giới thiệu tuỳ chỉnh',
-    referralSubtitle: 'Giảm 25% phí khi dùng mã của bạn bè!',
+    referralSubtitle: "Dùng mã của bạn bè hoặc creator — họ nhận một phần phí giao dịch của bạn, còn bạn nhận thưởng riêng khi đạt 10.000 điểm.",
     yourLink: 'Link của bạn:',
     createCode: 'Tạo Mã',
     signTxn: 'Ký Tx',
