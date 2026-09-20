@@ -1,4 +1,4 @@
-export const LAUNCH_LOCKED = false;
+export const LAUNCH_LOCKED = true;
 export const LAUNCH_HOME = '/pre-deposit';
 
 const LAUNCH_PATHS = ['/pre-deposit', '/earn/vaults', '/referrals'];
