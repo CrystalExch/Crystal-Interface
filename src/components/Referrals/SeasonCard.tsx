@@ -157,7 +157,7 @@ const SeasonCard: React.FC<SeasonCardProps> = ({ season, connected }) => {
           <span className="season-stat-label season-tiers-label">{t('seasonBadgesLabel')}</span>
           <div className="season-tier-row">
             {TIERS.map(item => (
-              <div className={`season-tier ${connected && item.key === tier.key ? 'is-held' : ''}`} key={item.key}>
+              <div className="season-tier" key={item.key}>
                 <div className={`season-tier-orb ${item.key}`}>
                   <img src={item.img} alt="" />
                 </div>
