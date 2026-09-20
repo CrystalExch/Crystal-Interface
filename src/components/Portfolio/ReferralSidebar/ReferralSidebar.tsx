@@ -405,9 +405,9 @@ const ReferralSidebar: React.FC<ReferralSidebarProps> = ({
               <div className="loading-spinner"></div>
             </>
           ) : totalClaimableFees === 0 ? (
-            'Nothing to Claim'
+            t('nothingtoclaim')
           ) : (
-            'Claim Fees'
+            t('claimfees')
           )}
         </button>
       </div>

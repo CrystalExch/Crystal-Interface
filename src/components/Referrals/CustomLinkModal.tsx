@@ -1,24 +1,8 @@
 import { useCallback, useState } from 'react';
 import closebutton from '../../assets/close_button.png';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { settings } from '../../settings.ts';
 import './CustomLinkModal.css';
-
-// Temporary translation function
-const t = (key: string) => {
-  const translations: Record<string, string> = {
-    'create': 'Create Referral Code',
-    'customize': 'Customize Referral Code',
-    'createWarning': 'Choose a unique code for your referral link. This cannot be changed later.',
-    'customizeWarning': 'Update your referral code. Note: This will replace your existing code.',
-    'enteracode': 'Enter a code',
-    'createCode': 'Enter your referral code',
-    'yourLink': 'Your referral link:',
-    'signTxn': 'Signing...',
-    'switchto': 'Switch to',
-    'connectWallet': 'Connect Wallet',
-  };
-  return translations[key] || key;
-};
 
 const CustomLinkModal = ({
   isOpen,
@@ -45,6 +29,7 @@ const CustomLinkModal = ({
   error: any;
   account: any;
 }) => {
+  const { t } = useLanguage();
   const [isSigning, setIsSigning] = useState(false);
 
   const handleCreate = async () => {
@@ -84,7 +69,7 @@ const CustomLinkModal = ({
       <div className="modal-container" onClick={(e) => e.stopPropagation()}>
         <div className="custom-link-header">
           <h2 className="ref-popup-title">
-            {refLink ? t('customize') : t('create')}
+            {refLink ? t('customizeCode') : t('createCode')}
           </h2>
           <button className="modal-close" onClick={onClose}>
             <img src={closebutton} className="close-button-icon" />
@@ -96,7 +81,7 @@ const CustomLinkModal = ({
             className={`modal-input ${error ? 'has-error' : ''}`}
             value={refLinkString}
             onChange={handleInputChange}
-            placeholder={refLink ? t('enteracode') : t('createCode')}
+            placeholder={t('enteracode')}
             maxLength={20}
             autoFocus
           />

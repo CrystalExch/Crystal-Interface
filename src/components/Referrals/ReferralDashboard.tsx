@@ -121,7 +121,7 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
                 onClick={handleClaimFees}
                 disabled={totalClaimableFees === 0 || isSigning}
               >
-                {isSigning ? 'Claiming...' : totalClaimableFees > 0 ? 'Claim Fees' : 'Nothing to Claim'}
+                {isSigning ? t('claiming') : totalClaimableFees > 0 ? t('claimfees') : t('nothingtoclaim')}
               </button>
               <div className="help-text">
                 {t('claimYourReferralEarningsFromTradingFees')}
@@ -161,7 +161,7 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
                   className="action-button"
                   onClick={() => setShowModal(true)}
                 >
-                  {refLink ? 'Customize' : 'Create'}
+                  {refLink ? t('customize') : t('create')}
                 </button>
               </div>
 
