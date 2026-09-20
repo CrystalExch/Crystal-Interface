@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import type React from "react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import walleticon from "../../assets/wallet_icon.svg";
 import { useLanguage } from "../../contexts/LanguageContext";
@@ -119,52 +119,6 @@ const socialParts = (link: string) => {
   } catch {
     return { name: "", text: link };
   }
-};
-
-const TvlBackdrop = ({ series }: { series: any }) => {
-  const gradientId = `tvl-backdrop-${useId().replace(/:/g, "")}`;
-  const pts = (Array.isArray(series) ? series : [])
-    .map((p: any) => ({ ts: Number(p?.[0]), value: Number(p?.[1]) }))
-    .filter((p) => Number.isFinite(p.ts) && Number.isFinite(p.value))
-    .sort((a, b) => a.ts - b.ts);
-  if (pts.length < 2) return <div className="predeposit-backdrop" aria-hidden="true" />;
-  let lo = Number.POSITIVE_INFINITY;
-  let hi = Number.NEGATIVE_INFINITY;
-  for (const p of pts) {
-    if (p.value < lo) lo = p.value;
-    if (p.value > hi) hi = p.value;
-  }
-  const mid = (lo + hi) / 2;
-  const minSpan = Math.max(Math.abs(mid) * 0.02, 1e-9);
-  if (hi - lo < minSpan) {
-    lo = mid - minSpan / 2;
-    hi = mid + minSpan / 2;
-  }
-  const t0 = pts[0].ts;
-  const tSpan = pts[pts.length - 1].ts - t0 || 1;
-  const x = (ts: number) => (((ts - t0) / tSpan) * 100).toFixed(2);
-  const y = (v: number) => (38 - ((v - lo) / (hi - lo)) * 24).toFixed(2);
-  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(p.ts)},${y(p.value)}`).join(" ");
-  const color = pts[pts.length - 1].value >= pts[0].value ? "#aaaecf" : "rgb(235, 112, 112)";
-  return (
-    <svg className="predeposit-backdrop" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity={0.16} />
-          <stop offset="100%" stopColor={color} stopOpacity={0} />
-        </linearGradient>
-      </defs>
-      <path d={`${line} L100,40 L0,40 Z`} fill={`url(#${gradientId})`} />
-      <path
-        d={line}
-        fill="none"
-        stroke={color}
-        strokeOpacity={0.6}
-        strokeWidth={1.25}
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
-  );
 };
 
 const apyWindowLabel = (secs: any): string => {
@@ -483,8 +437,28 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
             <span className="predeposit-cap">{capUsd != null ? formatUSDDisplay(capUsd) : depositCapText(vault)}</span>
           </div>
         </div>
-        <TvlBackdrop series={vault?.snapshot?.tvl} />
+        {renderFillBar(tvl, capUsd)}
       </>
+    );
+  };
+
+  const renderFillBar = (tvl: number, capUsd: number | null) => {
+    const pct = capUsd && capUsd > 0 ? Math.min(100, Math.max(0, (tvl / capUsd) * 100)) : null;
+    return (
+      <div className="predeposit-fill-bar">
+        <div
+          className="predeposit-fill-track"
+          role="progressbar"
+          aria-valuenow={pct ?? 0}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div className="predeposit-fill-value" style={{ width: `${pct ?? 0}%` }} />
+        </div>
+        <span className="predeposit-fill-pct">
+          {pct == null ? "—" : `${pct < 0.1 && pct > 0 ? "<0.1" : pct.toFixed(1)}% ${t("capFilled")}`}
+        </span>
+      </div>
     );
   };
 
