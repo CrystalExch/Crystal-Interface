@@ -6,7 +6,8 @@ import { config } from '../../wagmi';
 
 import CustomLinkModal from './CustomLinkModal';
 import FeatureModal from './FeatureModal';
-import ReferralLandingPage from './ReferralLandingPage';
+// parked: the landing page's commission, benefit and faq copy is not backed by the engine
+// import ReferralLandingPage from './ReferralLandingPage';
 import ReferralDashboard from './ReferralDashboard';
 
 import { CrystalReferralAbi } from '../../abis/CrystalReferralAbi';

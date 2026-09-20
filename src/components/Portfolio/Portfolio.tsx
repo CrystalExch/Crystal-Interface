@@ -8,7 +8,8 @@ import PortfolioGraph from './PortfolioGraph/PortfolioGraph';
 import walleticon from '../../assets/wallet_icon.svg';
 
 import OrderCenter from '../OrderCenter/OrderCenter';
-import ReferralSidebar from './ReferralSidebar/ReferralSidebar';
+// parked: renders placeholder counts and a points multiplier the engine does not pay
+// import ReferralSidebar from './ReferralSidebar/ReferralSidebar';
 import cheveron from '../../assets/chevron_arrow.png'
 import { useSharedContext } from '../../contexts/SharedContext';
 import { privateKeyToAccount } from 'viem/accounts';

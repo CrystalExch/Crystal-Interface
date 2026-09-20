@@ -3,7 +3,8 @@ import React, { useState } from 'react';
 import { Share2 } from 'lucide-react';
 import EnterCode from './EnterACode';
 import ReferralResources from './ReferralResources';
-import Leaderboard from './Leaderboard';
+// hidden until it reads real standings instead of mock rows
+// import Leaderboard from './Leaderboard';
 import SeasonCard from './SeasonCard';
 import useRewardsSeason from '../../hooks/useRewardsSeason';
 import ReferralBackground from '../../assets/referrals_bg.webp';
@@ -73,21 +74,21 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
           >
             {t('rewards')}
           </button>
-          <button
+          {/* <button
             className={`referral-nav-tab ${activeTab === 'leaderboard' ? 'active' : ''}`}
             onClick={() => setActiveTab('leaderboard')}
           >
             {t('leaderboard')}
-          </button>
+          </button> */}
         </div>
 
-        {activeTab === 'leaderboard' ? (
+        {/* {activeTab === 'leaderboard' ? (
           <Leaderboard
             address={address}
             displayName={displayName}
             isLoading={isLoading}
           />
-        ) : (
+        ) : ( */}
         <div className="referral-body-section">
           <div className="referral-top-section">
             <div className="earnings-section">
@@ -251,7 +252,7 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
           {/* Marketing Resources */}
           <ReferralResources />
         </div>
-        )}
+        {/* )} */}
       </div>
     </div>
   );
