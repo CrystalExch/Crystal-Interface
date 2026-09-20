@@ -141,7 +141,7 @@ const SeasonCard: React.FC<SeasonCardProps> = ({ season, connected }) => {
                 )}
               </span>
             </div>
-            {connected && nextKolTier && (
+            {nextKolTier && (
               <div className="season-mine-stat">
                 <span className="season-stat-label">{t('seasonKolNext')}</span>
                 <span className="season-mine-value">

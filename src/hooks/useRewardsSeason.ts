@@ -46,6 +46,13 @@ const num = (value: any, fallback: number): number => {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 };
 
+const toLadder = (raw: any): KolTier[] =>
+  Array.isArray(raw)
+    ? raw
+        .map((tier: any) => ({ status: String(tier?.status || ''), qualified: Number(tier?.qualified) || 0 }))
+        .filter((tier: KolTier) => tier.status && tier.qualified > 0)
+    : [];
+
 export default function useRewardsSeason(address?: string | null): RewardsSeason {
   const [season, setSeason] = useState<RewardsSeason>(EMPTY);
 
@@ -74,11 +81,7 @@ export default function useRewardsSeason(address?: string | null): RewardsSeason
           statusFromWeekStart: Number(wallet?.statusFromWeekStart) || 0,
           qualifiedReferrals: Number(wallet?.qualifiedReferrals) || 0,
           isKol: Boolean(wallet?.isKol),
-          kolLadder: Array.isArray(wallet?.kolLadder)
-            ? wallet.kolLadder
-                .map((tier: any) => ({ status: String(tier?.status || ''), qualified: Number(tier?.qualified) || 0 }))
-                .filter((tier: KolTier) => tier.status && tier.qualified > 0)
-            : [],
+          kolLadder: toLadder(wallet?.kolLadder).length ? toLadder(wallet?.kolLadder) : toLadder(status?.kolLadder),
           loaded: true,
         });
       } catch (err) {
