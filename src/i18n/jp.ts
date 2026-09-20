@@ -1420,7 +1420,7 @@ const jp: Record<string, string> = {
   errCreateVaultFailed: "保管庫の作成中にエラーが発生しました。もう一度お試しください。",
   errVaultDepositFailed: "入金中にエラーが発生しました。もう一度お試しください。",
   errVaultWithdrawFailed: "出金中にエラーが発生しました。もう一度お試しください。",
-  preDeposit: "事前預入",
+  preDeposit: "預入",
   slippageAuto: "自動",
   sortAscending: "昇順で並べ替え",
   sortDescending: "降順で並べ替え",

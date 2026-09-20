@@ -1420,7 +1420,7 @@ const vn: Record<string, string> = {
   errCreateVaultFailed: "Đã xảy ra lỗi khi tạo kho. Vui lòng thử lại.",
   errVaultDepositFailed: "Đã xảy ra lỗi khi nạp. Vui lòng thử lại.",
   errVaultWithdrawFailed: "Đã xảy ra lỗi khi rút. Vui lòng thử lại.",
-  preDeposit: "Nạp trước",
+  preDeposit: "Nạp tiền",
   slippageAuto: "Tự động",
   sortAscending: "Sắp xếp tăng dần",
   sortDescending: "Sắp xếp giảm dần",

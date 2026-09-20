@@ -1421,7 +1421,7 @@ const ru: Record<string, string> = {
   errCreateVaultFailed: "При создании хранилища произошла ошибка. Попробуйте снова.",
   errVaultDepositFailed: "При внесении депозита произошла ошибка. Попробуйте снова.",
   errVaultWithdrawFailed: "При выводе произошла ошибка. Попробуйте снова.",
-  preDeposit: "Предепозит",
+  preDeposit: "Депозит",
   slippageAuto: "Авто",
   sortAscending: "Сортировка по возрастанию",
   sortDescending: "Сортировка по убыванию",

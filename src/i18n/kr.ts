@@ -1420,7 +1420,7 @@ const kr: Record<string, string> = {
   errCreateVaultFailed: "볼트를 만드는 중 오류가 발생했습니다. 다시 시도하세요.",
   errVaultDepositFailed: "입금 중 오류가 발생했습니다. 다시 시도하세요.",
   errVaultWithdrawFailed: "출금 중 오류가 발생했습니다. 다시 시도하세요.",
-  preDeposit: "사전 예치",
+  preDeposit: "예치",
   slippageAuto: "자동",
   sortAscending: "오름차순 정렬",
   sortDescending: "내림차순 정렬",

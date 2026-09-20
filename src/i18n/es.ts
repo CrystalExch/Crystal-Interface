@@ -1420,7 +1420,7 @@ const es: Record<string, string> = {
   errCreateVaultFailed: "Se produjo un error al crear la bóveda. Inténtalo de nuevo.",
   errVaultDepositFailed: "Se produjo un error al depositar. Inténtalo de nuevo.",
   errVaultWithdrawFailed: "Se produjo un error al retirar. Inténtalo de nuevo.",
-  preDeposit: "Pre-depósito",
+  preDeposit: "Depósito",
   slippageAuto: "Auto",
   sortAscending: "Orden ascendente",
   sortDescending: "Orden descendente",

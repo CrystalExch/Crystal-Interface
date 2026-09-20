@@ -1420,7 +1420,7 @@ const cn: Record<string, string> = {
   errCreateVaultFailed: "创建金库时出错。请重试。",
   errVaultDepositFailed: "存款时出错。请重试。",
   errVaultWithdrawFailed: "提取时出错。请重试。",
-  preDeposit: "预存款",
+  preDeposit: "存款",
   slippageAuto: "自动",
   sortAscending: "升序排序",
   sortDescending: "降序排序",

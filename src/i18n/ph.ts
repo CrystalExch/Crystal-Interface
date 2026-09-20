@@ -1420,7 +1420,7 @@ const ph: Record<string, string> = {
   errCreateVaultFailed: "Nagkaroon ng error sa paggawa ng vault. Pakisubukang muli.",
   errVaultDepositFailed: "Nagkaroon ng error sa pagdeposito. Pakisubukang muli.",
   errVaultWithdrawFailed: "Nagkaroon ng error sa pag-withdraw. Pakisubukang muli.",
-  preDeposit: "Pre-Deposit",
+  preDeposit: "Deposit",
   slippageAuto: "Auto",
   sortAscending: "Ayusin pataas",
   sortDescending: "Ayusin pababa",

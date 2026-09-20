@@ -1424,7 +1424,7 @@ const id: Record<string, string> = {
   errCreateVaultFailed: "Terjadi kesalahan saat membuat vault. Silakan coba lagi.",
   errVaultDepositFailed: "Terjadi kesalahan saat menyetor. Silakan coba lagi.",
   errVaultWithdrawFailed: "Terjadi kesalahan saat menarik. Silakan coba lagi.",
-  preDeposit: "Pra-Setoran",
+  preDeposit: "Setoran",
   slippageAuto: "Otomatis",
   sortAscending: "Urutkan naik",
   sortDescending: "Urutkan turun",

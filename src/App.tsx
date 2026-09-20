@@ -9383,7 +9383,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       }
       case location.pathname.startsWith('/pre-deposit'):
         if (location.pathname === '/pre-deposit') {
-          title = 'Pre-Deposit | Crystal';
+          title = 'Deposit | Crystal';
         } else {
           const vaultAddress = location.pathname.split('/')[2];
           if (vaultAddress) {
