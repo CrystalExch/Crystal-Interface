@@ -1510,13 +1510,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       .map((a) => String(a ?? '').toLowerCase())
       .filter((a) => a.length === 42),
   )).sort().join(',');
-  useEffect(() => {
-    if (!terminalFeeAddressKey) return;
-    const addresses = terminalFeeAddressKey.split(',');
-    loadTerminalFees(settings.backend, addresses);
-    const refresh = setInterval(() => loadTerminalFees(settings.backend, addresses), 300000);
-    return () => clearInterval(refresh);
-  }, [terminalFeeAddressKey]);
+
+  // useEffect(() => {
+  //   if (!terminalFeeAddressKey) return;
+  //   const addresses = terminalFeeAddressKey.split(',');
+  //   loadTerminalFees(settings.backend, addresses);
+  //   const refresh = setInterval(() => loadTerminalFees(settings.backend, addresses), 300000);
+  //   return () => clearInterval(refresh);
+  // }, [terminalFeeAddressKey]);
+
   // the vault decrypts asynchronously, and the persist effect below runs on mount.
   // without this gate an empty initial state would be written over the stored keys
   const [selectedWallets, setSelectedWallets] = useState<Set<string>>(() =>
