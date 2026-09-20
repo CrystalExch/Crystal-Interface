@@ -627,7 +627,7 @@ const VaultSlippageControl = ({ setting, onChange, autoBps=100 }: { setting: str
         <input
           type="text"
           inputMode="decimal"
-          placeholder={t('custom')}
+          placeholder=""
           value={customText}
           onChange={(e) => {
             const v = e.target.value.replace(/[^0-9.]/g, '');

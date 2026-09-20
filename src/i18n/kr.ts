@@ -231,7 +231,7 @@ const kr: Record<string, string> = {
     noSelfRefer: '자신의 추천 코드는 사용할 수 없습니다',
     customizeWarning: '맞춤 링크를 변경하면 이전 링크는 작동이 중지됩니다.',
     createWarning: '맞춤 추천 링크 생성',
-    referralSubtitle: "친구나 크리에이터의 코드를 사용하면 상대는 거래 수수료의 일부를 받고, 나는 10,000포인트 달성 시 보너스를 받습니다.",
+    referralSubtitle: "친구나 크리에이터의 추천 코드를 사용하세요",
     yourLink: '내 추천 링크:',
     createCode: '추천 코드 생성',
     customizeCode: '추천 코드 커스터마이즈',

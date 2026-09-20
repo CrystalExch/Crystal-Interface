@@ -231,7 +231,7 @@ const id: Record<string, string> = {
     noSelfRefer: "Anda tidak bisa memakai kode sendiri",
     customizeWarning: "Jika Anda mengubah link custom, link lama akan berhenti bekerja.",
     createWarning: "Buat link referensi custom",
-    referralSubtitle: "Pakai kode teman atau kreator — mereka dapat bagian dari biaya trading kamu, dan kamu dapat bonus sendiri saat mencapai 10.000 poin.",
+    referralSubtitle: "Gunakan kode referral teman atau kreator",
     yourLink: "Link referensi Anda:",
     createCode: "Buat kode referensi",
     customizeCode: "Sesuaikan kode referensi",

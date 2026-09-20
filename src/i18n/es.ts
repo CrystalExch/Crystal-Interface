@@ -231,7 +231,7 @@ const es: Record<string, string> = {
     noSelfRefer: 'No puedes usar tu propio código de referencia',
     customizeWarning: 'Si cambias tu enlace personalizado, el anterior dejará de funcionar.',
     createWarning: 'Crear un enlace de referencia personalizado',
-    referralSubtitle: "Usa el código de un amigo o creador: se lleva una parte de tus comisiones de trading y tú recibes un bono propio al llegar a 10.000 puntos.",
+    referralSubtitle: "Usa el código de referido de un amigo o creador",
     yourLink: 'Tu enlace de referencia:',
     createCode: 'Crear código de referencia',
     customizeCode: 'Personalizar código de referencia',
