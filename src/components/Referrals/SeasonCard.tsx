@@ -19,11 +19,20 @@ const tierFor = (status: string) => TIERS.find(tier => tier.key === status) || T
 
 const formatWindow = (ms: number): string => {
   const d = new Date(ms);
-  const month = d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
-  const day = d.getUTCDate();
-  const hh = String(d.getUTCHours()).padStart(2, '0');
-  const mm = String(d.getUTCMinutes()).padStart(2, '0');
+  const month = d.toLocaleString('en-US', { month: 'short' });
+  const day = d.getDate();
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
   return `${month} ${day}, ${hh}:${mm}`;
+};
+
+const formatZone = (ms: number): string => {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(new Date(ms));
+    return parts.find(part => part.type === 'timeZoneName')?.value || '';
+  } catch {
+    return '';
+  }
 };
 
 const formatCrystals = (value: number): string =>
@@ -56,6 +65,7 @@ const SeasonCard: React.FC<SeasonCardProps> = ({ season, connected }) => {
   const mins = Math.floor((remaining % 3600000) / 60000);
   const secs = Math.floor((remaining % 60000) / 1000);
 
+  const zone = formatZone(end);
   const tier = tierFor(season.status);
   const nextKolTier = season.isKol
     ? [...season.kolLadder]
@@ -86,7 +96,7 @@ const SeasonCard: React.FC<SeasonCardProps> = ({ season, connected }) => {
         <div className="season-timing">
           <p className="season-window">
             {formatWindow(start)} <span className="season-window-dash">→</span> {formatWindow(end)}
-            <span className="season-window-tz">{t('seasonUtc')}</span>
+            {zone && <span className="season-window-tz">{zone}</span>}
           </p>
           {!ended && (
             <p className="season-countdown">
