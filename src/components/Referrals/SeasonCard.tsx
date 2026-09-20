@@ -1,13 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
+import type { RewardsSeason } from '../../hooks/useRewardsSeason';
 import bronzeBadge from '../../assets/leaderboard_third.png';
 import silverBadge from '../../assets/leaderboard_second.png';
 import goldBadge from '../../assets/leaderboard_first.png';
 import eliteBadge from '../../assets/leaderboard_default.png';
 import './SeasonCard.css';
-
-const SEASON_START = Date.UTC(2026, 8, 16, 7, 0, 0);
-const SEASON_END = Date.UTC(2026, 8, 23, 7, 0, 0);
 
 const TIERS = [
   { key: 'bronze', img: bronzeBadge, labelKey: 'seasonTierBronze' },
@@ -16,6 +14,8 @@ const TIERS = [
   { key: 'platinum', img: eliteBadge, labelKey: 'seasonTierPlatinum' },
   { key: 'diamond', img: eliteBadge, labelKey: 'seasonTierDiamond' },
 ];
+
+const tierFor = (status: string) => TIERS.find(tier => tier.key === status) || TIERS[0];
 
 const formatWindow = (ms: number): string => {
   const d = new Date(ms);
@@ -26,7 +26,17 @@ const formatWindow = (ms: number): string => {
   return `${month} ${day}, ${hh}:${mm}`;
 };
 
-const SeasonCard: React.FC = () => {
+const formatCrystals = (value: number): string =>
+  value >= 1000 || value === 0
+    ? Math.round(value).toLocaleString('en-US')
+    : value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+
+interface SeasonCardProps {
+  season: RewardsSeason;
+  connected: boolean;
+}
+
+const SeasonCard: React.FC<SeasonCardProps> = ({ season, connected }) => {
   const { t } = useLanguage();
   const [now, setNow] = useState(() => Date.now());
 
@@ -35,14 +45,23 @@ const SeasonCard: React.FC = () => {
     return () => clearInterval(id);
   }, []);
 
-  const live = now >= SEASON_START && now < SEASON_END;
-  const ended = now >= SEASON_END;
+  const start = season.startTs * 1000;
+  const end = season.endTs * 1000;
+  const live = now >= start && now < end;
+  const ended = now >= end;
 
-  const remaining = Math.max(0, (live ? SEASON_END : SEASON_START) - now);
+  const remaining = Math.max(0, (live ? end : start) - now);
   const days = Math.floor(remaining / 86400000);
   const hours = Math.floor((remaining % 86400000) / 3600000);
   const mins = Math.floor((remaining % 3600000) / 60000);
   const secs = Math.floor((remaining % 60000) / 1000);
+
+  const tier = tierFor(season.status);
+  const nextKolTier = season.isKol
+    ? [...season.kolLadder]
+        .sort((a, b) => a.qualified - b.qualified)
+        .find(entry => season.qualifiedReferrals < entry.qualified)
+    : undefined;
 
   return (
     <section className={`season-card ${live ? 'is-live' : ''}`}>
@@ -50,7 +69,12 @@ const SeasonCard: React.FC = () => {
 
       <div className="season-card-head">
         <div className="season-title-row">
-          <h2 className="season-title">{t('seasonOne')}</h2>
+          <h2 className="season-title">
+            {t('seasonOne')}
+            <span className="season-title-epoch">
+              {t('seasonEpoch')} {season.epoch}
+            </span>
+          </h2>
           {live && (
             <span className="season-status">
               <span className="season-dot" aria-hidden="true" />
@@ -61,7 +85,7 @@ const SeasonCard: React.FC = () => {
 
         <div className="season-timing">
           <p className="season-window">
-            {formatWindow(SEASON_START)} <span className="season-window-dash">→</span> {formatWindow(SEASON_END)}
+            {formatWindow(start)} <span className="season-window-dash">→</span> {formatWindow(end)}
             <span className="season-window-tz">{t('seasonUtc')}</span>
           </p>
           {!ended && (
@@ -77,21 +101,57 @@ const SeasonCard: React.FC = () => {
 
       <div className="season-body">
         <div className="season-rewards">
-          <span className="season-stat-label">{t('seasonPrizePool')}</span>
-          <span className="season-rewards-value">
-            1,000,000 <span className="season-rewards-unit">{t('seasonCrystals')}</span>
-          </span>
+          <div className="season-pool">
+            <span className="season-stat-label">{t('seasonPrizePool')}</span>
+            <span className="season-rewards-value">
+              {Math.round(season.pool).toLocaleString('en-US')}{' '}
+              <span className="season-rewards-unit">{t('seasonCrystals')}</span>
+            </span>
+          </div>
+
+          <div className="season-mine">
+            <div className="season-mine-stat">
+              <span className="season-stat-label">{t('seasonCrystalTotal')}</span>
+              <span className="season-mine-value">
+                {connected ? formatCrystals(season.crystals) : '—'}
+              </span>
+            </div>
+            <div className="season-mine-stat">
+              <span className="season-stat-label">{t('seasonCurrentStatus')}</span>
+              <span className="season-mine-value">
+                {connected ? (
+                  <span className="season-mine-status">
+                    <span className={`season-mine-orb ${tier.key}`}>
+                      <img src={tier.img} alt="" />
+                    </span>
+                    {t(tier.labelKey)}
+                  </span>
+                ) : (
+                  '—'
+                )}
+              </span>
+            </div>
+            {connected && nextKolTier && (
+              <div className="season-mine-stat">
+                <span className="season-stat-label">{t('seasonKolNext')}</span>
+                <span className="season-mine-value">
+                  {season.qualifiedReferrals} / {nextKolTier.qualified}
+                  <i className="season-mine-note">{t(tierFor(nextKolTier.status).labelKey)}</i>
+                </span>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="season-tiers">
           <span className="season-stat-label season-tiers-label">{t('seasonBadgesLabel')}</span>
           <div className="season-tier-row">
-            {TIERS.map(tier => (
-              <div className="season-tier" key={tier.key}>
-                <div className={`season-tier-orb ${tier.key}`}>
-                  <img src={tier.img} alt="" />
+            {TIERS.map(item => (
+              <div className={`season-tier ${connected && item.key === tier.key ? 'is-held' : ''}`} key={item.key}>
+                <div className={`season-tier-orb ${item.key}`}>
+                  <img src={item.img} alt="" />
                 </div>
-                <span className="season-tier-name">{t(tier.labelKey)}</span>
+                <span className="season-tier-name">{t(item.labelKey)}</span>
               </div>
             ))}
           </div>

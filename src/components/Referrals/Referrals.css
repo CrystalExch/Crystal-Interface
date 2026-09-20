@@ -2592,3 +2592,9 @@
     animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 }
+
+.referrals-stat-note {
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: rgba(170, 174, 207, 0.55);
+}

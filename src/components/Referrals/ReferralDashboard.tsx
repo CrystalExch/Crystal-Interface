@@ -5,6 +5,7 @@ import EnterCode from './EnterACode';
 import ReferralResources from './ReferralResources';
 import Leaderboard from './Leaderboard';
 import SeasonCard from './SeasonCard';
+import useRewardsSeason from '../../hooks/useRewardsSeason';
 import ReferralBackground from '../../assets/referrals_bg.webp';
 import defaultPfp from '../../assets/leaderboard_default.png';
 
@@ -59,6 +60,7 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
 }) => {
   const { t } = useLanguage();
 
+  const season = useRewardsSeason(address);
   const [activeTab, setActiveTab] = useState<'rewards' | 'leaderboard'>('rewards');
 
   return (
@@ -129,8 +131,11 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
               <div className="main-title-container">
                               <div className="referrals-stats-section">
                 <div className="referrals-stat-item">
-                  <span className="referrals-stat-value">{referredCount}</span>
-                  <span className="referrals-stat-label">{t('usersReferred')}</span>
+                  <span className="referrals-stat-value">{season.qualifiedReferrals}</span>
+                  <span className="referrals-stat-label">{t('qualifiedReferrals')}</span>
+                  <span className="referrals-stat-note">
+                    {referredCount} {t('usersReferred')}
+                  </span>
                 </div>
                 <div className="referrals-stat-item">
                   <span className="referrals-stat-value">${totalEarnedUsd.toFixed(2)}</span>
@@ -141,7 +146,7 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
             </div>
           </div>
 
-          <SeasonCard />
+          <SeasonCard season={season} connected={Boolean(address)} />
 
           <div className="referral-grid">
             <div className="refer-section">
