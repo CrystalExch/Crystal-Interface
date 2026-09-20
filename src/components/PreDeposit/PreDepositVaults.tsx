@@ -6,6 +6,7 @@ import walleticon from "../../assets/wallet_icon.svg";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { settings } from "../../settings";
 import getAddress from "../../utils/getAddress";
+import VaultPerformanceChart from "../VaultPerformanceChart";
 import VaultSelect from "../LPVaults/VaultSelect";
 
 import "../LP/LP.css";
@@ -422,7 +423,7 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
       : `${formatDisplayValue(BigInt(vault.maxShares), 0)} shares`;
   };
 
-  const renderCapFill = (vault: any) => {
+  const renderCapFill = (vault: any, withChart = false) => {
     const tvl = calculateTVL(vault);
     const capUsd = vault?.closed ? null : effectiveCapUsd(vault, tvl);
     return (
@@ -438,6 +439,9 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
           </div>
         </div>
         {renderFillBar(tvl, capUsd)}
+        {withChart ? (
+          <VaultPerformanceChart series={vault?.snapshot?.tvl} className="predeposit-perf" />
+        ) : null}
       </>
     );
   };
@@ -715,7 +719,7 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
                 </div>
                 <span className={`predeposit-card-status ${statusClass(vault)}`}>{statusText(vault)}</span>
               </div>
-              {renderCapFill(vault)}
+              {renderCapFill(vault, true)}
             </div>
 
             <dl className="predeposit-stats predeposit-stats-4">
