@@ -59,7 +59,6 @@ import './PerpsExplorer.css';
 import { formatCommas } from '../../utils/numberDisplayFormat.ts';
 import SortArrow from '../OrderCenter/SortArrow/SortArrow.tsx';
 import hyperliquid from '../../assets/hyperliquid.svg'
-import { tradeBpsFor } from '../../utils/terminalFee';
 
 interface Token {
   id: string;
@@ -5094,7 +5093,7 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                     functionName: 'BASIC',
                     args: [
                       settings.chainConfig[activechain].eth,
-                      tradeBpsFor(addr),
+                      9900n,
                       contractAddress,
                       100n,
                       encodeFunctionData({
@@ -5180,7 +5179,7 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                     functionName: 'BASIC',
                     args: [
                       settings.chainConfig[activechain].eth,
-                      tradeBpsFor(addr),
+                      9900n,
                       contractAddress,
                       100n,
                       encodeFunctionData({
@@ -5306,7 +5305,7 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                     functionName: 'BASIC',
                     args: [
                       settings.chainConfig[activechain].eth,
-                      tradeBpsFor(account.address),
+                      9900n,
                       contractAddress,
                       100n,
                       encodeFunctionData({
@@ -5392,7 +5391,7 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                     functionName: 'BASIC',
                     args: [
                       settings.chainConfig[activechain].eth,
-                      tradeBpsFor(account.address),
+                      9900n,
                       contractAddress,
                       100n,
                       encodeFunctionData({
