@@ -1268,3 +1268,10 @@
 .copied-token-close:hover {
   color: rgba(255, 255, 255, 0.9);
 }
+
+.header-action-item.is-parked,
+.wallet-dropdown-action-btn.is-parked {
+  opacity: 0.35;
+  pointer-events: none;
+  cursor: default;
+}
