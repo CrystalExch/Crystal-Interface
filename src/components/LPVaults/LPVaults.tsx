@@ -436,13 +436,13 @@ const apyWindowLabel = (secs: any): string => {
 const apyDisplay = (pct: any, mode?: any): string => {
   const n = Number(pct);
   if (!Number.isFinite(n)) return '—';
-  if (mode !== 'period' && n > 999) return '>+999%';
+  if (mode === 'apy' && n > 999) return '>+999%';
   return `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`;
 };
 
-const apyHeading = (mode: any, secs: any, returnLabel = 'Return'): string => {
-  const win = apyWindowLabel(secs);
-  const head = mode === 'period' ? returnLabel : 'APY';
+const apyHeading = (mode: any, secs: any, returnLabel = 'Return', sinceLaunchLabel = 'since launch'): string => {
+  const head = mode === 'apy' ? 'APY' : returnLabel;
+  const win = mode === 'year' ? '1y' : mode === 'period' ? sinceLaunchLabel : apyWindowLabel(secs);
   return win ? `${head} (${win})` : head;
 };
 
@@ -1382,7 +1382,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                   <dl className="vd-stats">
                     <div className="vd-stat">
                       <dt className="vd-label">
-                        {apyHeading(stableSelectedVault.apyMode, stableSelectedVault.apyWindowSecs, t('periodReturn'))}
+                        {apyHeading(stableSelectedVault.apyMode, stableSelectedVault.apyWindowSecs, t('periodReturn'), t('sinceLaunch'))}
                       </dt>
                       <dd className={apyKnown ? (Number(apyPct) >= 0 ? 'metric-positive' : 'metric-negative') : ''}>
                         {apyPct != null ? apyDisplay(apyPct, stableSelectedVault.apyMode) : '—'}

@@ -177,7 +177,7 @@ const apyWindowLabel = (secs: any): string => {
 const apyDisplay = (pct: any, mode?: any): string => {
   const n = Number(pct);
   if (pct == null || !Number.isFinite(n)) return "—";
-  if (mode !== "period" && n > 999) return ">+999%";
+  if (mode === "apy" && n > 999) return ">+999%";
   return `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`;
 };
 
@@ -491,9 +491,9 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
   const renderApyStat = (vault: any) => {
     const n = Number(vault?.apyPct);
     const known = vault?.apyPct != null && Number.isFinite(n);
-    const period = vault?.apyMode === "period";
-    const win = period ? t("sinceLaunch") : apyWindowLabel(vault?.apyWindowSecs);
-    const head = period ? t("periodReturn") : "APY";
+    const mode = vault?.apyMode;
+    const head = mode === "apy" ? "APY" : t("periodReturn");
+    const win = mode === "year" ? "1y" : mode === "period" ? t("sinceLaunch") : apyWindowLabel(vault?.apyWindowSecs);
     return (
       <div className="predeposit-stat">
         <dt className="predeposit-label">{win ? `${head} (${win})` : head}</dt>
