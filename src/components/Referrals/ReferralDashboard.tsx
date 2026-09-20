@@ -131,11 +131,8 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
               <div className="main-title-container">
                               <div className="referrals-stats-section">
                 <div className="referrals-stat-item">
-                  <span className="referrals-stat-value">{season.qualifiedReferrals}</span>
-                  <span className="referrals-stat-label">{t('qualifiedReferrals')}</span>
-                  <span className="referrals-stat-note">
-                    {referredCount} {t('usersReferred')}
-                  </span>
+                  <span className="referrals-stat-value">{referredCount}</span>
+                  <span className="referrals-stat-label">{t('usersReferred')}</span>
                 </div>
                 <div className="referrals-stat-item">
                   <span className="referrals-stat-value">${totalEarnedUsd.toFixed(2)}</span>
