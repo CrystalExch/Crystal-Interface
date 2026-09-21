@@ -530,7 +530,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`${settings.backend}/rewards/vault-rates`)
+    fetch(`${settings.backend}/results/vault-rates`)
       .then((r) => (r.ok ? r.json() : null))
       .then((body) => {
         if (!cancelled && body && Number(body.vaultHourRate) > 0) setVaultRates(body);
