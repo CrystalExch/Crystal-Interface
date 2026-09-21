@@ -248,6 +248,7 @@
 }
 
 .predeposit-main {
+  align-self: start;
   grid-area: main;
   display: flex;
   flex-direction: column;
