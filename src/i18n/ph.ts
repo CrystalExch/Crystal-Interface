@@ -1429,6 +1429,9 @@ const ph: Record<string, string> = {
   slippageAuto: "Auto",
   sortAscending: "Ayusin pataas",
   sortDescending: "Ayusin pababa",
+  earnsCrystals: 'Kumikita ng Crystals',
+  crystalsWeeklyPer1k: 'crystals / linggo kada $1,000',
+  predeposit: 'predeposit',
 };
 
 export default ph;

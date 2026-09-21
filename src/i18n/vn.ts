@@ -1429,6 +1429,9 @@ const vn: Record<string, string> = {
   slippageAuto: "Tự động",
   sortAscending: "Sắp xếp tăng dần",
   sortDescending: "Sắp xếp giảm dần",
+  earnsCrystals: 'Kiếm Crystals',
+  crystalsWeeklyPer1k: 'crystals / tuần mỗi $1,000',
+  predeposit: 'gửi trước',
 };
 
 export default vn;

@@ -1430,6 +1430,9 @@ const ru: Record<string, string> = {
   slippageAuto: "Авто",
   sortAscending: "Сортировка по возрастанию",
   sortDescending: "Сортировка по убыванию",
+  earnsCrystals: 'Начисляет Crystals',
+  crystalsWeeklyPer1k: 'crystals / нед. на $1,000',
+  predeposit: 'преддепозит',
 };
 
 export default ru;

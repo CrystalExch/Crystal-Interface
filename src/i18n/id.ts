@@ -1433,6 +1433,9 @@ const id: Record<string, string> = {
   slippageAuto: "Otomatis",
   sortAscending: "Urutkan naik",
   sortDescending: "Urutkan turun",
+  earnsCrystals: 'Menghasilkan Crystals',
+  crystalsWeeklyPer1k: 'crystals / minggu per $1,000',
+  predeposit: 'pradeposit',
 };
 
 export default id;

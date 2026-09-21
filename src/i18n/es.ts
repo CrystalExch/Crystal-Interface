@@ -1429,6 +1429,9 @@ const es: Record<string, string> = {
   slippageAuto: "Auto",
   sortAscending: "Orden ascendente",
   sortDescending: "Orden descendente",
+  earnsCrystals: 'Gana Crystals',
+  crystalsWeeklyPer1k: 'crystals / semana por $1,000',
+  predeposit: 'predepósito',
 };
 
 export default es;

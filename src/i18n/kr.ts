@@ -1429,6 +1429,9 @@ const kr: Record<string, string> = {
   slippageAuto: "자동",
   sortAscending: "오름차순 정렬",
   sortDescending: "내림차순 정렬",
+  earnsCrystals: 'Crystals 획득',
+  crystalsWeeklyPer1k: 'crystals / 주 ($1,000당)',
+  predeposit: '사전예치',
 };
 
 export default kr;

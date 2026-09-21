@@ -1429,6 +1429,9 @@ const jp: Record<string, string> = {
   slippageAuto: "自動",
   sortAscending: "昇順で並べ替え",
   sortDescending: "降順で並べ替え",
+  earnsCrystals: 'Crystals獲得',
+  crystalsWeeklyPer1k: 'crystals / 週（$1,000あたり）',
+  predeposit: '事前入金',
 };
 
 export default jp;

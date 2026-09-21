@@ -1429,6 +1429,9 @@ const cn: Record<string, string> = {
   slippageAuto: "自动",
   sortAscending: "升序排序",
   sortDescending: "降序排序",
+  earnsCrystals: '赚取 Crystals',
+  crystalsWeeklyPer1k: 'crystals / 周（每 $1,000）',
+  predeposit: '预存',
 };
 
 export default cn;
