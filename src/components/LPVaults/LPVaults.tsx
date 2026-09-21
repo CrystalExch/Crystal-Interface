@@ -520,44 +520,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
   const [activeVaultTab, setActiveVaultTab] = useState<'all' | 'deposited' | 'my-vaults'>(
     'all',
   );
-  const [vaultRates, setVaultRates] = useState<{
-    vaultHourRate: number;
-    campaigns: { vault: string; multiplier: number; startTs: number; endTs: number }[];
-    predepositVaults: string[];
-    predepositMultiplier: number;
-    predepositCutoff: number;
-  } | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`${settings.backend}/results/vault-rates`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((body) => {
-        if (!cancelled && body && Number(body.vaultHourRate) > 0) setVaultRates(body);
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, []);
-
-  const vaultCrystalInfo = (vaultAddr: string) => {
-    if (!vaultRates) return null;
-    const addr = String(vaultAddr || '').toLowerCase();
-    const now = Math.floor(Date.now() / 1000);
-    const campaign = vaultRates.campaigns.find(
-      (c) => c.vault.toLowerCase() === addr && c.startTs <= now && now < c.endTs,
-    );
-    const mult = campaign ? Number(campaign.multiplier) : 1;
-    const predeposit =
-      vaultRates.predepositVaults.some((v) => v.toLowerCase() === addr) &&
-      now < vaultRates.predepositCutoff;
-    return {
-      weeklyPer1k: vaultRates.vaultHourRate * 1000 * 24 * 7 * mult,
-      mult,
-      predeposit,
-      predepositMultiplier: Number(vaultRates.predepositMultiplier),
-      predepositCutoff: vaultRates.predepositCutoff,
-    };
-  };
   const [showManagementMenu, setShowManagementMenu] = useState(false);
   const [activeVaultStrategyTab, setActiveVaultStrategyTab] = useState<
     'Balances' | 'Open Orders' | 'Depositors' | 'Deposit History' | 'Withdraw History'
@@ -1418,31 +1380,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       </>
                     )}
                   </div>
-                  {(() => {
-                    const crystals = vaultCrystalInfo(stableSelectedVault.address);
-                    if (!crystals) return null;
-                    return (
-                      <div className="vd-rewards">
-                        <span className="vd-rewards-name">
-                          <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M12 2 4 9l8 13 8-13-8-7z" fill="currentColor" />
-                          </svg>
-                          {t('earnsCrystals')}
-                          {crystals.mult > 1 && (
-                            <span className="vd-rewards-chip">{crystals.mult}×</span>
-                          )}
-                          {crystals.predeposit && (
-                            <span className="vd-rewards-chip vd-rewards-chip-pd">
-                              {crystals.predepositMultiplier}× {t('predeposit')}
-                            </span>
-                          )}
-                        </span>
-                        <span className="vd-rewards-rate">
-                          ≈ {Math.round(crystals.weeklyPer1k).toLocaleString()} {t('crystalsWeeklyPer1k')}
-                        </span>
-                      </div>
-                    );
-                  })()}
                   <dl className="vd-stats">
                     <div className="vd-stat">
                       <dt className="vd-label">
