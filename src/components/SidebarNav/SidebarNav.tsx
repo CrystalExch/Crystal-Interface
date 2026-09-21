@@ -193,8 +193,9 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
             </GatedLink>
             <GatedLink
               to="/pre-deposit"
-              className={`page-mode-button ${path.startsWith('/pre-deposit') ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
-              onClick={handleLinkClick}
+              aria-disabled
+              className={`page-mode-button is-parked ${path.startsWith('/pre-deposit') ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
+              onClick={(e) => e.preventDefault()}
             >
               <img src={liquidity} className="sidebar-icon" />
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>
