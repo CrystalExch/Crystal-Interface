@@ -67,9 +67,20 @@ export interface PreDepositVaultsProps {
   deposit: PreDepositDeposit;
 }
 
+const positionShares = (vault: any): bigint => {
+  try {
+    return BigInt(vault?.userShares ?? 0) + BigInt(vault?.otherWalletShares ?? 0);
+  } catch {
+    return 0n;
+  }
+};
+
+const positionSharePct = (vault: any): number =>
+  Number(vault?.userSharePct ?? 0) + Number(vault?.otherWalletSharePct ?? 0);
+
 const holdsShares = (vault: any) => {
   try {
-    return BigInt(vault?.userShares ?? 0) > 0n;
+    return positionShares(vault) > 0n;
   } catch {
     return false;
   }
@@ -455,9 +466,9 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
   const calculateUserPositionValue = (vault: any) => {
     const tvl = calculateTVL(vault);
     if (tvl <= 0) return 0;
-    const pct = Number(vault?.userSharePct);
+    const pct = positionSharePct(vault);
     if (Number.isFinite(pct) && pct > 0) return tvl * pct;
-    const user = BigInt(vault?.userShares ?? 0);
+    const user = positionShares(vault);
     const total = BigInt(vault?.totalShares ?? 0);
     if (total === 0n || user === 0n) return 0;
     return tvl * (Number(user) / Number(total));
@@ -531,10 +542,10 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
   };
 
   const userSharePctText = (vault: any) => {
-    let pct = Number(vault?.userSharePct);
+    let pct = positionSharePct(vault);
     if (!Number.isFinite(pct) || pct <= 0) {
       try {
-        const user = BigInt(vault?.userShares ?? 0);
+        const user = positionShares(vault);
         const total = BigInt(vault?.totalShares ?? 0);
         pct = total > 0n && user > 0n ? Number(user) / Number(total) : 0;
       } catch {
@@ -691,14 +702,14 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
     try {
       const total = BigInt(vault?.totalShares || 0);
       if (total <= 0n) return 0n;
-      return (BigInt(balance || 0) * BigInt(vault?.userShares || 0)) / total;
+      return (BigInt(balance || 0) * positionShares(vault)) / total;
     } catch {
       return 0n;
     }
   };
 
   const totalShares = Number(vault?.totalShares ?? 0);
-  const userShares = Number(vault?.userShares ?? 0);
+  const userShares = Number(positionShares(vault));
   const addedShares = Number(deposit.amounts?.shares ?? 0);
   const formatShare = (ratio: number) => `${(Number.isFinite(ratio) ? ratio * 100 : 0).toFixed(2)}%`;
 

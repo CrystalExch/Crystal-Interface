@@ -4328,6 +4328,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return json.data;
   };
 
+  const vaultViewerKey = Array.from(new Set(
+    [scaAddress, address, ...subWallets.map((wallet: any) => wallet.address)]
+      .filter(Boolean)
+      .map((viewer: any) => String(viewer).toLowerCase()),
+  )).sort().join(',');
+
   // fetch vaults list
   useEffect(() => {
     if (!onVaultListPage) return;
@@ -4440,6 +4446,32 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             page += 1;
             if (page > maxPages) break;
           }
+          const otherViewers = vaultViewerKey
+            .split(',')
+            .filter((viewer) => viewer && viewer !== viewerAddressLower && viewer !== '0x0000000000000000000000000000000000000000');
+          const heldElsewhere = new Map<string, { shares: bigint; pct: number }>();
+          if (otherViewers.length > 0) {
+            const otherLists = await Promise.all(otherViewers.map(async (viewer) => {
+              try {
+                const qs = new URLSearchParams({ user: viewer, status: 'all', page: '1', limit: '50' });
+                const res = await fetch(`${settings.backend}/vaults/list?${qs.toString()}`, { signal: listAbort.signal });
+                if (!res.ok) return [];
+                const j = await res.json();
+                return Array.isArray(j?.vaults) ? j.vaults : [];
+              } catch {
+                return [];
+              }
+            }));
+            for (const rows of otherLists) {
+              for (const r of rows) {
+                const shares = BigInt(String(r?.userShares ?? 0));
+                if (shares <= 0n) continue;
+                const key = String(r?.address ?? r?.id ?? '').toLowerCase();
+                const held = heldElsewhere.get(key) ?? { shares: 0n, pct: 0 };
+                heldElsewhere.set(key, { shares: held.shares + shares, pct: held.pct + Number(r?.userSharePct ?? 0) });
+              }
+            }
+          }
           if (!cancelled) {
             // merge over the previous rows: the per-user lockup and balance fields
             // are written by the detail poll, not this list, and a full replace
@@ -4450,6 +4482,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               );
               return backendRows.map((r: any) => {
                 const mapped: any = mapBackendVaultRow(r);
+                const held = heldElsewhere.get(String(mapped.address || '').toLowerCase());
+                mapped.otherWalletShares = held?.shares ?? 0n;
+                mapped.otherWalletSharePct = held?.pct ?? 0;
                 const old: any = prevByAddr.get(String(mapped.address || '').toLowerCase());
                 if (!old) return mapped;
                 return {
@@ -4604,7 +4639,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       cancelled = true;
       listAbort.abort();
     };
-  }, [address, activechain, tokendict, vaultListStatusFilter, vaultListSortBy, vaultListSortOrder, vaultListSearchQueryDebounced, vaultRefreshNonce, !onVaultListPage]);
+  }, [address, activechain, tokendict, vaultListStatusFilter, vaultListSortBy, vaultListSortOrder, vaultListSearchQueryDebounced, vaultRefreshNonce, !onVaultListPage, vaultViewerKey]);
 
   // details when a vault is selected
   useEffect(() => {
