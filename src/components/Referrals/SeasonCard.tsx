@@ -79,12 +79,7 @@ const SeasonCard: React.FC<SeasonCardProps> = ({ season, connected }) => {
 
       <div className="season-card-head">
         <div className="season-title-row">
-          <h2 className="season-title">
-            {t('seasonOne')}
-            <span className="season-title-epoch">
-              {t('seasonEpoch')} {season.epoch}
-            </span>
-          </h2>
+          <h2 className="season-title">{t('seasonOne')}</h2>
           {live && (
             <span className="season-status">
               <span className="season-dot" aria-hidden="true" />
