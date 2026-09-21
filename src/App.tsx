@@ -224,6 +224,7 @@ import { loadBuyPresets, loadSellPresets, saveBuyPresets, updateBuyPreset, updat
 import LaunchGate from './components/LaunchGate';
 import { LAUNCH_HOME, LAUNCH_LOCKED } from './launchMode';
 import { DEFAULT_GRAPH_URL, DEFAULT_RPC_URL, settings } from './settings.ts';
+import { isHiddenVault } from './contractSet';
 import { subscribeBackendChannel } from './utils/backendSocket';
 
 // import abis
@@ -4362,7 +4363,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             const j = await res.json();
             if (!j?.ok) throw new Error('backend vaults list invalid response');
             const rows = Array.isArray(j?.vaults) ? j.vaults : [];
-            backendRows.push(...rows);
+            backendRows.push(...rows.filter((r: any) => !isHiddenVault(r?.address ?? r?.id)));
             if (singlePage) break;
             if (!j?.hasMore || rows.length === 0) break;
             page += 1;
@@ -4428,7 +4429,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           }
         `;
         const payload = await fetchSubgraph(settings.chainConfig[activechain].graphurl, VAULT_LIST_QUERY);
-        const rows: any[] = Array.isArray(payload?.vaults) ? payload.vaults : [];
+        const rows: any[] = (Array.isArray(payload?.vaults) ? payload.vaults : []).filter(
+          (v: any) => !isHiddenVault(v?.id),
+        );
 
         const mappedBase = rows.map((v: any) => {
           const qAddr = getAddress(v?.quoteAsset?.id ?? '') as `0x${string}`;

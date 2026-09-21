@@ -22,3 +22,11 @@ const SETS = {
 } as const;
 
 export const contractSet = USE_PROD_CONTRACTS ? SETS.prod : SETS.test;
+
+const HIDDEN_VAULTS = USE_PROD_CONTRACTS
+  ? ['0x5f696090855b3c15c5deb00136f99c5ed6cfd17f', '0xef61a83ce69b69b2e592dfc69a1589975d9ac1e5']
+  : ([] as string[]);
+
+export const isHiddenVault = (addr: any): boolean =>
+  HIDDEN_VAULTS.includes(String(addr || '').toLowerCase());
+
