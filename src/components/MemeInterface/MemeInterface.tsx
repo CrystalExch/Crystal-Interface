@@ -2135,6 +2135,9 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
             onShareDataSelected={onTokenDataChange}
             sellToken={sellToken}
             setSellToken={setSellToken}
+            handleSell={handleSell}
+            sellSlippageValue={sellSlippageValue}
+            sellPriorityFee={sellPriorityFee}
           />
         </div>
       </div>

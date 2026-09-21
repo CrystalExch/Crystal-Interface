@@ -28681,6 +28681,23 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 nonces={nonces}
                 setOneCTDepositAddress={setOneCTDepositAddress}
                 positions={memePositions}
+                onSellPosition={(position: any) => handleSell(
+                  '100',
+                  {
+                    ...position,
+                    id: position.tokenId,
+                    image: position.imageUrl || position.metadataCID,
+                    price: position.lastPrice,
+                    migrated: !!position.market,
+                    status: position.market ? 'graduated' : position.status ?? 'new',
+                  },
+                  'percentage',
+                  () => {},
+                  () => {},
+                  setIsSigning,
+                  sellSlippageValue,
+                  sellPriorityFee,
+                )}
                 monUsdPrice={monUsdPrice}
                 selectedWallets={selectedWallets}
                 setSelectedWallets={setSelectedWallets}
