@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 
+import './VaultSelect.css';
+
 export interface VaultSelectOption {
   value: string;
   label: string;
@@ -41,7 +43,7 @@ const VaultSelect: React.FC<{
       >
         {selected?.icon && <img src={selected.icon} alt="" className="vault-select-icon" />}
         <span className="vault-select-value">{selected?.label ?? ''}</span>
-        <ChevronDown size={14} className="vault-select-chevron" />
+        <ChevronDown size={14} className={`vault-select-chevron ${open ? 'is-open' : ''}`} />
       </button>
       {open && (
         <div className="vault-select-dropdown">
@@ -56,6 +58,24 @@ const VaultSelect: React.FC<{
             >
               {o.icon && <img src={o.icon} alt="" className="vault-select-icon" />}
               <span>{o.label}</span>
+              {compact && (
+                <svg
+                  className="vault-select-check"
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M20 6L9 17L4 12"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              )}
             </div>
           ))}
         </div>

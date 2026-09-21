@@ -52,6 +52,11 @@
   color: #fff;
 }
 
+.predeposit-link .predeposit-social-glyph {
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
 .predeposit-card-grid {
   display: flex;
   flex-wrap: wrap;
@@ -178,7 +183,8 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: flex-end;
+  align-items: last baseline;
   gap: 0.75rem 1.5rem;
 }
 
@@ -204,8 +210,8 @@
 }
 
 .predeposit-summary .predeposit-hero {
-  font-size: 2.6rem;
-  letter-spacing: -1.5px;
+  font-size: 2.25rem;
+  letter-spacing: -1.3px;
 }
 
 .predeposit-cap {

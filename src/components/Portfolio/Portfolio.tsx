@@ -731,7 +731,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
     const tabParam = urlParams.get('tab');
 
     if (tabParam) {
-      const validTabs: PortfolioTab[] = ['spot', 'Perpetuals', 'trenches', 'predict'];
+      const validTabs: PortfolioTab[] = ['spot', 'Perpetuals', 'wallets', 'trenches', 'predict'];
       if (validTabs.includes(tabParam as PortfolioTab)) {
         setActiveTab(tabParam as PortfolioTab);
       }

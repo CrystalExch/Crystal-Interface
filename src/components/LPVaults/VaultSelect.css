@@ -1,0 +1,158 @@
+/* shared custom dropdown (VaultSelect) — matches the create-vault market
+   selector so lockup and the native/wrapped toggle look identical to it
+   instead of the browser's native <select> popup */
+.vault-select {
+  position: relative;
+  width: 100%;
+}
+
+.vault-select-trigger {
+  align-items: center;
+  background: 0 0;
+  border: 1px solid rgba(179, 184, 249, .15);
+  border-radius: 4px;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  font-size: .85rem;
+  gap: .4rem;
+  letter-spacing: -.3px;
+  padding: .25rem .5rem;
+  width: 100%;
+}
+
+.vault-select-value {
+  flex: 1;
+  text-align: left;
+}
+
+.vault-select-chevron {
+  color: var(--text-secondary, #b3b8f9);
+  flex-shrink: 0;
+}
+
+.vault-select-icon {
+  border-radius: 50%;
+  height: 18px;
+  width: 18px;
+}
+
+.vault-select-dropdown {
+  background: rgb(6, 6, 6);
+  border: 1px solid rgba(179, 184, 249, .1);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .3);
+  left: 0;
+  margin-top: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+  position: absolute;
+  right: 0;
+  scrollbar-color: rgba(170, 174, 207, .2) transparent;
+  scrollbar-width: thin;
+  top: 100%;
+  z-index: 1000;
+}
+
+.vault-select-option {
+  align-items: center;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  font-size: .85rem;
+  gap: .5rem;
+  letter-spacing: -.3px;
+  padding: .5rem .65rem;
+}
+
+.vault-select-option:hover,
+.vault-select-option.is-selected {
+  background: rgba(179, 184, 249, .08);
+}
+
+/* compact variant for the inline native/wrapped toggle in the deposit row */
+.vault-select-compact {
+  position: static;
+  width: auto;
+}
+
+.vault-select-compact .vault-select-trigger {
+  border: none;
+  font-size: .8rem;
+  gap: .3rem;
+  letter-spacing: -.6px;
+  padding: 0;
+  width: auto;
+}
+
+.vault-select-compact .vault-select-trigger .vault-select-icon {
+  display: none;
+}
+
+.vault-select-compact .vault-select-value {
+  flex: none;
+}
+
+.vault-select-compact .vault-select-chevron {
+  pointer-events: auto;
+  position: static;
+  right: auto;
+  transition: transform .3s ease;
+  width: 14px;
+}
+
+.vault-select-compact .vault-select-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.vault-select-compact .vault-select-dropdown {
+  background-color: rgb(9, 9, 9);
+  border: 1px solid rgba(179, 184, 249, .1);
+  border-radius: 5px;
+  box-shadow: 0 4px 8px rgb(0 0 0 / 20%);
+  font-size: .75rem;
+  left: -1px;
+  margin-top: 4px;
+  min-width: calc(100% + 2px);
+  overflow: hidden;
+  right: auto;
+  top: 100%;
+  z-index: 4;
+}
+
+.vault-select-compact .vault-select-option {
+  color: #ffffff97;
+  gap: 4px;
+  justify-content: flex-start;
+  padding: 3px 6px 3px 6.4px;
+  transition: background-color .3s;
+}
+
+.vault-select-compact .vault-select-option:hover {
+  background-color: #2a2a2e8e;
+}
+
+.vault-select-compact .vault-select-option.is-selected {
+  background: none;
+  color: #fff;
+}
+
+.vault-select-compact .vault-select-icon {
+  height: 24px;
+  width: 24px;
+}
+
+.vault-select-option .vault-select-check {
+  color: currentColor;
+  flex-shrink: 0;
+  margin-left: auto;
+  opacity: 0;
+  position: static;
+  right: auto;
+  transition: opacity .2s ease;
+  width: 12px;
+}
+
+.vault-select-option.is-selected .vault-select-check {
+  opacity: 1;
+}

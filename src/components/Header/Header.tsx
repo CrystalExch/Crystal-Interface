@@ -1074,14 +1074,14 @@ const Header: React.FC<HeaderProps> = ({
 
                 <div className="header-actions-container">
                   <div className="header-action-row">
-                    <button className="header-action-item is-parked" disabled
+                    <button className="header-action-item"
                       onClick={() => {
                         setpopup(12);
                       }}>
                       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="header-action-icon"><path d="M12 17V3" /><path d="m6 11 6 6 6-6" /><path d="M19 21H5" /></svg>
                       {t('deposit')}
                     </button>
-                    <button className="header-action-item is-parked" disabled
+                    <button className="header-action-item"
                       onClick={() => {
                         setpopup(3);
                       }}>
@@ -1089,7 +1089,7 @@ const Header: React.FC<HeaderProps> = ({
                       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="header-action-icon"><path d="m18 9-6-6-6 6" /><path d="M12 3v14" /><path d="M5 21h14" /></svg>
                       {t('withdraw')}
                     </button>
-                    <button className="header-action-item is-parked" disabled onClick={() => {
+                    <button className="header-action-item" onClick={() => {
                       navigate('/swap');
                       setIsWalletDropdownOpen(false);
                     }}>
@@ -1098,21 +1098,21 @@ const Header: React.FC<HeaderProps> = ({
                     </button>
                   </div>
                   <div className="header-action-row">
-                    <button className="header-action-item is-parked" disabled onClick={() => {
+                    <button className="header-action-item" onClick={() => {
                       navigate('/portfolio?tab=wallets');
                       setIsWalletDropdownOpen(false);
                     }}>
                       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="header-action-icon"><path d="m8 6 4-4 4 4" /><path d="M12 2v10.3a4 4 0 0 1-1.172 2.872L4 22" /><path d="m20 22-5-5" /></svg>
                       {t('consolidate')}
                     </button>
-                    <button className="header-action-item is-parked" disabled onClick={() => {
+                    <button className="header-action-item" onClick={() => {
                       navigate('/portfolio?tab=wallets');
                       setIsWalletDropdownOpen(false);
                     }}>
                       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="header-action-icon"><path d="M16 3h5v5" /><path d="M8 3H3v5" /><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3" /><path d="m15 9 6-6" /></svg>
                       {t('distribute')}
                     </button>
-                    <button className="header-action-item is-parked" disabled
+                    <button className="header-action-item"
                       onClick={() => {
                         setpopup(3);
                       }}>
@@ -1274,8 +1274,7 @@ const Header: React.FC<HeaderProps> = ({
                       </>
                     ) : (
                       <button
-                        className="wallet-dropdown-action-btn portfolio-btn is-parked"
-                        disabled
+                        className="wallet-dropdown-action-btn portfolio-btn"
                         onClick={() => {
                           if (subWallets.length > 0) {
                             handleSetActiveWallet(subWallets[0].privateKey)

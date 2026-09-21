@@ -2280,6 +2280,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     quote: 'wrapped' | 'native';
     base: 'wrapped' | 'native';
   }>({ quote: 'wrapped', base: 'wrapped' });
+  const vaultAssetModePicked = useRef<{ quote: boolean; base: boolean }>({ quote: false, base: false });
   const [isVaultDepositSigning, setIsVaultDepositSigning] = useState(false);
   const [vaultSlippageSetting, setVaultSlippageSetting] = useState<string>(() => {
     try {
@@ -3794,20 +3795,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return String(asset || '').toLowerCase() === String(weth || '').toLowerCase();
   };
 
-  const vaultDepositAssetAddress = (type: 'quote' | 'base') => {
+  const vaultDepositAssetAddress = (type: 'quote' | 'base', modeOverride?: 'wrapped' | 'native') => {
     const asset = type === 'quote' ? selectedVault?.quoteAsset : selectedVault?.baseAsset;
-    return isVaultWrappedNativeSide(type) && vaultDepositAssetMode[type] === 'native'
+    return isVaultWrappedNativeSide(type) && (modeOverride ?? vaultDepositAssetMode[type]) === 'native'
       ? eth
       : asset;
   };
 
-  const vaultDepositTokenData = (type: 'quote' | 'base') => {
+  const vaultDepositTokenData = (type: 'quote' | 'base', modeOverride?: 'wrapped' | 'native') => {
     const asset = type === 'quote' ? selectedVault?.quoteAsset : selectedVault?.baseAsset;
-    return tokendict[vaultDepositAssetAddress(type)] ?? tokendict[asset];
+    return tokendict[vaultDepositAssetAddress(type, modeOverride)] ?? tokendict[asset];
   };
 
-  const vaultDepositWalletBalance = (type: 'quote' | 'base', spendable = false) => {
-    const asset = vaultDepositAssetAddress(type);
+  const vaultDepositWalletBalance = (type: 'quote' | 'base', spendable = false, modeOverride?: 'wrapped' | 'native') => {
+    const asset = vaultDepositAssetAddress(type, modeOverride);
     const balance = BigInt(tokenBalances[asset] ?? 0);
     if (!spendable || String(asset || '').toLowerCase() !== eth.toLowerCase()) {
       return balance;
@@ -3821,6 +3822,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     mode: 'wrapped' | 'native',
   ) => {
     if (!isVaultWrappedNativeSide(type) || vaultDepositAssetMode[type] === mode) return;
+    vaultAssetModePicked.current[type] = true;
     setVaultDepositAssetMode((prev) => ({ ...prev, [type]: mode }));
     setVaultInputStrings({ quote: '', base: '' });
     setVaultDepositAmounts({ shares: 0n, quote: 0n, base: 0n });
@@ -3828,6 +3830,23 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     setVaultBaseExceedsBalance(false);
     setVaultMaxHint(null);
   };
+
+  useEffect(() => {
+    vaultAssetModePicked.current = { quote: false, base: false };
+  }, [selectedVault?.address]);
+
+  useEffect(() => {
+    if (vaultInputStrings.quote !== '' || vaultInputStrings.base !== '') return;
+    (['quote', 'base'] as const).forEach((side) => {
+      if (!isVaultWrappedNativeSide(side) || vaultAssetModePicked.current[side]) return;
+      const wrapped = vaultDepositWalletBalance(side, true, 'wrapped');
+      const native = vaultDepositWalletBalance(side, true, 'native');
+      const holds = native > wrapped ? 'native' : 'wrapped';
+      if (vaultDepositAssetMode[side] !== holds) {
+        setVaultDepositAssetMode((prev) => ({ ...prev, [side]: holds }));
+      }
+    });
+  }, [selectedVault?.address, tokenBalances, vaultDepositAssetMode, vaultInputStrings]);
 
   const handleVaultDepositAmountChange = (type: 'quote' | 'base', value: string) => {
     const vaultTokenData = vaultDepositTokenData(type);
@@ -3892,15 +3911,27 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   const handleVaultDepositMax = (type: 'quote' | 'base') => {
     if (!selectedVault) return;
-    const quoteTokenData = vaultDepositTokenData('quote');
-    const baseTokenData = vaultDepositTokenData('base');
+    const modeFor = (side: 'quote' | 'base') => {
+      const current = vaultDepositAssetMode[side];
+      if (!isVaultWrappedNativeSide(side) || vaultAssetModePicked.current[side]) return current;
+      const other = current === 'native' ? 'wrapped' : 'native';
+      if (vaultDepositWalletBalance(side, true, current) > 0n) return current;
+      return vaultDepositWalletBalance(side, true, other) > 0n ? other : current;
+    };
+    const quoteMode = modeFor('quote');
+    const baseMode = modeFor('base');
+    if (quoteMode !== vaultDepositAssetMode.quote || baseMode !== vaultDepositAssetMode.base) {
+      setVaultDepositAssetMode({ quote: quoteMode, base: baseMode });
+    }
+    const quoteTokenData = vaultDepositTokenData('quote', quoteMode);
+    const baseTokenData = vaultDepositTokenData('base', baseMode);
     if (!quoteTokenData || !baseTokenData) return;
     const quoteReserve = BigInt(selectedVault?.quoteBalance || 0);
     const baseReserve = BigInt(selectedVault?.baseBalance || 0);
     if (quoteReserve <= 0n || baseReserve <= 0n) return;
     const totalShares = BigInt(selectedVault?.totalShares || 0);
-    const quoteWallet = vaultDepositWalletBalance('quote', true);
-    const baseWallet = vaultDepositWalletBalance('base', true);
+    const quoteWallet = vaultDepositWalletBalance('quote', true, quoteMode);
+    const baseWallet = vaultDepositWalletBalance('base', true, baseMode);
 
     // Deposits must match the vault ratio, so the max is capped by BOTH wallet
     // balances; all math floors in raw units so we can never exceed a balance.
@@ -3920,12 +3951,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }
 
     if ((type === 'quote' ? amountQuote : amountBase) === 0n) {
-      const limitingTicker = limitedByQuoteWallet ? quoteTokenData.ticker : baseTokenData.ticker;
-      setVaultInputStrings({ quote: '0', base: '0' });
+      const limitingSide = limitedByQuoteWallet ? 'quote' : 'base';
+      const limitingTicker = limitingSide === 'quote' ? quoteTokenData.ticker : baseTokenData.ticker;
+      setVaultInputStrings({ quote: '', base: '' });
       setVaultDepositAmounts({ shares: 0n, quote: 0n, base: 0n });
       setVaultQuoteExceedsBalance(false);
       setVaultBaseExceedsBalance(false);
-      setVaultMaxHint({ field: type, ticker: String(limitingTicker) });
+      setVaultMaxHint({ field: limitingSide, ticker: String(limitingTicker) });
       return;
     }
 
@@ -17874,8 +17906,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                 value={vaultDepositAssetMode.quote}
                                 onChange={(v) => handleVaultDepositAssetModeChange('quote', v as 'wrapped' | 'native')}
                                 options={[
-                                  { value: 'wrapped', label: wethticker },
-                                  { value: 'native', label: ethticker },
+                                  {
+                                    value: 'wrapped',
+                                    label: wethticker,
+                                    icon: vaultDepositTokenData('quote', 'wrapped')?.image,
+                                  },
+                                  {
+                                    value: 'native',
+                                    label: ethticker,
+                                    icon: vaultDepositTokenData('quote', 'native')?.image,
+                                  },
                                 ]}
                               />
                             ) : (
@@ -17920,9 +17960,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               {t('boardMax')}
                             </button>
                           </div>
-                          {vaultMaxHint?.field === 'quote' && (
-                            <div className="vault-max-hint">{t('insufficient2')} {vaultMaxHint.ticker} {t('balance2')}</div>
-                          )}
                         </div>
                       </div>
                       <div className={`deposit-input-group ${vaultBaseExceedsBalance ? 'lp-input-container-balance-error' : ''}`}>
@@ -17946,8 +17983,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                 value={vaultDepositAssetMode.base}
                                 onChange={(v) => handleVaultDepositAssetModeChange('base', v as 'wrapped' | 'native')}
                                 options={[
-                                  { value: 'wrapped', label: wethticker },
-                                  { value: 'native', label: ethticker },
+                                  {
+                                    value: 'wrapped',
+                                    label: wethticker,
+                                    icon: vaultDepositTokenData('base', 'wrapped')?.image,
+                                  },
+                                  {
+                                    value: 'native',
+                                    label: ethticker,
+                                    icon: vaultDepositTokenData('base', 'native')?.image,
+                                  },
                                 ]}
                               />
                             ) : (
@@ -17992,10 +18037,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               {t('boardMax')}
                             </button>
                           </div>
-                          {vaultMaxHint?.field === 'base' && (
-                            <div className="vault-max-hint">{t('insufficient2')} {vaultMaxHint.ticker} {t('balance2')}</div>
-                          )}
                         </div>
+                      </div>
+                      <div className="vault-max-hint">
+                        {vaultMaxHint ? `${t('insufficient2')} ${vaultMaxHint.ticker} ${t('balance2')}` : ''}
                       </div>
                     </div>
 

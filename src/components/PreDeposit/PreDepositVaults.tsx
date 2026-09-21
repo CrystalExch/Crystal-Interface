@@ -1,4 +1,5 @@
-import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronLeft, ExternalLink } from "lucide-react";
+import VaultSelect from "../LPVaults/VaultSelect";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -7,7 +8,6 @@ import { useLanguage } from "../../contexts/LanguageContext";
 import { settings } from "../../settings";
 import getAddress from "../../utils/getAddress";
 import VaultPerformanceChart from "../VaultPerformanceChart";
-import VaultSelect from "../LPVaults/VaultSelect";
 
 import "../LP/LP.css";
 import "./PreDeposit.css";
@@ -36,7 +36,7 @@ export interface PreDepositDeposit {
   nativeAddress: string;
   isWrappedNativeSide: (side: Side) => boolean;
   assetAddress: (side: Side) => string | undefined;
-  tokenData: (side: Side) => any;
+  tokenData: (side: Side, mode?: AssetMode) => any;
   walletBalance: (side: Side) => bigint;
   usdValue: (side: Side, amount: bigint) => string;
   slippageControl: React.ReactNode;
@@ -113,13 +113,38 @@ const socialParts = (link: string) => {
     const host = url.hostname.replace(/^www\./, "").toLowerCase();
     const path = url.pathname.replace(/^\/+|\/+$/g, "");
     const handle = path.split("/")[0] || "";
-    if ((host === "twitter.com" || host === "x.com") && handle) return { name: "X", text: `@${handle}` };
-    if ((host === "t.me" || host === "telegram.me") && handle) return { name: "Telegram", text: `@${handle}` };
-    if (host === "discord.gg" || host.endsWith("discord.com")) return { name: "Discord", text: path || host };
-    return { name: "", text: path ? `${host}/${path}` : host };
+    if ((host === "twitter.com" || host === "x.com") && handle) return { name: "X", kind: "x", text: `@${handle}` };
+    if ((host === "t.me" || host === "telegram.me") && handle) return { name: "Telegram", kind: "telegram", text: `@${handle}` };
+    if (host === "discord.gg" || host.endsWith("discord.com")) return { name: "Discord", kind: "discord", text: path || host };
+    return { name: "", kind: "web", text: path ? `${host}/${path}` : host };
   } catch {
-    return { name: "", text: link };
+    return { name: "", kind: "web", text: link };
   }
+};
+
+const SocialGlyph = ({ kind }: { kind: string }) => {
+  if (kind === "x") {
+    return (
+      <svg className="predeposit-social-glyph" viewBox="0 0 30 30" width="12" height="12" fill="currentColor" aria-hidden="true">
+        <path d="M26.37,26l-8.795-12.822l0.015,0.012L25.52,4h-2.65l-6.46,7.48L11.28,4H4.33l8.211,11.971L12.54,15.97L3.88,26h2.65 l7.182-8.322L19.42,26H26.37z M10.23,6l12.34,18h-2.1L8.12,6H10.23z" />
+      </svg>
+    );
+  }
+  if (kind === "telegram") {
+    return (
+      <svg className="predeposit-social-glyph" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+        <path d="M9.04 15.47 8.7 20.2c.47 0 .68-.2.93-.45l2.23-2.13 4.62 3.38c.85.47 1.45.22 1.68-.78l3.04-14.25c.27-1.25-.45-1.74-1.28-1.43L1.7 9.8c-1.22.47-1.2 1.15-.2 1.45l4.63 1.44 10.75-6.77c.5-.33.96-.15.58.18L9.04 15.47Z" />
+      </svg>
+    );
+  }
+  if (kind === "discord") {
+    return (
+      <svg className="predeposit-social-glyph" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+        <path d="M19.3 5.34A16.9 16.9 0 0 0 15.1 4l-.2.4a12.6 12.6 0 0 1 3.7 1.9 14.8 14.8 0 0 0-12.6-.5l.4-.2c.5-.3 1.1-.6 1.8-.9L8 4a16.9 16.9 0 0 0-4.2 1.3C1.5 8.8.9 12.2 1.2 15.6a17 17 0 0 0 5.1 2.6l1-1.7c-.6-.2-1.1-.5-1.6-.8l.4-.3a12.1 12.1 0 0 0 10.4 0l.4.3c-.5.3-1 .6-1.6.8l1 1.7a17 17 0 0 0 5.1-2.6c.4-4-.6-7.4-3.1-10.3ZM8.4 13.8c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm7.2 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z" />
+      </svg>
+    );
+  }
+  return null;
 };
 
 const apyDisplay = (pct: any, mode?: any): string => {
@@ -741,20 +766,16 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    <span className="predeposit-label">{parts.name || t("website")}</span>
+                    {parts.kind === "web" ? (
+                      <span className="predeposit-label">{t("website")}</span>
+                    ) : (
+                      <SocialGlyph kind={parts.kind} />
+                    )}
                     {parts.text}
                     <ExternalLink size={11} />
                   </a>
                 );
               })}
-              <button
-                type="button"
-                className="predeposit-more"
-                onClick={() => onRouteChange?.(`/earn/vaults/${vault.address}`)}
-              >
-                {t("viewFullVault")}
-                <ChevronRight size={14} />
-              </button>
             </div>
           </section>
         </div>
@@ -796,8 +817,16 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
                                 value={deposit.assetMode[side]}
                                 onChange={(value) => deposit.onAssetModeChange(side, value as AssetMode)}
                                 options={[
-                                  { value: "wrapped", label: deposit.wrappedTicker },
-                                  { value: "native", label: deposit.nativeTicker },
+                                  {
+                                    value: "wrapped",
+                                    label: deposit.wrappedTicker,
+                                    icon: deposit.tokenData(side, "wrapped")?.image,
+                                  },
+                                  {
+                                    value: "native",
+                                    label: deposit.nativeTicker,
+                                    icon: deposit.tokenData(side, "native")?.image,
+                                  },
                                 ]}
                               />
                             ) : (
@@ -819,15 +848,13 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
                               {t("boardMax")}
                             </button>
                           </div>
-                          {deposit.maxHint?.field === side && (
-                            <div className="vault-max-hint">
-                              {t("insufficient2")} {deposit.maxHint.ticker} {t("balance2")}
-                            </div>
-                          )}
                         </div>
                       </div>
                     );
                   })}
+                  <div className="vault-max-hint">
+                    {deposit.maxHint ? `${t("insufficient2")} ${deposit.maxHint.ticker} ${t("balance2")}` : ""}
+                  </div>
                 </div>
 
                 <div className="withdraw-preview">
