@@ -5005,3 +5005,15 @@
   margin-top: 4px;
   display: block;
 }
+
+.vault-perf-chart.vault-row-perf {
+  display: block;
+  width: 130px;
+  height: 38px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.col.vault-actions-col {
+  justify-content: flex-end;
+}

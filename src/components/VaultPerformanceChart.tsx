@@ -22,9 +22,9 @@ const VaultPerformanceChart = ({ series, className = '' }: { series: any; classN
   const t0 = pts[0].ts;
   const tSpan = pts[pts.length - 1].ts - t0 || 1;
   const x = (ts: number) => (((ts - t0) / tSpan) * 100).toFixed(2);
-  const y = (v: number) => (38 - ((v - lo) / (hi - lo)) * 34).toFixed(2);
+  const y = (v: number) => (38 - ((v - lo) / (hi - lo)) * 24).toFixed(2);
   const line = pts.map((p, i) => `${i ? "L" : "M"}${x(p.ts)},${y(p.value)}`).join(" ");
-  const color = "#aaaecf";
+  const color = pts[pts.length - 1].value >= pts[0].value ? "#aaaecf" : "rgb(235, 112, 112)";
   return (
     <svg className={`vault-perf-chart ${className}`} viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
       <defs>

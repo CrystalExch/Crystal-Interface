@@ -6,7 +6,6 @@ import walleticon from "../../assets/wallet_icon.svg";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { settings } from "../../settings";
 import getAddress from "../../utils/getAddress";
-import VaultPerformanceChart from "../VaultPerformanceChart";
 import VaultSelect from "../LPVaults/VaultSelect";
 
 import "../LP/LP.css";
@@ -120,6 +119,13 @@ const socialParts = (link: string) => {
   } catch {
     return { name: "", text: link };
   }
+};
+
+const apyWindowLabel = (secs: any): string => {
+  const s = Number(secs || 0);
+  if (!s) return "";
+  const days = s / 86400;
+  return days >= 2 ? `${Math.round(days)}d` : `${Math.max(1, Math.round(s / 3600))}h`;
 };
 
 const apyDisplay = (pct: any, mode?: any): string => {
@@ -416,7 +422,7 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
       : `${formatDisplayValue(BigInt(vault.maxShares), 0)} shares`;
   };
 
-  const renderCapFill = (vault: any, withChart = false) => {
+  const renderCapFill = (vault: any) => {
     const tvl = calculateTVL(vault);
     const capUsd = vault?.closed ? null : effectiveCapUsd(vault, tvl);
     return (
@@ -432,9 +438,6 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
           </div>
         </div>
         {renderFillBar(tvl, capUsd)}
-        {withChart ? (
-          <VaultPerformanceChart series={vault?.snapshot?.tvl} className="predeposit-perf" />
-        ) : null}
       </>
     );
   };
@@ -464,9 +467,10 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
     const known = vault?.apyPct != null && Number.isFinite(n);
     const mode = vault?.apyMode;
     const head = mode === "apy" ? "APY" : t("periodReturn");
+    const win = mode === "year" ? "1y" : mode === "period" ? t("sinceLaunch") : apyWindowLabel(vault?.apyWindowSecs);
     return (
       <div className="predeposit-stat">
-        <dt className="predeposit-label">{head}</dt>
+        <dt className="predeposit-label">{win ? `${head} (${win})` : head}</dt>
         <dd className={known ? (n >= 0 ? "metric-positive" : "metric-negative") : ""}>
           {apyDisplay(vault?.apyPct, vault?.apyMode)}
         </dd>
@@ -711,7 +715,7 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
                 </div>
                 <span className={`predeposit-card-status ${statusClass(vault)}`}>{statusText(vault)}</span>
               </div>
-              {renderCapFill(vault, true)}
+              {renderCapFill(vault)}
             </div>
 
             <dl className="predeposit-stats predeposit-stats-4">
