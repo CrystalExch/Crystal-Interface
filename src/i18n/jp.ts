@@ -1432,6 +1432,8 @@ const jp: Record<string, string> = {
   earnsCrystals: 'Crystals獲得',
   crystalsWeeklyPer1k: 'crystals / 週（$1,000あたり）',
   predeposit: '事前入金',
+  depositsOpenIn: "入金開始まで",
+  depositsOpenAt: "9月21日 午前7:00 PDT",
 };
 
 export default jp;

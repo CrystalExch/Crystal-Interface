@@ -1432,6 +1432,8 @@ const ph: Record<string, string> = {
   earnsCrystals: 'Kumikita ng Crystals',
   crystalsWeeklyPer1k: 'crystals / linggo kada $1,000',
   predeposit: 'predeposit',
+  depositsOpenIn: "Magbubukas ang deposito sa loob ng",
+  depositsOpenAt: "Setyembre 21, 7:00 AM PDT",
 };
 
 export default ph;

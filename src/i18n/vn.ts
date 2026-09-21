@@ -1432,6 +1432,8 @@ const vn: Record<string, string> = {
   earnsCrystals: 'Kiếm Crystals',
   crystalsWeeklyPer1k: 'crystals / tuần mỗi $1,000',
   predeposit: 'gửi trước',
+  depositsOpenIn: "Nạp tiền mở sau",
+  depositsOpenAt: "21 tháng 9, 7:00 sáng PDT",
 };
 
 export default vn;

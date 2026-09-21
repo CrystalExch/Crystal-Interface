@@ -1455,6 +1455,8 @@ const en: Record<string, string> = {
   earnsCrystals: 'Earns Crystals',
   crystalsWeeklyPer1k: 'crystals / week per $1,000',
   predeposit: 'predeposit',
+  depositsOpenIn: "Deposits open in",
+  depositsOpenAt: "September 21, 7:00 AM PDT",
 };
 
 export default en;

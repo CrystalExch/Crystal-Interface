@@ -1432,6 +1432,8 @@ const cn: Record<string, string> = {
   earnsCrystals: '赚取 Crystals',
   crystalsWeeklyPer1k: 'crystals / 周（每 $1,000）',
   predeposit: '预存',
+  depositsOpenIn: "存款开放倒计时",
+  depositsOpenAt: "9月21日 上午7:00 PDT",
 };
 
 export default cn;

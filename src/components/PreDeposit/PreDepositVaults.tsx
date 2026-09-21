@@ -337,6 +337,37 @@ const TooltipLabel: React.FC<{
   );
 };
 
+const LAUNCH_TS = Date.UTC(2026, 8, 21, 14, 0, 0);
+
+const LaunchCountdown = () => {
+  const { t } = useLanguage();
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const remaining = LAUNCH_TS - now;
+  if (remaining <= 0) return <p>{t("noVaultsFoundMatchingYourCriteria")}</p>;
+
+  const hours = Math.floor(remaining / 3600000);
+  const mins = Math.floor((remaining % 3600000) / 60000);
+  const secs = Math.floor((remaining % 60000) / 1000);
+
+  return (
+    <div className="predeposit-countdown">
+      <span className="predeposit-countdown-label">{t("depositsOpenIn")}</span>
+      <p className="predeposit-countdown-clock">
+        <span className="predeposit-count-part">{hours}<i>h</i></span>
+        <span className="predeposit-count-part">{String(mins).padStart(2, "0")}<i>m</i></span>
+        <span className="predeposit-count-part">{String(secs).padStart(2, "0")}<i>s</i></span>
+      </p>
+      <span className="predeposit-countdown-when">{t("depositsOpenAt")}</span>
+    </div>
+  );
+};
+
 const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
   setpopup,
   tokendict,
@@ -643,7 +674,7 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
         </div>
         {!isLoading && vaults.length === 0 && (
           <div className="no-vaults-message">
-            <p>{t("noVaultsFoundMatchingYourCriteria")}</p>
+            <LaunchCountdown />
           </div>
         )}
       </div>

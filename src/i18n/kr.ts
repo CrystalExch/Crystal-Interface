@@ -1432,6 +1432,8 @@ const kr: Record<string, string> = {
   earnsCrystals: 'Crystals 획득',
   crystalsWeeklyPer1k: 'crystals / 주 ($1,000당)',
   predeposit: '사전예치',
+  depositsOpenIn: "입금 시작까지",
+  depositsOpenAt: "9월 21일 오전 7:00 PDT",
 };
 
 export default kr;

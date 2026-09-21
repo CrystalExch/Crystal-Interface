@@ -1433,6 +1433,8 @@ const ru: Record<string, string> = {
   earnsCrystals: 'Начисляет Crystals',
   crystalsWeeklyPer1k: 'crystals / нед. на $1,000',
   predeposit: 'преддепозит',
+  depositsOpenIn: "Депозиты откроются через",
+  depositsOpenAt: "21 сентября, 07:00 PDT",
 };
 
 export default ru;

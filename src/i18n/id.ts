@@ -1436,6 +1436,8 @@ const id: Record<string, string> = {
   earnsCrystals: 'Menghasilkan Crystals',
   crystalsWeeklyPer1k: 'crystals / minggu per $1,000',
   predeposit: 'pradeposit',
+  depositsOpenIn: "Deposit dibuka dalam",
+  depositsOpenAt: "21 September, 07.00 PDT",
 };
 
 export default id;

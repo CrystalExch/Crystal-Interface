@@ -502,3 +502,41 @@
   margin: -0.4rem -1.25rem -1.1rem;
   pointer-events: none;
 }
+
+.predeposit-countdown {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.predeposit-countdown-label {
+  color: #85868b;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.predeposit-countdown-clock {
+  color: #dfe1f7;
+  display: flex;
+  font-size: 2.1rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  gap: 0.7rem;
+  letter-spacing: -1px;
+  margin: 0;
+}
+
+.predeposit-count-part i {
+  color: #85868b;
+  font-size: 0.85rem;
+  font-style: normal;
+  font-weight: 400;
+  margin-left: 2px;
+}
+
+.predeposit-countdown-when {
+  color: #85868b;
+  font-size: 0.75rem;
+}
