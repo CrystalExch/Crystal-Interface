@@ -1593,6 +1593,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     ];
     const signerKey = `crystal_active_wallet_private_key_${scaAddress?.toLowerCase() || 'default'}`;
     localStorage.setItem(signerKey, oneCTSigner)
+    if (oneCTSigner) {
+      try {
+        const lastKey = `crystal_last_onect_wallet_${scaAddress?.toLowerCase() || 'default'}`;
+        localStorage.setItem(lastKey, privateKeyToAccount(oneCTSigner as `0x${string}`).address);
+      } catch {}
+    }
   }, [subWallets, selectedWallets, oneCTSigner]);
 
   useEffect(() => {
@@ -1725,16 +1731,32 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return (tokenBalances[asset] ?? BigInt(0)) < scaled;
   };
 
+  const reusableSubWallet = () => {
+    if (!subWallets.length) return null;
+    const balanceOf = (wallet: any): bigint => walletTokenBalances[wallet.address]?.[eth] || 0n;
+    const lastKey = `crystal_last_onect_wallet_${scaAddress?.toLowerCase() || 'default'}`;
+    const lastAddress = (localStorage.getItem(lastKey) || '').toLowerCase();
+    const last = subWallets.find((wallet: any) => (wallet.address || '').toLowerCase() === lastAddress);
+    if (last && balanceOf(last) > 0n) return last;
+    const funded = subWallets.reduce((best: any, wallet: any) =>
+      balanceOf(wallet) > balanceOf(best) ? wallet : best, subWallets[0]);
+    if (balanceOf(funded) > 0n) return funded;
+    return last || subWallets[0];
+  };
+
   const createSubWallet = async (setMain: boolean = false, isEnable: boolean = false) => {
     try {
-      // only the fast-reactivate path when a derived wallet still exists; after a full
-      // revoke the list is empty, so fall through to a fresh signature + derivation.
-      if (isEnable && subWallets[0]?.privateKey) {
-        setOneCTSigner(subWallets[0].privateKey);
-        const signerKey = `crystal_active_wallet_private_key_${scaAddress?.toLowerCase() || 'default'}`;
-        localStorage.setItem(signerKey, subWallets[0].privateKey);
-        refetch();
-        return;
+      const enabling = isEnable || (setMain === true && !validOneCT);
+      if (enabling && subWallets.length > 0) {
+        const wallet = reusableSubWallet();
+        if (wallet?.privateKey) {
+          setOneCTSigner(wallet.privateKey);
+          const signerKey = `crystal_active_wallet_private_key_${scaAddress?.toLowerCase() || 'default'}`;
+          localStorage.setItem(signerKey, wallet.privateKey);
+          setSelectedWallets(p => new Set(p).add(wallet.address));
+          refetch();
+          return isEnable ? undefined : wallet.address;
+        }
       }
       if (subWallets.length > 9) return;
       let tempsig
@@ -26671,6 +26693,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         walletTokenBalances={walletTokenBalances}
         activeWalletPrivateKey={oneCTSigner}
         setOneCTSigner={setOneCTSigner}
+        createSubWallet={createSubWallet}
         refetch={refetch}
         isBlurred={isBlurred}
         terminalRefetch={terminalRefetch}

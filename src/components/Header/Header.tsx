@@ -70,6 +70,7 @@ interface HeaderProps {
   walletTokenBalances?: { [address: string]: any };
   activeWalletPrivateKey?: string;
   setOneCTSigner: (privateKey: string) => void;
+  createSubWallet?: (setMain?: boolean, isEnable?: boolean) => Promise<any>;
   refetch: () => void;
   isBlurred?: boolean;
   terminalRefetch?: () => void;
@@ -285,6 +286,7 @@ const Header: React.FC<HeaderProps> = ({
   activeWalletPrivateKey,
   onToggleWalletSelected,
   setOneCTSigner,
+  createSubWallet,
   refetch,
   isBlurred = false,
   terminalRefetch,
@@ -1274,11 +1276,15 @@ const Header: React.FC<HeaderProps> = ({
                       </>
                     ) : (
                       <button
-                        className="wallet-dropdown-action-btn portfolio-btn is-parked"
-                        disabled
+                        className="wallet-dropdown-action-btn portfolio-btn"
                         onClick={() => {
                           if (subWallets.length > 0) {
-                            handleSetActiveWallet(subWallets[0].privateKey)
+                            if (createSubWallet) {
+                              createSubWallet(true, true);
+                            }
+                            else {
+                              handleSetActiveWallet(subWallets[0].privateKey)
+                            }
                           }
                           else {
                             setpopup(28);
