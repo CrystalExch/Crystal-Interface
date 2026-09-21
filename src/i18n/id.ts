@@ -1365,6 +1365,7 @@ const id: Record<string, string> = {
   seasonOne: "Musim 1",
   seasonEpoch: "Epoch",
   seasonCrystalTotal: "Total Crystal",
+  seasonCrystalTotalTip: "Diperbarui Mingguan",
   seasonCurrentStatus: "Status Saat Ini",
   seasonKolNext: "Tier Berikutnya",
   qualifiedReferrals: "Referral Memenuhi Syarat",

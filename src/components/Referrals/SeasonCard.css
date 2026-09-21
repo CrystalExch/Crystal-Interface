@@ -349,3 +349,26 @@
     margin-top: 5px;
   }
 }
+
+.season-stat-label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.season-stat-info {
+  display: inline-flex;
+  align-items: center;
+}
+
+.season-stat-info .trade-dotted-underline {
+  border-bottom: none;
+  display: inline-flex;
+  align-items: center;
+  color: rgba(255, 255, 255, 0.42);
+  transition: color 0.15s ease;
+}
+
+.season-stat-info:hover .trade-dotted-underline {
+  color: rgba(255, 255, 255, 0.75);
+}

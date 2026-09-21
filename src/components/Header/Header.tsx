@@ -742,7 +742,7 @@ const Header: React.FC<HeaderProps> = ({
   };
 
   const handleOpenPortfolio = () => {
-    if (isTradeRoute || ['/earn/liquidity', '/earn/vaults', '/pre-deposit'].some(route => location.pathname === route || location.pathname.startsWith(`${route}/`))) {
+    if (isTradeRoute || ['/earn/liquidity', '/earn/vaults', '/deposit'].some(route => location.pathname === route || location.pathname.startsWith(`${route}/`))) {
       setpopup(4);
     }
     else {

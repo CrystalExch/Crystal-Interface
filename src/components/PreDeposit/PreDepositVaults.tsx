@@ -35,7 +35,7 @@ export interface PreDepositDeposit {
   nativeAddress: string;
   isWrappedNativeSide: (side: Side) => boolean;
   assetAddress: (side: Side) => string | undefined;
-  tokenData: (side: Side) => any;
+  tokenData: (side: Side, mode?: AssetMode) => any;
   walletBalance: (side: Side) => bigint;
   usdValue: (side: Side, amount: bigint) => string;
   slippageControl: React.ReactNode;
@@ -321,7 +321,7 @@ const TooltipLabel: React.FC<{
 const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
   setpopup,
   tokendict,
-  currentRoute = "/pre-deposit",
+  currentRoute = "/deposit",
   onRouteChange,
   connected,
   activechain,
@@ -356,7 +356,7 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
 
   const [deepLinkMissAddr, setDeepLinkMissAddr] = useState<string | null>(null);
   useEffect(() => {
-    if (!currentRoute.startsWith("/pre-deposit")) return;
+    if (!currentRoute.startsWith("/deposit")) return;
     const addr = currentRoute.split("/")[2] || null;
     if (!addr) {
       setSelectedVaultStrategy(null);
@@ -467,7 +467,7 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
     const known = vault?.apyPct != null && Number.isFinite(n);
     const mode = vault?.apyMode;
     const head = mode === "apy" ? "APY" : t("periodReturn");
-    const win = mode === "year" ? "1y" : mode === "period" ? t("sinceLaunch") : apyWindowLabel(vault?.apyWindowSecs);
+    const win = mode === "year" ? "1y" : mode === "period" ? "" : apyWindowLabel(vault?.apyWindowSecs);
     return (
       <div className="predeposit-stat">
         <dt className="predeposit-label">{win ? `${head} (${win})` : head}</dt>
@@ -512,12 +512,12 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
 
   const openVault = (vaultAddress: string) => {
     setSelectedVaultStrategy(vaultAddress);
-    onRouteChange?.(`/pre-deposit/${vaultAddress}`);
+    onRouteChange?.(`/deposit/${vaultAddress}`);
   };
 
   const backToList = () => {
     setSelectedVaultStrategy(null);
-    onRouteChange?.("/pre-deposit");
+    onRouteChange?.("/deposit");
   };
 
   if (!selectedVaultStrategy || !selectedVault) {
@@ -751,6 +751,7 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
                   </a>
                 );
               })}
+              {/* the full vault page opens on 9/22
               <button
                 type="button"
                 className="predeposit-more"
@@ -759,6 +760,7 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
                 {t("viewFullVault")}
                 <ChevronRight size={14} />
               </button>
+              */}
             </div>
           </section>
         </div>
@@ -800,8 +802,16 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
                                 value={deposit.assetMode[side]}
                                 onChange={(value) => deposit.onAssetModeChange(side, value as AssetMode)}
                                 options={[
-                                  { value: "wrapped", label: deposit.wrappedTicker },
-                                  { value: "native", label: deposit.nativeTicker },
+                                  {
+                                    value: "wrapped",
+                                    label: deposit.wrappedTicker,
+                                    icon: deposit.tokenData(side, "wrapped")?.image,
+                                  },
+                                  {
+                                    value: "native",
+                                    label: deposit.nativeTicker,
+                                    icon: deposit.tokenData(side, "native")?.image,
+                                  },
                                 ]}
                               />
                             ) : (

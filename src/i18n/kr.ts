@@ -1361,6 +1361,7 @@ const kr: Record<string, string> = {
   seasonOne: "시즌 1",
   seasonEpoch: "에포크",
   seasonCrystalTotal: "크리스탈 총량",
+  seasonCrystalTotalTip: "매주 업데이트",
   seasonCurrentStatus: "현재 등급",
   seasonKolNext: "다음 등급",
   qualifiedReferrals: "인정된 추천 수",

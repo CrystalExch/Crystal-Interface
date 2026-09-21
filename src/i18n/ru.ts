@@ -1362,6 +1362,7 @@ const ru: Record<string, string> = {
   seasonOne: "Сезон 1",
   seasonEpoch: "Эпоха",
   seasonCrystalTotal: "Всего Crystal",
+  seasonCrystalTotalTip: "Обновляется еженедельно",
   seasonCurrentStatus: "Текущий статус",
   seasonKolNext: "Следующий уровень",
   qualifiedReferrals: "Квалифицированные рефералы",

@@ -1361,6 +1361,7 @@ const vn: Record<string, string> = {
   seasonOne: "Mùa 1",
   seasonEpoch: "Chu kỳ",
   seasonCrystalTotal: "Tổng Crystal",
+  seasonCrystalTotalTip: "Cập nhật hàng tuần",
   seasonCurrentStatus: "Trạng thái hiện tại",
   seasonKolNext: "Bậc Tiếp Theo",
   qualifiedReferrals: "Giới thiệu đủ điều kiện",

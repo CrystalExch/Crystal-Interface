@@ -1361,6 +1361,7 @@ const es: Record<string, string> = {
   seasonOne: "Temporada 1",
   seasonEpoch: "Época",
   seasonCrystalTotal: "Total de Crystal",
+  seasonCrystalTotalTip: "Se actualiza cada semana",
   seasonCurrentStatus: "Estado actual",
   seasonKolNext: "Siguiente nivel",
   qualifiedReferrals: "Referidos calificados",

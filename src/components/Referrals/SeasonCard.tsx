@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import type { RewardsSeason } from '../../hooks/useRewardsSeason';
+import TooltipLabel from '../TooltipLabel/TooltipLabel';
+import { Info } from 'lucide-react';
 import bronzeBadge from '../../assets/leaderboard_third.png';
 import silverBadge from '../../assets/leaderboard_second.png';
 import goldBadge from '../../assets/leaderboard_first.png';
@@ -116,7 +118,14 @@ const SeasonCard: React.FC<SeasonCardProps> = ({ season, connected }) => {
 
           <div className="season-mine">
             <div className="season-mine-stat">
-              <span className="season-stat-label">{t('seasonCrystalTotal')}</span>
+              <span className="season-stat-label season-stat-label-row">
+                {t('seasonCrystalTotal')}
+                <TooltipLabel
+                  className="season-stat-info"
+                  label={<Info size={11} />}
+                  tooltipText={<div className="tooltip-description">{t('seasonCrystalTotalTip')}</div>}
+                />
+              </span>
               <span className="season-mine-value">
                 {connected ? formatCrystals(season.crystals) : '—'}
               </span>

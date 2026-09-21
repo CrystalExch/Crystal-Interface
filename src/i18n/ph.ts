@@ -1361,6 +1361,7 @@ const ph: Record<string, string> = {
   seasonOne: "Season 1",
   seasonEpoch: "Epoch",
   seasonCrystalTotal: "Kabuuang Crystal",
+  seasonCrystalTotalTip: "Ina-update Lingguhan",
   seasonCurrentStatus: "Kasalukuyang Status",
   seasonKolNext: "Susunod na Tier",
   qualifiedReferrals: "Kwalipikadong Referral",

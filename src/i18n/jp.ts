@@ -1361,6 +1361,7 @@ const jp: Record<string, string> = {
   seasonOne: "シーズン 1",
   seasonEpoch: "エポック",
   seasonCrystalTotal: "Crystal 合計",
+  seasonCrystalTotalTip: "毎週更新",
   seasonCurrentStatus: "現在のステータス",
   seasonKolNext: "次のティア",
   qualifiedReferrals: "有効な紹介数",

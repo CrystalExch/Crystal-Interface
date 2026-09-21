@@ -456,7 +456,7 @@ const prefetchRouteChunk = (href: string) => {
   else if (pathname.startsWith('/leaderboard')) { key = 'leaderboard'; load = loadLeaderboard; }
   else if (pathname.startsWith('/referrals')) { key = 'referrals'; load = loadReferrals; }
   else if (pathname.startsWith('/earn')) { key = 'earn'; load = loadEarn; }
-  else if (pathname.startsWith('/pre-deposit')) { key = 'pre-deposit'; load = loadPreDeposit; }
+  else if (pathname.startsWith('/deposit')) { key = 'deposit'; load = loadPreDeposit; }
   if (!load || prefetchedRoutes.has(key)) return;
   prefetchedRoutes.add(key);
   load().catch(() => { prefetchedRoutes.delete(key); });
@@ -1033,8 +1033,8 @@ const NAD_FUN_EVENTS = {
   const userchain = alchemyconfig?._internal?.wagmiConfig?.state?.connections?.entries()?.next()?.value?.[1]?.chainId || client?.chain?.id
   const location = useLocation();
   const navigate = useNavigate();
-  const onVaultsPage = location.pathname.startsWith('/earn/vaults') || location.pathname.startsWith('/pre-deposit');
-  const onVaultListPage = ['earn', 'pre-deposit'].includes(location.pathname.split('/')[1]);
+  const onVaultsPage = location.pathname.startsWith('/earn/vaults') || location.pathname.startsWith('/deposit');
+  const onVaultListPage = ['earn', 'deposit'].includes(location.pathname.split('/')[1]);
   const [isTrackerWidgetOpen, setIsTrackerWidgetOpen] = useState(false);
   const [isSpectraWidgetOpen, setIsSpectraWidgetOpen] = useState(() => {
     const saved = localStorage.getItem('spectra-widget-open');
@@ -3794,20 +3794,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return String(asset || '').toLowerCase() === String(weth || '').toLowerCase();
   };
 
-  const vaultDepositAssetAddress = (type: 'quote' | 'base') => {
+  const vaultDepositAssetAddress = (type: 'quote' | 'base', modeOverride?: 'wrapped' | 'native') => {
     const asset = type === 'quote' ? selectedVault?.quoteAsset : selectedVault?.baseAsset;
-    return isVaultWrappedNativeSide(type) && vaultDepositAssetMode[type] === 'native'
+    return isVaultWrappedNativeSide(type) && (modeOverride ?? vaultDepositAssetMode[type]) === 'native'
       ? eth
       : asset;
   };
 
-  const vaultDepositTokenData = (type: 'quote' | 'base') => {
+  const vaultDepositTokenData = (type: 'quote' | 'base', modeOverride?: 'wrapped' | 'native') => {
     const asset = type === 'quote' ? selectedVault?.quoteAsset : selectedVault?.baseAsset;
-    return tokendict[vaultDepositAssetAddress(type)] ?? tokendict[asset];
+    return tokendict[vaultDepositAssetAddress(type, modeOverride)] ?? tokendict[asset];
   };
 
-  const vaultDepositWalletBalance = (type: 'quote' | 'base', spendable = false) => {
-    const asset = vaultDepositAssetAddress(type);
+  const vaultDepositWalletBalance = (type: 'quote' | 'base', spendable = false, modeOverride?: 'wrapped' | 'native') => {
+    const asset = vaultDepositAssetAddress(type, modeOverride);
     const balance = BigInt(tokenBalances[asset] ?? 0);
     if (!spendable || String(asset || '').toLowerCase() !== eth.toLowerCase()) {
       return balance;
@@ -9384,8 +9384,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }
         break;
       }
-      case location.pathname.startsWith('/pre-deposit'):
-        if (location.pathname === '/pre-deposit') {
+      case location.pathname.startsWith('/deposit'):
+        if (location.pathname === '/deposit') {
           title = 'Deposit | Crystal';
         } else {
           const vaultAddress = location.pathname.split('/')[2];
@@ -17874,8 +17874,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                 value={vaultDepositAssetMode.quote}
                                 onChange={(v) => handleVaultDepositAssetModeChange('quote', v as 'wrapped' | 'native')}
                                 options={[
-                                  { value: 'wrapped', label: wethticker },
-                                  { value: 'native', label: ethticker },
+                                  {
+                                    value: 'wrapped',
+                                    label: wethticker,
+                                    icon: vaultDepositTokenData('quote', 'wrapped')?.image,
+                                  },
+                                  {
+                                    value: 'native',
+                                    label: ethticker,
+                                    icon: vaultDepositTokenData('quote', 'native')?.image,
+                                  },
                                 ]}
                               />
                             ) : (
@@ -17946,8 +17954,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                 value={vaultDepositAssetMode.base}
                                 onChange={(v) => handleVaultDepositAssetModeChange('base', v as 'wrapped' | 'native')}
                                 options={[
-                                  { value: 'wrapped', label: wethticker },
-                                  { value: 'native', label: ethticker },
+                                  {
+                                    value: 'wrapped',
+                                    label: wethticker,
+                                    icon: vaultDepositTokenData('base', 'wrapped')?.image,
+                                  },
+                                  {
+                                    value: 'native',
+                                    label: ethticker,
+                                    icon: vaultDepositTokenData('base', 'native')?.image,
+                                  },
                                 ]}
                               />
                             ) : (
@@ -26914,7 +26930,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 chartData={vaultStrategyChartType === 'value' ? valueSeries : pnlSeries}
               />
             } />
-          <Route path="/pre-deposit/*"
+          <Route path="/pre-deposit/*" element={<Navigate to="/deposit" replace />} />
+          <Route path="/deposit/*"
             element={
               <PreDeposit
                 setpopup={setpopup}

@@ -1361,6 +1361,7 @@ const cn: Record<string, string> = {
   seasonOne: "第 1 赛季",
   seasonEpoch: "周期",
   seasonCrystalTotal: "Crystal 总量",
+  seasonCrystalTotalTip: "每周更新",
   seasonCurrentStatus: "当前等级",
   seasonKolNext: "下一等级",
   qualifiedReferrals: "合格推荐人数",
