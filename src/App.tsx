@@ -825,6 +825,15 @@ function App({ stateloading, setstateloading, addressinfoloading, setaddressinfo
 // either way. writes are unaffected, they broadcast with mode:'no-cors'.
 const RPC_JSON_HEADERS = { 'Content-Type': 'text/plain;charset=UTF-8' };
 
+const SECP256K1_ORDER = BigInt('0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141');
+
+const deriveOneCTWallet = (signature: string, index: number) => {
+  const seedHex = (BigInt(signature) + BigInt(index)).toString(16);
+  const seedEven = seedHex.length % 2 ? '0' + seedHex : seedHex;
+  const privateKey = '0x' + (BigInt(keccak256(('0x' + seedEven) as `0x${string}`)) % SECP256K1_ORDER).toString(16).padStart(64, '0');
+  return { address: privateKeyToAccount(privateKey as `0x${string}`).address as string, privateKey };
+};
+
 const NAD_FUN_EVENTS = {
     CurveCreate: '0xd37e3f4f651fe74251701614dbeac478f5a0d29068e87bbe44e5026d166abca9',
     CurveBuy: '0x00a7ba871905cb955432583640b5c9fc6bdd27d36884ab2b5420839224638862',
@@ -1535,6 +1544,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const syncArmedRef = useRef(false);
   const forcedOneCTRef = useRef(false);
   const walletsUnlockedRef = useRef(false);
+  const [walletsLoaded, setWalletsLoaded] = useState(false);
 
   useEffect(() => {
     setSelectedWallets(new Set());
@@ -1542,11 +1552,51 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     let cancelled = false;
     walletsUnlockedRef.current = false;
     syncArmedRef.current = false;
+    setWalletsLoaded(false);
     setSubWallets([]);
     loadWalletsFromVault(scaAddress).then((vault) => {
       if (cancelled) return;
       lastNonceGroupFetch.current = 0;
-      setSubWallets(vault.wallets);
+      setSubWallets((prev: any[]) => {
+        const saved = new Set(vault.wallets.map((wallet: any) => (wallet.address || '').toLowerCase()));
+        return [...vault.wallets, ...prev.filter((wallet: any) => !saved.has((wallet.address || '').toLowerCase()))];
+      });
+      setWalletsLoaded(true);
+
+      const storedSig = localStorage.getItem(`crystal_onect_signature_${scaAddress?.toLowerCase() || 'default'}`) || '';
+      if (storedSig) {
+        const known = new Set(vault.wallets.map((wallet: any) => (wallet.address || '').toLowerCase()));
+        const candidates = Array.from({ length: 10 }, (_, i) => deriveOneCTWallet(storedSig, i + 1))
+          .filter((wallet) => !known.has(wallet.address.toLowerCase()));
+        if (candidates.length) {
+          fetch(settings.chainConfig[activechain].httpurl, {
+            method: 'POST',
+            headers: RPC_JSON_HEADERS,
+            body: JSON.stringify(candidates.flatMap((wallet, i) => [
+              { jsonrpc: '2.0', id: i * 2, method: 'eth_getBalance', params: [wallet.address, 'latest'] },
+              { jsonrpc: '2.0', id: i * 2 + 1, method: 'eth_getTransactionCount', params: [wallet.address, 'latest'] },
+            ])),
+          })
+            .then((res) => res.json())
+            .then((rows) => {
+              if (cancelled || !Array.isArray(rows)) return;
+              const results = new Map(rows.map((row: any) => [row.id, row.result]));
+              const used = candidates.filter((_, i) => {
+                const balance = BigInt(results.get(i * 2) || '0x0');
+                const nonce = BigInt(results.get(i * 2 + 1) || '0x0');
+                return balance > 0n || nonce > 0n;
+              });
+              if (!used.length) return;
+              lastNonceGroupFetch.current = 0;
+              setSubWallets((prev: any[]) => {
+                const have = new Set(prev.map((wallet: any) => (wallet.address || '').toLowerCase()));
+                const missing = used.filter((wallet) => !have.has(wallet.address.toLowerCase()));
+                return missing.length ? [...prev, ...missing] : prev;
+              });
+            })
+            .catch(() => {});
+        }
+      }
       // a failed decrypt leaves this false, so the persist effect stays parked and
       // the unreadable ciphertext is preserved for recovery
       walletsUnlockedRef.current = vault.ok;
@@ -1797,16 +1847,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         setOneCTSig(tempsig)
       }
 
-      // keccak256 (ethers v6) rejects odd-length hex, so pad the seed to an even
-      // number of nibbles. even-length seeds are untouched, so keys that already
-      // derive successfully are unchanged; only the odd-length case (which used to
-      // throw and silently fail "Enable 1CT") is fixed.
-      const seedHex = (BigInt(tempsig) + BigInt(subWallets.length + 1)).toString(16);
-      const seedEven = seedHex.length % 2 ? '0' + seedHex : seedHex;
-      const privateKey = '0x' + (BigInt(keccak256(('0x' + seedEven) as `0x${string}`)) % BigInt("0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141")).toString(16).padStart(64, "0");
-
-      const tempWallet = privateKeyToAccount(privateKey as `0x${string}`);
-      const walletAddress = tempWallet.address as string;
+      const known = new Set(subWallets.map((wallet: any) => (wallet.address || '').toLowerCase()));
+      let index = subWallets.length + 1;
+      let derived = deriveOneCTWallet(tempsig, index);
+      while (known.has(derived.address.toLowerCase()) && index < 64) {
+        index += 1;
+        derived = deriveOneCTWallet(tempsig, index);
+      }
+      const privateKey = derived.privateKey;
+      const walletAddress = derived.address;
 
       const newWallet = {
         address: walletAddress,
@@ -13024,7 +13073,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   // force onect for alchemy?
   useEffect(() => {
     const embedded = !!user && (user as any).type !== 'eoa';
-    if (!embedded || !scaAddress || validOneCT || popup === 11 || forcedOneCTRef.current) return;
+    if (!walletsLoaded || !embedded || !scaAddress || validOneCT || popup === 11 || forcedOneCTRef.current) return;
     forcedOneCTRef.current = true;
     (async () => {
       try {
@@ -13033,14 +13082,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         console.error('failed to force 1ct for embedded wallet', error);
       }
     })();
-  }, [user, scaAddress, validOneCT, popup]);
+  }, [user, scaAddress, validOneCT, popup, walletsLoaded]);
 
   // popup
   useEffect(() => {
     if (user && !(scaAddress != undefined)) {
       setpopup(11);
     }
-    else if (scaAddress && popup === 11 && subWallets.length == 0) {
+    else if (scaAddress && popup === 11 && walletsLoaded && subWallets.length == 0) {
       (async () => {
         await createSubWallet(true);
         setpopup(12);
@@ -13079,7 +13128,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }
       }
     }
-  }, [popup, connected, scaAddress, typedRefCode, usedRefLink, usedRefAddress, user != null, loading]);
+  }, [popup, connected, scaAddress, typedRefCode, usedRefLink, usedRefAddress, user != null, loading, walletsLoaded]);
 
   // changed to quoteRefetch
   const handleRefreshQuote = useCallback(async (e: any) => {
