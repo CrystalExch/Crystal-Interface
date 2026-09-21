@@ -1889,7 +1889,7 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                 <span className="meme-interface-metric-label">{t('liquidity')}</span>
                 {(() => {
                   const liquidityValue = Number(memeTokenData?.reserveQuote || 0) * monUsdPrice / 10 ** 18;
-                  const isLowLiquidity = (Number(memeTokenData?.reserveQuote || 0) / 10 ** 18) < 100000;
+                  const isLowLiquidity = (Number(memeTokenData?.reserveQuote || 0) / 10 ** 18) < 99000;
                   const liquidityContent = (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1px' }}>
                       <span

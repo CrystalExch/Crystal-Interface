@@ -4023,8 +4023,6 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
     ),
   }));
 
-
-
   const [isWalletDropdownOpen, setIsWalletDropdownOpen] = useState(false);
   const [walletNames, setWalletNames] = useState<{ [address: string]: string }>(
     {},
