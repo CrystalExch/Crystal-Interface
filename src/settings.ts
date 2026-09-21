@@ -72,7 +72,7 @@ export const settings: any = {
       eth: '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',
       weth: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A',
       usdc: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603',
-      balancegetter: '0xebf5B146e57DcB4Be92778BeB4a79A781951Aee1' as `0x${string}`,
+      balancegetter: '0x22B96CC2C2fa8A178C934653ddA59ad90C328811' as `0x${string}`,
       router: contractSet.router as `0x${string}`,
       referralManager: '0x22B96CC2C2fa8A178C934653ddA59ad90C328811' as `0x${string}`,
       launchpadRouter: contractSet.router as `0x${string}`,
