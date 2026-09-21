@@ -551,6 +551,12 @@
   margin: 1.4rem -1.25rem -1.1rem;
 }
 
+.predeposit-summary .vault-apr.vault-apr-compact {
+  flex: none;
+  min-height: 0;
+  margin: 1.1rem -1.25rem 0;
+}
+
 .vault-apr-head {
   display: flex;
   flex-wrap: wrap;
@@ -649,6 +655,10 @@
 @media (max-width: 600px) {
   .predeposit-summary .vault-apr {
     margin: 1.1rem -1rem -0.9rem;
+  }
+
+  .predeposit-summary .vault-apr.vault-apr-compact {
+    margin: 1rem -1rem 0;
   }
 
   .vault-apr-head {

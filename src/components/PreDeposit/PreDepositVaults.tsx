@@ -1,4 +1,5 @@
 import { ChevronLeft, ExternalLink } from "lucide-react";
+import VaultAprChart from "./VaultAprChart";
 import VaultSelect from "../LPVaults/VaultSelect";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -482,7 +483,7 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
       : `${formatDisplayValue(BigInt(vault.maxShares), 0)} shares`;
   };
 
-  const renderCapFill = (vault: any) => {
+  const renderCapFill = (vault: any, withApr = false) => {
     const tvl = calculateTVL(vault);
     const capUsd = vault?.closed ? null : effectiveCapUsd(vault, tvl);
     return (
@@ -498,6 +499,16 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
           </div>
         </div>
         {renderFillBar(tvl, capUsd)}
+        {withApr ? (
+          <VaultAprChart
+            snapshot={vault?.snapshot}
+            vaultAddress={vault?.address}
+            tvlUsd={tvl}
+            apyPct={vault?.apyPct}
+            apyWindowSecs={vault?.apyWindowSecs}
+            plot={false}
+          />
+        ) : null}
       </>
     );
   };
@@ -774,7 +785,7 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
                 </div>
                 <span className={`predeposit-card-status ${statusClass(vault)}`}>{statusText(vault)}</span>
               </div>
-              {renderCapFill(vault)}
+              {renderCapFill(vault, true)}
             </div>
 
             <dl className="predeposit-stats predeposit-stats-4">

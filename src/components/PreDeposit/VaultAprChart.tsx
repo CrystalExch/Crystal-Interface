@@ -57,9 +57,10 @@ interface VaultAprChartProps {
   tvlUsd?: any;
   apyPct?: any;
   apyWindowSecs?: any;
+  plot?: boolean;
 }
 
-const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, vaultAddress, tvlUsd, apyPct, apyWindowSecs }) => {
+const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, vaultAddress, tvlUsd, apyPct, apyWindowSecs, plot = true }) => {
   const { t } = useLanguage();
   const plotRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -148,6 +149,19 @@ const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, vaultAddress, t
   };
 
   const hoverX = hovered ? x(hovered.ts) : null;
+
+  if (!plot) {
+    return (
+      <div className="vault-apr vault-apr-compact">
+        <div className="vault-apr-head">
+          <div className="predeposit-figure">
+            <span className="predeposit-label">{t("vaultApr")}</span>
+            <span className="vault-apr-total">{fmtPct(headline)}</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="vault-apr">
