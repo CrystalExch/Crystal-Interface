@@ -56,6 +56,7 @@ import {
   useSignTypedData,
   useSignMessage
 } from "@account-kit/react";
+import ConnectWalletCard from './components/ConnectWalletCard';
 import { useQuery } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
 
@@ -15621,7 +15622,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           !connected ? (
             <div ref={popupref} className="connect-wallet-background unconnected">
               <div className="connect-wallet-content-container">
-                <AuthCard {...alchemyconfig.ui.auth} />
+                <ConnectWalletCard />
               </div>
             </div>
           ) : (
