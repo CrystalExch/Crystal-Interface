@@ -1434,6 +1434,10 @@ const vn: Record<string, string> = {
   predeposit: 'gửi trước',
   depositsOpenIn: "Nạp tiền mở sau",
   depositsOpenAt: "21 tháng 9, 7:00 sáng PDT",
+  vaultApr: "APR",
+  vaultBaseApr: "APR cơ bản",
+  vaultBoostApr: "Tăng thưởng",
+  vaultBoostClosed: "Đã đóng",
 };
 
 export default vn;

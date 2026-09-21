@@ -1419,6 +1419,7 @@ const en: Record<string, string> = {
   vaultApr: "APR",
   vaultBaseApr: "Base APR",
   vaultBoostApr: "Boost",
+  vaultBoostClosed: "Closed",
   sinceLaunch: "since launch",
   yourPnl: "Your PnL",
   viewFullVault: "View full vault",

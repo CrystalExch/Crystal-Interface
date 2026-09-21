@@ -1438,6 +1438,10 @@ const id: Record<string, string> = {
   predeposit: 'pradeposit',
   depositsOpenIn: "Deposit dibuka dalam",
   depositsOpenAt: "21 September, 07.00 PDT",
+  vaultApr: "APR",
+  vaultBaseApr: "APR Dasar",
+  vaultBoostApr: "Boost",
+  vaultBoostClosed: "Ditutup",
 };
 
 export default id;

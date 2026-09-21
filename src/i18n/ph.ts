@@ -1434,6 +1434,10 @@ const ph: Record<string, string> = {
   predeposit: 'predeposit',
   depositsOpenIn: "Magbubukas ang deposito sa loob ng",
   depositsOpenAt: "Setyembre 21, 7:00 AM PDT",
+  vaultApr: "APR",
+  vaultBaseApr: "Base APR",
+  vaultBoostApr: "Boost",
+  vaultBoostClosed: "Sarado",
 };
 
 export default ph;

@@ -7,9 +7,14 @@ const MIN_WINDOW_SECS = 6 * 3600;
 const PAD_TOP = 8;
 const PAD_BOTTOM = 2;
 
-export const APR_TARGET_PCT = 15;
+export const DEPOSIT_POOL = {
+  vaults: ["0x020f863a6212a9ed5caa73a087e62acd371b7334"],
+  poolUsd: 3750,
+  periodsPerYear: 12,
+  closesAt: Date.UTC(2026, 8, 22, 14, 0, 0) / 1000,
+};
 
-type AprPoint = { ts: number; base: number | null };
+type AprPoint = { ts: number; base: number | null; boost: number };
 
 const pairs = (series: any) =>
   (Array.isArray(series) ? series : [])
@@ -17,7 +22,7 @@ const pairs = (series: any) =>
     .filter((p) => Number.isFinite(p.ts) && Number.isFinite(p.value))
     .sort((a, b) => a.ts - b.ts);
 
-const baseAprSeries = (tvlSeries: any, pnlSeries: any): AprPoint[] => {
+const baseAprSeries = (tvlSeries: any, pnlSeries: any) => {
   const tvl = new Map(pairs(tvlSeries).map((p) => [p.ts, p.value]));
   const pnl = pairs(pnlSeries);
   if (pnl.length < 2) return [];
@@ -33,7 +38,10 @@ const baseAprSeries = (tvlSeries: any, pnlSeries: any): AprPoint[] => {
   });
 };
 
-const boostFor = (base: number | null, target: number) => Math.min(target, Math.max(0, target - (base ?? 0)));
+const poolBoostAt = (vault: string, ts: number, tvlUsd: number): number => {
+  if (!DEPOSIT_POOL.vaults.includes(vault) || ts >= DEPOSIT_POOL.closesAt || !(tvlUsd > 0)) return 0;
+  return ((DEPOSIT_POOL.poolUsd * DEPOSIT_POOL.periodsPerYear) / tvlUsd) * 100;
+};
 
 const fmtPct = (n: number | null) => (n == null || !Number.isFinite(n) ? "—" : `${n.toFixed(2)}%`);
 
@@ -42,17 +50,21 @@ const fmtTime = (ts: number) =>
 
 interface VaultAprChartProps {
   snapshot: any;
+  vaultAddress?: string;
+  tvlUsd?: any;
   apyPct?: any;
   apyWindowSecs?: any;
-  target?: number;
 }
 
-const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, apyPct, apyWindowSecs, target = APR_TARGET_PCT }) => {
+const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, vaultAddress, tvlUsd, apyPct, apyWindowSecs }) => {
   const { t } = useLanguage();
   const hatchId = `vault-apr-hatch-${useId().replace(/:/g, "")}`;
   const plotRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+
+  const vault = String(vaultAddress || "").toLowerCase();
+  const inPool = DEPOSIT_POOL.vaults.includes(vault);
 
   useEffect(() => {
     const el = plotRef.current;
@@ -64,33 +76,54 @@ const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, apyPct, apyWind
     return () => observer.disconnect();
   }, []);
 
-  const series = useMemo(
-    () => baseAprSeries(snapshot?.tvl, snapshot?.pnl).filter((p) => p.base != null),
-    [snapshot],
-  );
+  const series: AprPoint[] = useMemo(() => {
+    const base = new Map(baseAprSeries(snapshot?.tvl, snapshot?.pnl).map((p) => [p.ts, p.base]));
+    return pairs(snapshot?.tvl)
+      .map((p) => ({ ts: p.ts, base: base.get(p.ts) ?? null, boost: poolBoostAt(vault, p.ts, p.value) }))
+      .filter((p) => p.base != null || p.boost > 0);
+  }, [snapshot, vault]);
+
+  const lastTvl = useMemo(() => {
+    const tvl = pairs(snapshot?.tvl);
+    return tvl.length > 0 ? tvl[tvl.length - 1].value : 0;
+  }, [snapshot]);
 
   const headlineBase = useMemo(() => {
-    if (series.length > 0) return series[series.length - 1].base;
+    for (let i = series.length - 1; i >= 0; i -= 1) {
+      if (series[i].base != null) return series[i].base;
+    }
     const pct = Number(apyPct);
     const window = Number(apyWindowSecs);
     if (apyPct != null && Number.isFinite(pct) && window >= MIN_WINDOW_SECS) return pct * (YEAR_SECS / window);
     return null;
   }, [series, apyPct, apyWindowSecs]);
 
-  const drawn: AprPoint[] = series.length >= 2 ? series : [{ ts: 0, base: headlineBase }, { ts: 1, base: headlineBase }];
+  const now = Date.now() / 1000;
+  const liveTvl = Number(tvlUsd) > 0 ? Number(tvlUsd) : lastTvl;
+  const headlineBoost = poolBoostAt(vault, now, liveTvl);
+  const poolClosed = inPool && now >= DEPOSIT_POOL.closesAt;
+
+  const drawn: AprPoint[] =
+    series.length >= 2
+      ? series
+      : [
+          { ts: 0, base: headlineBase, boost: headlineBoost },
+          { ts: 1, base: headlineBase, boost: headlineBoost },
+        ];
   const hovered = hoverIndex != null && series.length >= 2 ? series[hoverIndex] : null;
   const shownBase = hovered ? hovered.base : headlineBase;
-  const shownBoost = boostFor(shownBase, target);
-  const shownTotal = (shownBase ?? 0) + shownBoost;
+  const shownBoost = hovered ? hovered.boost : headlineBoost;
+  const shownTotal = shownBase == null && shownBoost === 0 ? null : (shownBase ?? 0) + shownBoost;
 
   const { w, h } = size;
-  let hi = target * 1.2;
+  let hi = 0;
   let lo = 0;
   for (const p of drawn) {
     const b = p.base ?? 0;
-    hi = Math.max(hi, Math.max(b, 0) + boostFor(p.base, target));
+    hi = Math.max(hi, Math.max(b, 0) + p.boost, b);
     lo = Math.min(lo, b);
   }
+  if (hi <= 0) hi = 1;
   hi *= 1.04;
   if (lo < 0) lo *= 1.1;
 
@@ -102,9 +135,9 @@ const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, apyPct, apyWind
     pts.map((p, i) => `${i ? "L" : "M"}${x(p.ts).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
 
   const floor = drawn.map((p) => ({ ts: p.ts, v: Math.max(p.base ?? 0, 0) }));
-  const ceiling = drawn.map((p) => ({ ts: p.ts, v: Math.max(p.base ?? 0, 0) + boostFor(p.base, target) }));
+  const ceiling = drawn.map((p) => ({ ts: p.ts, v: Math.max(p.base ?? 0, 0) + p.boost }));
   const baseLine = drawn.map((p) => ({ ts: p.ts, v: p.base ?? 0 }));
-  const totalLine = drawn.map((p) => ({ ts: p.ts, v: (p.base ?? 0) + boostFor(p.base, target) }));
+  const totalLine = drawn.map((p) => ({ ts: p.ts, v: (p.base ?? 0) + p.boost }));
   const zeroY = y(0);
   const baseArea = `${path(baseLine)} L${w.toFixed(1)},${zeroY.toFixed(1)} L0,${zeroY.toFixed(1)} Z`;
   const boostArea = `${path(ceiling)} ${[...floor]
@@ -144,13 +177,17 @@ const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, apyPct, apyWind
             </dt>
             <dd>{fmtPct(shownBase)}</dd>
           </div>
-          <div className="vault-apr-legend-row">
-            <dt className="predeposit-label">
-              <i className="vault-apr-swatch is-boost" aria-hidden="true" />
-              {t("vaultBoostApr")}
-            </dt>
-            <dd className="vault-apr-boost-value">+{fmtPct(shownBoost)}</dd>
-          </div>
+          {inPool && (
+            <div className="vault-apr-legend-row">
+              <dt className="predeposit-label">
+                <i className="vault-apr-swatch is-boost" aria-hidden="true" />
+                {t("vaultBoostApr")}
+              </dt>
+              <dd className="vault-apr-boost-value">
+                {poolClosed && !hovered ? t("vaultBoostClosed") : `+${fmtPct(shownBoost)}`}
+              </dd>
+            </div>
+          )}
         </dl>
       </div>
 
@@ -171,20 +208,12 @@ const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, apyPct, apyWind
             <path d={boostArea} fill={`url(#${hatchId})`} />
             <path d={baseArea} fill="rgba(170, 174, 207, 0.38)" />
             <line x1={0} x2={w} y1={zeroY} y2={zeroY} stroke="rgba(179, 184, 249, 0.12)" />
-            <line
-              x1={0}
-              x2={w}
-              y1={y(target)}
-              y2={y(target)}
-              stroke="rgba(224, 232, 253, 0.45)"
-              strokeDasharray="4 4"
-            />
             <path d={path(totalLine)} fill="none" stroke="#dfe1f7" strokeOpacity={0.85} strokeWidth={1.25} />
             {hasBase && <path d={path(baseLine)} fill="none" stroke="#aaaecf" strokeWidth={1.25} />}
             {hovered && hoverX != null && (
               <>
                 <line x1={hoverX} x2={hoverX} y1={PAD_TOP - 6} y2={h} stroke="rgba(224, 232, 253, 0.3)" />
-                <circle cx={hoverX} cy={y(shownTotal)} r={3} fill="#dfe1f7" />
+                {shownTotal != null && <circle cx={hoverX} cy={y(shownTotal)} r={3} fill="#dfe1f7" />}
                 {shownBase != null && <circle cx={hoverX} cy={y(shownBase)} r={3} fill="#aaaecf" />}
               </>
             )}

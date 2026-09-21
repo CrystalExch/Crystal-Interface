@@ -1435,6 +1435,10 @@ const ru: Record<string, string> = {
   predeposit: 'преддепозит',
   depositsOpenIn: "Депозиты откроются через",
   depositsOpenAt: "21 сентября, 07:00 PDT",
+  vaultApr: "APR",
+  vaultBaseApr: "Базовый APR",
+  vaultBoostApr: "Буст",
+  vaultBoostClosed: "Завершён",
 };
 
 export default ru;

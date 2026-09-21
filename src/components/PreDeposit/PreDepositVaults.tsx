@@ -500,7 +500,13 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
         </div>
         {renderFillBar(tvl, capUsd)}
         {withChart ? (
-          <VaultAprChart snapshot={vault?.snapshot} apyPct={vault?.apyPct} apyWindowSecs={vault?.apyWindowSecs} />
+          <VaultAprChart
+            snapshot={vault?.snapshot}
+            vaultAddress={vault?.address}
+            tvlUsd={tvl}
+            apyPct={vault?.apyPct}
+            apyWindowSecs={vault?.apyWindowSecs}
+          />
         ) : null}
       </>
     );
