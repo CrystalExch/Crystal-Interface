@@ -7,7 +7,7 @@ import walleticon from "../../assets/wallet_icon.svg";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { settings } from "../../settings";
 import getAddress from "../../utils/getAddress";
-import VaultPerformanceChart from "../VaultPerformanceChart";
+import VaultAprChart from "./VaultAprChart";
 
 import "../LP/LP.css";
 import "./PreDeposit.css";
@@ -489,7 +489,7 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
         </div>
         {renderFillBar(tvl, capUsd)}
         {withChart ? (
-          <VaultPerformanceChart series={vault?.snapshot?.tvl} className="predeposit-perf" />
+          <VaultAprChart snapshot={vault?.snapshot} apyPct={vault?.apyPct} apyWindowSecs={vault?.apyWindowSecs} />
         ) : null}
       </>
     );
