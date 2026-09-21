@@ -74,7 +74,7 @@ export const settings: any = {
       usdc: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603',
       balancegetter: '0xebf5B146e57DcB4Be92778BeB4a79A781951Aee1' as `0x${string}`,
       router: contractSet.router as `0x${string}`,
-      referralManager: '0xebf5B146e57DcB4Be92778BeB4a79A781951Aee1' as `0x${string}`,
+      referralManager: '0x22B96CC2C2fa8A178C934653ddA59ad90C328811' as `0x${string}`,
       launchpadRouter: contractSet.router as `0x${string}`,
       crystalVaults: contractSet.vaultFactory as `0x${string}`,
       crystalVaultsLegacyList: [...contractSet.vaultFactoryLegacy] as `0x${string}`[],
