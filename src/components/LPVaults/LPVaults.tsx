@@ -26,6 +26,7 @@ import { formatSig } from '../OrderCenter/utils';
 import SortArrow from '../OrderCenter/SortArrow/SortArrow';
 
 import VaultPerformanceChart from '../VaultPerformanceChart';
+import { formatAprPct, vaultAprHeadline } from '../PreDeposit/VaultAprChart';
 import './LPVaults.css';
 import './VaultDetail.css';
 import { createPortal } from 'react-dom';
@@ -425,26 +426,6 @@ const socialParts = (link: string) => {
   } catch {
     return { name: '', text: link };
   }
-};
-
-const apyWindowLabel = (secs: any): string => {
-  const s = Number(secs || 0);
-  if (!s) return '';
-  const days = s / 86400;
-  return days >= 2 ? `${Math.round(days)}d` : `${Math.max(1, Math.round(s / 3600))}h`;
-};
-
-const apyDisplay = (pct: any, mode?: any): string => {
-  const n = Number(pct);
-  if (!Number.isFinite(n)) return '—';
-  if (mode === 'apy' && n > 999) return '>+999%';
-  return `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`;
-};
-
-const apyHeading = (mode: any, secs: any, returnLabel = 'Return', sinceLaunchLabel = 'since launch'): string => {
-  const head = mode === 'apy' ? 'APY' : returnLabel;
-  const win = mode === 'year' ? '1y' : mode === 'period' ? sinceLaunchLabel : apyWindowLabel(secs);
-  return win ? `${head} (${win})` : head;
 };
 
 const vaultPnlUsd = (pnl: any): number => {
@@ -1331,8 +1312,13 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
             {(() => {
               const { tvl, capUsd, fillPct, remainingUsd } = capProgress(stableSelectedVault);
-              const apyPct = stableSelectedVault.apyPct;
-              const apyKnown = apyPct != null && Number.isFinite(Number(apyPct));
+              const apr = vaultAprHeadline({
+                snapshot: stableSelectedVault?.snapshot,
+                vaultAddress: stableSelectedVault?.address,
+                tvlUsd: tvl,
+                apyPct: stableSelectedVault?.apyPct,
+                apyWindowSecs: stableSelectedVault?.apyWindowSecs,
+              });
               const lockup = Number(stableSelectedVault?.lockup ?? 0);
               return (
                 <section className="vd-box vd-summary">
@@ -1382,12 +1368,8 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                   </div>
                   <dl className="vd-stats">
                     <div className="vd-stat">
-                      <dt className="vd-label">
-                        {apyHeading(stableSelectedVault.apyMode, stableSelectedVault.apyWindowSecs, t('periodReturn'), t('sinceLaunch'))}
-                      </dt>
-                      <dd className={apyKnown ? (Number(apyPct) >= 0 ? 'metric-positive' : 'metric-negative') : ''}>
-                        {apyPct != null ? apyDisplay(apyPct, stableSelectedVault.apyMode) : '—'}
-                      </dd>
+                      <dt className="vd-label">{t('vaultApr')}</dt>
+                      <dd>{formatAprPct(apr)}</dd>
                     </div>
                     <div className="vd-stat">
                       <dt className="vd-label">{t('yourPositionValue')}</dt>

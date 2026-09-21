@@ -48,6 +48,36 @@ const fmtPct = (n: number | null) => {
   return `${(Math.abs(n) < 0.005 ? 0 : n).toFixed(2)}%`;
 };
 
+export const formatAprPct = fmtPct;
+
+export const vaultAprHeadline = ({
+  snapshot,
+  vaultAddress,
+  tvlUsd,
+  apyPct,
+  apyWindowSecs,
+}: {
+  snapshot: any;
+  vaultAddress?: string;
+  tvlUsd?: any;
+  apyPct?: any;
+  apyWindowSecs?: any;
+}): number | null => {
+  const vault = String(vaultAddress || "").toLowerCase();
+  const bases = baseAprSeries(snapshot?.tvl, snapshot?.pnl)
+    .map((p) => p.base)
+    .filter((b): b is number => b != null);
+  let base: number | null = bases.length > 0 ? bases[bases.length - 1] : null;
+  if (base == null) {
+    const pct = Number(apyPct);
+    const window = Number(apyWindowSecs);
+    if (apyPct != null && Number.isFinite(pct) && window >= MIN_WINDOW_SECS) base = pct * (YEAR_SECS / window);
+  }
+  const tvl = pairs(snapshot?.tvl);
+  const liveTvl = Number(tvlUsd) > 0 ? Number(tvlUsd) : tvl.length > 0 ? tvl[tvl.length - 1].value : 0;
+  return poolAprAt(vault, Date.now() / 1000, liveTvl) ?? base;
+};
+
 const fmtTime = (ts: number) =>
   new Date(ts * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -91,22 +121,7 @@ const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, vaultAddress, t
     [snapshot, vault, baseByTs],
   );
 
-  const lastTvl = useMemo(() => {
-    const tvl = pairs(snapshot?.tvl);
-    return tvl.length > 0 ? tvl[tvl.length - 1].value : 0;
-  }, [snapshot]);
-
-  const headlineBase = useMemo(() => {
-    const bases = [...baseByTs.values()].filter((b): b is number => b != null);
-    if (bases.length > 0) return bases[bases.length - 1];
-    const pct = Number(apyPct);
-    const window = Number(apyWindowSecs);
-    if (apyPct != null && Number.isFinite(pct) && window >= MIN_WINDOW_SECS) return pct * (YEAR_SECS / window);
-    return null;
-  }, [baseByTs, apyPct, apyWindowSecs]);
-
-  const liveTvl = Number(tvlUsd) > 0 ? Number(tvlUsd) : lastTvl;
-  const headline = poolAprAt(vault, Date.now() / 1000, liveTvl) ?? headlineBase;
+  const headline = vaultAprHeadline({ snapshot, vaultAddress, tvlUsd, apyPct, apyWindowSecs });
 
   const drawn: AprPoint[] =
     series.length >= 2

@@ -39,7 +39,6 @@ export interface PreDepositDeposit {
   tokenData: (side: Side, mode?: AssetMode) => any;
   walletBalance: (side: Side) => bigint;
   usdValue: (side: Side, amount: bigint) => string;
-  slippageControl: React.ReactNode;
   onAmountChange: (side: Side, value: string) => void;
   onMax: (side: Side) => void;
   onAssetModeChange: (side: Side, mode: AssetMode) => void;
@@ -950,10 +949,6 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
                         </>
                       )}
                     </span>
-                  </div>
-                  <div className="deposit-summary-row">
-                    <span className="preview-title">{bareLabel(t("maxSlippage"))}</span>
-                    {deposit.slippageControl}
                   </div>
                 </div>
               </div>

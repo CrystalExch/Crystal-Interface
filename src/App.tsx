@@ -3564,7 +3564,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   >('1D');
   const [vaultStrategyChartType, setVaultStrategyChartType] = useState<
     'value' | 'pnl'
-  >('value');
+  >('pnl');
 
   const vaultChartWindowSeconds = (r: '1D' | '1W' | '1M' | 'All') => {
     if (r === '1D') return 24 * 3600;
@@ -4163,7 +4163,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               type: "function",
             }],
             functionName: "approve",
-            args: [crystalVaultsAddress as `0x${string}`, maxUint256],
+            args: [crystalVaultsAddress as `0x${string}`, amountQuoteDesired],
           }),
           value: 0n,
         };
@@ -4188,7 +4188,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               type: "function",
             }],
             functionName: "approve",
-            args: [crystalVaultsAddress as `0x${string}`, maxUint256],
+            args: [crystalVaultsAddress as `0x${string}`, amountBaseDesired],
           }),
           value: 0n,
         };
@@ -27126,9 +27126,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       ),
                     );
                   },
-                  slippageControl: (
-                    <VaultSlippageControl setting={vaultSlippageSetting} onChange={updateVaultSlippageSetting} />
-                  ),
                   onAmountChange: handleVaultDepositAmountChange,
                   onMax: handleVaultDepositMax,
                   onAssetModeChange: handleVaultDepositAssetModeChange,

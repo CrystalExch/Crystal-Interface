@@ -1726,10 +1726,13 @@
   flex: .8
 }
 
-.vault-name-col,
 .vault-curator-col,
 .vault-leader-col {
   flex: 1.2
+}
+
+.vault-name-col {
+  flex: 1.8
 }
 
 .vault-name-container {
@@ -3080,6 +3083,10 @@
 .vault-depositors-table,
 .vaults-dh-table {
   overflow: hidden
+}
+
+.vault-holdings-table {
+  padding: .4rem 0 1rem
 }
 
 .vault-holdings-header,
