@@ -231,7 +231,7 @@ const en: Record<string, string> = {
     noSelfRefer: 'You cannot use your own referral code',
     customizeWarning: 'If you change your custom link, the previous one will stop working.',
     createWarning: 'Create a custom referral link',
-    referralSubtitle: "Use a friend or creator's code — they earn a share of your trading fees, and you pick up a bonus of your own at 10,000 points.",
+    referralSubtitle: "Use a friend or creator's code — they earn a share of your trading fees, and you pick up a bonus of your own at 10,000 Crystals.",
     yourLink: 'Your referral link:',
     createCode: 'Create referral code',
     customizeCode: 'Customize referral code',

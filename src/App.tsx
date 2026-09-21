@@ -1017,12 +1017,20 @@ const NAD_FUN_EVENTS = {
     localStorage.setItem('spectra-widget-open', String(isSpectraWidgetOpen));
   }, [isSpectraWidgetOpen]); const [isPNLWidgetOpen, setIsPNLWidgetOpen] = useState(false);
   const [isWalletTrackerWidgetOpen, setIsWalletTrackerWidgetOpen] = useState(() => getWidgetOpenState());
-  const trackerAccessRequested = location.pathname.startsWith('/trackers') || isTrackerWidgetOpen || isWalletTrackerWidgetOpen;
-  const { trackedWallets, setTrackedWallets, trackedWalletsRef } = useTrackedWalletStorage(
+  const trackerAccessRequested = location.pathname.startsWith('/trackers');
+  const { trackedWallets, setTrackedWallets, trackedWalletsRef, trackerAccessReady, trackerAccessRejected, isTrackerAccessSigning, requestTrackerAccess } = useTrackedWalletStorage(
     scaAddress,
     signMessageAsync as any,
     trackerAccessRequested,
   );
+  const trackerAccessAddressRef = useRef(scaAddress);
+  useEffect(() => {
+    if (trackerAccessAddressRef.current !== scaAddress) {
+      setIsTrackerWidgetOpen(false);
+      setIsWalletTrackerWidgetOpen(false);
+      trackerAccessAddressRef.current = scaAddress;
+    }
+  }, [scaAddress]);
 
   const [openPortfolioWallet, setOpenPortfolioWallet] = useState('');
   const [trackerWidgetSnap, setTrackerWidgetSnap] = useState<'left' | 'right' | null>(null);
@@ -28684,7 +28692,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             } />
           <Route path="/trackers"
             element={
-              <Tracker
+              trackerAccessRejected ? (
+                <div className="tracker-container tracker-access-gate">
+                  <div className="tracker-empty-content">
+                    <h4>Unlock Trackers</h4>
+                    <p>Sign the message to view and add tracked wallets.</p>
+                    <div className="tracker-access-actions">
+                      <button className="tracker-cta-button" onClick={requestTrackerAccess} disabled={isTrackerAccessSigning}>
+                        {isTrackerAccessSigning ? 'Waiting for signature...' : 'Sign Message'}
+                      </button>
+                      <button className="tracker-access-leave-button" onClick={() => navigate('/market')}>Return</button>
+                    </div>
+                  </div>
+                </div>
+              ) : <Tracker
                 setOpenPortfolioWallet={setOpenPortfolioWallet}
                 trackedWallets={trackedWallets}
                 onWalletsChange={setTrackedWallets}
@@ -28906,7 +28927,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         </Routes>
         </Suspense>
         <TrackerWidget
-          isOpen={isTrackerWidgetOpen}
+          isOpen={isTrackerWidgetOpen && trackerAccessReady}
           onClose={() => setIsTrackerWidgetOpen(false)}
           ownerAddress={scaAddress}
           onSnapChange={handleTrackerWidgetSnapChange}
@@ -28983,7 +29004,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         />
         <WalletTrackerWidget
           setOpenPortfolioWallet={setOpenPortfolioWallet}
-          isOpen={isWalletTrackerWidgetOpen}
+          isOpen={isWalletTrackerWidgetOpen && trackerAccessReady}
           onClose={() => setIsWalletTrackerWidgetOpen(false)}
           onSnapChange={handleWalletTrackerWidgetSnapChange}
           trackedWallets={trackedWallets}
@@ -29020,8 +29041,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         address={address}
         activeChain={activechain}
         monUsdPrice={monUsdPrice}
-        isTrackerWidgetOpen={isTrackerWidgetOpen}
+        isTrackerWidgetOpen={isTrackerWidgetOpen && trackerAccessReady}
         onToggleTrackerWidget={setIsTrackerWidgetOpen}
+        trackerAccessEnabled={trackerAccessReady}
         isSpectraWidgetOpen={isSpectraWidgetOpen}
         onToggleSpectraWidget={(open: any) => {
           if (!open && spectraWidgetSnap) {
@@ -29032,7 +29054,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }}
         isPNLWidgetOpen={isPNLWidgetOpen}
         onTogglePNLWidget={setIsPNLWidgetOpen}
-        isWalletTrackerWidgetOpen={isWalletTrackerWidgetOpen}
+        isWalletTrackerWidgetOpen={isWalletTrackerWidgetOpen && trackerAccessReady}
         onToggleWalletTrackerWidget={setIsWalletTrackerWidgetOpen}
         setpopup={setpopup}
         createSubWallet={createSubWallet}

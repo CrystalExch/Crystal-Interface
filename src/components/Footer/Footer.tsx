@@ -38,6 +38,7 @@ interface FooterProps {
   monUsdPrice: number;
   isTrackerWidgetOpen?: boolean;
   onToggleTrackerWidget: any;
+  trackerAccessEnabled: boolean;
   isSpectraWidgetOpen?: boolean;
   onToggleSpectraWidget?: any;
   isPNLWidgetOpen?: boolean;
@@ -213,6 +214,7 @@ const Footer: React.FC<FooterProps> = ({
   monUsdPrice,
   isTrackerWidgetOpen = false,
   onToggleTrackerWidget,
+  trackerAccessEnabled,
   isSpectraWidgetOpen = false,
   onToggleSpectraWidget,
   isPNLWidgetOpen = false,
@@ -689,21 +691,21 @@ const Footer: React.FC<FooterProps> = ({
 
             </div>
             <div className="widget-toggle-buttons">
-              <Tooltip content="Wallet Tracker">
+              <Tooltip content={trackerAccessEnabled ? 'Wallet Tracker' : 'Login first'}>
                 <div
-                  className={`footer-widget-button ${isWalletTrackerWidgetOpen ? 'active' : ''}`}
-                  onClick={() => onToggleWalletTrackerWidget?.(!isWalletTrackerWidgetOpen)}
-                  style={{ cursor: 'pointer' }}
+                  className={`footer-widget-button ${isWalletTrackerWidgetOpen ? 'active' : ''} ${!trackerAccessEnabled ? 'disabled' : ''}`}
+                  onClick={() => trackerAccessEnabled && onToggleWalletTrackerWidget?.(!isWalletTrackerWidgetOpen)}
+                  style={{ cursor: trackerAccessEnabled ? 'pointer' : 'not-allowed' }}
                 >
                   <img src={walleticon} className="footer-widget-icon" />
                   {t('wallet')}
                 </div>
               </Tooltip>
-              <Tooltip content="Twitter Tracker">
+              <Tooltip content={trackerAccessEnabled ? 'Twitter Tracker' : 'Login first'}>
                 <div
-                  className={`footer-widget-button ${isTrackerWidgetOpen ? 'active' : ''}`}
-                  onClick={() => onToggleTrackerWidget(!isTrackerWidgetOpen)}
-                  style={{ cursor: 'pointer' }}
+                  className={`footer-widget-button ${isTrackerWidgetOpen ? 'active' : ''} ${!trackerAccessEnabled ? 'disabled' : ''}`}
+                  onClick={() => trackerAccessEnabled && onToggleTrackerWidget(!isTrackerWidgetOpen)}
+                  style={{ cursor: trackerAccessEnabled ? 'pointer' : 'not-allowed' }}
                 >
                   <img src={twittericon} className="footer-widget-icon" />
                   Twitter
