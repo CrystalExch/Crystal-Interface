@@ -122,13 +122,6 @@ const socialParts = (link: string) => {
   }
 };
 
-const apyWindowLabel = (secs: any): string => {
-  const s = Number(secs || 0);
-  if (!s) return "";
-  const days = s / 86400;
-  return days >= 2 ? `${Math.round(days)}d` : `${Math.max(1, Math.round(s / 3600))}h`;
-};
-
 const apyDisplay = (pct: any, mode?: any): string => {
   const n = Number(pct);
   if (pct == null || !Number.isFinite(n)) return "—";
@@ -471,10 +464,9 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
     const known = vault?.apyPct != null && Number.isFinite(n);
     const mode = vault?.apyMode;
     const head = mode === "apy" ? "APY" : t("periodReturn");
-    const win = mode === "year" ? "1y" : mode === "period" ? t("sinceLaunch") : apyWindowLabel(vault?.apyWindowSecs);
     return (
       <div className="predeposit-stat">
-        <dt className="predeposit-label">{win ? `${head} (${win})` : head}</dt>
+        <dt className="predeposit-label">{head}</dt>
         <dd className={known ? (n >= 0 ? "metric-positive" : "metric-negative") : ""}>
           {apyDisplay(vault?.apyPct, vault?.apyMode)}
         </dd>

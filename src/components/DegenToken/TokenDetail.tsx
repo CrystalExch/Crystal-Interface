@@ -766,7 +766,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
     actions.push(encodeFunctionData({
       abi: zeroXActionsAbi,
       functionName: 'BASIC',
-      args: [cfg.eth, terminalFeeBpsFor(account.address), cfg.feeAddress, 0n, '0x'],
+      args: [cfg.eth, 100n, cfg.feeAddress, 0n, '0x'],
     }));
     actions.push(encodeFunctionData({
       abi: zeroXActionsAbi,
@@ -853,7 +853,7 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
     actions.push(encodeFunctionData({
       abi: zeroXActionsAbi,
       functionName: 'BASIC',
-      args: [cfg.eth, terminalFeeBpsFor(account.address), cfg.feeAddress, 0n, '0x'],
+      args: [cfg.eth, 100n, cfg.feeAddress, 0n, '0x'],
     }));
     actions.push(encodeFunctionData({
       abi: zeroXActionsAbi,

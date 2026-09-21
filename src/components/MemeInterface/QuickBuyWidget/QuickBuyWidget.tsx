@@ -1540,7 +1540,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'BASIC',
-              args: [settings.chainConfig[activechain].eth, terminalFeeBpsFor(addr), settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+              args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
             }))
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
@@ -1714,7 +1714,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'BASIC',
-              args: [settings.chainConfig[activechain].eth, terminalFeeBpsFor(addr), settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+              args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
             }))
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
