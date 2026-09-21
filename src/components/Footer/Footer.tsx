@@ -48,6 +48,7 @@ interface FooterProps {
   createSubWallet: any;
   activeWalletPrivateKey: string;
   setOneCTDepositAddress: any;
+  activePreset: number;
 }
 
 const Tooltip: React.FC<{
@@ -221,7 +222,8 @@ const Footer: React.FC<FooterProps> = ({
   setpopup,
   createSubWallet,
   activeWalletPrivateKey,
-  setOneCTDepositAddress
+  setOneCTDepositAddress,
+  activePreset
 }) => {
   const { t } = useLanguage();
 
@@ -421,7 +423,7 @@ const Footer: React.FC<FooterProps> = ({
                 onClick={() => setpopup(37)}
                 style={{ cursor: 'pointer' }}
               >
-                {t('preset1')}
+                {t(`preset${activePreset}`)}
               </div>
             </Tooltip>
             <div ref={dropdownRef} style={{ position: 'relative' }}>
@@ -710,8 +712,8 @@ const Footer: React.FC<FooterProps> = ({
               <Tooltip content="Spectra">
                 <div
                   className={`footer-widget-button ${isSpectraWidgetOpen ? 'active' : ''}`}
-                  onClick={() => onToggleSpectraWidget?.(!isSpectraWidgetOpen)}
-                  style={{ cursor: 'pointer' }}
+                  // onClick={() => onToggleSpectraWidget?.(!isSpectraWidgetOpen)}
+                  style={{ cursor: 'not-allowed' }}
                 >
                   <img src={prismicon} className="footer-widget-icon" />
                   {t('spectra')}

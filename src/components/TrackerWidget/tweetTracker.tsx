@@ -548,7 +548,7 @@ export const AlertTokenRow: React.FC<{
   quickbuyAmount: string;
   quickbuyAmountSecond: string;
   loadingTokens: Set<string>;
-  handleQuickBuy: (token: any, amount: string, buttonType: 'primary' | 'secondary') => void;
+  handleQuickBuy: (tradeAmount: string, token: any, setTradeAmount: any, setSliderPercent: any, setIsSigning: any, buySlippageValue: any, buyPriorityFee: any) => Promise<void>;
 }> = ({ token, tweet, displaySettings, monUsdPrice, quickbuyAmount, quickbuyAmountSecond, loadingTokens, handleQuickBuy }) => {
   const { t } = useLanguage();
   const navigate = useNavigate();

@@ -711,7 +711,7 @@
   top:0;
   z-index:3;
 }
-.connect-wallet-content{
+.lb-connect-wallet-content{
   align-items:center;
   border-radius:10px;
   color:#fff;
@@ -724,14 +724,14 @@
   text-align:center;
   width:100%
 }
-.connect-wallet-content h2{
+.lb-connect-wallet-content h2{
   color:rgba(255,255,255,.8);
   font-size:1.2rem;
   font-weight:400;
   letter-spacing:-.3px;
   margin-bottom:0
 }
-.connect-wallet-content p{
+.lb-connect-wallet-content p{
   color:rgba(255,255,255,.6);
   font-size:.85rem;
   letter-spacing:-.3px;
