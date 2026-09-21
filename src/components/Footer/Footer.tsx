@@ -689,9 +689,8 @@ const Footer: React.FC<FooterProps> = ({
             <div className="widget-toggle-buttons">
               <Tooltip content="Wallet Tracker">
                 <div
-                  className={`footer-widget-button ${isWalletTrackerWidgetOpen ? 'active' : ''}`}
-                  onClick={() => onToggleWalletTrackerWidget?.(!isWalletTrackerWidgetOpen)}
-                  style={{ cursor: 'pointer' }}
+                  className={`footer-widget-button is-parked ${isWalletTrackerWidgetOpen ? 'active' : ''}`}
+                  style={{ cursor: 'default' }}
                 >
                   <img src={walleticon} className="footer-widget-icon" />
                   {t('wallet')}
@@ -699,9 +698,8 @@ const Footer: React.FC<FooterProps> = ({
               </Tooltip>
               <Tooltip content="Twitter Tracker">
                 <div
-                  className={`footer-widget-button ${isTrackerWidgetOpen ? 'active' : ''}`}
-                  onClick={() => onToggleTrackerWidget(!isTrackerWidgetOpen)}
-                  style={{ cursor: 'pointer' }}
+                  className={`footer-widget-button is-parked ${isTrackerWidgetOpen ? 'active' : ''}`}
+                  style={{ cursor: 'default' }}
                 >
                   <img src={twittericon} className="footer-widget-icon" />
                   Twitter
@@ -709,9 +707,8 @@ const Footer: React.FC<FooterProps> = ({
               </Tooltip>
               <Tooltip content="Spectra">
                 <div
-                  className={`footer-widget-button ${isSpectraWidgetOpen ? 'active' : ''}`}
-                  onClick={() => onToggleSpectraWidget?.(!isSpectraWidgetOpen)}
-                  style={{ cursor: 'pointer' }}
+                  className={`footer-widget-button is-parked ${isSpectraWidgetOpen ? 'active' : ''}`}
+                  style={{ cursor: 'default' }}
                 >
                   <img src={prismicon} className="footer-widget-icon" />
                   {t('spectra')}
@@ -719,8 +716,8 @@ const Footer: React.FC<FooterProps> = ({
               </Tooltip>
               <Tooltip content="Coming Soon!">
                 <div
-                  className="footer-widget-button"
-                  style={{ cursor: 'not-allowed' }}
+                  className="footer-widget-button is-parked"
+                  style={{ cursor: 'default' }}
                 >
                   <img src={discovericon} className="footer-widget-icon" />
                   {t('discover')}
@@ -728,9 +725,8 @@ const Footer: React.FC<FooterProps> = ({
               </Tooltip>
               <Tooltip content="Coming Soon!">
                 <div
-                  className={`footer-widget-button ${isPNLWidgetOpen ? 'active' : ''}`}
-                  // onClick={() => onTogglePNLWidget?.(!isPNLWidgetOpen)}
-                  style={{ cursor: 'not-allowed' }}
+                  className={`footer-widget-button is-parked ${isPNLWidgetOpen ? 'active' : ''}`}
+                  style={{ cursor: 'default' }}
                 >
                   <img src={charticon} className="footer-widget-icon" />
                   PnL

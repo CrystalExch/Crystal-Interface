@@ -346,3 +346,9 @@
   margin-top: 4px;
   margin-bottom: 0;
 }
+
+.footer-widget-button.is-parked {
+  cursor: default;
+  opacity: 0.35;
+  pointer-events: none;
+}
