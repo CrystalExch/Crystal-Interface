@@ -1,3 +1,4 @@
+import { contractSet } from './contractSet';
 import iconmonad from './assets/iconmonad.png';
 import iconwmonad from './assets/iconwmonad.png';
 import iconusdc from './assets/iconusdc.png';
@@ -215,7 +216,7 @@ export const settings: any = {
         // },
       },
       addresstomarket: Object.fromEntries([
-        ['0x0176CdcE62f9ce4c95DD2aC12D113C4E620a956E', 'MONUSDC'],
+        [contractSet.monUsdcMarket, 'MONUSDC'],
         // ['0x6C46B8B533C957658A0A0b88Dd4e62cf0e3E731f', 'AUSDUSDC'],
         // ['0x97614f94D2d6cc4aC9596F63720c290F7831C8A3', 'XAUt0USDC'],
         // ['0xe44D234F9147cf15c0d214A499b2145eB849A6f6', 'cbBTCUSDC']

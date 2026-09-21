@@ -25,6 +25,7 @@ import { settings } from '../../settings';
 import { formatSig } from '../OrderCenter/utils';
 import SortArrow from '../OrderCenter/SortArrow/SortArrow';
 
+import VaultPerformanceChart from '../VaultPerformanceChart';
 import './LPVaults.css';
 import './VaultDetail.css';
 import { createPortal } from 'react-dom';
@@ -1154,7 +1155,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     </div>
 
                     <div className="col vault-actions-col" data-label={t('snapshot')}>
-                      <VaultSnapshot vaultId={vault.id} snapshot={vault.snapshot} />
+                      <VaultPerformanceChart series={vault.snapshot?.tvl} className="vault-row-perf" />
                     </div>
                   </div>
                 ))
