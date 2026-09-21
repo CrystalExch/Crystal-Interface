@@ -1435,9 +1435,6 @@ const jp: Record<string, string> = {
   depositsOpenIn: "入金開始まで",
   depositsOpenAt: "9月21日 午前7:00 PDT",
   vaultApr: "APR",
-  vaultBaseApr: "ベースAPR",
-  vaultBoostApr: "ブースト",
-  vaultBoostClosed: "終了",
 };
 
 export default jp;

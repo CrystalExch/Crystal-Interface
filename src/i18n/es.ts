@@ -1435,9 +1435,6 @@ const es: Record<string, string> = {
   depositsOpenIn: "Los depósitos abren en",
   depositsOpenAt: "21 de septiembre, 7:00 AM PDT",
   vaultApr: "APR",
-  vaultBaseApr: "APR base",
-  vaultBoostApr: "Impulso",
-  vaultBoostClosed: "Cerrado",
 };
 
 export default es;

@@ -1435,9 +1435,6 @@ const kr: Record<string, string> = {
   depositsOpenIn: "입금 시작까지",
   depositsOpenAt: "9월 21일 오전 7:00 PDT",
   vaultApr: "APR",
-  vaultBaseApr: "기본 APR",
-  vaultBoostApr: "부스트",
-  vaultBoostClosed: "종료됨",
 };
 
 export default kr;

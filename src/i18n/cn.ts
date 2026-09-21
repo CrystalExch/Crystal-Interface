@@ -1435,9 +1435,6 @@ const cn: Record<string, string> = {
   depositsOpenIn: "存款开放倒计时",
   depositsOpenAt: "9月21日 上午7:00 PDT",
   vaultApr: "年化收益率",
-  vaultBaseApr: "基础年化",
-  vaultBoostApr: "加成",
-  vaultBoostClosed: "已关闭",
 };
 
 export default cn;
