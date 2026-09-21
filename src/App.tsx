@@ -1812,8 +1812,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       let tempsig
 
       const signatureKey = `crystal_onect_signature_${scaAddress?.toLowerCase() || 'default'}`;
+      const savedSig = localStorage.getItem(signatureKey) || '';
 
-      if (oneCTSig) {
+      if (savedSig) {
+        tempsig = savedSig
+        if (savedSig !== oneCTSig) setOneCTSig(savedSig)
+      }
+      else if (oneCTSig) {
         tempsig = oneCTSig
       }
       else {
@@ -1822,7 +1827,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         // it is frozen deliberately. (A domain binding would harden against cross-origin
         // signature reuse, but at the cost of a one-time address change — not worth
         // moving addresses; the session wallet only ever holds deposited funds anyway.)
-        tempsig = await signTypedDataAsync({
+        const signed = await signTypedDataAsync({
           typedData: {
             domain: {
               chainId: activechain,
@@ -1843,7 +1848,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             },
           },
         })
-        localStorage.setItem(signatureKey, tempsig)
+        const savedMeanwhile = localStorage.getItem(signatureKey) || '';
+        tempsig = savedMeanwhile || signed
+        if (!savedMeanwhile) localStorage.setItem(signatureKey, tempsig)
         setOneCTSig(tempsig)
       }
 
