@@ -1,5 +1,6 @@
-import { ChevronLeft, ExternalLink } from "lucide-react";
-import VaultAprChart from "./VaultAprChart";
+import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import VaultTvlChart, { formatTvlTime } from "./VaultTvlChart";
+import type { TvlPoint } from "./VaultTvlChart";
 import VaultSelect from "../LPVaults/VaultSelect";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -415,6 +416,8 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
   }, [vaultList, selectedVaultStrategy]);
 
   const [deepLinkMissAddr, setDeepLinkMissAddr] = useState<string | null>(null);
+
+  const [tvlHover, setTvlHover] = useState<TvlPoint | null>(null);
   useEffect(() => {
     if (!currentRoute.startsWith("/deposit")) return;
     const addr = currentRoute.split("/")[2] || null;
@@ -482,15 +485,19 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
       : `${formatDisplayValue(BigInt(vault.maxShares), 0)} shares`;
   };
 
-  const renderCapFill = (vault: any, withApr = false) => {
+  const renderCapFill = (vault: any, withChart = false) => {
     const tvl = calculateTVL(vault);
     const capUsd = vault?.closed ? null : effectiveCapUsd(vault, tvl);
+    const hover = withChart ? tvlHover : null;
     return (
       <>
         <div className="predeposit-fill-head">
           <div className="predeposit-figure">
-            <span className="predeposit-label">{t("totalValueLocked")}</span>
-            <span className="predeposit-hero">{formatUSDDisplay(tvl)}</span>
+            <span className="predeposit-label">
+              {t("totalValueLocked")}
+              {hover && <span className="vault-apr-time">{formatTvlTime(hover.ts)}</span>}
+            </span>
+            <span className="predeposit-hero">{formatUSDDisplay(hover ? hover.value : tvl)}</span>
           </div>
           <div className="predeposit-figure predeposit-figure-end">
             <span className="predeposit-label">{t("depositCap")}</span>
@@ -498,16 +505,7 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
           </div>
         </div>
         {renderFillBar(tvl, capUsd)}
-        {withApr ? (
-          <VaultAprChart
-            snapshot={vault?.snapshot}
-            vaultAddress={vault?.address}
-            tvlUsd={tvl}
-            apyPct={vault?.apyPct}
-            apyWindowSecs={vault?.apyWindowSecs}
-            plot={false}
-          />
-        ) : null}
+        {withChart ? <VaultTvlChart vaultAddress={vault?.address} tvlUsd={tvl} onHover={setTvlHover} /> : null}
       </>
     );
   };
@@ -824,6 +822,14 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
                   </a>
                 );
               })}
+              <button
+                type="button"
+                className="predeposit-more"
+                onClick={() => onRouteChange?.(`/earn/vaults/${vault.address}`)}
+              >
+                {t("viewFullVault")}
+                <ChevronRight size={14} />
+              </button>
             </div>
           </section>
         </div>
