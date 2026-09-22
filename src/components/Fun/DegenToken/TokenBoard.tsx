@@ -211,7 +211,7 @@ const tokenProgress = (token: Pick<Token, "status" | "bondingPercentage"> & { pr
   return Math.min(100, Math.max(0, raw <= 1 ? raw * 100 : raw));
 };
 
-const NEAR_GRADUATION_MIN_PCT = 75;
+const NEAR_GRADUATION_MIN_PCT = 50;
 
 const GraduationRing: React.FC<{ progress: number; graduated: boolean }> = ({ progress, graduated }) => {
   const pct = graduated ? 100 : Math.min(100, Math.max(0, progress));
