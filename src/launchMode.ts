@@ -1,5 +1,5 @@
 export const LAUNCH_LOCKED = true;
-export const LAUNCH_HOME = '/deposit';
+export const LAUNCH_HOME = '/deposit/0x020f863A6212A9ED5cAa73A087E62aCD371B7334';
 
 const LAUNCH_PATHS = ['/deposit', '/referrals'];
 
