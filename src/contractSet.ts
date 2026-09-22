@@ -1,4 +1,4 @@
-export const USE_PROD_CONTRACTS = false;
+export const USE_PROD_CONTRACTS = true;
 
 const SETS = {
   prod: {
