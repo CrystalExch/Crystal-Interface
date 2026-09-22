@@ -1435,6 +1435,7 @@ const kr: Record<string, string> = {
   depositsOpenIn: "입금 시작까지",
   depositsOpenAt: "9월 21일 오전 7:00 PDT",
   vaultApr: "APR",
+  noSelectedWalletHoldsToken: "선택한 지갑 중 이 토큰을 보유한 지갑이 없습니다",
 };
 
 export default kr;

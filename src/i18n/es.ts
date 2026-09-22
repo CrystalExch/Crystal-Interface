@@ -1435,6 +1435,7 @@ const es: Record<string, string> = {
   depositsOpenIn: "Los depósitos abren en",
   depositsOpenAt: "21 de septiembre, 7:00 AM PDT",
   vaultApr: "APR",
+  noSelectedWalletHoldsToken: "Ninguna de tus billeteras seleccionadas tiene este token",
 };
 
 export default es;

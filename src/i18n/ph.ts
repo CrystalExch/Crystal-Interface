@@ -1435,6 +1435,7 @@ const ph: Record<string, string> = {
   depositsOpenIn: "Magbubukas ang deposito sa loob ng",
   depositsOpenAt: "Setyembre 21, 7:00 AM PDT",
   vaultApr: "APR",
+  noSelectedWalletHoldsToken: "Wala sa mga napiling wallet ang may hawak ng token na ito",
 };
 
 export default ph;

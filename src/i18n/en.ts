@@ -1458,6 +1458,7 @@ const en: Record<string, string> = {
   predeposit: 'predeposit',
   depositsOpenIn: "Deposits open in",
   depositsOpenAt: "September 21, 7:00 AM PDT",
+  noSelectedWalletHoldsToken: "None of your selected wallets holds this token",
 };
 
 export default en;

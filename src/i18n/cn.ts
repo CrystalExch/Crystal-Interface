@@ -1435,6 +1435,7 @@ const cn: Record<string, string> = {
   depositsOpenIn: "存款开放倒计时",
   depositsOpenAt: "9月21日 上午7:00 PDT",
   vaultApr: "年化收益率",
+  noSelectedWalletHoldsToken: "所选钱包中没有持有该代币",
 };
 
 export default cn;

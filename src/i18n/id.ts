@@ -1439,6 +1439,7 @@ const id: Record<string, string> = {
   depositsOpenIn: "Deposit dibuka dalam",
   depositsOpenAt: "21 September, 07.00 PDT",
   vaultApr: "APR",
+  noSelectedWalletHoldsToken: "Tidak ada dompet terpilih yang memiliki token ini",
 };
 
 export default id;

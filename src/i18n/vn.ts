@@ -1435,6 +1435,7 @@ const vn: Record<string, string> = {
   depositsOpenIn: "Nạp tiền mở sau",
   depositsOpenAt: "21 tháng 9, 7:00 sáng PDT",
   vaultApr: "APR",
+  noSelectedWalletHoldsToken: "Không ví nào được chọn đang giữ token này",
 };
 
 export default vn;

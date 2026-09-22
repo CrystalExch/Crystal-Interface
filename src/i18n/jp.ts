@@ -1435,6 +1435,7 @@ const jp: Record<string, string> = {
   depositsOpenIn: "入金開始まで",
   depositsOpenAt: "9月21日 午前7:00 PDT",
   vaultApr: "APR",
+  noSelectedWalletHoldsToken: "選択したウォレットにこのトークンがありません",
 };
 
 export default jp;

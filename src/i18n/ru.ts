@@ -1436,6 +1436,7 @@ const ru: Record<string, string> = {
   depositsOpenIn: "Депозиты откроются через",
   depositsOpenAt: "21 сентября, 07:00 PDT",
   vaultApr: "APR",
+  noSelectedWalletHoldsToken: "Ни один из выбранных кошельков не держит этот токен",
 };
 
 export default ru;

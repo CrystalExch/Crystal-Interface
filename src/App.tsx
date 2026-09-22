@@ -1104,6 +1104,13 @@ const normTradeId = (raw: any): string => {
 };
 
 const TOTAL_SUPPLY = 1e9;
+const erc20BalanceOfAbi = [{
+  inputs: [{ name: 'account', type: 'address' }],
+  name: 'balanceOf',
+  outputs: [{ name: '', type: 'uint256' }],
+  stateMutability: 'view',
+  type: 'function',
+}] as const;
 
 // filter panel units are what the card shows; server units differ per field, so every
 // conversion happens here and nowhere else
@@ -9616,6 +9623,37 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     try {
       setIsSigning(true);
 
+      const sellTokenKey = String(token.id || '');
+      const resolveSellBalances = async (addrs: string[]): Promise<Record<string, bigint>> => {
+        const out: Record<string, bigint> = {};
+        const unresolved: string[] = [];
+        for (const addr of addrs) {
+          const row = walletTokenBalances?.[addr] ?? walletTokenBalances?.[addr.toLowerCase()];
+          const cached = row ? (row[sellTokenKey] ?? row[sellTokenKey.toLowerCase()]) : undefined;
+          if (cached == null) unresolved.push(addr);
+          else out[addr] = BigInt(cached);
+        }
+        if (unresolved.length > 0 && sellTokenKey.startsWith('0x')) {
+          try {
+            const reads = (await readContracts(config, {
+              contracts: unresolved.map((addr) => ({
+                abi: erc20BalanceOfAbi,
+                address: sellTokenKey as `0x${string}`,
+                functionName: 'balanceOf',
+                args: [addr as `0x${string}`],
+              })),
+            } as any)) as any[];
+            unresolved.forEach((addr, i) => {
+              const r = reads?.[i]?.result;
+              out[addr] = r == null ? 0n : BigInt(r);
+            });
+          } catch {
+            unresolved.forEach((addr) => { out[addr] = 0n; });
+          }
+        }
+        return out;
+      };
+
       if (oneCTSigner) {
         txId = walletPopup.showSellTransaction(
           tradeAmount,
@@ -9625,12 +9663,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         );
         const walletsArray = Array.from(selectedWallets);
 
-        const walletsWithTokens = walletsArray.filter((addr) => {
-          const balance = walletTokenBalances?.[addr]?.[token.id];
-          return balance && balance > 0n;
-        });
+        const sellBalances = await resolveSellBalances(walletsArray);
+        const walletsWithTokens = walletsArray.filter((addr) => (sellBalances[addr] ?? 0n) > 0n);
 
         if (walletsWithTokens.length === 0) {
+          walletPopup.updateTransactionError(txId, t('noSelectedWalletHoldsToken'));
           return;
         }
 
@@ -9944,7 +9981,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             const wallet = subWallets.find((w) => w.address === walletAddr);
             if (!wallet) continue;
 
-            const walletBalance = walletTokenBalances?.[walletAddr]?.[token.id] || 0n;
+            const walletBalance = sellBalances[walletAddr] ?? walletTokenBalances?.[walletAddr]?.[token.id] ?? 0n;
 
             let amountTokenWei = parseFloat(tradeAmount) >= 100 ? walletBalance : BigInt(Math.floor(Number(walletBalance) * parseFloat(tradeAmount) / 100));
 
@@ -10256,8 +10293,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           token.image,
         );
 
-        const currentBalance =
-          walletTokenBalances?.[address]?.[token.id] || 0n;
+        const currentBalance = (await resolveSellBalances([address]))[address] ?? 0n;
 
         if (currentBalance <= 0n) {
           return;

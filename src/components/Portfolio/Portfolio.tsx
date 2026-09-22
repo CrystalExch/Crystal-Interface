@@ -542,6 +542,19 @@ const Portfolio: React.FC<PortfolioProps> = ({
   };
   const [activeTab, setActiveTab] = useState<PortfolioTab>(() => localStorage.getItem('portfolio_active_tab') as PortfolioTab || 'spot');
   const [portfolioSellToken, setPortfolioSellToken] = useState<any>(null);
+  const [portfolioSellMeta, setPortfolioSellMeta] = useState<any>(null);
+  const loadPortfolioSellMeta = async (tokenId: string) => {
+    const id = String(tokenId || '').toLowerCase();
+    if (!id) return;
+    try {
+      const res = await fetch(`${settings.backend}/token/${id}/meta`);
+      if (!res.ok) return;
+      const meta = await res.json();
+      setPortfolioSellMeta({ ...meta, tokenId: id });
+    } catch {
+      return;
+    }
+  };
   const [sellAmount, setSellAmount] = useState('');
   const [sellSliderPercent, setSellSliderPercent] = useState(0);
 
@@ -561,14 +574,26 @@ const Portfolio: React.FC<PortfolioProps> = ({
     let sold = false;
     await handleSell(
       sellAmount,
-      {
-        ...portfolioSellToken,
-        id: portfolioSellToken.tokenId,
-        image: portfolioSellToken.imageUrl || portfolioSellToken.metadataCID,
-        price: portfolioSellToken.lastPrice,
-        migrated: !!portfolioSellToken.market,
-        status: portfolioSellToken.market ? 'graduated' : portfolioSellToken.status ?? 'new',
-      },
+      (() => {
+        const meta = portfolioSellMeta && portfolioSellMeta.tokenId === String(portfolioSellToken.tokenId || '').toLowerCase()
+          ? portfolioSellMeta
+          : null;
+        const market = meta?.market || portfolioSellToken.market || null;
+        const migrated = !!meta?.migrated || !!market;
+        return {
+          ...portfolioSellToken,
+          id: portfolioSellToken.tokenId,
+          image: portfolioSellToken.imageUrl || portfolioSellToken.metadataCID,
+          price: portfolioSellToken.lastPrice,
+          source: portfolioSellToken.source || (Number(meta?.source) === 1 ? 'nadfun' : 'crystal'),
+          nadfunVersion: meta?.nadfunVersion ?? portfolioSellToken.nadfunVersion,
+          market,
+          migrated,
+          reserveQuote: meta?.reserveQuote != null ? BigInt(String(meta.reserveQuote)) : (portfolioSellToken.reserveQuote ?? null),
+          reserveBase: meta?.reserveBase != null ? BigInt(String(meta.reserveBase)) : (portfolioSellToken.reserveBase ?? null),
+          status: migrated ? 'graduated' : (portfolioSellToken.status ?? 'new'),
+        };
+      })(),
       'mon',
       (value: React.SetStateAction<string>) => {
         sold = true;
@@ -4443,8 +4468,10 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                         className="meme-portfolio-action-btn"
                                         onClick={() => {
                                           setPortfolioSellToken(p);
+                                          setPortfolioSellMeta(null);
                                           setSellAmount('');
                                           setSellSliderPercent(0);
+                                          loadPortfolioSellMeta(p.tokenId);
                                         }}
                                       >
                                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></svg>
