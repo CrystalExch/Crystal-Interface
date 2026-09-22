@@ -511,7 +511,7 @@ const TokenBoard: React.FC<TokenBoardProps> = ({ tokens, setTokenData, isLoading
   }, [isLoading, normalizedTokens.length, rawTokenCount]);
 
   const featured = useMemo(
-    () => [...normalizedTokens].sort((a, b) => b.volume24h - a.volume24h).slice(0, 8),
+    () => [...normalizedTokens].sort((a, b) => b.marketCap - a.marketCap).slice(0, 8),
     [normalizedTokens],
   );
 
@@ -545,7 +545,7 @@ const TokenBoard: React.FC<TokenBoardProps> = ({ tokens, setTokenData, isLoading
     if (feed === "almost") {
       list.sort((a, b) => tokenProgress(b) - tokenProgress(a));
     } else if (feed === "trending") {
-      list.sort((a, b) => b.volume24h - a.volume24h);
+      list.sort((a, b) => b.marketCap - a.marketCap);
     } else if (feed === "graduated") {
       list.sort((a, b) => b.graduatedAt - a.graduatedAt);
     } else {
