@@ -5,6 +5,24 @@ import PortfolioCache from './portfolioCache';
 import { settings } from '../../../settings.ts';
 import normalizeTicker from '../../../utils/normalizeTicker';
 
+const PARTIAL_HOLD_MS = 10000;
+const PARTIAL_HOLD_RETRY_MS = 2500;
+const BUCKET_SECS = 3600;
+
+const visibleWindowFilled = (points: any[], chartDays: number) => {
+  const now = Math.floor(Date.now() / 1000);
+  const lastClosed = Math.floor(now / BUCKET_SECS) * BUCKET_SECS - BUCKET_SECS;
+  const windowStart = Math.ceil((now - chartDays * 86400) / BUCKET_SECS) * BUCKET_SECS;
+  const stored = new Set(points.filter((p: any) => !p?.live).map((p: any) => Number(p.t)));
+  let oldest = Infinity;
+  stored.forEach((t) => { if (t < oldest) oldest = t; });
+  if (oldest > windowStart) return false;
+  for (let t = lastClosed; t >= windowStart; t -= BUCKET_SECS) {
+    if (!stored.has(t)) return false;
+  }
+  return true;
+};
+
 export interface ScaledDataPoint {
   time: string;
   value: number;
@@ -89,6 +107,7 @@ export const usePortfolioData = (
   useEffect(() => {
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    const startedAt = Date.now();
     const fetchData = async () => {
       if (cancelled) return;
       if (!address) {
@@ -184,6 +203,13 @@ export const usePortfolioData = (
             const serverChart = pinTail(resampleServerPoints(points), hasServerTotal ? serverTotal : undefined);
             if (hasServerTotal) setTotalAccountValue(serverTotal);
             const graphComplete = !!body?.graph?.complete;
+            const firstDrawForWallet = !(raw && raw.addr === addrKey && raw.points.length > 0);
+            const visible = typeof document === 'undefined' || !document.hidden;
+            const windowFilled = graphComplete || visibleWindowFilled(points, chartDays);
+            if (!windowFilled && firstDrawForWallet && visible && Date.now() - startedAt < PARTIAL_HOLD_MS) {
+              retryTimer = setTimeout(fetchData, PARTIAL_HOLD_RETRY_MS);
+              return;
+            }
             if (serverChart.length > 0) {
               rawPointsRef.current = {
                 addr: addrKey,
