@@ -161,6 +161,16 @@
   color: #fff;
 }
 
+.vd-boost-banner {
+  padding: 0.6rem 1.25rem;
+  border-radius: 8px 8px 0 0;
+  border-bottom: 1px solid rgba(179, 184, 249, 0.14);
+  background: rgba(170, 174, 207, 0.08);
+  color: #dfe1f7;
+  font-size: 0.8rem;
+  letter-spacing: -0.1px;
+}
+
 .vd-stat {
   display: flex;
   flex-direction: column;
