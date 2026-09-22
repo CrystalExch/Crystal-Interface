@@ -5,6 +5,7 @@ import './TrackerWidget.css';
 import { AlertTokenRow, TweetCard, useTweetTracker, QuickBuyDeps } from './tweetTracker';
 import { DisplayDropdown, DisplaySettings, Tooltip, loadDisplaySettings, safeParse } from '../SpectraWidget/SpectraWidget';
 import circle from '../../assets/circle_handle.png';
+import { loadBuyPresets } from '../../utils/presetManager';
 
 interface TrackerWidgetProps extends QuickBuyDeps {
   isOpen: boolean;
@@ -26,6 +27,27 @@ const SNAP_THRESHOLD = 10;
 const SNAP_HOVER_TIME = 300;
 
 const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, ownerAddress, onSnapChange, monUsdPrice = 1, onQuickBuy, quickAmounts = { new: '1000', graduating: '1000', graduated: '1000' }, setQuickAmount = () => {}, activePresets = { new: 1, graduating: 1, graduated: 1 }, setActivePreset = () => {}, loadingTokens = new Set() }) => {
+  const [alertBuyPresets] = useState(() => loadBuyPresets());
+  const handleAlertQuickBuy = useCallback(async (alertToken: any, amount: string) => {
+    if (!onQuickBuy || !alertToken?.id) return;
+    const status = (alertToken.status ?? 'new') as 'new' | 'graduating' | 'graduated';
+    const preset = alertBuyPresets[activePresets?.[status] ?? 0];
+    await onQuickBuy(
+      amount,
+      {
+        ...alertToken,
+        migrated: alertToken.migrated ?? status === 'graduated',
+        market: alertToken.market ?? null,
+        reserveQuote: alertToken.reserveQuote ?? null,
+        reserveBase: alertToken.reserveBase ?? null,
+      },
+      () => {},
+      () => {},
+      () => {},
+      preset?.slippage,
+      preset?.priority,
+    );
+  }, [onQuickBuy, activePresets, alertBuyPresets]);
   const { t } = useLanguage();
 
   const widgetRef = useRef<HTMLDivElement>(null);
@@ -421,7 +443,7 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, ownerAdd
                     quickbuyAmount={quickAmounts[alert.token.status]}
                     quickbuyAmountSecond={quickAmounts[alert.token.status]}
                     loadingTokens={loadingTokens}
-                    handleQuickBuy={onQuickBuy ?? (async () => {})}
+                    handleQuickBuy={handleAlertQuickBuy}
                   />
                 ))
               )}

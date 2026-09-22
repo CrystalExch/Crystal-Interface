@@ -1293,6 +1293,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     source: launchpad,
     nadfunVersion: m.source === 1 ? Number(m.nadfunVersion ?? 1) : 0,
     market: m.market,
+    migrated: Boolean(m.migrated),
     discordHandle: discord ?? "",
     telegramHandle: telegram ?? "",
     twitterHandle: twitter ?? "",
