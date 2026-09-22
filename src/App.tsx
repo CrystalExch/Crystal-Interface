@@ -2227,7 +2227,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }
       }
     }
-    return usdc;
+    return eth;
   });
   const [tokenOut, setTokenOut] = useState(() => {
     let tokenIn =
@@ -2279,7 +2279,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         return tokenOut;
       }
     }
-    return eth;
+    return '0x3EbBbAa60c309eC7d857a399051A5E20Eb886215';
   });
   const activeMarket = getMarket(tokenIn, tokenOut);
   const activeMarketKey = (activeMarket.baseAsset + activeMarket.quoteAsset).replace(
