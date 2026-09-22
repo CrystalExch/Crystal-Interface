@@ -3267,9 +3267,7 @@ export const TokenRow = React.memo<{
                       <Tooltip content="View on Crystal">
                         <a
                           className="token-info-meme-interface-social-btn"
-                          href={`https://fun.crystal.exchange/launchpad/${token.id}`}
-                          target="_blank"
-                          rel="noreferrer"
+                          href={`/launchpad/${token.id}`}
                           onClick={(e) => e.stopPropagation()}
                         >
                           <img src={crystallogo} width="15" height="15" />

@@ -2014,7 +2014,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           const rejected = await broadcastError;
           if (rejected) err = new Error(rejected);
         }
-        console.log(err, gasLimit, prioFee)
+        console.log(err, gasLimit, prioFee, nonce)
         if (retryCount > 0 && (!!pk || (validOneCT && !mainWallet)) && (err?.message.includes("execution reverted") || err?.message.includes("unknown reason"))) {
           const wallet = nonces.current.get(addr);
           const retryParams = [params, gasLimit * 3n, prioFee / 2n, mainWallet, pk, wallet.nonce, noReceipt, returnReceipt, retryCount - 1, addr] as [
