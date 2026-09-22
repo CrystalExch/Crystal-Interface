@@ -934,7 +934,6 @@
 }
 
 .alerts-popup .meme-balance-slider-wrapper {
-  margin: 0 0 20px;
   padding: 0;
   position: relative;
 }
@@ -1059,7 +1058,7 @@
   height: 4px;
   left: 50%;
   position: absolute;
-  top: -9px;
+  top: -9.3px;
   transform: translateX(-50%);
   width: 5px;
 }
@@ -1114,7 +1113,7 @@
 }
 
 .sell-popup-content {
-  padding: 10px 15px 15px 15px;
+  padding: 0px 20px 20px 20px;
 }
 
 .alerts-popup .meme-trade-action-button.sell .meme-button-spinner {

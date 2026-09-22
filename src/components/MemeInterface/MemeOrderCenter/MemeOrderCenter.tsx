@@ -453,7 +453,7 @@ export const SellPopup: React.FC<SellPopupProps> = ({
         </div>
 
         <div className="sell-popup-content">
-          <div className="alerts-section">
+          <div>
             <div className="meme-amount-header">
               <div className="meme-amount-header-left">
                 <span className="meme-amount-label">{t('boardAmount')}</span>
