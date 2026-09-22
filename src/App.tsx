@@ -17314,7 +17314,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                   connector,
                                   chainId: activechain as any,
                                 });
-                                setpopup(0);
+                                setpopup((prev) => (prev === 6 ? 0 : prev));
                                 setSelectedConnector(null);
                               } catch {
                                 setpopup(4);
@@ -17353,7 +17353,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             connector,
                             chainId: activechain as any,
                           });
-                          setpopup(0);
+                          setpopup((prev) => (prev === 6 ? 0 : prev));
                           setSelectedConnector(null);
                         } catch {
                           setpopup(4);
@@ -17399,7 +17399,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             connector,
                             chainId: activechain as any,
                           });
-                          setpopup(0);
+                          setpopup((prev) => (prev === 6 ? 0 : prev));
                           setSelectedConnector(null);
                         } catch {
                           setpopup(4);
@@ -17445,7 +17445,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                             connector,
                             chainId: activechain as any,
                           });
-                          setpopup(0);
+                          setpopup((prev) => (prev === 6 ? 0 : prev));
                           setSelectedConnector(null);
                         } catch {
                           setpopup(4);
@@ -17495,7 +17495,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                               connector,
                               chainId: activechain as any,
                             });
-                            setpopup(0);
+                            setpopup((prev) => (prev === 6 ? 0 : prev));
                             setSelectedConnector(null);
                           } catch {
                             setpopup(4);
