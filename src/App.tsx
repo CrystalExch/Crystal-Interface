@@ -222,7 +222,8 @@ import { formatCommas, formatSubscript } from './utils/numberDisplayFormat';
 import { formatDisplay, formatSig } from './components/OrderCenter/utils/formatDisplay.ts';
 import { loadBuyPresets, loadSellPresets, saveBuyPresets, updateBuyPreset, updateSellPreset } from './utils/presetManager';
 import LaunchGate from './components/LaunchGate';
-import { LAUNCH_HOME, LAUNCH_LOCKED } from './launchMode';
+import DepositRedirect from './components/DepositRedirect';
+import { DEPOSIT_PAGE_ENABLED, LAUNCH_HOME, LAUNCH_LOCKED } from './launchMode';
 import { DEFAULT_GRAPH_URL, DEFAULT_RPC_URL, settings } from './settings.ts';
 import { isHiddenVault } from './contractSet';
 import { subscribeBackendChannel } from './utils/backendSocket';
@@ -28946,6 +28947,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               />
             } />
           <Route path="/pre-deposit/*" element={<Navigate to="/deposit" replace />} />
+          {DEPOSIT_PAGE_ENABLED ? (
           <Route path="/deposit/*"
             element={
               <PreDeposit
@@ -29002,6 +29004,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 }}
               />
             } />
+          ) : (
+            <Route path="/deposit/*" element={<DepositRedirect />} />
+          )}
           <Route path="/portfolio"
             element={
               <Portfolio
