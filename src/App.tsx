@@ -4268,9 +4268,29 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
       const crystalVaultsAddress = await resolveVaultFactory(String(selectedVault?.address ?? ''));
 
+      let sharesToBurn = BigInt(withdrawShares);
+      let previewQuote = withdrawPreview.amountQuote;
+      let previewBase = withdrawPreview.amountBase;
+      if (withdrawPercentage === '100' && address) {
+        const live = (await readContracts(config, {
+          contracts: [{
+            abi: CrystalVaultsAbi,
+            address: crystalVaultsAddress as `0x${string}`,
+            functionName: 'balanceOf',
+            args: [selectedVault.address as `0x${string}`, address as `0x${string}`],
+          }],
+        })) as any[];
+        const held = live?.[0]?.result;
+        if (Array.isArray(held) && held.length >= 3 && BigInt(held[0]) > 0n) {
+          sharesToBurn = BigInt(held[0]);
+          previewQuote = BigInt(held[1]);
+          previewBase = BigInt(held[2]);
+        }
+      }
+
       const withdrawSlippageBps = resolveVaultSlippageBps(String(selectedVault?.address ?? selectedVaultStrategy ?? ''));
-      const amountQuoteMin = applyVaultSlippageFloor(withdrawPreview.amountQuote, withdrawSlippageBps);
-      const amountBaseMin = applyVaultSlippageFloor(withdrawPreview.amountBase, withdrawSlippageBps);
+      const amountQuoteMin = applyVaultSlippageFloor(previewQuote, withdrawSlippageBps);
+      const amountBaseMin = applyVaultSlippageFloor(previewBase, withdrawSlippageBps);
 
       // Step 2: Withdrawing
       setWithdrawVaultStep('withdrawing');
@@ -4284,7 +4304,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             selectedVault.address as `0x${string}`,
             selectedVault.quoteAsset as `0x${string}`,
             selectedVault.baseAsset as `0x${string}`,
-            BigInt(withdrawShares),
+            sharesToBurn,
             amountQuoteMin,
             amountBaseMin,
           ],
