@@ -5,6 +5,7 @@ import cancelOrder from '../../../scripts/cancelOrder';
 import replaceLimitOrder from '../../../scripts/replaceLimitOrder';
 import { settings } from '../../../settings';
 import { formatSig } from '../../OrderCenter/utils';
+import { isSupportedChartResolution, readChartResolution, writeChartResolution } from '../../../utils/chartTimeframe';
 import customRound from '../../../utils/customRound';
 import normalizeTicker from '../../../utils/normalizeTicker';
 import { chartResolutionSeconds } from '../../../utils/chartResolution';
@@ -517,7 +518,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
       library_path: `/charting_library/`,
       autosize: true,
       symbol: `${normalizeTicker(activeMarket.baseAsset, activechain)}/${normalizeTicker(activeMarket.quoteAsset, activechain)}`,
-      interval: localStorage.getItem('crystal_chart_timeframe') || '5',
+      interval: readChartResolution(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       locale: 'en',
       debug: false,
@@ -536,7 +537,8 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
         'edit_buttons_in_legend',
         'use_localstorage_for_settings',
         'symbol_info',
-        'create_volume_indicator_by_default'
+        'create_volume_indicator_by_default',
+        'custom_resolutions'
       ],
       custom_css_url: `/AdvancedTradingChart.css`,
       custom_font_family: 'Funnel Display',
@@ -869,6 +871,8 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
 
           if (layout) {
             layout?.charts?.forEach((chart: any) => {
+              if (!isSupportedChartResolution(chart?.interval)) delete chart?.interval;
+              if (!isSupportedChartResolution(chart?.resolution)) delete chart?.resolution;
               chart?.panes?.forEach((pane: any) => {
                 pane?.sources?.forEach((src: any) => {
                   if (src?.state?.interval) delete src.state.interval;
@@ -974,10 +978,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
 
       widgetRef.current.activeChart().onIntervalChanged().subscribe(null, (interval: string) => {
         setOverlayVisible(true);
-        localStorage.setItem(
-          'crystal_chart_timeframe',
-          interval,
-        );
+        writeChartResolution(interval);
         const mapped =
           interval.endsWith('S')
             ? `${interval.slice(0, -1)}s`
