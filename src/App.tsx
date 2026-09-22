@@ -8854,6 +8854,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     sourceCrystal: true,
     sourceNadfun: true
   };
+  const initialNewExplorerFilters = { ...initialExplorerFilters, marketCapMin: '2000' };
 
   const [explorerFiltersActiveTab, setExplorerFiltersActiveTab] = useState<'new' | 'graduating' | 'graduated'>(() => {
     const saved = localStorage.getItem('crystal_explorer_active_tab');
@@ -8867,7 +8868,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   const [explorerFilters, setExplorerFilters] = useState(() => {
     const fresh = {
-      new: initialExplorerFilters,
+      new: initialNewExplorerFilters,
       graduating: initialExplorerFilters,
       graduated: initialExplorerFilters,
     };
@@ -8923,7 +8924,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       return parsed;
     }
     return {
-      new: null,
+      new: initialNewExplorerFilters,
       graduating: null,
       graduated: null
     };

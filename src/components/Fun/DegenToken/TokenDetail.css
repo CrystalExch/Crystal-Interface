@@ -18,7 +18,7 @@
   align-items: start;
   color: var(--detail-text);
   display: grid;
-  font-family: "Inter Variable", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   gap: 18px 22px;
   grid-template-areas:
     "back back"
@@ -579,7 +579,7 @@
   align-items: baseline;
   color: var(--detail-text);
   display: flex;
-  font-family: 'Instrument Serif', Georgia, serif;
+  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
   font-size: clamp(2.1rem, 3.8vw, 2.6rem);
   font-weight: 400;
   gap: 6px;
@@ -597,7 +597,7 @@
   letter-spacing: 0.04em;
   margin-left: 2px;
   text-transform: uppercase;
-  font-family: 'Instrument Serif', Georgia, serif;
+  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
 
 }
 
@@ -751,7 +751,7 @@
   background: rgba(170, 174, 207, 0.32);
   border-radius: 999px;
   color: var(--detail-text);
-  font-family: 'Instrument Serif', Georgia, serif;
+  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
   font-size: 0.95rem;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
@@ -1518,7 +1518,7 @@
 
 :is(.crystal-fun-app, .crystal-fun-portal) .detail-container input.detail-trade-input,
 :is(.crystal-fun-app, .crystal-fun-portal) .detail-container span.detail-trade-input {
-  font-family: 'Instrument Serif', Georgia, serif;
+  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
 }
 
 :is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-input::placeholder {
@@ -1549,7 +1549,7 @@
 :is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-unit-prefix {
   color: var(--detail-faint);
   flex: 0 0 auto;
-  font-family: 'Instrument Serif', Georgia, serif;
+  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
   font-size: clamp(1.6rem, 3.6vw, 3rem);
   font-weight: 400;
 }
@@ -1864,7 +1864,7 @@
   color: #f9f9f9;
   display: flex;
   flex-direction: column;
-  font-family: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
   gap: 16px;
   justify-content: center;
   min-height: 58vh;

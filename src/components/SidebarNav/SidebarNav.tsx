@@ -171,7 +171,7 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
               onClick={handleLinkClick}
             >
               <img src={launchpad} className="sidebar-icon" />
-              <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>crystal.fun</span>
+              <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>Launchpad</span>
             </GatedLink>
             <GatedLink
               to="/swap"

@@ -1,8 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import '@fontsource-variable/inter/wght.css';
-import '@fontsource/instrument-serif/latin-italic.css';
-
 import CrystalHeader from './CrystalHeader/CrystalHeader';
 import TokenBoard from './DegenToken/TokenBoard';
 import TokenDetail from './DegenToken/TokenDetail';
