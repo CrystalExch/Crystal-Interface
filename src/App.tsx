@@ -1031,7 +1031,8 @@ const NAD_FUN_EVENTS = {
     localStorage.setItem('spectra-widget-open', String(isSpectraWidgetOpen));
   }, [isSpectraWidgetOpen]); const [isPNLWidgetOpen, setIsPNLWidgetOpen] = useState(false);
   const [isWalletTrackerWidgetOpen, setIsWalletTrackerWidgetOpen] = useState(() => getWidgetOpenState());
-  const trackerAccessRequested = location.pathname.startsWith('/trackers');
+  const [trackerAccessAsked, setTrackerAccessAsked] = useState(false);
+  const trackerAccessRequested = location.pathname.startsWith('/trackers') || trackerAccessAsked;
   const { trackedWallets, setTrackedWallets, trackedWalletsRef, trackerAccessReady, isTrackerAccessSigning, requestTrackerAccess } = useTrackedWalletStorage(
     scaAddress,
     signMessageAsync as any,
