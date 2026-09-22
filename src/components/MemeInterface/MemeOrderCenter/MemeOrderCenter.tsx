@@ -642,6 +642,20 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
   const [_dragStartY, setDragStartY] = useState(0);
   const [_dragStartHeight, setDragStartHeight] = useState(0);
   const [showSellPopup, setShowSellPopup] = useState(false);
+  const [orderSellMeta, setOrderSellMeta] = useState<any>(null);
+  const fetchOrderSellMeta = async (tokenId: string) => {
+    const id = String(tokenId || '').toLowerCase();
+    if (!id) return null;
+    try {
+      const res = await fetch(`${settings.backend}/token/${id}/meta`);
+      if (!res.ok) return null;
+      const meta = { ...(await res.json()), tokenId: id };
+      setOrderSellMeta(meta);
+      return meta;
+    } catch {
+      return null;
+    }
+  };
   const [sellAmount, setSellAmount] = useState('');
   const [sellSliderPercent, setSellSliderPercent] = useState(0);
   const [showTokenBalance, setShowTokenBalance] = useState(false);
@@ -1037,6 +1051,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
 
   const handleSellClick = (position: Position) => {
     setSellToken(position)
+    fetchOrderSellMeta(position.tokenId);
     setShowSellPopup(true);
     setSellAmount('');
     setSellSliderPercent(0);
@@ -1050,14 +1065,26 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
       handleSell
     ) {
       try {
+        const id = String(sellToken.tokenId || '').toLowerCase();
+        const listed = tokenList.find((item: any) => String(item.id).toLowerCase() === id) || null;
+        const meta = orderSellMeta && orderSellMeta.tokenId === id ? orderSellMeta : await fetchOrderSellMeta(id);
+        const market = meta?.market || listed?.market || null;
+        const migrated = !!meta?.migrated || !!market || !!listed?.migrated;
         await handleSell(
           sellAmount,
           {
-            ...(tokenList.find((item: any) => String(item.id).toLowerCase() === String(sellToken.tokenId).toLowerCase()) || token),
+            ...(listed || {}),
             ...sellToken,
             id: sellToken.tokenId,
-            image: sellToken.imageUrl || sellToken.metadataCID || token.image,
-            price: sellToken.lastPrice || currentPrice,
+            image: sellToken.imageUrl || sellToken.metadataCID || listed?.image,
+            price: sellToken.lastPrice || listed?.price,
+            source: listed?.source || (Number(meta?.source) === 1 ? 'nadfun' : 'crystal'),
+            nadfunVersion: meta?.nadfunVersion ?? listed?.nadfunVersion,
+            market,
+            migrated,
+            reserveQuote: meta?.reserveQuote != null ? BigInt(String(meta.reserveQuote)) : (listed?.reserveQuote ?? null),
+            reserveBase: meta?.reserveBase != null ? BigInt(String(meta.reserveBase)) : (listed?.reserveBase ?? null),
+            status: migrated ? 'graduated' : (listed?.status ?? 'new'),
           },
           'token',
           setSellAmount,
