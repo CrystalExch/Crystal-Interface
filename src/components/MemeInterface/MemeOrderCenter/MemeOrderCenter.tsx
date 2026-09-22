@@ -181,7 +181,7 @@ const timeAgo = (tsSec?: number) => {
 const avgMonPerToken = (valueMon: number, tokens: number) => {
   const price = tokens > 0 ? valueMon / tokens : 0;
   if (!Number.isFinite(price) || price <= 0) return '0';
-  return formatSubscript(Number(price.toPrecision(4)).toString());
+  return formatSubscript(Number(price.toPrecision(4)).toString(), 3);
 };
 
 const fmtAmount = (v: number, mode: 'MON' | 'USD', monPrice: number) => {
