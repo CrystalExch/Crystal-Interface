@@ -281,9 +281,10 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
   // dash, so a quiet stretch turns into a run of them stitched end to end. only
   // real candles are drawn, and carrying the close forward is what connects
   // them across the quiet
-  function enforceOpenEqualsPrevClose(bars: any[] = []) {
+  function enforceOpenEqualsPrevClose(bars: any[] = [], interval = selectedIntervalRef.current) {
     if (!Array.isArray(bars) || bars.length === 0) return bars;
     const sorted = [...bars].sort((a, b) => a.time - b.time);
+    const outlierFactor = interval === '1d' ? 0.5 : 0.25;
 
     const out: any[] = [];
     let prevClose: number | undefined = undefined;
@@ -292,9 +293,9 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
       const b = { ...sorted[i] };
       if (prevClose !== undefined) {
         b.open = prevClose;
-        if (b.high < b.open) b.high = b.open;
-        if (b.low > b.open) b.low = b.open;
       }
+      b.high = Math.min(Math.max(b.high, b.open, b.close), Math.max(b.open, b.close) * (1 + outlierFactor));
+      b.low = Math.max(Math.min(b.low, b.open, b.close), Math.min(b.open, b.close) * (1 - outlierFactor));
       prevClose = b.close;
       out.push(b);
     }
@@ -563,7 +564,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
 
   useEffect(() => {
     mergeEmbeddedRates(data[3]);
-    dataRef.current[data[1]] = enforceOpenEqualsPrevClose(data[0]);
+    dataRef.current[data[1]] = enforceOpenEqualsPrevClose(data[0], selectedIntervalRef.current);
     // wake whoever was waiting on this key rather than letting them poll for it
     barWaitersRef.current = barWaitersRef.current.filter((w) => {
       if (!dataRef.current[w.key]) return true;
@@ -842,7 +843,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
             // series then breaks into disconnected pieces at every rate change,
             // which is most of them: the rate feed only carries a point where
             // mon itself traded
-            bars = enforceOpenEqualsPrevClose(bars) || [];
+            bars = enforceOpenEqualsPrevClose(bars, intervalKey) || [];
             const nextTime =
               bars
                 .map((bar: any) => bar.time / 1000)
@@ -1033,7 +1034,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
           // go through the same conversion before the series sees them
           realtimeCallbackRef.current[key] = (bar: any) => {
             if (!showUSDRef.current) {
-              onRealtimeCallback(bar);
+              onRealtimeCallback(enforceOpenEqualsPrevClose([bar], selectedIntervalRef.current)[0]);
               return;
             }
             const conv = { ...toUsdBars([bar])[0] };
@@ -1047,11 +1048,10 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               // the same bucket ticking again keeps the open it was given
               conv.open = forming.open;
             }
-            if (conv.high < conv.open) conv.high = conv.open;
-            if (conv.low > conv.open) conv.low = conv.open;
-            lastUsdCloseRef.current[key] = Number(conv.close);
-            lastUsdCloseAtRef.current[key] = Number(conv.time);
-            onRealtimeCallback(conv);
+            const normalized = enforceOpenEqualsPrevClose([conv], selectedIntervalRef.current)[0];
+            lastUsdCloseRef.current[key] = Number(normalized.close);
+            lastUsdCloseAtRef.current[key] = Number(normalized.time);
+            onRealtimeCallback(normalized);
           };
           subsRef.current[subscriberUID] = key;
         },
