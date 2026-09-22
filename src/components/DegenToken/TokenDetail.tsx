@@ -431,7 +431,9 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
   useEffect(() => {
     if (!tokenAddress) return;
     statsWsAtRef.current = 0;
-    return subscribeBackendChannel(tokenAddress, 'stats', (s: any) => {
+    return subscribeBackendChannel(tokenAddress, 'token', (msg: any) => {
+      const s = msg?.stats;
+      if (!s) return;
       statsWsAtRef.current = Date.now();
       applyStats(s);
     });
