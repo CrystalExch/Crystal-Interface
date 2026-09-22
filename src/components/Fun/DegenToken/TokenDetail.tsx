@@ -1188,7 +1188,9 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
       if (tradeType === 'buy') {
         await trade(tradeAmount, token, setTradeAmount, noSlider, setIsSigning, slippagePct, tipAmount);
       } else {
-        await trade(tradeAmount, token, 'token', setTradeAmount, noSlider, setIsSigning, slippagePct, tipAmount);
+        const pct = walletTokenBalance > 0 ? Math.min(100, (parsedAmount / walletTokenBalance) * 100) : 0;
+        if (pct <= 0) return;
+        await trade(String(pct >= 99.99 ? 100 : pct), token, 'percentage', setTradeAmount, noSlider, setIsSigning, slippagePct, tipAmount);
       }
     } finally {
       setIsSigning(false);
