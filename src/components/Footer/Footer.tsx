@@ -710,7 +710,7 @@ const Footer: React.FC<FooterProps> = ({
                   {t('wallet')}
                 </div>
               </Tooltip>
-              <Tooltip content="Twitter Tracker">
+              <Tooltip content="Coming Soon!">
                 <div
                   className={`footer-widget-button ${isTrackerWidgetOpen ? 'active' : ''} disabled`}
                   style={{ cursor: 'not-allowed' }}

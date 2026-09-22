@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type React from "react";
 import { useLanguage } from "../../contexts/LanguageContext";
 
-const YEAR_SECS = 365 * 86400;
 const MIN_WINDOW_SECS = 6 * 3600;
 const PAD_TOP = 8;
 const PAD_BOTTOM = 2;
@@ -34,7 +33,7 @@ const baseAprSeries = (tvlSeries: any, pnlSeries: any) => {
       if (prevTvl > 0) growth *= 1 + (p.value - pnl[i - 1].value) / prevTvl;
     }
     const elapsed = p.ts - t0;
-    return { ts: p.ts, base: elapsed >= MIN_WINDOW_SECS ? (growth - 1) * (YEAR_SECS / elapsed) * 100 : null };
+    return { ts: p.ts, base: elapsed >= MIN_WINDOW_SECS ? (growth - 1) * 100 : null };
   });
 };
 
@@ -50,12 +49,16 @@ const fmtPct = (n: number | null) => {
 
 export const formatAprPct = fmtPct;
 
+const liveTvlOf = (snapshot: any, tvlUsd: any): number => {
+  const tvl = pairs(snapshot?.tvl);
+  return Number(tvlUsd) > 0 ? Number(tvlUsd) : tvl.length > 0 ? tvl[tvl.length - 1].value : 0;
+};
+
 export const vaultAprHeadline = ({
   snapshot,
   vaultAddress,
   tvlUsd,
   apyPct,
-  apyWindowSecs,
 }: {
   snapshot: any;
   vaultAddress?: string;
@@ -64,18 +67,31 @@ export const vaultAprHeadline = ({
   apyWindowSecs?: any;
 }): number | null => {
   const vault = String(vaultAddress || "").toLowerCase();
-  const bases = baseAprSeries(snapshot?.tvl, snapshot?.pnl)
-    .map((p) => p.base)
-    .filter((b): b is number => b != null);
-  let base: number | null = bases.length > 0 ? bases[bases.length - 1] : null;
+  const pct = Number(apyPct);
+  let base: number | null = apyPct != null && Number.isFinite(pct) ? pct : null;
   if (base == null) {
-    const pct = Number(apyPct);
-    const window = Number(apyWindowSecs);
-    if (apyPct != null && Number.isFinite(pct) && window >= MIN_WINDOW_SECS) base = pct * (YEAR_SECS / window);
+    const bases = baseAprSeries(snapshot?.tvl, snapshot?.pnl)
+      .map((p) => p.base)
+      .filter((b): b is number => b != null);
+    base = bases.length > 0 ? bases[bases.length - 1] : null;
   }
-  const tvl = pairs(snapshot?.tvl);
-  const liveTvl = Number(tvlUsd) > 0 ? Number(tvlUsd) : tvl.length > 0 ? tvl[tvl.length - 1].value : 0;
-  return poolAprAt(vault, Date.now() / 1000, liveTvl) ?? base;
+  return poolAprAt(vault, Date.now() / 1000, liveTvlOf(snapshot, tvlUsd)) ?? base;
+};
+
+export const vaultAprIsAnnual = ({
+  snapshot,
+  vaultAddress,
+  tvlUsd,
+  apyMode,
+}: {
+  snapshot: any;
+  vaultAddress?: string;
+  tvlUsd?: any;
+  apyMode?: any;
+}): boolean => {
+  const vault = String(vaultAddress || "").toLowerCase();
+  if (poolAprAt(vault, Date.now() / 1000, liveTvlOf(snapshot, tvlUsd)) != null) return true;
+  return apyMode === "year";
 };
 
 const fmtTime = (ts: number) =>
@@ -87,10 +103,11 @@ interface VaultAprChartProps {
   tvlUsd?: any;
   apyPct?: any;
   apyWindowSecs?: any;
+  apyMode?: any;
   plot?: boolean;
 }
 
-const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, vaultAddress, tvlUsd, apyPct, apyWindowSecs, plot = true }) => {
+const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, vaultAddress, tvlUsd, apyPct, apyWindowSecs, apyMode, plot = true }) => {
   const { t } = useLanguage();
   const plotRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -122,6 +139,9 @@ const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, vaultAddress, t
   );
 
   const headline = vaultAprHeadline({ snapshot, vaultAddress, tvlUsd, apyPct, apyWindowSecs });
+  const label = vaultAprIsAnnual({ snapshot, vaultAddress, tvlUsd, apyMode })
+    ? t("vaultApr")
+    : `${t("periodReturn")} (${t("sinceLaunch")})`;
 
   const drawn: AprPoint[] =
     series.length >= 2
@@ -170,7 +190,7 @@ const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, vaultAddress, t
       <div className="vault-apr vault-apr-compact">
         <div className="vault-apr-head">
           <div className="predeposit-figure">
-            <span className="predeposit-label">{t("vaultApr")}</span>
+            <span className="predeposit-label">{label}</span>
             <span className="vault-apr-total">{fmtPct(headline)}</span>
           </div>
         </div>
@@ -183,7 +203,7 @@ const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, vaultAddress, t
       <div className="vault-apr-head">
         <div className="predeposit-figure">
           <span className="predeposit-label">
-            {t("vaultApr")}
+            {label}
             {hovered && <span className="vault-apr-time">{fmtTime(hovered.ts)}</span>}
           </span>
           <span className="vault-apr-total">{fmtPct(shown)}</span>
