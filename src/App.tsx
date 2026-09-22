@@ -3570,7 +3570,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   >('1D');
   const [vaultStrategyChartType, setVaultStrategyChartType] = useState<
     'value' | 'pnl'
-  >('pnl');
+  >('value');
 
   const vaultChartWindowSeconds = (r: '1D' | '1W' | '1M' | 'All') => {
     if (r === '1D') return 24 * 3600;
@@ -3803,11 +3803,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   const getEarnDefaultRoute = () => {
     try {
-      return localStorage.getItem('crystal_earn_tab') === 'vaults'
-        ? '/earn/vaults'
-        : '/earn/liquidity';
+      return localStorage.getItem('crystal_earn_tab') === 'liquidity'
+        ? '/earn/liquidity'
+        : '/earn/vaults';
     } catch {
-      return '/earn/liquidity';
+      return '/earn/vaults';
     }
   };
 

@@ -26,7 +26,7 @@ import { formatSig } from '../OrderCenter/utils';
 import SortArrow from '../OrderCenter/SortArrow/SortArrow';
 
 import VaultPerformanceChart from '../VaultPerformanceChart';
-import { formatAprPct, vaultAprHeadline, vaultAprIsAnnual } from '../PreDeposit/VaultAprChart';
+import { formatAprPct, vaultPoolApr } from '../PreDeposit/VaultAprChart';
 import './LPVaults.css';
 import './VaultDetail.css';
 import { createPortal } from 'react-dom';
@@ -1312,24 +1312,15 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
             {(() => {
               const { tvl, capUsd, fillPct, remainingUsd } = capProgress(stableSelectedVault);
-              const apr = vaultAprHeadline({
+              const poolApr = vaultPoolApr({
                 snapshot: stableSelectedVault?.snapshot,
                 vaultAddress: stableSelectedVault?.address,
                 tvlUsd: tvl,
-                apyPct: stableSelectedVault?.apyPct,
-                apyWindowSecs: stableSelectedVault?.apyWindowSecs,
               });
-              const aprLabel = vaultAprIsAnnual({
-                snapshot: stableSelectedVault?.snapshot,
-                vaultAddress: stableSelectedVault?.address,
-                tvlUsd: tvl,
-                apyMode: stableSelectedVault?.apyMode,
-              })
-                ? t('vaultApr')
-                : `${t('periodReturn')} (${t('sinceLaunch')})`;
               const lockup = Number(stableSelectedVault?.lockup ?? 0);
               return (
                 <section className="vd-box vd-summary">
+                  {poolApr != null && <div className="vd-boost-banner">{t('vaultBoostBanner')}</div>}
                   <div className="vd-fill">
                     <div className="vd-fill-head">
                       <div className="vd-figure">
@@ -1376,8 +1367,8 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                   </div>
                   <dl className="vd-stats">
                     <div className="vd-stat">
-                      <dt className="vd-label">{aprLabel}</dt>
-                      <dd>{formatAprPct(apr)}</dd>
+                      <dt className="vd-label">{t('vaultApr')}</dt>
+                      <dd>{formatAprPct(poolApr)}</dd>
                     </div>
                     <div className="vd-stat">
                       <dt className="vd-label">{t('yourPositionValue')}</dt>

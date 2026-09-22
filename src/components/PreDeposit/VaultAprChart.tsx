@@ -11,6 +11,7 @@ export const DEPOSIT_POOL = {
   poolUsd: 3750,
   periodDays: 30,
   closesAt: Date.UTC(2026, 8, 22, 14, 0, 0) / 1000,
+  endsAt: Date.UTC(2026, 9, 21, 14, 0, 0) / 1000,
 };
 
 type AprPoint = { ts: number; apr: number };
@@ -38,7 +39,7 @@ const baseAprSeries = (tvlSeries: any, pnlSeries: any) => {
 };
 
 const poolAprAt = (vault: string, ts: number, tvlUsd: number): number | null => {
-  if (!DEPOSIT_POOL.vaults.includes(vault) || ts >= DEPOSIT_POOL.closesAt || !(tvlUsd > 0)) return null;
+  if (!DEPOSIT_POOL.vaults.includes(vault) || ts >= DEPOSIT_POOL.endsAt || !(tvlUsd > 0)) return null;
   return (((DEPOSIT_POOL.poolUsd / DEPOSIT_POOL.periodDays) * 365) / tvlUsd) * 100;
 };
 
@@ -54,6 +55,26 @@ const liveTvlOf = (snapshot: any, tvlUsd: any): number => {
   return Number(tvlUsd) > 0 ? Number(tvlUsd) : tvl.length > 0 ? tvl[tvl.length - 1].value : 0;
 };
 
+export const vaultPoolApr = ({
+  snapshot,
+  vaultAddress,
+  tvlUsd,
+}: {
+  snapshot: any;
+  vaultAddress?: string;
+  tvlUsd?: any;
+}): number | null =>
+  poolAprAt(String(vaultAddress || "").toLowerCase(), Date.now() / 1000, liveTvlOf(snapshot, tvlUsd));
+
+export const vaultReturnPct = ({ snapshot, apyPct }: { snapshot: any; apyPct?: any }): number | null => {
+  const pct = Number(apyPct);
+  if (apyPct != null && Number.isFinite(pct)) return pct;
+  const bases = baseAprSeries(snapshot?.tvl, snapshot?.pnl)
+    .map((p) => p.base)
+    .filter((b): b is number => b != null);
+  return bases.length > 0 ? bases[bases.length - 1] : null;
+};
+
 export const vaultAprHeadline = ({
   snapshot,
   vaultAddress,
@@ -65,34 +86,7 @@ export const vaultAprHeadline = ({
   tvlUsd?: any;
   apyPct?: any;
   apyWindowSecs?: any;
-}): number | null => {
-  const vault = String(vaultAddress || "").toLowerCase();
-  const pct = Number(apyPct);
-  let base: number | null = apyPct != null && Number.isFinite(pct) ? pct : null;
-  if (base == null) {
-    const bases = baseAprSeries(snapshot?.tvl, snapshot?.pnl)
-      .map((p) => p.base)
-      .filter((b): b is number => b != null);
-    base = bases.length > 0 ? bases[bases.length - 1] : null;
-  }
-  return poolAprAt(vault, Date.now() / 1000, liveTvlOf(snapshot, tvlUsd)) ?? base;
-};
-
-export const vaultAprIsAnnual = ({
-  snapshot,
-  vaultAddress,
-  tvlUsd,
-  apyMode,
-}: {
-  snapshot: any;
-  vaultAddress?: string;
-  tvlUsd?: any;
-  apyMode?: any;
-}): boolean => {
-  const vault = String(vaultAddress || "").toLowerCase();
-  if (poolAprAt(vault, Date.now() / 1000, liveTvlOf(snapshot, tvlUsd)) != null) return true;
-  return apyMode === "year";
-};
+}): number | null => vaultPoolApr({ snapshot, vaultAddress, tvlUsd }) ?? vaultReturnPct({ snapshot, apyPct });
 
 const fmtTime = (ts: number) =>
   new Date(ts * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -103,11 +97,10 @@ interface VaultAprChartProps {
   tvlUsd?: any;
   apyPct?: any;
   apyWindowSecs?: any;
-  apyMode?: any;
   plot?: boolean;
 }
 
-const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, vaultAddress, tvlUsd, apyPct, apyWindowSecs, apyMode, plot = true }) => {
+const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, vaultAddress, tvlUsd, apyPct, apyWindowSecs, plot = true }) => {
   const { t } = useLanguage();
   const plotRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -139,9 +132,7 @@ const VaultAprChart: React.FC<VaultAprChartProps> = ({ snapshot, vaultAddress, t
   );
 
   const headline = vaultAprHeadline({ snapshot, vaultAddress, tvlUsd, apyPct, apyWindowSecs });
-  const label = vaultAprIsAnnual({ snapshot, vaultAddress, tvlUsd, apyMode })
-    ? t("vaultApr")
-    : `${t("periodReturn")} (${t("sinceLaunch")})`;
+  const label = vaultPoolApr({ snapshot, vaultAddress, tvlUsd }) != null ? t("vaultApr") : t("periodReturn");
 
   const drawn: AprPoint[] =
     series.length >= 2
