@@ -1,3 +1,4 @@
+import { mergeLiveIntoServer } from '../../utils/mergeLiveFiltered';
 import { useLanguage } from '../../contexts/LanguageContext';
 import {
   Ban,
@@ -4606,15 +4607,17 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
         // the server filters the whole index; the client pass over one page is only a
         // fallback for when that request failed or dropped a param
         const fromServer = serverFilteredTokens?.[status];
+        const liveMatches = applyFilters(result, appliedFilters[status]);
         if (fromServer) {
           // server rows are mostly tokens not present locally, so they have to go
           // through the same hidden/blacklist predicate rather than a set derived
           // from the local page
-          result = fromServer.tokens
+          const serverRows = fromServer.tokens
             .filter((t) => !(hideHidden && (hidden.has(t.id) || isTokenBlacklisted(t))))
             .map((t) => ({ ...t, isBlacklisted: isTokenBlacklisted(t) }));
+          result = monUsdPrice > 0 ? mergeLiveIntoServer(serverRows, result, liveMatches) : serverRows;
         } else {
-          result = applyFilters(result, appliedFilters[status]);
+          result = liveMatches;
         }
       }
 
@@ -4654,7 +4657,10 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
     appliedFilters,
     displaySettings.hideHiddenTokens,
     isTokenBlacklisted,
-    serverFilteredTokens
+    serverFilteredTokens,
+    applyFilters,
+    applySourceFilter,
+    monUsdPrice
   ]);
 
   const newTokens = visibleTokens.new;
