@@ -41,6 +41,7 @@ import getAddress from './utils/getAddress.ts';
 import { vaultFactoryCandidates, pickVaultFactory } from './utils/vaultFactory';
 import VaultSelect from './components/LPVaults/VaultSelect';
 import { loadWalletsFromVault, saveWalletsToVault } from './utils/walletVault.ts';
+import { useWalletPopup } from './components/MemeTransactionPopup/useWalletPopup.ts';
 import {
   loadSelectedWalletsFromStorage,
   saveSelectedWalletsToStorage,
@@ -52,11 +53,10 @@ import {
   useSmartAccountClient,
   useAlchemyAccountContext,
   useUser,
-  AuthCard,
+  useConnect,
   useSignTypedData,
   useSignMessage
 } from "@account-kit/react";
-import ConnectWalletCard from './components/ConnectWalletCard';
 import { useQuery } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
 
@@ -229,6 +229,7 @@ import { subscribeBackendChannel } from './utils/backendSocket';
 
 // import abis
 import { CrystalDataHelperAbi } from './abis/CrystalDataHelperAbi';
+import { CrystalLaunchpadToken } from './abis/CrystalLaunchpadToken';
 import { CrystalRouterAbi } from './abis/CrystalRouterAbi';
 import { CrystalReferralAbi } from './abis/CrystalReferralAbi.ts';
 import { TokenAbi } from './abis/TokenAbi';
@@ -528,6 +529,7 @@ interface Token {
   nadfunVersion?: number;
   market?: string;
   circulatingSupply: number;
+  migrated?: boolean;
 }
 
 interface Position {
@@ -959,6 +961,7 @@ const NAD_FUN_EVENTS = {
   }, []);
 
   const { config: alchemyconfig } = useAlchemyAccountContext() as any;
+  const { connectors: accountKitConnectors, connectAsync: connectAccountKit } = useConnect();
   const { client, address: scaAddress } = useSmartAccountClient({}) as { client: any; address: any };
   const rawSendUserOperationAsync = useCallback(
     (params: any, prioFee: bigint = 0n, gasLimit: bigint = 0n) => sendTransaction(alchemyconfig._internal.wagmiConfig, {
@@ -996,44 +999,6 @@ const NAD_FUN_EVENTS = {
 
   const { signTypedDataAsync } = useSignTypedData({ client })
 
-  const effectiveSignTypedDataAsync = useCallback(
-    async (typedData: any) => {
-      if (validOneCT) {
-        return await signTypedDataAsync(typedData);
-      }
-      const eth = (window as any).ethereum;
-      if (!eth?.request) {
-        throw new Error('No injected wallet (window.ethereum) is available to sign');
-      }
-      // Resolve the signer with the same priority order Predict.tsx uses so
-      // that the address embedded in the EIP-712 message matches the address
-      // that actually signs it. EOA from eth_accounts first, then prompt via
-      // eth_requestAccounts, then fall back to the Alchemy smart account.
-      let signerAddress: string | undefined;
-      const accounts = (await eth.request({
-        method: 'eth_accounts',
-      })) as string[] | undefined;
-      signerAddress = accounts?.[0];
-      if (!signerAddress) {
-        const requested = (await eth.request({
-          method: 'eth_requestAccounts',
-        })) as string[] | undefined;
-        signerAddress = requested?.[0];
-      }
-      if (!signerAddress) {
-        signerAddress = scaAddress;
-      }
-      if (!signerAddress) {
-        throw new Error('No wallet account available to sign with');
-      }
-      return (await eth.request({
-        method: 'eth_signTypedData_v4',
-        params: [signerAddress, JSON.stringify(typedData)],
-      })) as `0x${string}`;
-    },
-    [client, signTypedDataAsync, scaAddress],
-  );
-
   const { signMessageAsync } = useSignMessage({ client })
   const user = useUser();
   const { logout } = useLogout();
@@ -1062,12 +1027,20 @@ const NAD_FUN_EVENTS = {
     localStorage.setItem('spectra-widget-open', String(isSpectraWidgetOpen));
   }, [isSpectraWidgetOpen]); const [isPNLWidgetOpen, setIsPNLWidgetOpen] = useState(false);
   const [isWalletTrackerWidgetOpen, setIsWalletTrackerWidgetOpen] = useState(() => getWidgetOpenState());
-  const trackerAccessRequested = location.pathname.startsWith('/trackers') || isTrackerWidgetOpen || isWalletTrackerWidgetOpen;
-  const { trackedWallets, setTrackedWallets, trackedWalletsRef } = useTrackedWalletStorage(
+  const trackerAccessRequested = location.pathname.startsWith('/trackers');
+  const { trackedWallets, setTrackedWallets, trackedWalletsRef, trackerAccessReady, isTrackerAccessSigning, requestTrackerAccess } = useTrackedWalletStorage(
     scaAddress,
     signMessageAsync as any,
     trackerAccessRequested,
   );
+  const trackerAccessAddressRef = useRef(scaAddress);
+  useEffect(() => {
+    if (trackerAccessAddressRef.current !== scaAddress) {
+      setIsTrackerWidgetOpen(false);
+      setIsWalletTrackerWidgetOpen(false);
+      trackerAccessAddressRef.current = scaAddress;
+    }
+  }, [scaAddress]);
 
   const [openPortfolioWallet, setOpenPortfolioWallet] = useState('');
   const [trackerWidgetSnap, setTrackerWidgetSnap] = useState<'left' | 'right' | null>(null);
@@ -6550,6 +6523,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const audioRef = useRef<HTMLAudioElement | null>(audio);
   const lastVolumeRef = useRef<number>(volume);
   const lastTradeSoundKeyRef = useRef<string>('');
+  const walletPopup = useWalletPopup();
 
   const ingestTrackedTrade = (raw: any) => {
     const caller = String(raw.caller || '').toLowerCase();
@@ -7842,15 +7816,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
         const website = socials[0];
         const imageUrl = m.metadataCID || "";
-        let change24h = 0;
-        if (typeof m.change24h === "number") {
-          change24h = m.change24h;
-        } else if (m.mini?.klines?.length) {
-          const open = Number(m.mini.klines[0].open || 0);
-          if (open > 0) {
-            change24h = ((price * 1e9 - open) / open) * 100;
-          }
-        }
 
         setTokenData(p => ({
           ...p,
@@ -7873,7 +7838,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           buyTransactions: Number(m.buyTxs ?? 0),
           sellTransactions: Number(m.sellTxs ?? 0),
           mini: m.mini?.klines ?? "",
-          change24h,
+          change24h: Number(m?.stats?.change_pct_24h ?? 0),
           volume24h: Number(m.volumeNative ?? 0) / 1e18,
           volumeDelta: 0,
           discordHandle: discord ?? "",
@@ -9046,105 +9011,97 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     [walletTokenBalances, activechain],
   );
 
-  const handleQuickBuy = useCallback(
-    async (token: Token, amt: string, buttonType: 'primary' | 'secondary' = 'primary') => {
-      if (!connected) {
-        setpopup(4);
-        return;
-      }
-      const val = BigInt(parseFloat(amt) * 10 ** 18 || 0);
-      if (val === 0n) return;
+  const playTradeSound = useCallback((isBuy: boolean) => {
+    if (!transactionSounds) return;
 
-      const targets: string[] = Array.from(selectedWallets);
-      const txId = `quickbuy-batch-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-
-      dispatch({
-        type: 'SET_LOADING',
-        id: token.id,
-        loading: true,
-        buttonType,
+    try {
+      const soundToPlay = isBuy ? buySound : sellSound;
+      const audio = new Audio(soundToPlay);
+      audio.volume = volume / 100;
+      audio.play().catch(err => {
+        console.log('Failed to play trade sound:', err);
       });
-      try {
-        if (showLoadingPopup) {
-          showLoadingPopup(txId, {
-            title: 'Sending batch buy...',
-            subtitle: `Buying ${amt} MON of ${token.symbol} across ${targets.length == 0 ? 1 : targets.length} wallet${targets.length > 1 ? 's' : ''}`,
-            amount: amt,
-            amountUnit: 'MON',
-            tokenImage: token.image,
-          });
-        }
+    } catch (err) {
+      console.log('Error playing trade sound:', err);
+    }
+  }, [transactionSounds, buySound, sellSound, volume]);
+
+  const safePct = (v: any) => {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < 0) return 0;
+    return Math.min(n, 100);
+  };
+
+  const safeGwei = (v: any) => {
+    const n = parseFloat(v);
+    if (!Number.isFinite(n) || n < 0) return 0;
+    return Math.min(n, 10000);
+  };
+
+  const handleBuy = useCallback(async (tradeAmount: string, token: any, setTradeAmount: any, setSliderPercent: any, setIsSigning: any, buySlippageValue: any, buyPriorityFee: any) => {
+    if (!tradeAmount || !connected) return;
+    if (userchain !== activechain) {
+      walletPopup.showChainSwitchRequired(
+        settings.chainConfig[activechain]?.name || 'Monad',
+      );
+      handleSetChain();
+      return;
+    }
+    let txId: string;
+
+    try {
+      setIsSigning(true);
+      if (oneCTSigner) { // done
+        txId = walletPopup.showBuyTransaction(
+          tradeAmount,
+          'MON',
+          token.symbol,
+          token.image,
+        );
 
         const isNadFun = token.source === 'nadfun';
+        const isV2 = isNadFun && token.nadfunVersion === 2;
         const contractAddress = isNadFun
-          ? token.status == 'graduated' ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
-          : settings.chainConfig[activechain].router;
+          ? (isV2
+            ? settings.chainConfig[activechain].nadFunV2Router
+            : token.migrated ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter)
+          : settings.chainConfig[activechain]?.router;
 
-        let remaining = val;
-        const plan: { addr: string; amount: bigint }[] = [];
-        const transferPromises = [];
+        try {
+          const walletsArray = Array.from(selectedWallets);
+          const amountPerWallet = parseFloat(tradeAmount) / walletsArray.length;
+          const buyPromises = [];
+          for (const walletAddr of walletsArray) {
+            const wallet = subWallets.find((w) => w.address === walletAddr);
+            if (!wallet) continue;
 
-        if (targets.length > 0) {
-          for (const addr of targets) {
-            const maxWei = getMaxSpendableWei(addr);
-            const fairShare = val / BigInt(targets.length);
-            const allocation = fairShare > maxWei ? maxWei : fairShare;
-            if (allocation > 0n) {
-              plan.push({ addr, amount: allocation });
-              remaining -= allocation;
-            } else {
-              plan.push({ addr, amount: 0n });
-            }
-          }
-          for (const entry of plan) {
-            if (remaining <= 0n) break;
-            const maxWei = getMaxSpendableWei(entry.addr);
-            const room = maxWei - entry.amount;
-            if (room > 0n) {
-              const add = remaining > room ? room : remaining;
-              entry.amount += add;
-              remaining -= add;
-            }
-          }
-          if (remaining > 0n) {
-            if (updatePopup) {
-              updatePopup(txId, {
-                title: 'Batch buy failed',
-                subtitle: 'Not enough MON balance across selected wallets',
-                variant: 'error',
-                isLoading: false,
-              });
-            }
-
-            dispatch({
-              type: 'SET_LOADING',
-              id: token.id,
-              loading: false,
-              buttonType,
-            });
-            return;
-          }
-          for (const { addr, amount: partWei } of plan) {
-            if (partWei <= 0n) continue;
-            const wally = subWallets.find((w) => w.address === addr);
-            const pk = wally?.privateKey ?? oneCTSigner;
-            if (!pk) continue;
+            const value = BigInt(Math.round(amountPerWallet * 1e18));
+            let minOutput;
 
             let uo;
             if (isNadFun) {
-              if (token.status == 'graduated') {
-                let minOutput = BigInt(Number(partWei) / token.price * (1 - Number(buyPresets[buttonType == 'primary' ? (activePresets.graduated) : (activePresets.graduated)]?.slippage) / 100))
+              if (isV2) {
+                if (token.reserveQuote != null && token.reserveQuote != 0) {
+                  const iva = BigInt(value * 9900n / 10000n) * (token.migrated ? 98650n : 98000n) / 100000n;
+                  const vNative = token.reserveQuote + iva;
+                  const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
+                  minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
+                }
+                else {
+                  minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                }
+
                 const actions: any = []
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, 9900n, settings.chainConfig[activechain].nadFunV2Router, 100n, encodeFunctionData({
                     abi: NadFunAbi,
-                    functionName: 'buy',
+                    functionName: 'buyWithNative',
                     args: [{
-                      amountOutMin: BigInt(minOutput == 0n ? 1n : minOutput),
+                      amountOutMin: BigInt(minOutput),
                       token: token.id as `0x${string}`,
-                      to: addr as `0x${string}`,
+                      to: walletAddr as `0x${string}`,
                       deadline: 0n,
                     }],
                   })],
@@ -9160,21 +9117,59 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     abi: zeroXAbi,
                     functionName: 'execute',
                     args: [{
-                      recipient: addr as `0x${string}`,
+                      recipient: walletAddr as `0x${string}`,
                       buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
                       minAmountOut: BigInt(0n),
                     }, actions, '0x0000000000000000000000000000000000000000000000000000000000000000'],
                   }),
-                  value: partWei,
+                  value,
+                };
+              } else if (token.migrated) {
+                minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                const actions: any = []
+                actions.push(encodeFunctionData({
+                  abi: zeroXActionsAbi,
+                  functionName: 'BASIC',
+                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                    abi: NadFunAbi,
+                    functionName: 'buy',
+                    args: [{
+                      amountOutMin: BigInt(minOutput == 0n ? 1n : minOutput),
+                      token: token.id as `0x${string}`,
+                      to: walletAddr as `0x${string}`,
+                      deadline: 0n,
+                    }],
+                  })],
+                }))
+                actions.push(encodeFunctionData({
+                  abi: zeroXActionsAbi,
+                  functionName: 'BASIC',
+                  args: [settings.chainConfig[activechain].eth, 10000n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+                }))
+                uo = {
+                  target: settings.chainConfig[activechain].zeroXSettler as `0x${string}`,
+                  data: encodeFunctionData({
+                    abi: zeroXAbi,
+                    functionName: 'execute',
+                    args: [{
+                      recipient: walletAddr as `0x${string}`,
+                      buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
+                      minAmountOut: BigInt(0n),
+                    }, actions, '0x0000000000000000000000000000000000000000000000000000000000000000'],
+                  }),
+                  value,
                 };
               }
               else {
-                // const fee = 99000n;
-                // const iva = value * fee / 100000n;
-                // const vNative = token.reserveQuote + iva;
-                // const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
-                // const output = Number(token.reserveBase - vToken) * (1 / (1 + (Number(buySlippageValue) / 100)));
-                let minOutput = BigInt(Number(partWei) / token.price * (1 - Number(buyPresets[buttonType == 'primary' ? (token.status == 'new' ? activePresets.new : token.status == 'graduating' ? activePresets.graduating : activePresets.graduated) : (token.status == 'new' ? activePresets.new : token.status == 'graduating' ? activePresets.graduating : activePresets.graduated)]?.slippage) / 100))
+                if (token.reserveQuote != null && token.reserveQuote != 0) {
+                  const iva = BigInt(value * 9900n / 10000n) * 99000n / 100000n;
+                  const vNative = token.reserveQuote + iva;
+                  const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
+                  minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
+                }
+                else {
+                  minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                }
 
                 const actions: any = []
                 actions.push(encodeFunctionData({
@@ -9186,7 +9181,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     args: [{
                       amountOutMin: BigInt(minOutput),
                       token: token.id as `0x${string}`,
-                      to: addr as `0x${string}`,
+                      to: walletAddr as `0x${string}`,
                       deadline: 0n,
                     }],
                   })],
@@ -9202,211 +9197,1582 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     abi: zeroXAbi,
                     functionName: 'execute',
                     args: [{
-                      recipient: addr as `0x${string}`,
+                      recipient: walletAddr as `0x${string}`,
                       buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
                       minAmountOut: BigInt(0n),
                     }, actions, '0x0000000000000000000000000000000000000000000000000000000000000000'],
                   }),
-                  value: partWei,
+                  value,
                 };
               }
             } else {
-              // const fee = 99000n;
-              // const iva = partWei * fee / 100000n;
-              // const vNative = token.reserveQuote + iva;
-              // const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
-              // const output = Number(token.reserveBase - vToken) * (1 / (1 + (Number(buyPresets[buttonType == 'primary' ? (token.status == 'new' ? activePresets.new : token.status == 'graduating' ? activePresets.graduating : activePresets.graduated) : (token.status == 'new' ? activePresets.new : token.status == 'graduating' ? activePresets.graduating : activePresets.graduated)]?.slippage) / 100)));
+              if (token.migrated) {
+                if (token.reserveQuote != null && token.reserveQuote != 0) {
+                  const iva = BigInt(value * 9900n / 10000n) * 99970n / 100000n;
+                  const vNative = token.reserveBase * iva * 9900n;
+                  const vToken = (token.reserveQuote * 10000n) + (iva * 9900n);
+                  minOutput = (vNative / vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
+                }
+                else {
+                  minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                }
+              }
+              else {
+                if (token.reserveQuote != null && token.reserveQuote != 0) {
+                  const iva = BigInt(value * 9900n / 10000n) * 99000n / 100000n;
+                  const vNative = token.reserveQuote + iva;
+                  const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
+                  minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
+                }
+                else {
+                  minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                }
+              }
 
-              uo = {
-                target: contractAddress as `0x${string}`,
-                data: encodeFunctionData({
+              const actions: any = []
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
                   abi: CrystalRouterAbi,
                   functionName: 'buy',
-                  args: [true, token.id as `0x${string}`, partWei, BigInt(0)],
+                  args: [true, token.id as `0x${string}`, value * 9900n / 10000n, BigInt(minOutput)],
+                })],
+              }))
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: [settings.chainConfig[activechain].eth, 10000n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+              }))
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: [token.id, 10000n, token.id, 36n, encodeFunctionData({
+                  abi: CrystalLaunchpadToken,
+                  functionName: 'transfer',
+                  args: [
+                    walletAddr as `0x${string}`,
+                    0n,
+                  ],
+                })],
+              }))
+              uo = {
+                target: settings.chainConfig[activechain].zeroXSettler as `0x${string}`,
+                data: encodeFunctionData({
+                  abi: zeroXAbi,
+                  functionName: 'execute',
+                  args: [{
+                    recipient: walletAddr as `0x${string}`,
+                    buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
+                    minAmountOut: BigInt(0n),
+                  }, actions, '0x0000000000000000000000000000000000000000000000000000000000000000'],
                 }),
-                value: partWei,
+                value,
               };
             }
 
-            const wallet = nonces.current.get(addr);
-            const params = [{ uo }, 0n, 0n, false, pk, wallet?.nonce, false, false, 1, addr];
-            if (wallet) wallet.nonce += 1;
-            wallet?.pendingtxs.push(params);
-            const transferPromise = (sendUserOperationAsync as any)(...params)
+            walletPopup.updateTransactionConfirming(
+              txId,
+              tradeAmount,
+              'MON',
+              token.symbol,
+            );
+
+            const walletNonce = nonces.current.get(walletAddr);
+
+            const params = [
+              { uo },
+              0n,
+              BigInt(parseInt(buyPriorityFee || '0') * 1e9),
+              false,
+              wallet.privateKey,
+              walletNonce?.nonce, false, false, 1, walletAddr
+            ];
+            if (walletNonce) walletNonce.nonce += 1;
+            walletNonce?.pendingtxs.push(params);
+
+            const buyPromise = (sendUserOperationAsync as any)(...params)
               .then(() => {
-                if (wallet)
-                  wallet.pendingtxs = wallet.pendingtxs.filter(
+                if (walletNonce)
+                  walletNonce.pendingtxs = walletNonce.pendingtxs.filter(
+                    (p: any) => p[5] != params[5],
+                  );
+                return [true, amountPerWallet];
+              })
+              .catch(() => {
+                if (walletNonce)
+                  walletNonce.pendingtxs = walletNonce.pendingtxs.filter(
+                    (p: any) => p[5] != params[5],
+                  );
+                return [false, 0];
+              });
+            buyPromises.push(buyPromise);
+          }
+
+          const results = await Promise.allSettled(buyPromises);
+          if (results.some((result) => result.status === 'rejected' || result.value?.[0] !== true)) throw new Error('Failed to complete buy');
+          // const successfulBuys = results.filter(
+          //   (result) => result.status === 'fulfilled' && result.value?.[0] === true,
+          // ).length;
+          // const total = results.reduce(
+          //   (a, r) => r.status === 'fulfilled' ? a + r.value[1] : a,
+          //   0
+          // );
+          walletPopup.updateTransactionSuccess(txId, {
+            tokenAmount: Number(0),
+            spentAmount: Number(tradeAmount),
+            tokenSymbol: token.symbol,
+            currencyUnit: 'MON',
+          });
+
+          terminalRefetch();
+          playTradeSound(true);
+        } catch (error: any) {
+          updatePopup?.(txId, {
+            title: 'Buy Failed',
+            subtitle: txErrorMessage(error, 'Failed to complete buy'),
+            variant: 'error',
+            isLoading: false,
+          });
+        }
+      } else { // done
+        txId = walletPopup.showBuyTransaction(
+          tradeAmount,
+          'MON',
+          token.symbol,
+          token.image,
+        );
+
+        const isNadFun = token.source === 'nadfun';
+        const isV2 = isNadFun && token.nadfunVersion === 2;
+        const contractAddress = isNadFun
+          ? (isV2
+            ? settings.chainConfig[activechain].nadFunV2Router
+            : token.migrated ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter)
+          : settings.chainConfig[activechain]?.router;
+
+        const value = BigInt(Math.round(Number(tradeAmount) * 1e18));
+        let minOutput;
+
+        let uo;
+        if (isNadFun) {
+          if (isV2) {
+            if (token.reserveQuote != null && token.reserveQuote != 0) {
+              const iva = BigInt(value * 9900n / 10000n) * (token.migrated ? 98650n : 98000n) / 100000n;
+              const vNative = token.reserveQuote + iva;
+              const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
+              minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
+            }
+            else {
+              minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+            }
+
+            const actions: any = []
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: [settings.chainConfig[activechain].eth, 9900n, settings.chainConfig[activechain].nadFunV2Router, 100n, encodeFunctionData({
+                abi: NadFunAbi,
+                functionName: 'buyWithNative',
+                args: [{
+                  amountOutMin: BigInt(minOutput),
+                  token: token.id as `0x${string}`,
+                  to: address as `0x${string}`,
+                  deadline: 0n,
+                }],
+              })],
+            }))
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: [settings.chainConfig[activechain].eth, 10000n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+            }))
+            uo = {
+              target: settings.chainConfig[activechain].zeroXSettler as `0x${string}`,
+              data: encodeFunctionData({
+                abi: zeroXAbi,
+                functionName: 'execute',
+                args: [{
+                  recipient: address as `0x${string}`,
+                  buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
+                  minAmountOut: BigInt(0n),
+                }, actions, '0x0000000000000000000000000000000000000000000000000000000000000000'],
+              }),
+              value,
+            };
+          } else if (token.migrated) {
+            minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+            const actions: any = []
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                abi: NadFunAbi,
+                functionName: 'buy',
+                args: [{
+                  amountOutMin: BigInt(minOutput == 0n ? 1n : minOutput),
+                  token: token.id as `0x${string}`,
+                  to: address as `0x${string}`,
+                  deadline: 0n,
+                }],
+              })],
+            }))
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: [settings.chainConfig[activechain].eth, 10000n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+            }))
+            uo = {
+              target: settings.chainConfig[activechain].zeroXSettler as `0x${string}`,
+              data: encodeFunctionData({
+                abi: zeroXAbi,
+                functionName: 'execute',
+                args: [{
+                  recipient: address as `0x${string}`,
+                  buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
+                  minAmountOut: BigInt(0n),
+                }, actions, '0x0000000000000000000000000000000000000000000000000000000000000000'],
+              }),
+              value,
+            };
+          }
+          else {
+            if (token.reserveQuote != null && token.reserveQuote != 0) {
+              const iva = BigInt(value * 9900n / 10000n) * 99000n / 100000n;
+              const vNative = token.reserveQuote + iva;
+              const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
+              minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
+            }
+            else {
+              minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+            }
+
+            const actions: any = []
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                abi: NadFunAbi,
+                functionName: 'buy',
+                args: [{
+                  amountOutMin: BigInt(minOutput),
+                  token: token.id as `0x${string}`,
+                  to: address as `0x${string}`,
+                  deadline: 0n,
+                }],
+              })],
+            }))
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: [settings.chainConfig[activechain].eth, 10000n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+            }))
+            uo = {
+              target: settings.chainConfig[activechain].zeroXSettler as `0x${string}`,
+              data: encodeFunctionData({
+                abi: zeroXAbi,
+                functionName: 'execute',
+                args: [{
+                  recipient: address as `0x${string}`,
+                  buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
+                  minAmountOut: BigInt(0n),
+                }, actions, '0x0000000000000000000000000000000000000000000000000000000000000000'],
+              }),
+              value,
+            };
+          }
+        } else {
+          if (token.migrated) {
+            if (token.reserveQuote != null && token.reserveQuote != 0) {
+              const iva = BigInt(value * 9900n / 10000n) * 99970n / 100000n;
+              const vNative = token.reserveBase * iva * 9900n;
+              const vToken = (token.reserveQuote * 10000n) + (iva * 9900n);
+              minOutput = (vNative / vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
+            }
+            else {
+              minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+            }
+          }
+          else {
+            if (token.reserveQuote != null && token.reserveQuote != 0) {
+              const iva = BigInt(value * 9900n / 10000n) * 99000n / 100000n;
+              const vNative = token.reserveQuote + iva;
+              const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
+              minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
+            }
+            else {
+              minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+            }
+          }
+
+          const actions: any = []
+          actions.push(encodeFunctionData({
+            abi: zeroXActionsAbi,
+            functionName: 'BASIC',
+            args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+              abi: CrystalRouterAbi,
+              functionName: 'buy',
+              args: [true, token.id as `0x${string}`, value * 9900n / 10000n, BigInt(minOutput)],
+            })],
+          }))
+          actions.push(encodeFunctionData({
+            abi: zeroXActionsAbi,
+            functionName: 'BASIC',
+            args: [settings.chainConfig[activechain].eth, 10000n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+          }))
+          actions.push(encodeFunctionData({
+            abi: zeroXActionsAbi,
+            functionName: 'BASIC',
+            args: [token.id, 10000n, token.id, 36n, encodeFunctionData({
+              abi: CrystalLaunchpadToken,
+              functionName: 'transfer',
+              args: [
+                address as `0x${string}`,
+                0n,
+              ],
+            })],
+          }))
+          uo = {
+            target: settings.chainConfig[activechain].zeroXSettler as `0x${string}`,
+            data: encodeFunctionData({
+              abi: zeroXAbi,
+              functionName: 'execute',
+              args: [{
+                recipient: address as `0x${string}`,
+                buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
+                minAmountOut: BigInt(0n),
+              }, actions, '0x0000000000000000000000000000000000000000000000000000000000000000'],
+            }),
+            value,
+          };
+        }
+
+        walletPopup.updateTransactionConfirming(
+          txId,
+          tradeAmount,
+          'MON',
+          token.symbol,
+        );
+        await sendUserOperationAsync({ uo });
+        walletPopup.updateTransactionSuccess(txId, {
+          tokenAmount: Number(0),
+          spentAmount: Number(tradeAmount),
+          tokenSymbol: token.symbol,
+          currencyUnit: 'MON',
+        });
+
+        terminalRefetch();
+        playTradeSound(true);
+      }
+
+      setTradeAmount('');
+      setSliderPercent(0);
+    } catch (e: any) {
+      console.error(e);
+      walletPopup.updateTransactionError(
+        txId! || `${'buy'}-${Date.now()}`,
+        txErrorMessage(e, walletPopup.texts.PLEASE_TRY_AGAIN),
+      );
+    } finally {
+      setIsSigning(false);
+    }
+  }, [connected, userchain, activechain, walletPopup, handleSetChain, oneCTSigner, selectedWallets, subWallets, address, sendUserOperationAsync, terminalRefetch, playTradeSound]);
+
+  const handleSell = useCallback(async (tradeAmount: string, token: any, sellInputMode: string, setTradeAmount: any, setSliderPercent: any, setIsSigning: any, sellSlippageValue: any, sellPriorityFee: any) => {
+    if (!tradeAmount || !connected) return;
+    if (userchain !== activechain) {
+      walletPopup.showChainSwitchRequired(
+        settings.chainConfig[activechain]?.name || 'Monad',
+      );
+      handleSetChain();
+      return;
+    }
+    let txId: string;
+
+    try {
+      setIsSigning(true);
+
+      if (oneCTSigner) {
+        txId = walletPopup.showSellTransaction(
+          tradeAmount,
+          'MON',
+          token.symbol,
+          token.image,
+        );
+        const walletsArray = Array.from(selectedWallets);
+
+        const walletsWithTokens = walletsArray.filter((addr) => {
+          const balance = walletTokenBalances?.[addr]?.[token.id];
+          return balance && balance > 0n;
+        });
+
+        if (walletsWithTokens.length === 0) {
+          return;
+        }
+
+        const isNadFun = token.source === 'nadfun';
+        const isV2 = isNadFun && token.nadfunVersion === 2;
+        const sellContractAddress = isNadFun
+          ? token.migrated ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
+          : settings.chainConfig[activechain]?.router;
+
+        const sellPromises = [];
+        if (sellInputMode != 'percentage') { // Exact out
+          const totalAmt = BigInt(Math.round(parseFloat(tradeAmount) * 1e18));
+
+          for (const walletAddr of walletsWithTokens) {
+            const wallet = subWallets.find((w) => w.address === walletAddr);
+            if (!wallet) continue;
+
+            let amountTokenWei = (totalAmt / BigInt(walletsWithTokens.length) * 10000n + 9899n) / 9900n;
+
+            if (amountTokenWei <= 0n) continue;
+
+            let inputAmountWei;
+            let sellUo;
+
+            if (isNadFun) { // done
+              if (isV2) {
+                const iva = (BigInt(amountTokenWei) * 100000n + (token.migrated ? 98650n : 98000n) - 1n) / (token.migrated ? 98650n : 98000n);
+                if (token.reserveQuote != null && token.reserveQuote != 0 && iva < token.reserveQuote) {
+                  const vNative = token.reserveQuote - iva;
+                  const vToken = (BigInt(token.reserveBase * token.reserveQuote) + vNative - 1n) / vNative - token.reserveBase;
+                  inputAmountWei = (vToken * BigInt(Math.max(1, Math.round((1 + safePct(sellSlippageValue) / 100) * 1e9))) + 999999999n) / 1000000000n;
+                }
+                else {
+                  inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (token.price || 1) / 0.90 * (1 + safePct(sellSlippageValue) / 100)))
+                }
+              }
+              else {
+                if (token.migrated) {
+                  inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (token.price || 1) / 0.90 * (1 + safePct(sellSlippageValue) / 100)))
+                }
+                else {
+                  const iva = (BigInt(amountTokenWei) * 100000n + 98999n) / 99000n;
+                  if (token.reserveQuote != null && token.reserveQuote != 0 && iva < token.reserveQuote) {
+                    const vNative = token.reserveQuote - iva;
+                    const vToken = (BigInt(token.reserveBase * token.reserveQuote) + vNative - 1n) / vNative - token.reserveBase;
+                    inputAmountWei = (vToken * BigInt(Math.max(1, Math.round((1 + safePct(sellSlippageValue) / 100) * 1e9))) + 999999999n) / 1000000000n;
+                  }
+                  else {
+                    inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (token.price || 1) / 0.90 * (1 + safePct(sellSlippageValue) / 100)))
+                  }   
+                }
+              }
+              const actions: any = []
+              const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
+              const sellToken = token.id as `0x${string}`
+              const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
+              if ((token?.allowances?.[walletAddr.toLowerCase()]?.allowance || 0n) < inputAmountWei) {
+                const nonce = token?.allowances?.[walletAddr.toLowerCase()]?.nonce ?? 0n;
+
+                const signature = await (signTypedDataUnified as any)(
+                  {
+                    domain: {
+                      name: token.name,
+                      version: '1',
+                      chainId: activechain,
+                      verifyingContract: sellToken,
+                    },
+                    types: {
+                      Permit: [
+                        { name: 'owner', type: 'address' },
+                        { name: 'spender', type: 'address' },
+                        { name: 'value', type: 'uint256' },
+                        { name: 'nonce', type: 'uint256' },
+                        { name: 'deadline', type: 'uint256' },
+                      ],
+                    },
+                    primaryType: 'Permit',
+                    message: {
+                      owner: walletAddr,
+                      spender: settings.chainConfig[activechain].zeroXAllowanceHolder,
+                      value: 115792089237316195423570985008687907853269984665640564039457584007913129639935n,
+                      nonce,
+                      deadline,
+                    },
+                  }
+                )
+
+                const sigHex = signature.slice(2)
+                const r = (`0x${sigHex.slice(0, 64)}`) as `0x${string}`
+                const s = (`0x${sigHex.slice(64, 128)}`) as `0x${string}`
+                const v = Number(`0x${sigHex.slice(128, 130)}`)
+
+                actions.push(encodeFunctionData({
+                  abi: zeroXActionsAbi,
+                  functionName: 'BASIC',
+                  args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                    abi: CrystalDataHelperAbi,
+                    functionName: 'tryPermit',
+                    args: [
+                      sellToken,
+                      walletAddr as `0x${string}`,
+                      settings.chainConfig[activechain].zeroXAllowanceHolder,
+                      115792089237316195423570985008687907853269984665640564039457584007913129639935n,
+                      deadline,
+                      v,
+                      r,
+                      s
+                    ],
+                  })],
+                }))
+              }
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                  abi: zeroXActionsAbi,
+                  functionName: 'nadFunExactOutSell',
+                  args: [isV2, settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, isV2 ? settings.chainConfig[activechain].nadFunV2Router : settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
+                })],
+              }))
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+              }))
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: [settings.chainConfig[activechain].eth, 10000n, walletAddr as `0x${string}`, 0n, '0x'],
+              }))
+              sellUo = {
+                target: settings.chainConfig[activechain].zeroXAllowanceHolder as `0x${string}`,
+                data: encodeFunctionData({
+                  abi: zeroXActionsAbi,
+                  functionName: 'exec',
+                  args: [settings.chainConfig[activechain].balancegetter, sellToken, 115792089237316195423570985008687907853269984665640564039457584007913129639935n, settler, encodeFunctionData({
+                    abi: zeroXAbi,
+                    functionName: 'execute',
+                    args: [{
+                      recipient: walletAddr as `0x${string}`,
+                      buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
+                      minAmountOut: BigInt(0n),
+                    }, actions, '0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'],
+                  })],
+                }),
+                value: 0n,
+              };
+            }
+            else { // done
+              if (token.migrated) {
+                const iva = (BigInt(amountTokenWei) * 100000n + 99969n) / 99970n;
+                if (token.reserveQuote != null && token.reserveQuote != 0 && iva < token.reserveQuote) {
+                  const vNative = token.reserveBase * iva * 10000n;
+                  const vToken = (token.reserveQuote - iva) * 9900n;
+                  inputAmountWei = (((vNative + vToken - 1n) / vToken) * BigInt(Math.max(1, Math.round((1 + safePct(sellSlippageValue) / 100) * 1e9))) + 999999999n) / 1000000000n;
+                }
+                else {
+                  inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (token.price || 1) / 0.90 * (1 + safePct(sellSlippageValue) / 100)))
+                }
+              }
+              else {
+                const iva = (BigInt(amountTokenWei) * 100000n + 98999n) / 99000n;
+                if (token.reserveQuote != null && token.reserveQuote != 0 && iva < token.reserveQuote) {
+                  const vNative = token.reserveQuote - iva;
+                  const vToken = (BigInt(token.reserveBase * token.reserveQuote) + vNative - 1n) / vNative - token.reserveBase;
+                  inputAmountWei = (vToken * BigInt(Math.max(1, Math.round((1 + safePct(sellSlippageValue) / 100) * 1e9))) + 999999999n) / 1000000000n;
+                }
+                else {
+                  inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (token.price || 1) / 0.90 * (1 + safePct(sellSlippageValue) / 100)))
+                }
+              }
+              const actions: any = []
+              const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
+              const sellToken = token.id as `0x${string}`
+              const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
+              if ((token?.allowances?.[walletAddr.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
+                const nonce = token?.allowances?.[walletAddr.toLowerCase()]?.nonce ?? 0n;
+
+                const signature = await (signTypedDataUnified as any)(
+                  {
+                    domain: {
+                      name: token.name,
+                      version: '1',
+                      chainId: activechain,
+                      verifyingContract: sellToken,
+                    },
+                    types: {
+                      Permit: [
+                        { name: 'owner', type: 'address' },
+                        { name: 'spender', type: 'address' },
+                        { name: 'value', type: 'uint256' },
+                        { name: 'nonce', type: 'uint256' },
+                        { name: 'deadline', type: 'uint256' },
+                      ],
+                    },
+                    primaryType: 'Permit',
+                    message: {
+                      owner: walletAddr,
+                      spender: settings.chainConfig[activechain].zeroXAllowanceHolder,
+                      value: 115792089237316195423570985008687907853269984665640564039457584007913129639935n,
+                      nonce,
+                      deadline,
+                    },
+                  }
+                )
+
+                const sigHex = signature.slice(2)
+                const r = (`0x${sigHex.slice(0, 64)}`) as `0x${string}`
+                const s = (`0x${sigHex.slice(64, 128)}`) as `0x${string}`
+                const v = Number(`0x${sigHex.slice(128, 130)}`)
+
+                actions.push(encodeFunctionData({
+                  abi: zeroXActionsAbi,
+                  functionName: 'BASIC',
+                  args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                    abi: CrystalDataHelperAbi,
+                    functionName: 'tryPermit',
+                    args: [
+                      sellToken,
+                      walletAddr as `0x${string}`,
+                      settings.chainConfig[activechain].zeroXAllowanceHolder,
+                      115792089237316195423570985008687907853269984665640564039457584007913129639935n,
+                      deadline,
+                      v,
+                      r,
+                      s
+                    ],
+                  })],
+                }))
+              }
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                  abi: CrystalDataHelperAbi,
+                  functionName: 'crystalExactOutSell',
+                  args: [settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, sellContractAddress, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
+                })],
+              }))
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+              }))
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: [settings.chainConfig[activechain].eth, 10000n, walletAddr as `0x${string}`, 0n, '0x'],
+              }))
+              sellUo = {
+                target: settings.chainConfig[activechain].zeroXAllowanceHolder as `0x${string}`,
+                data: encodeFunctionData({
+                  abi: zeroXActionsAbi,
+                  functionName: 'exec',
+                  args: [settings.chainConfig[activechain].balancegetter, sellToken, 115792089237316195423570985008687907853269984665640564039457584007913129639935n, settler, encodeFunctionData({
+                    abi: zeroXAbi,
+                    functionName: 'execute',
+                    args: [{
+                      recipient: walletAddr as `0x${string}`,
+                      buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
+                      minAmountOut: BigInt(0n),
+                    }, actions, '0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'],
+                  })],
+                }),
+                value: 0n,
+              };
+            }
+
+            walletPopup.updateTransactionConfirming(
+              txId,
+              tradeAmount,
+              'MON',
+              token.symbol,
+            );
+
+            const walletNonce = nonces.current.get(walletAddr);
+            const params = [
+              { uo: sellUo },
+              0n,
+              BigInt(Math.round(safeGwei(sellPriorityFee) * 1e9)),
+              false,
+              wallet.privateKey,
+              walletNonce?.nonce, false, false, 1, walletAddr
+            ];
+            if (walletNonce) walletNonce.nonce += 1;
+            walletNonce?.pendingtxs.push(params);
+
+            const sellPromise = (sendUserOperationAsync as any)(...params)
+              .then(() => {
+                if (walletNonce)
+                  walletNonce.pendingtxs = walletNonce.pendingtxs.filter(
                     (p: any) => p[5] != params[5],
                   );
                 return true;
               })
               .catch(() => {
-                if (wallet)
-                  wallet.pendingtxs = wallet.pendingtxs.filter(
+                if (walletNonce)
+                  walletNonce.pendingtxs = walletNonce.pendingtxs.filter(
                     (p: any) => p[5] != params[5],
                   );
                 return false;
               });
-            transferPromises.push(transferPromise);
+            sellPromises.push(sellPromise);
           }
-        } else {
-          if (address && !oneCTSigner) {
-            let uo;
+        }
+        else {
+          for (const walletAddr of walletsWithTokens) {
+            const wallet = subWallets.find((w) => w.address === walletAddr);
+            if (!wallet) continue;
 
-            if (isNadFun) {
-              if (token.status == 'graduated') {
-                let minOutput = BigInt(Number(val) / token.price * (1 - Number(buyPresets[buttonType == 'primary' ? (activePresets.graduated) : (activePresets.graduated)]?.slippage) / 100))
-                const actions: any = []
-                actions.push(encodeFunctionData({
-                  abi: zeroXActionsAbi,
-                  functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
-                    abi: NadFunAbi,
-                    functionName: 'buy',
-                    args: [{
-                      amountOutMin: BigInt(minOutput == 0n ? 1n : minOutput),
-                      token: token.id as `0x${string}`,
-                      to: address as `0x${string}`,
-                      deadline: 0n,
-                    }],
-                  })],
-                }))
-                actions.push(encodeFunctionData({
-                  abi: zeroXActionsAbi,
-                  functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 10000n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
-                }))
-                uo = {
-                  target: settings.chainConfig[activechain].zeroXSettler as `0x${string}`,
-                  data: encodeFunctionData({
-                    abi: zeroXAbi,
-                    functionName: 'execute',
-                    args: [{
-                      recipient: address as `0x${string}`,
-                      buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
-                      minAmountOut: BigInt(0n),
-                    }, actions, '0x0000000000000000000000000000000000000000000000000000000000000000'],
-                  }),
-                  value: val,
-                };
+            const walletBalance = walletTokenBalances?.[walletAddr]?.[token.id] || 0n;
+
+            let amountTokenWei = parseFloat(tradeAmount) >= 100 ? walletBalance : BigInt(Math.floor(Number(walletBalance) * parseFloat(tradeAmount) / 100));
+
+            if (amountTokenWei <= 0n) continue;
+
+            let inputAmountWei;
+            let sellUo;
+
+            if (isNadFun) { // done
+              if (isV2) {
+                if (token.reserveQuote != null && token.reserveQuote != 0) {
+                  const iva = BigInt(amountTokenWei);
+                  const vNative = token.reserveBase + iva;
+                  const vToken = (((token.reserveBase * token.reserveQuote) + vNative - 1n) / vNative);
+                  inputAmountWei = (token.reserveQuote - vToken) * (token.migrated ? 98650n : 98000n) / 100000n * BigInt(Math.max(1, Math.round((1 / (1 + safePct(sellSlippageValue) / 100)) * 1e9))) / 1000000000n;
+                }
+                else {
+                  inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * (Number(token.price) || 0) * 0.90 * (1 - safePct(sellSlippageValue) / 100))) || 1n
+                }
               }
               else {
-                // const fee = 99000n;
-                // const iva = value * fee / 100000n;
-                // const vNative = token.reserveQuote + iva;
-                // const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
-                // const output = Number(token.reserveBase - vToken) * (1 / (1 + (Number(buySlippageValue) / 100)));
-                let minOutput = BigInt(Number(val) / token.price * (1 - Number(buyPresets[buttonType == 'primary' ? (token.status == 'new' ? activePresets.new : token.status == 'graduating' ? activePresets.graduating : activePresets.graduated) : (token.status == 'new' ? activePresets.new : token.status == 'graduating' ? activePresets.graduating : activePresets.graduated)]?.slippage) / 100))
+                if (token.migrated) {
+                  inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * (Number(token.price) || 0) * 0.90 * (1 - safePct(sellSlippageValue) / 100))) || 1n
+                }
+                else {
+                  if (token.reserveQuote != null && token.reserveQuote != 0) {
+                    const iva = BigInt(amountTokenWei);
+                    const vNative = token.reserveBase + iva;
+                    const vToken = (((token.reserveBase * token.reserveQuote) + vNative - 1n) / vNative);
+                    inputAmountWei = (token.reserveQuote - vToken) * 99000n / 100000n * BigInt(Math.max(1, Math.round((1 / (1 + safePct(sellSlippageValue) / 100)) * 1e9))) / 1000000000n;
+                  }
+                  else {
+                    inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * (Number(token.price) || 0) * 0.90 * (1 - safePct(sellSlippageValue) / 100))) || 1n
+                  }
+                }
+              }
+              const actions: any = []
+              const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
+              const sellToken = token.id as `0x${string}`
+              const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
+              if ((token?.allowances?.[walletAddr.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
+                const nonce = token?.allowances?.[walletAddr.toLowerCase()]?.nonce ?? 0n;
 
-                const actions: any = []
+                const signature = await (signTypedDataUnified as any)(
+                  {
+                    domain: {
+                      name: token.name,
+                      version: '1',
+                      chainId: activechain,
+                      verifyingContract: sellToken,
+                    },
+                    types: {
+                      Permit: [
+                        { name: 'owner', type: 'address' },
+                        { name: 'spender', type: 'address' },
+                        { name: 'value', type: 'uint256' },
+                        { name: 'nonce', type: 'uint256' },
+                        { name: 'deadline', type: 'uint256' },
+                      ],
+                    },
+                    primaryType: 'Permit',
+                    message: {
+                      owner: walletAddr,
+                      spender: settings.chainConfig[activechain].zeroXAllowanceHolder,
+                      value: 115792089237316195423570985008687907853269984665640564039457584007913129639935n,
+                      nonce,
+                      deadline,
+                    },
+                  }
+                )
+
+                const sigHex = signature.slice(2)
+                const r = (`0x${sigHex.slice(0, 64)}`) as `0x${string}`
+                const s = (`0x${sigHex.slice(64, 128)}`) as `0x${string}`
+                const v = Number(`0x${sigHex.slice(128, 130)}`)
+
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
-                    abi: NadFunAbi,
-                    functionName: 'buy',
-                    args: [{
-                      amountOutMin: BigInt(minOutput),
-                      token: token.id as `0x${string}`,
-                      to: address as `0x${string}`,
-                      deadline: 0n,
-                    }],
+                  args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                    abi: CrystalDataHelperAbi,
+                    functionName: 'tryPermit',
+                    args: [
+                      sellToken,
+                      walletAddr as `0x${string}`,
+                      settings.chainConfig[activechain].zeroXAllowanceHolder,
+                      115792089237316195423570985008687907853269984665640564039457584007913129639935n,
+                      deadline,
+                      v,
+                      r,
+                      s
+                    ],
                   })],
                 }))
-                actions.push(encodeFunctionData({
+              }
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
                   abi: zeroXActionsAbi,
-                  functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 10000n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
-                }))
-                uo = {
-                  target: settings.chainConfig[activechain].zeroXSettler as `0x${string}`,
-                  data: encodeFunctionData({
+                  functionName: 'nadFunExactInSell',
+                  args: [isV2, settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, isV2 ? settings.chainConfig[activechain].nadFunV2Router : sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
+                })],
+              }))
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+              }))
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: [settings.chainConfig[activechain].eth, 10000n, walletAddr as `0x${string}`, 0n, '0x'],
+              }))
+              sellUo = {
+                target: settings.chainConfig[activechain].zeroXAllowanceHolder as `0x${string}`,
+                data: encodeFunctionData({
+                  abi: zeroXActionsAbi,
+                  functionName: 'exec',
+                  args: [settings.chainConfig[activechain].balancegetter, sellToken, 115792089237316195423570985008687907853269984665640564039457584007913129639935n, settler, encodeFunctionData({
                     abi: zeroXAbi,
                     functionName: 'execute',
                     args: [{
-                      recipient: address as `0x${string}`,
+                      recipient: walletAddr as `0x${string}`,
                       buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
                       minAmountOut: BigInt(0n),
-                    }, actions, '0x0000000000000000000000000000000000000000000000000000000000000000'],
-                  }),
-                  value: val,
-                };
-              }
-            } else {
-              uo = {
-                target: contractAddress as `0x${string}`,
-                data: encodeFunctionData({
-                  abi: CrystalRouterAbi,
-                  functionName: 'buy',
-                  args: [true, token.id as `0x${string}`, val, 0n],
+                    }, actions, '0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'],
+                  })],
                 }),
-                value: val,
+                value: 0n,
+              };
+            } else { // done
+              if (token.migrated) {
+                if (token.reserveQuote != null && token.reserveQuote != 0) {
+                  const iva = BigInt(amountTokenWei);
+                  const vNative = token.reserveQuote * iva * 9900n;
+                  const vToken = (token.reserveBase * 10000n) + (iva * 9900n);
+                  inputAmountWei = (vNative / vToken) * 99970n / 100000n * BigInt(Math.max(1, Math.round((1 / (1 + safePct(sellSlippageValue) / 100)) * 1e9))) / 1000000000n;
+                }
+                else {
+                  inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * (Number(token.price) || 0) * 0.90 * (1 - safePct(sellSlippageValue) / 100))) || 1n
+                }
+              }
+              else {
+                if (token.reserveQuote != null && token.reserveQuote != 0) {
+                  const iva = BigInt(amountTokenWei);
+                  const vNative = token.reserveBase + iva;
+                  const vToken = (((token.reserveBase * token.reserveQuote) + vNative - 1n) / vNative);
+                  inputAmountWei = (token.reserveQuote - vToken) * 99000n / 100000n * BigInt(Math.max(1, Math.round((1 / (1 + safePct(sellSlippageValue) / 100)) * 1e9))) / 1000000000n;
+                }
+                else {
+                  inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * (Number(token.price) || 0) * 0.90 * (1 - safePct(sellSlippageValue) / 100))) || 1n
+                }
+              }
+              const actions: any = []
+              const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
+              const sellToken = token.id as `0x${string}`
+              const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
+              if ((token?.allowances?.[walletAddr.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
+                const nonce = token?.allowances?.[walletAddr.toLowerCase()]?.nonce ?? 0n;
+
+                const signature = await (signTypedDataUnified as any)(
+                  {
+                    domain: {
+                      name: token.name,
+                      version: '1',
+                      chainId: activechain,
+                      verifyingContract: sellToken,
+                    },
+                    types: {
+                      Permit: [
+                        { name: 'owner', type: 'address' },
+                        { name: 'spender', type: 'address' },
+                        { name: 'value', type: 'uint256' },
+                        { name: 'nonce', type: 'uint256' },
+                        { name: 'deadline', type: 'uint256' },
+                      ],
+                    },
+                    primaryType: 'Permit',
+                    message: {
+                      owner: walletAddr,
+                      spender: settings.chainConfig[activechain].zeroXAllowanceHolder,
+                      value: 115792089237316195423570985008687907853269984665640564039457584007913129639935n,
+                      nonce,
+                      deadline,
+                    },
+                  }
+                )
+
+                const sigHex = signature.slice(2)
+                const r = (`0x${sigHex.slice(0, 64)}`) as `0x${string}`
+                const s = (`0x${sigHex.slice(64, 128)}`) as `0x${string}`
+                const v = Number(`0x${sigHex.slice(128, 130)}`)
+
+                actions.push(encodeFunctionData({
+                  abi: zeroXActionsAbi,
+                  functionName: 'BASIC',
+                  args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                    abi: CrystalDataHelperAbi,
+                    functionName: 'tryPermit',
+                    args: [
+                      sellToken,
+                      walletAddr as `0x${string}`,
+                      settings.chainConfig[activechain].zeroXAllowanceHolder,
+                      115792089237316195423570985008687907853269984665640564039457584007913129639935n,
+                      deadline,
+                      v,
+                      r,
+                      s
+                    ],
+                  })],
+                }))
+              }
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                  abi: CrystalDataHelperAbi,
+                  functionName: 'crystalExactInSell',
+                  args: [settings.chainConfig[activechain].zeroXAllowanceHolder, walletAddr as `0x${string}`, sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
+                })],
+              }))
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+              }))
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: [settings.chainConfig[activechain].eth, 10000n, walletAddr as `0x${string}`, 0n, '0x'],
+              }))
+              sellUo = {
+                target: settings.chainConfig[activechain].zeroXAllowanceHolder as `0x${string}`,
+                data: encodeFunctionData({
+                  abi: zeroXActionsAbi,
+                  functionName: 'exec',
+                  args: [settings.chainConfig[activechain].balancegetter, sellToken, 115792089237316195423570985008687907853269984665640564039457584007913129639935n, settler, encodeFunctionData({
+                    abi: zeroXAbi,
+                    functionName: 'execute',
+                    args: [{
+                      recipient: walletAddr as `0x${string}`,
+                      buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
+                      minAmountOut: BigInt(0n),
+                    }, actions, '0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'],
+                  })],
+                }),
+                value: 0n,
               };
             }
 
-            const transferPromise = sendUserOperationAsync({ uo });
-            transferPromises.push(transferPromise.then(() => {
-              return true;
-            })
+            walletPopup.updateTransactionConfirming(
+              txId,
+              tradeAmount,
+              '%',
+              token.symbol,
+            );
+
+            const walletNonce = nonces.current.get(walletAddr);
+            const params = [
+              { uo: sellUo },
+              0n,
+              BigInt(Math.round(safeGwei(sellPriorityFee) * 1e9)),
+              false,
+              wallet.privateKey,
+              walletNonce?.nonce, false, false, 1, walletAddr
+            ];
+            if (walletNonce) walletNonce.nonce += 1;
+            walletNonce?.pendingtxs.push(params);
+
+            const sellPromise = (sendUserOperationAsync as any)(...params)
+              .then(() => {
+                if (walletNonce)
+                  walletNonce.pendingtxs = walletNonce.pendingtxs.filter(
+                    (p: any) => p[5] != params[5],
+                  );
+                return true;
+              })
               .catch(() => {
+                if (walletNonce)
+                  walletNonce.pendingtxs = walletNonce.pendingtxs.filter(
+                    (p: any) => p[5] != params[5],
+                  );
                 return false;
-              }));
+              });
+            sellPromises.push(sellPromise);
           }
         }
 
-        const results = await Promise.allSettled(transferPromises);
-        const successfulTransfers = results.filter(
-          (result) => result.status === 'fulfilled' && result.value === true,
-        ).length;
+        const results = await Promise.allSettled(sellPromises);
+        if (results.some((result) => result.status === 'rejected' || result.value !== true)) throw new Error('Failed to complete sell');
+        // const successfulSells = results.filter(
+        //   (result) => result.status === 'fulfilled' && result.value === true,
+        // ).length;
+
+        walletPopup.updateTransactionSuccess(txId, {
+          tokenAmount: Number(tradeAmount),
+          tokenSymbol: token.symbol,
+          currencyUnit: 'MON',
+        });
 
         terminalRefetch();
+        playTradeSound(false);
+      } else {
+        txId = walletPopup.showSellTransaction(
+          tradeAmount,
+          'MON',
+          token.symbol,
+          token.image,
+        );
 
-        if (updatePopup) {
-          updatePopup(txId, {
-            title: `Bought ${amt} MON Worth`,
-            subtitle: `Distributed across ${successfulTransfers} wallet${successfulTransfers !== 1 ? 's' : ''}`,
-            variant: 'success',
-            confirmed: true,
-            isLoading: false,
-            tokenImage: token.image,
-          });
+        const currentBalance =
+          walletTokenBalances?.[address]?.[token.id] || 0n;
+
+        if (currentBalance <= 0n) {
+          return;
         }
-      } catch (e: any) {
-        console.error('Quick buy failed', e);
-        const msg = String(e?.message ?? '');
-        if (updatePopup) {
-          updatePopup(txId, {
-            title: msg.toLowerCase().includes('insufficient')
-              ? 'Insufficient Balance'
-              : 'Buy Failed',
-            subtitle: txErrorMessage(e),
-            variant: 'error',
-            confirmed: true,
-            isLoading: false,
-            tokenImage: token.image,
-          });
+
+        const isNadFun = token.source === 'nadfun';
+        const isV2 = isNadFun && token.nadfunVersion === 2;
+        const sellContractAddress = isNadFun
+          ? token.migrated ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
+          : settings.chainConfig[activechain]?.router;
+
+        let inputAmountWei;
+        let amountTokenWei: bigint;
+        let sellUo;
+
+        if (sellInputMode != 'percentage') { // exact output
+          amountTokenWei = (BigInt(Math.round(parseFloat(tradeAmount) * 1e18)) * 10000n + 9899n) / 9900n;
+          if (isNadFun) { // done
+            if (isV2) {
+              const iva = (BigInt(amountTokenWei) * 100000n + (token.migrated ? 98650n : 98000n) - 1n) / (token.migrated ? 98650n : 98000n);
+              if (token.reserveQuote != null && token.reserveQuote != 0 && iva < token.reserveQuote) {
+                const vNative = token.reserveQuote - iva;
+                const vToken = (BigInt(token.reserveBase * token.reserveQuote) + vNative - 1n) / vNative - token.reserveBase;
+                inputAmountWei = (vToken * BigInt(Math.max(1, Math.round((1 + safePct(sellSlippageValue) / 100) * 1e9))) + 999999999n) / 1000000000n;
+              }
+              else {
+                inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (token.price || 1) / 0.90 * (1 + safePct(sellSlippageValue) / 100)))
+              }
+            }
+            else {
+              if (token.migrated) {
+                inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (token.price || 1) / 0.90 * (1 + safePct(sellSlippageValue) / 100)))
+              }
+              else {
+                const iva = (BigInt(amountTokenWei) * 100000n + 98999n) / 99000n;
+                if (token.reserveQuote != null && token.reserveQuote != 0 && iva < token.reserveQuote) {
+                  const vNative = token.reserveQuote - iva;
+                  const vToken = (BigInt(token.reserveBase * token.reserveQuote) + vNative - 1n) / vNative - token.reserveBase;
+                  inputAmountWei = (vToken * BigInt(Math.max(1, Math.round((1 + safePct(sellSlippageValue) / 100) * 1e9))) + 999999999n) / 1000000000n;
+                }
+                else {
+                  inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (token.price || 1) / 0.90 * (1 + safePct(sellSlippageValue) / 100)))
+                }   
+              }
+            }
+            const actions: any = []
+            const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
+            const sellToken = token.id as `0x${string}`
+            const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
+            if ((token?.allowances?.[address.toLowerCase()]?.allowance || 0n) < inputAmountWei) {
+              const nonce = token?.allowances?.[address.toLowerCase()]?.nonce ?? 0n;
+
+              const signature = await (signTypedDataUnified as any)(
+                {
+                  domain: {
+                    name: token.name,
+                    version: '1',
+                    chainId: activechain,
+                    verifyingContract: sellToken,
+                  },
+                  types: {
+                    Permit: [
+                      { name: 'owner', type: 'address' },
+                      { name: 'spender', type: 'address' },
+                      { name: 'value', type: 'uint256' },
+                      { name: 'nonce', type: 'uint256' },
+                      { name: 'deadline', type: 'uint256' },
+                    ],
+                  },
+                  primaryType: 'Permit',
+                  message: {
+                    owner: address,
+                    spender: settings.chainConfig[activechain].zeroXAllowanceHolder,
+                    value: 115792089237316195423570985008687907853269984665640564039457584007913129639935n,
+                    nonce,
+                    deadline,
+                  },
+                }
+              )
+
+              const sigHex = signature.slice(2)
+              const r = (`0x${sigHex.slice(0, 64)}`) as `0x${string}`
+              const s = (`0x${sigHex.slice(64, 128)}`) as `0x${string}`
+              const v = Number(`0x${sigHex.slice(128, 130)}`)
+
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                  abi: CrystalDataHelperAbi,
+                  functionName: 'tryPermit',
+                  args: [
+                    sellToken,
+                    address as `0x${string}`,
+                    settings.chainConfig[activechain].zeroXAllowanceHolder,
+                    115792089237316195423570985008687907853269984665640564039457584007913129639935n,
+                    deadline,
+                    v,
+                    r,
+                    s
+                  ],
+                })],
+              }))
+            }
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'nadFunExactOutSell',
+                args: [isV2, settings.chainConfig[activechain].zeroXAllowanceHolder, address as `0x${string}`, isV2 ? settings.chainConfig[activechain].nadFunV2Router : settings.chainConfig[activechain].nadFunLens, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
+              })],
+            }))
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+            }))
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: [settings.chainConfig[activechain].eth, 10000n, address as `0x${string}`, 0n, '0x'],
+            }))
+            sellUo = {
+              target: settings.chainConfig[activechain].zeroXAllowanceHolder as `0x${string}`,
+              data: encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'exec',
+                args: [settings.chainConfig[activechain].balancegetter, sellToken, 115792089237316195423570985008687907853269984665640564039457584007913129639935n, settler, encodeFunctionData({
+                  abi: zeroXAbi,
+                  functionName: 'execute',
+                  args: [{
+                    recipient: address as `0x${string}`,
+                    buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
+                    minAmountOut: BigInt(0n),
+                  }, actions, '0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'],
+                })],
+              }),
+              value: 0n,
+            };
+          }
+          else { // done
+            if (token.migrated) {
+              const iva = (BigInt(amountTokenWei) * 100000n + 99969n) / 99970n;
+              if (token.reserveQuote != null && token.reserveQuote != 0 && iva < token.reserveQuote) {
+                const vNative = token.reserveBase * iva * 10000n;
+                const vToken = (token.reserveQuote - iva) * 9900n;
+                inputAmountWei = (((vNative + vToken - 1n) / vToken) * BigInt(Math.max(1, Math.round((1 + safePct(sellSlippageValue) / 100) * 1e9))) + 999999999n) / 1000000000n;
+              }
+              else {
+                inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (token.price || 1) / 0.90 * (1 + safePct(sellSlippageValue) / 100)))
+              }
+            }
+            else {
+              const iva = (BigInt(amountTokenWei) * 100000n + 98999n) / 99000n;
+              if (token.reserveQuote != null && token.reserveQuote != 0 && iva < token.reserveQuote) {
+                const vNative = token.reserveQuote - iva;
+                const vToken = (BigInt(token.reserveBase * token.reserveQuote) + vNative - 1n) / vNative - token.reserveBase;
+                inputAmountWei = (vToken * BigInt(Math.max(1, Math.round((1 + safePct(sellSlippageValue) / 100) * 1e9))) + 999999999n) / 1000000000n;
+              }
+              else {
+                inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) / (token.price || 1) / 0.90 * (1 + safePct(sellSlippageValue) / 100)))
+              }
+            }
+            const actions: any = []
+            const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
+            const sellToken = token.id as `0x${string}`
+            const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
+            if ((token?.allowances?.[address.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
+              const nonce = token?.allowances?.[address.toLowerCase()]?.nonce ?? 0n;
+
+              const signature = await (signTypedDataUnified as any)(
+                {
+                  domain: {
+                    name: token.name,
+                    version: '1',
+                    chainId: activechain,
+                    verifyingContract: sellToken,
+                  },
+                  types: {
+                    Permit: [
+                      { name: 'owner', type: 'address' },
+                      { name: 'spender', type: 'address' },
+                      { name: 'value', type: 'uint256' },
+                      { name: 'nonce', type: 'uint256' },
+                      { name: 'deadline', type: 'uint256' },
+                    ],
+                  },
+                  primaryType: 'Permit',
+                  message: {
+                    owner: address,
+                    spender: settings.chainConfig[activechain].zeroXAllowanceHolder,
+                    value: 115792089237316195423570985008687907853269984665640564039457584007913129639935n,
+                    nonce,
+                    deadline,
+                  },
+                }
+              )
+
+              const sigHex = signature.slice(2)
+              const r = (`0x${sigHex.slice(0, 64)}`) as `0x${string}`
+              const s = (`0x${sigHex.slice(64, 128)}`) as `0x${string}`
+              const v = Number(`0x${sigHex.slice(128, 130)}`)
+
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                  abi: CrystalDataHelperAbi,
+                  functionName: 'tryPermit',
+                  args: [
+                    sellToken,
+                    address as `0x${string}`,
+                    settings.chainConfig[activechain].zeroXAllowanceHolder,
+                    115792089237316195423570985008687907853269984665640564039457584007913129639935n,
+                    deadline,
+                    v,
+                    r,
+                    s
+                  ],
+                })],
+              }))
+            }
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                abi: CrystalDataHelperAbi,
+                functionName: 'crystalExactOutSell',
+                args: [settings.chainConfig[activechain].zeroXAllowanceHolder, address as `0x${string}`, sellContractAddress, inputAmountWei, amountTokenWei, sellToken, settler, deadline],
+              })],
+            }))
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+            }))
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: [settings.chainConfig[activechain].eth, 10000n, address as `0x${string}`, 0n, '0x'],
+            }))
+            sellUo = {
+              target: settings.chainConfig[activechain].zeroXAllowanceHolder as `0x${string}`,
+              data: encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'exec',
+                args: [settings.chainConfig[activechain].balancegetter, sellToken, 115792089237316195423570985008687907853269984665640564039457584007913129639935n, settler, encodeFunctionData({
+                  abi: zeroXAbi,
+                  functionName: 'execute',
+                  args: [{
+                    recipient: address as `0x${string}`,
+                    buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
+                    minAmountOut: BigInt(0n),
+                  }, actions, '0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'],
+                })],
+              }),
+              value: 0n,
+            };
+          }
         }
-      } finally {
-        dispatch({
-          type: 'SET_LOADING',
-          id: token.id,
-          loading: false,
-          buttonType,
+        else {
+          amountTokenWei = parseFloat(tradeAmount) >= 100 ? currentBalance : BigInt(Math.floor(Number(currentBalance) * parseFloat(tradeAmount) / 100));
+          if (isNadFun) { // done
+            if (isV2) {
+              if (token.reserveQuote != null && token.reserveQuote != 0) {
+                const iva = BigInt(amountTokenWei);
+                const vNative = token.reserveBase + iva;
+                const vToken = (((token.reserveBase * token.reserveQuote) + vNative - 1n) / vNative);
+                inputAmountWei = (token.reserveQuote - vToken) * (token.migrated ? 98650n : 98000n) / 100000n * BigInt(Math.max(1, Math.round((1 / (1 + safePct(sellSlippageValue) / 100)) * 1e9))) / 1000000000n;
+              }
+              else {
+                inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * (Number(token.price) || 0) * 0.90 * (1 - safePct(sellSlippageValue) / 100))) || 1n
+              }
+            }
+            else {
+              if (token.migrated) {
+                inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * (Number(token.price) || 0) * 0.90 * (1 - safePct(sellSlippageValue) / 100))) || 1n
+              }
+              else {
+                if (token.reserveQuote != null && token.reserveQuote != 0) {
+                  const iva = BigInt(amountTokenWei);
+                  const vNative = token.reserveBase + iva;
+                  const vToken = (((token.reserveBase * token.reserveQuote) + vNative - 1n) / vNative);
+                  inputAmountWei = (token.reserveQuote - vToken) * 99000n / 100000n * BigInt(Math.max(1, Math.round((1 / (1 + safePct(sellSlippageValue) / 100)) * 1e9))) / 1000000000n;
+                }
+                else {
+                  inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * (Number(token.price) || 0) * 0.90 * (1 - safePct(sellSlippageValue) / 100))) || 1n
+                }
+              }
+            }
+            const actions: any = []
+            const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
+            const sellToken = token.id as `0x${string}`
+            const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
+            if ((token?.allowances?.[address.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
+              const nonce = token?.allowances?.[address.toLowerCase()]?.nonce ?? 0n;
+
+              const signature = await (signTypedDataUnified as any)(
+                {
+                  domain: {
+                    name: token.name,
+                    version: '1',
+                    chainId: activechain,
+                    verifyingContract: sellToken,
+                  },
+                  types: {
+                    Permit: [
+                      { name: 'owner', type: 'address' },
+                      { name: 'spender', type: 'address' },
+                      { name: 'value', type: 'uint256' },
+                      { name: 'nonce', type: 'uint256' },
+                      { name: 'deadline', type: 'uint256' },
+                    ],
+                  },
+                  primaryType: 'Permit',
+                  message: {
+                    owner: address,
+                    spender: settings.chainConfig[activechain].zeroXAllowanceHolder,
+                    value: 115792089237316195423570985008687907853269984665640564039457584007913129639935n,
+                    nonce,
+                    deadline,
+                  },
+                }
+              )
+
+              const sigHex = signature.slice(2)
+              const r = (`0x${sigHex.slice(0, 64)}`) as `0x${string}`
+              const s = (`0x${sigHex.slice(64, 128)}`) as `0x${string}`
+              const v = Number(`0x${sigHex.slice(128, 130)}`)
+
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                  abi: CrystalDataHelperAbi,
+                  functionName: 'tryPermit',
+                  args: [
+                    sellToken,
+                    address as `0x${string}`,
+                    settings.chainConfig[activechain].zeroXAllowanceHolder,
+                    115792089237316195423570985008687907853269984665640564039457584007913129639935n,
+                    deadline,
+                    v,
+                    r,
+                    s
+                  ],
+                })],
+              }))
+            }
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'nadFunExactInSell',
+                args: [isV2, settings.chainConfig[activechain].zeroXAllowanceHolder, address as `0x${string}`, isV2 ? settings.chainConfig[activechain].nadFunV2Router : sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
+              })],
+            }))
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+            }))
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: [settings.chainConfig[activechain].eth, 10000n, address as `0x${string}`, 0n, '0x'],
+            }))
+            sellUo = {
+              target: settings.chainConfig[activechain].zeroXAllowanceHolder as `0x${string}`,
+              data: encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'exec',
+                args: [settings.chainConfig[activechain].balancegetter, sellToken, 115792089237316195423570985008687907853269984665640564039457584007913129639935n, settler, encodeFunctionData({
+                  abi: zeroXAbi,
+                  functionName: 'execute',
+                  args: [{
+                    recipient: address as `0x${string}`,
+                    buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
+                    minAmountOut: BigInt(0n),
+                  }, actions, '0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'],
+                })],
+              }),
+              value: 0n,
+            };
+          } else { // done
+            if (token.migrated) {
+              if (token.reserveQuote != null && token.reserveQuote != 0) {
+                const iva = BigInt(amountTokenWei);
+                const vNative = token.reserveQuote * iva * 9900n;
+                const vToken = (token.reserveBase * 10000n) + (iva * 9900n);
+                inputAmountWei = (vNative / vToken) * 99970n / 100000n * BigInt(Math.max(1, Math.round((1 / (1 + safePct(sellSlippageValue) / 100)) * 1e9))) / 1000000000n;
+              }
+              else {
+                inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * (Number(token.price) || 0) * 0.90 * (1 - safePct(sellSlippageValue) / 100))) || 1n
+              }
+            }
+            else {
+              if (token.reserveQuote != null && token.reserveQuote != 0) {
+                const iva = BigInt(amountTokenWei);
+                const vNative = token.reserveBase + iva;
+                const vToken = (((token.reserveBase * token.reserveQuote) + vNative - 1n) / vNative);
+                inputAmountWei = (token.reserveQuote - vToken) * 99000n / 100000n * BigInt(Math.max(1, Math.round((1 / (1 + safePct(sellSlippageValue) / 100)) * 1e9))) / 1000000000n;
+              }
+              else {
+                inputAmountWei = BigInt(Math.floor(Number(amountTokenWei) * (Number(token.price) || 0) * 0.90 * (1 - safePct(sellSlippageValue) / 100))) || 1n
+              }
+            }
+            const actions: any = []
+            const settler = settings.chainConfig[activechain].zeroXSettler as `0x${string}`
+            const sellToken = token.id as `0x${string}`
+            const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
+            if ((token?.allowances?.[address.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
+              const nonce = token?.allowances?.[address.toLowerCase()]?.nonce ?? 0n;
+
+              const signature = await (signTypedDataUnified as any)(
+                {
+                  domain: {
+                    name: token.name,
+                    version: '1',
+                    chainId: activechain,
+                    verifyingContract: sellToken,
+                  },
+                  types: {
+                    Permit: [
+                      { name: 'owner', type: 'address' },
+                      { name: 'spender', type: 'address' },
+                      { name: 'value', type: 'uint256' },
+                      { name: 'nonce', type: 'uint256' },
+                      { name: 'deadline', type: 'uint256' },
+                    ],
+                  },
+                  primaryType: 'Permit',
+                  message: {
+                    owner: address,
+                    spender: settings.chainConfig[activechain].zeroXAllowanceHolder,
+                    value: 115792089237316195423570985008687907853269984665640564039457584007913129639935n,
+                    nonce,
+                    deadline,
+                  },
+                }
+              )
+
+              const sigHex = signature.slice(2)
+              const r = (`0x${sigHex.slice(0, 64)}`) as `0x${string}`
+              const s = (`0x${sigHex.slice(64, 128)}`) as `0x${string}`
+              const v = Number(`0x${sigHex.slice(128, 130)}`)
+
+              actions.push(encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'BASIC',
+                args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                  abi: CrystalDataHelperAbi,
+                  functionName: 'tryPermit',
+                  args: [
+                    sellToken,
+                    address as `0x${string}`,
+                    settings.chainConfig[activechain].zeroXAllowanceHolder,
+                    115792089237316195423570985008687907853269984665640564039457584007913129639935n,
+                    deadline,
+                    v,
+                    r,
+                    s
+                  ],
+                })],
+              }))
+            }
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: ['0x0000000000000000000000000000000000000000', 0n, settings.chainConfig[activechain].balancegetter, 0n, encodeFunctionData({
+                abi: CrystalDataHelperAbi,
+                functionName: 'crystalExactInSell',
+                args: [settings.chainConfig[activechain].zeroXAllowanceHolder, address as `0x${string}`, sellContractAddress, amountTokenWei, inputAmountWei, sellToken, settler, deadline],
+              })],
+            }))
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+            }))
+            actions.push(encodeFunctionData({
+              abi: zeroXActionsAbi,
+              functionName: 'BASIC',
+              args: [settings.chainConfig[activechain].eth, 10000n, address as `0x${string}`, 0n, '0x'],
+            }))
+            sellUo = {
+              target: settings.chainConfig[activechain].zeroXAllowanceHolder as `0x${string}`,
+              data: encodeFunctionData({
+                abi: zeroXActionsAbi,
+                functionName: 'exec',
+                args: [settings.chainConfig[activechain].balancegetter, sellToken, 115792089237316195423570985008687907853269984665640564039457584007913129639935n, settler, encodeFunctionData({
+                  abi: zeroXAbi,
+                  functionName: 'execute',
+                  args: [{
+                    recipient: address as `0x${string}`,
+                    buyToken: '0x0000000000000000000000000000000000000000' as `0x${string}`,
+                    minAmountOut: BigInt(0n),
+                  }, actions, '0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'],
+                })],
+              }),
+              value: 0n,
+            };
+          }
+        }
+
+        walletPopup.updateTransactionConfirming(
+          txId,
+          tradeAmount,
+          sellInputMode == 'percentage' ? '%' : 'MON',
+          token.symbol,
+        );
+
+        await sendUserOperationAsync(
+          { uo: sellUo },
+          0n,
+          BigInt(Math.round(safeGwei(sellPriorityFee) * 1e9)),
+        );
+
+        walletPopup.updateTransactionSuccess(txId, {
+          tokenAmount: Number(tradeAmount),
+          tokenSymbol: token.symbol,
+          currencyUnit: 'MON',
         });
+
+        terminalRefetch();
+        playTradeSound(false);
       }
-    },
-    [
-      sendUserOperationAsync,
-      selectedWallets,
-      subWallets,
-      oneCTSigner,
-      getMaxSpendableWei,
-      address,
-      connected,
-      nonces,
-      activechain,
-    ],
-  );
+
+      setTradeAmount('');
+      setSliderPercent(0);
+    } catch (e: any) {
+      console.error(e);
+      walletPopup.updateTransactionError(
+        txId! || `${'sell'}-${Date.now()}`,
+        txErrorMessage(e, walletPopup.texts.PLEASE_TRY_AGAIN),
+      );
+    } finally {
+      setIsSigning(false);
+    }
+  }, [connected, userchain, activechain, walletPopup, handleSetChain, oneCTSigner, selectedWallets, subWallets, address, sendUserOperationAsync, terminalRefetch, playTradeSound, signTypedDataAsync, walletTokenBalances]);
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
@@ -11177,8 +12543,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           const obBase = settings.backend;
           const [openRes, allRes, tradesRes] = await Promise.all([
             fetch(`${obBase}/orderbook/open/${obWallet}`),
-            fetch(`${obBase}/orderbook/orders/${obWallet}?limit=1000`),
-            fetch(`${obBase}/orderbook/trades/${obWallet}?limit=1000`),
+            fetch(`${obBase}/orderbook/orders/${obWallet}?limit=500`),
+            fetch(`${obBase}/orderbook/trades/${obWallet}?limit=500`),
           ]);
           if (!openRes.ok || !allRes.ok || !tradesRes.ok) throw new Error('orderbook backend unavailable');
           const [openBody, allBody, tradesBody] = await Promise.all([
@@ -15770,7 +17136,270 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           !connected ? (
             <div ref={popupref} className="connect-wallet-background unconnected">
               <div className="connect-wallet-content-container">
-                <ConnectWalletCard />
+                <div className="wallet-header-container">
+                  <h2 className="connect-wallet-title">
+                    {t('connectWallet')}
+                  </h2>
+                  <button
+                    className="disconnected-wallet-close-button"
+                    onClick={() => {
+                      setpopup(0);
+                      settokenString('');
+                    }}
+                  >
+                    <img
+                      src={closebutton}
+                      className="close-button-icon"
+                    />
+                  </button>
+                </div>
+                <div className="connect-wallet-divider"> </div>
+                <div className="connect-wallet-content">
+                  {accountKitConnectors.slice(5).filter(connector => connector.name !== "Backpack" && connector.name !== "Tomo" && connector.name !== "HaHa Wallet" && connector.name !== "Rabby Wallet").length > 0 && (
+                    <>
+                      <div className="installed-wallet-section-title">
+                        {t('installed')}
+                      </div>
+                      {accountKitConnectors.slice(5).filter(connector => connector.name !== "Backpack" && connector.name !== "Tomo" && connector.name !== "HaHa Wallet" && connector.name !== "Rabby Wallet").map((connector) => (
+                        <button
+                          key={connector.id}
+                          className={`wallet-option ${accountKitConnectors.slice(5).includes(connector) ? 'installed' : ''}`}
+                          onClick={() => {
+                            setSelectedConnector(connector);
+                            setpopup(6);
+                            setTimeout(async () => {
+                              try {
+                                await connectAccountKit({
+                                  connector,
+                                  chainId: activechain as any,
+                                });
+                                setpopup(0);
+                                setSelectedConnector(null);
+                              } catch {
+                                setpopup(4);
+                                setSelectedConnector(null);
+                              }
+                            }, 500);
+                          }}
+                        >
+                          <img
+                            className="connect-wallet-icon"
+                            src={
+                              connector.name === 'Phantom'
+                                ? walletphantom: walletinjected
+                            }
+                          />
+                          <span className="wallet-name">
+                            {connector.name}
+                          </span>
+                        </button>
+                      ))}
+                    </>
+                  )}
+
+                  <div className="popular-wallet-section-title">
+                    {t('popular')}
+                  </div>
+                  {accountKitConnectors.find(connector => connector.name === "Rabby Wallet") ? <button
+                    className={`wallet-option`}
+                    onClick={() => {
+                      let connector = accountKitConnectors.find(connector => connector.name === "Rabby Wallet") || accountKitConnectors[5]
+                      setSelectedConnector(connector);
+                      setpopup(6);
+                      setTimeout(async () => {
+                        try {
+                          await connectAccountKit({
+                            connector,
+                            chainId: activechain as any,
+                          });
+                          setpopup(0);
+                          setSelectedConnector(null);
+                        } catch {
+                          setpopup(4);
+                          setSelectedConnector(null);
+                        }
+                      }, 500);
+                    }}
+                  >
+                    <img
+                      className="connect-wallet-icon"
+                      src={
+                        walletrabby
+                      }
+                    />
+                    <span className="wallet-name">
+                      {'Rabby Wallet'}
+                    </span>
+                  </button> : <a
+                    className={`wallet-option`}
+                    href="https://rabby.io/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <img
+                      className="connect-wallet-icon"
+                      src={
+                        walletrabby
+                      }
+                    />
+                    <span className="wallet-name">
+                      {'Rabby Wallet'}
+                    </span>
+                  </a>}
+                  {accountKitConnectors.find(connector => connector.name === "Backpack") ? <button
+                    className={`wallet-option`}
+                    onClick={() => {
+                      let connector = accountKitConnectors.find(connector => connector.name === "Backpack") || accountKitConnectors[5]
+                      setSelectedConnector(connector);
+                      setpopup(6);
+                      setTimeout(async () => {
+                        try {
+                          await connectAccountKit({
+                            connector,
+                            chainId: activechain as any,
+                          });
+                          setpopup(0);
+                          setSelectedConnector(null);
+                        } catch {
+                          setpopup(4);
+                          setSelectedConnector(null);
+                        }
+                      }, 500);
+                    }}
+                  >
+                    <img
+                      className="connect-wallet-icon"
+                      src={
+                        walletbackpack
+                      }
+                    />
+                    <span className="wallet-name">
+                      {'Backpack'}
+                    </span>
+                  </button> : <a
+                    className={`wallet-option`}
+                    href="https://backpack.app/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <img
+                      className="connect-wallet-icon"
+                      src={
+                        walletbackpack
+                      }
+                    />
+                    <span className="wallet-name">
+                      {'Backpack'}
+                    </span>
+                  </a>}
+                  {accountKitConnectors.find(connector => connector.name === "MetaMask") ? <button
+                    className={`wallet-option`}
+                    onClick={() => {
+                      let connector = accountKitConnectors.find(connector => connector.name === "MetaMask") || accountKitConnectors[5]
+                      setSelectedConnector(connector);
+                      setpopup(6);
+                      setTimeout(async () => {
+                        try {
+                          await connectAccountKit({
+                            connector,
+                            chainId: activechain as any,
+                          });
+                          setpopup(0);
+                          setSelectedConnector(null);
+                        } catch {
+                          setpopup(4);
+                          setSelectedConnector(null);
+                        }
+                      }, 500);
+                    }}
+                  >
+                    <img
+                      className="connect-wallet-icon"
+                      src={
+                        walletmetamask
+                      }
+                    />
+                    <span className="wallet-name">
+                      {'MetaMask'}
+                    </span>
+                  </button> : <a
+                    className={`wallet-option`}
+                    href="https://metamask.io/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <img
+                      className="connect-wallet-icon"
+                      src={
+                        walletmetamask
+                      }
+                    />
+                    <span className="wallet-name">
+                      {'MetaMask'}
+                    </span>
+                  </a>}
+                  <div className="popular-wallet-section-title">
+                    {t('installed')}
+                  </div>
+                  {accountKitConnectors.slice(0, 5).map((connector) => (
+                    <button
+                      key={connector.id}
+                      className={`wallet-option ${accountKitConnectors.slice(5).includes(connector) ? 'installed' : ''}`}
+                      onClick={() => {
+                        setSelectedConnector(connector);
+                        setpopup(6);
+                        setTimeout(async () => {
+                          try {
+                            await connectAccountKit({
+                              connector,
+                              chainId: activechain as any,
+                            });
+                            setpopup(0);
+                            setSelectedConnector(null);
+                          } catch {
+                            setpopup(4);
+                            setSelectedConnector(null);
+                          }
+                        }, 500);
+                      }}
+                    >
+                      <img
+                        className="connect-wallet-icon"
+                        src={
+                          connector.name === 'Rabby Wallet'
+                          ? walletrabby
+                          : connector.name === 'MetaMask'
+                          ? walletmetamask
+                          : connector.name === 'Coinbase Wallet'
+                          ? walletcoinbase
+                          : connector.name === 'WalletConnect'
+                            ? walletconnect
+                            : connector.name === 'Safe'
+                              ? walletsafe
+                              : walletinjected
+                        }
+                      />
+                      <span className="wallet-name">
+                        {connector.name}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="wallet-footer-container">
+                <div className="wallet-footer-text">
+                  <span>
+                    {t('noWallet') + ' '}
+                    <a
+                      href="https://docs.crystal.exchange/trading/onboarding"
+                      className="wallet-footer-link"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {t('createWallet')}
+                    </a>
+                  </span>
+                </div>
               </div>
             </div>
           ) : (
@@ -20173,7 +21802,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               monUsdPrice={monUsdPrice}
               blacklistItems={blacklistItems}
               onTokenClick={handleTokenClick}
-              onQuickBuy={handleQuickBuy}
+              onQuickBuy={handleBuy}
               sendUserOperationAsync={sendUserOperationAsync}
               quickAmounts={quickAmounts}
               setQuickAmount={setQuickAmount}
@@ -26883,6 +28512,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 setSelectedWallets={setSelectedWallets}
                 createSubWallet={createSubWallet}
                 setOneCTDepositAddress={setOneCTDepositAddress}
+                handleBuy={handleBuy}
               />
             }
           />
@@ -26920,8 +28550,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 terminalRefetch={terminalRefetch}
                 setTokenData={setTokenData}
                 monUsdPrice={monUsdPrice}
-                buyPresets={buyPresetsWithAmount}
-                sellPresets={sellPresets}
                 monPresets={monPresets}
                 setMonPresets={setMonPresets}
                 onTokenDataChange={setCurrentTokenData}
@@ -26961,6 +28589,22 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 sellToken={sellToken}
                 setSellToken={setSellToken}
                 usedRefAddress={usedRefAddress}
+                handleBuy={handleBuy}
+                handleSell={handleSell}
+                settingsMode={settingsMode}
+                setSettingsMode={setSettingsMode}
+                selectedBuyPreset={selectedBuyPreset}
+                selectedSellPreset={selectedSellPreset}
+                handleBuyPresetSelect={handleBuyPresetSelect}
+                handleSellPresetSelect={handleSellPresetSelect}
+                buySlippageValue={buySlippageValue}
+                setBuySlippageValue={setBuySlippageValue}
+                buyPriorityFee={buyPriorityFee}
+                setBuyPriorityFee={setBuyPriorityFee}
+                sellSlippageValue={sellSlippageValue}
+                setSellSlippageValue={setSellSlippageValue}
+                sellPriorityFee={sellPriorityFee}
+                setSellPriorityFee={setSellPriorityFee}
               />
             }
           />
@@ -27197,6 +28841,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 nonces={nonces}
                 setOneCTDepositAddress={setOneCTDepositAddress}
                 positions={memePositions}
+                handleSell={handleSell}
+                sellSlippageValue={sellSlippageValue}
+                sellPriorityFee={sellPriorityFee}
                 monUsdPrice={monUsdPrice}
                 selectedWallets={selectedWallets}
                 setSelectedWallets={setSelectedWallets}
@@ -27208,7 +28855,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             } />
           <Route path="/trackers"
             element={
-              <Tracker
+              !trackerAccessReady ? (
+                <div className="tracker-container tracker-access-gate">
+                  <div className="tracker-empty-content">
+                    <h4>Unlock Trackers</h4>
+                    <p>Sign the message to view and add tracked wallets.</p>
+                    <div className="tracker-access-actions">
+                      <button className="tracker-cta-button" onClick={() => scaAddress ? requestTrackerAccess() : setpopup(4)} disabled={isTrackerAccessSigning}>
+                        {isTrackerAccessSigning ? 'Waiting for signature...' : scaAddress ? 'Sign Message' : 'Connect Wallet'}
+                      </button>
+                      <button className="tracker-access-leave-button" onClick={() => navigate('/market')}>Return</button>
+                    </div>
+                  </div>
+                </div>
+              ) : <Tracker
                 setOpenPortfolioWallet={setOpenPortfolioWallet}
                 trackedWallets={trackedWallets}
                 onWalletsChange={setTrackedWallets}
@@ -27237,7 +28897,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 onMarketSelect={onMarketSelect}
                 setSendTokenIn={setSendTokenIn}
                 trackedWalletsRef={trackedWalletsRef}
-                onQuickBuy={handleQuickBuy}
+                onQuickBuy={handleBuy}
                 sharedQuickAmounts={quickAmounts}
                 loadingTokens={teLoading}
               />
@@ -27430,7 +29090,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         </Routes>
         </Suspense>
         <TrackerWidget
-          isOpen={isTrackerWidgetOpen}
+          isOpen={isTrackerWidgetOpen && trackerAccessReady}
           onClose={() => setIsTrackerWidgetOpen(false)}
           ownerAddress={scaAddress}
           onSnapChange={handleTrackerWidgetSnapChange}
@@ -27451,14 +29111,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             chainId: userchain,
           }}
           terminalRefetch={terminalRefetch}
-          onQuickBuy={handleQuickBuy}
+          onQuickBuy={handleBuy}
           quickAmounts={quickAmounts}
           setQuickAmount={setQuickAmount}
           activePresets={activePresets}
           setActivePreset={setActivePreset}
           loadingTokens={teLoading}
         />
-        <SpectraWidget
+        {/* <SpectraWidget
           isOpen={isSpectraWidgetOpen}
           onClose={() => setIsSpectraWidgetOpen(false)}
           onSnapChange={handleSpectraWidgetSnapChange}
@@ -27499,7 +29159,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           dispatch={dispatch}
           pausedTokenQueueRef={pausedTokenQueueRef}
           pausedColumnRef={pausedColumnRef}
-        />
+        /> */}
         <PNLWidget
           isOpen={isPNLWidgetOpen}
           onClose={() => setIsPNLWidgetOpen(false)}
@@ -27507,7 +29167,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         />
         <WalletTrackerWidget
           setOpenPortfolioWallet={setOpenPortfolioWallet}
-          isOpen={isWalletTrackerWidgetOpen}
+          isOpen={isWalletTrackerWidgetOpen && trackerAccessReady}
           onClose={() => setIsWalletTrackerWidgetOpen(false)}
           onSnapChange={handleWalletTrackerWidgetSnapChange}
           trackedWallets={trackedWallets}
@@ -27544,8 +29204,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         address={address}
         activeChain={activechain}
         monUsdPrice={monUsdPrice}
-        isTrackerWidgetOpen={isTrackerWidgetOpen}
+        isTrackerWidgetOpen={isTrackerWidgetOpen && trackerAccessReady}
         onToggleTrackerWidget={setIsTrackerWidgetOpen}
+        trackerAccessEnabled={trackerAccessReady}
         isSpectraWidgetOpen={isSpectraWidgetOpen}
         onToggleSpectraWidget={(open: any) => {
           if (!open && spectraWidgetSnap) {
@@ -27556,12 +29217,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }}
         isPNLWidgetOpen={isPNLWidgetOpen}
         onTogglePNLWidget={setIsPNLWidgetOpen}
-        isWalletTrackerWidgetOpen={isWalletTrackerWidgetOpen}
+        isWalletTrackerWidgetOpen={isWalletTrackerWidgetOpen && trackerAccessReady}
         onToggleWalletTrackerWidget={setIsWalletTrackerWidgetOpen}
         setpopup={setpopup}
         createSubWallet={createSubWallet}
         activeWalletPrivateKey={oneCTSigner}
         setOneCTDepositAddress={setOneCTDepositAddress}
+        activePreset={settingsMode === 'buy' ? selectedBuyPreset : selectedSellPreset}
       />
     </div>
   );

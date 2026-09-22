@@ -51,8 +51,14 @@ export const useTrackedWalletStorage = (
   requestAccess: boolean,
 ) => {
   const [trackedWallets, setTrackedWalletsState] = useState<TrackedWallet[]>([]);
+  const [trackerAccessRejected, setTrackerAccessRejected] = useState(false);
+  const [trackerAccessReady, setTrackerAccessReady] = useState(() => !!readStoredTrackerKey(walletAddress));
+  const [isTrackerAccessSigning, setIsTrackerAccessSigning] = useState(false);
+  const [trackerAccessRequest, setTrackerAccessRequest] = useState(0);
   const trackedWalletsRef = useRef<TrackedWallet[]>([]);
   const ownerRef = useRef("");
+  const attemptedOwnerRef = useRef("");
+  const accessRejectedRef = useRef(false);
   const trackerKeyRef = useRef<string | null>(null);
   const readyRef = useRef(false);
   const saveTimerRef = useRef<number | null>(null);
@@ -70,6 +76,10 @@ export const useTrackedWalletStorage = (
 
     let key = trackerKeyRef.current || readStoredTrackerKey(ownerRef.current);
     if (!key && ownerRef.current) {
+      if (accessRejectedRef.current) {
+        writePendingWallets(wallets);
+        return;
+      }
       try {
         key = await ensureTrackerKey(ownerRef.current, signMessageRef.current);
       } catch {
@@ -108,11 +118,22 @@ export const useTrackedWalletStorage = (
     [persist],
   );
 
+  const requestTrackerAccess = useCallback(() => {
+    attemptedOwnerRef.current = "";
+    accessRejectedRef.current = false;
+    setTrackerAccessRequest((request) => request + 1);
+  }, []);
+
   useEffect(() => {
     const owner = normalizeWalletAddress(walletAddress);
     if (ownerRef.current !== owner) {
       ownerRef.current = owner;
       trackerKeyRef.current = null;
+      attemptedOwnerRef.current = "";
+      accessRejectedRef.current = false;
+      setTrackerAccessReady(!!readStoredTrackerKey(owner));
+      setTrackerAccessRejected(false);
+      setIsTrackerAccessSigning(false);
       readyRef.current = false;
       saveRevisionRef.current += 1;
       if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
@@ -134,12 +155,25 @@ export const useTrackedWalletStorage = (
       let trackerKey = readStoredTrackerKey(owner);
       if (!trackerKey && !requestAccess) return;
       if (!trackerKey) {
+        if (attemptedOwnerRef.current === owner) return;
+        attemptedOwnerRef.current = owner;
+        setIsTrackerAccessSigning(true);
         try {
-          trackerKey = await ensureTrackerKey(owner, signMessageAsync);
+          trackerKey = await ensureTrackerKey(owner, signMessageRef.current);
         } catch {
+          if (ownerRef.current === owner) {
+            accessRejectedRef.current = true;
+            setTrackerAccessReady(false);
+            setTrackerAccessRejected(true);
+          }
           return;
+        } finally {
+          if (ownerRef.current === owner) setIsTrackerAccessSigning(false);
         }
       }
+      accessRejectedRef.current = false;
+      setTrackerAccessReady(true);
+      setTrackerAccessRejected(false);
       if (cancelled || ownerRef.current !== owner) return;
       try {
         const payload = await fetchEncryptedTrackerWallets(trackerKey, abort.signal);
@@ -177,7 +211,7 @@ export const useTrackedWalletStorage = (
       cancelled = true;
       abort.abort();
     };
-  }, [walletAddress, signMessageAsync, requestAccess]);
+  }, [walletAddress, requestAccess, trackerAccessRequest]);
 
   useEffect(() => {
     const handleUpdate = (event: CustomEvent<{ wallets?: TrackedWallet[] }>) => {
@@ -194,5 +228,5 @@ export const useTrackedWalletStorage = (
     [],
   );
 
-  return { trackedWallets, setTrackedWallets, trackedWalletsRef };
+  return { trackedWallets, setTrackedWallets, trackedWalletsRef, trackerAccessReady, trackerAccessRejected, isTrackerAccessSigning, requestTrackerAccess };
 };

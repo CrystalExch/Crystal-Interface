@@ -127,6 +127,9 @@ interface MemeOrderCenterProps {
   sellToken: any;
   setSellToken: any;
   setOpenPortfolioWallet: React.Dispatch<React.SetStateAction<string>>;
+  handleSell: (tradeAmount: string, token: any, sellInputMode: string, setTradeAmount: any, setSliderPercent: any, setIsSigning: any, sellSlippageValue: any, sellPriorityFee: any) => Promise<void>;
+  sellSlippageValue: string;
+  sellPriorityFee: string;
 }
 
 interface DevToken {
@@ -195,7 +198,7 @@ interface SellPopupProps {
   onClose: () => void;
   onSellAmountChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onSellSliderChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onSellConfirm: () => void;
+  onSellConfirm: (setIsSigning: React.Dispatch<React.SetStateAction<boolean>>) => Promise<void>;
   fmt: (v: number, d?: number) => string;
   currentPrice: number;
   userAddr: string;
@@ -359,7 +362,7 @@ const Tooltip: React.FC<{
   );
 };
 
-const SellPopup: React.FC<SellPopupProps> = ({
+export const SellPopup: React.FC<SellPopupProps> = ({
   showSellPopup,
   sellToken,
   sellAmount,
@@ -534,7 +537,7 @@ const SellPopup: React.FC<SellPopupProps> = ({
             onClick={async () => {
               setIsLoading(true);
               try {
-                await onSellConfirm();
+                await onSellConfirm(setIsLoading);
               } catch (error) {
                 console.error('Sell transaction failed:', error);
               } finally {
@@ -550,7 +553,7 @@ const SellPopup: React.FC<SellPopupProps> = ({
             {isLoading ? (
               <div className="meme-button-spinner"></div>
             ) : (
-              `Instantly Sell $${sellToken.symbol}`
+              `Sell $${sellToken.symbol}`
             )}
           </button>
         </div>
@@ -612,7 +615,10 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
   onShareDataSelected,
   sellToken,
   setSellToken,
-  setOpenPortfolioWallet
+  setOpenPortfolioWallet,
+  handleSell,
+  sellSlippageValue,
+  sellPriorityFee
 }) => {
   const { t } = useLanguage();
 
@@ -1036,15 +1042,30 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
     setSellSliderPercent(0);
   };
 
-  const handleSellConfirm = async () => {
+  const handleSellConfirm = async (setIsSigning: React.Dispatch<React.SetStateAction<boolean>>) => {
     if (
       sellToken &&
       sellAmount &&
       parseFloat(sellAmount) > 0 &&
-      onSellPosition
+      handleSell
     ) {
       try {
-        await onSellPosition(sellToken, sellAmount, false);
+        await handleSell(
+          sellAmount,
+          {
+            ...(tokenList.find((item: any) => String(item.id).toLowerCase() === String(sellToken.tokenId).toLowerCase()) || token),
+            ...sellToken,
+            id: sellToken.tokenId,
+            image: sellToken.imageUrl || sellToken.metadataCID || token.image,
+            price: sellToken.lastPrice || currentPrice,
+          },
+          'token',
+          setSellAmount,
+          setSellSliderPercent,
+          setIsSigning,
+          sellSlippageValue,
+          sellPriorityFee,
+        );
         setShowSellPopup(false);
         setSellToken({})
         setSellAmount('');

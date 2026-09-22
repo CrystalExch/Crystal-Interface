@@ -733,7 +733,7 @@ export const TokenCardBase: React.FC<{
   monUsdPrice: number;
   handleHideToken: (tokenId: string) => void;
   handleBlacklistDev: (token: any) => void;
-  handleQuickBuy: (token: any, amount: string, buttonType: 'primary' | 'secondary') => void;
+  handleQuickBuy: any;
   hoveredImage: string | null;
   hoveredToken: string | null;
   onImageHover: (tokenId: string) => void;

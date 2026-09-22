@@ -37,6 +37,7 @@ import normalizeTicker from '../../utils/normalizeTicker';
 import { useNavigate } from 'react-router-dom';
 import { readContracts } from '@wagmi/core';
 import { config } from '../../wagmi.ts';
+import { SellPopup } from '../MemeInterface/MemeOrderCenter/MemeOrderCenter';
 
 const Tooltip: React.FC<{
   content: string;
@@ -311,6 +312,9 @@ interface PortfolioProps {
   onPnlShare?: (data: any) => void;
   openEditOrderPopup: (order: any) => void;
   openEditOrderSizePopup: (order: any) => void;
+  handleSell: (tradeAmount: string, token: any, sellInputMode: string, setTradeAmount: any, setSliderPercent: any, setIsSigning: any, sellSlippageValue: any, sellPriorityFee: any) => Promise<void>;
+  sellSlippageValue: string;
+  sellPriorityFee: string;
 }
 
 type PortfolioTab = 'spot' | 'Perpetuals' | 'wallets' | 'trenches' | 'predict';
@@ -391,7 +395,10 @@ const Portfolio: React.FC<PortfolioProps> = ({
   activeWalletPrivateKey,
   onPnlShare,
   openEditOrderPopup,
-  openEditOrderSizePopup
+  openEditOrderSizePopup,
+  handleSell,
+  sellSlippageValue,
+  sellPriorityFee
 }) => {
   const { t } = useLanguage();
 
@@ -534,6 +541,47 @@ const Portfolio: React.FC<PortfolioProps> = ({
     }
   };
   const [activeTab, setActiveTab] = useState<PortfolioTab>(() => localStorage.getItem('portfolio_active_tab') as PortfolioTab || 'spot');
+  const [portfolioSellToken, setPortfolioSellToken] = useState<any>(null);
+  const [sellAmount, setSellAmount] = useState('');
+  const [sellSliderPercent, setSellSliderPercent] = useState(0);
+
+  const handleSellSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const percent = Number(e.target.value);
+    setSellSliderPercent(percent);
+    setSellAmount((((typeof portfolioSellToken.remainingTokens === 'bigint' ? Number(portfolioSellToken.remainingTokens) / 1e18 : Number(portfolioSellToken.remainingTokens || 0)) * (portfolioSellToken.lastPrice || 0) * percent) / 100).toFixed(2));
+  };
+
+  const handleSellAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSellAmount(e.target.value);
+    const maxAmount = (typeof portfolioSellToken.remainingTokens === 'bigint' ? Number(portfolioSellToken.remainingTokens) / 1e18 : Number(portfolioSellToken.remainingTokens || 0)) * (portfolioSellToken.lastPrice || 0);
+    setSellSliderPercent(maxAmount > 0 ? Math.min(100, Math.max(0, Number(e.target.value) / maxAmount * 100)) : 0);
+  };
+
+  const handleSellConfirm = async (setIsSigning: React.Dispatch<React.SetStateAction<boolean>>) => {
+    let sold = false;
+    await handleSell(
+      sellAmount,
+      {
+        ...portfolioSellToken,
+        id: portfolioSellToken.tokenId,
+        image: portfolioSellToken.imageUrl || portfolioSellToken.metadataCID,
+        price: portfolioSellToken.lastPrice,
+        migrated: !!portfolioSellToken.market,
+        status: portfolioSellToken.market ? 'graduated' : portfolioSellToken.status ?? 'new',
+      },
+      'mon',
+      (value: React.SetStateAction<string>) => {
+        sold = true;
+        setSellAmount(value);
+      },
+      setSellSliderPercent,
+      setIsSigning,
+      sellSlippageValue,
+      sellPriorityFee,
+    );
+    if (sold) setPortfolioSellToken(null);
+  };
+  
   const [activeSection, setActiveSection] = useState<
     'orders' | 'tradeHistory' | 'orderHistory'
   >('orders');
@@ -2738,7 +2786,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
             const hasInsufficientGas = balanceWei > 0n && balanceWei <= gasReserve;
 
             return (
-              <Tooltip content={hasInsufficientGas ? "Not enough for gas, transactions will revert" : "MON Balance"}>
+              <Tooltip content={hasInsufficientGas ? "Insufficient balance for gas" : "MON Balance"}>
                 <div className={`wallet-drag-balance ${isBlurred ? 'blurred' : ''} ${hasInsufficientGas ? 'insufficient-gas' : ''}`}>
                   <img src={monadicon} className="wallet-drag-balance-mon-icon" alt="MON" />
                   {getWalletBalance(wallet.address).toFixed(2)}
@@ -4394,7 +4442,9 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                       <button
                                         className="meme-portfolio-action-btn"
                                         onClick={() => {
-                                          onSellPosition(p, (p.remainingTokens * (p.lastPrice || 0)).toString());
+                                          setPortfolioSellToken(p);
+                                          setSellAmount('');
+                                          setSellSliderPercent(0);
                                         }}
                                       >
                                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></svg>
@@ -4908,7 +4958,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
                                         }
                                       }}
                                     >
-                                      <svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="16" height="16">
+                                      <svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="14" height="14">
                                         <path d="M 31.964844 2.0078125 A 2 2 0 0 0 30.589844 2.5898438 L 20.349609 12.820312 A 2.57 2.57 0 0 0 19.910156 13.470703 A 2 2 0 0 0 21.759766 16.240234 L 30 16.240234 L 30 39.779297 A 2 2 0 0 0 34 39.779297 L 34 16.240234 L 42.25 16.240234 A 2 2 0 0 0 43.660156 12.820312 L 33.410156 2.5898438 A 2 2 0 0 0 31.964844 2.0078125 z M 4 21.619141 A 2 2 0 0 0 2 23.619141 L 2 56 A 2 2 0 0 0 4 58 L 60 58 A 2 2 0 0 0 62 56 L 62 23.619141 A 2 2 0 0 0 60 21.619141 L 44.269531 21.619141 A 2 2 0 0 0 44.269531 25.619141 L 58 25.619141 L 58 54 L 6 54 L 6 25.619141 L 19.730469 25.619141 A 2 2 0 0 0 19.730469 21.619141 L 4 21.619141 z" />
                                       </svg>
                                     </button>
@@ -5223,6 +5273,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
         <div className="portfolio-content-container">
           {renderTabContent()}
         </div>
+        {portfolioSellToken && <SellPopup showSellPopup sellToken={portfolioSellToken} sellAmount={sellAmount} sellSliderPercent={sellSliderPercent} onClose={() => setPortfolioSellToken(null)} onSellAmountChange={handleSellAmountChange} onSellSliderChange={handleSellSliderChange} onSellConfirm={handleSellConfirm} fmt={fmt} currentPrice={portfolioSellToken.lastPrice || 0} userAddr={address} subWallets={subWallets} walletTokenBalances={walletTokenBalances} tokendict={tokendict} />}
       </div>
     );
   } else {
@@ -5281,6 +5332,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
         <div className="portfolio-content-container">
           {renderTabContent()}
         </div>
+        {portfolioSellToken && <SellPopup showSellPopup sellToken={portfolioSellToken} sellAmount={sellAmount} sellSliderPercent={sellSliderPercent} onClose={() => setPortfolioSellToken(null)} onSellAmountChange={handleSellAmountChange} onSellSliderChange={handleSellSliderChange} onSellConfirm={handleSellConfirm} fmt={fmt} currentPrice={portfolioSellToken.lastPrice || 0} userAddr={address} subWallets={subWallets} walletTokenBalances={walletTokenBalances} tokendict={tokendict} />}
       </div>
     );
 

@@ -6,8 +6,6 @@ import { settings } from "./settings";
 const uiConfig: AlchemyAccountsUIConfig = {
   illustrationStyle: "outline",
   auth: {
-    // wallet only: the alchemy signer sections (email otp, passkey, google, discord, twitter)
-    // are parked, external wallets are the whole card
     sections: [[{"type":"external_wallets","walletConnect":{"projectId":"0597989b7e463d2a373445b8fe44d4a3"}}]],
     addPasskeyOnSignup: false,
   },

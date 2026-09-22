@@ -112,6 +112,10 @@
   filter: brightness(0) saturate(100%) invert(89%) sepia(8%) saturate(1008%) hue-rotate(201deg) brightness(103%) contrast(101%);
 }
 
+.footer-widget-button.disabled {
+  opacity: 0.45;
+}
+
 .footer-widget-icon{
   height: 16px;
   margin-right: 4px;
@@ -345,10 +349,4 @@
   transform: translateY(0);
   margin-top: 4px;
   margin-bottom: 0;
-}
-
-.footer-widget-button.is-parked {
-  cursor: default;
-  opacity: 0.35;
-  pointer-events: none;
 }

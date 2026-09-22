@@ -1028,7 +1028,7 @@
 .header-wallet-dropdown-subwallets-header .wallet-dropdown-action-btn {
   width: 100%;
   justify-content: center;
-  border: 1px solid rgba(179, 184, 249, 0.14);
+  border: 1px solid rgba(179, 184, 249, 0.15);
   background: rgba(179, 184, 249, 0.05);
   padding: 8px 10px;
   min-width: 0;
@@ -1042,7 +1042,7 @@
 }
 
 .header-wallet-dropdown-subwallets-header .wallet-dropdown-action-btn:hover {
-  background: rgba(179, 184, 249, 0.12);
+  background: rgba(179, 184, 249, 0.1);
 }
 
 .wallet-dropdown-value-mon {

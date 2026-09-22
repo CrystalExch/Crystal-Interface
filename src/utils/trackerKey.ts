@@ -11,10 +11,10 @@ const trackerKeyMessage = (walletAddress: string) => {
   return [
     `${origin} wants you to unlock trackers for ${walletAddress}.`,
     "",
-    "This signature derives a private key for your encrypted trackers.",
-    "It is not a transaction, it cannot move funds, and it costs no gas.",
+    "This signature allows you to view your tracked wallets and socials.",
+    "It is not a transaction, cannot move funds, and costs no gas.",
     "",
-    "Version: 2",
+    "Version: Crystal v0.0.1 Mainnet",
   ].join("\n");
 };
 

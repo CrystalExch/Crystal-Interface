@@ -12,7 +12,7 @@ interface TrackerWidgetProps extends QuickBuyDeps {
   ownerAddress?: string;
   onSnapChange?: (snapSide: 'left' | 'right' | null, width: number) => void;
   monUsdPrice?: number;
-  onQuickBuy?: (token: any, amount: string, buttonType?: 'primary' | 'secondary') => Promise<void> | void;
+  onQuickBuy?: (tradeAmount: string, token: any, setTradeAmount: any, setSliderPercent: any, setIsSigning: any, buySlippageValue: any, buyPriorityFee: any) => Promise<void>;
   quickAmounts?: Record<'new' | 'graduating' | 'graduated', string>;
   setQuickAmount?: (status: 'new' | 'graduating' | 'graduated', amount: string) => void;
   activePresets?: Record<'new' | 'graduating' | 'graduated', number>;
@@ -421,7 +421,7 @@ const TrackerWidget: React.FC<TrackerWidgetProps> = ({ isOpen, onClose, ownerAdd
                     quickbuyAmount={quickAmounts[alert.token.status]}
                     quickbuyAmountSecond={quickAmounts[alert.token.status]}
                     loadingTokens={loadingTokens}
-                    handleQuickBuy={onQuickBuy ?? (() => {})}
+                    handleQuickBuy={onQuickBuy ?? (async () => {})}
                   />
                 ))
               )}

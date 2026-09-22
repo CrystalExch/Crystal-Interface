@@ -38,6 +38,7 @@ interface FooterProps {
   monUsdPrice: number;
   isTrackerWidgetOpen?: boolean;
   onToggleTrackerWidget: any;
+  trackerAccessEnabled: boolean;
   isSpectraWidgetOpen?: boolean;
   onToggleSpectraWidget?: any;
   isPNLWidgetOpen?: boolean;
@@ -48,6 +49,7 @@ interface FooterProps {
   createSubWallet: any;
   activeWalletPrivateKey: string;
   setOneCTDepositAddress: any;
+  activePreset: number;
 }
 
 const Tooltip: React.FC<{
@@ -212,6 +214,7 @@ const Footer: React.FC<FooterProps> = ({
   monUsdPrice,
   isTrackerWidgetOpen = false,
   onToggleTrackerWidget,
+  trackerAccessEnabled,
   isSpectraWidgetOpen = false,
   onToggleSpectraWidget,
   isPNLWidgetOpen = false,
@@ -221,7 +224,8 @@ const Footer: React.FC<FooterProps> = ({
   setpopup,
   createSubWallet,
   activeWalletPrivateKey,
-  setOneCTDepositAddress
+  setOneCTDepositAddress,
+  activePreset
 }) => {
   const { t } = useLanguage();
 
@@ -421,7 +425,7 @@ const Footer: React.FC<FooterProps> = ({
                 onClick={() => setpopup(37)}
                 style={{ cursor: 'pointer' }}
               >
-                {t('preset1')}
+                {t(`preset${activePreset}`)}
               </div>
             </Tooltip>
             <div ref={dropdownRef} style={{ position: 'relative' }}>
@@ -623,7 +627,7 @@ const Footer: React.FC<FooterProps> = ({
                                 const hasInsufficientGas = balanceWei > 0n && balanceWei <= gasReserve;
 
                                 return (
-                                  <Tooltip content={hasInsufficientGas ? "Not enough for gas, transactions will revert" : "MON Balance"}>
+                                  <Tooltip content={hasInsufficientGas ? "Insufficient balance for gas" : "MON Balance"}>
                                     <div
                                       className={`wallet-dropdown-balance-amount ${hasInsufficientGas ? 'insufficient-gas' : ''}`}
                                     >
@@ -687,19 +691,21 @@ const Footer: React.FC<FooterProps> = ({
 
             </div>
             <div className="widget-toggle-buttons">
-              <Tooltip content="Wallet Tracker">
+              <Tooltip content={trackerAccessEnabled ? 'Wallet Tracker' : 'Login first'}>
                 <div
-                  className={`footer-widget-button is-parked ${isWalletTrackerWidgetOpen ? 'active' : ''}`}
-                  style={{ cursor: 'default' }}
+                  className={`footer-widget-button ${isWalletTrackerWidgetOpen ? 'active' : ''} ${!trackerAccessEnabled ? 'disabled' : ''}`}
+                  onClick={() => trackerAccessEnabled && onToggleWalletTrackerWidget?.(!isWalletTrackerWidgetOpen)}
+                  style={{ cursor: trackerAccessEnabled ? 'pointer' : 'not-allowed' }}
                 >
                   <img src={walleticon} className="footer-widget-icon" />
                   {t('wallet')}
                 </div>
               </Tooltip>
-              <Tooltip content="Twitter Tracker">
+              <Tooltip content={trackerAccessEnabled ? 'Twitter Tracker' : 'Login first'}>
                 <div
-                  className={`footer-widget-button is-parked ${isTrackerWidgetOpen ? 'active' : ''}`}
-                  style={{ cursor: 'default' }}
+                  className={`footer-widget-button ${isTrackerWidgetOpen ? 'active' : ''} ${!trackerAccessEnabled ? 'disabled' : ''}`}
+                  onClick={() => trackerAccessEnabled && onToggleTrackerWidget(!isTrackerWidgetOpen)}
+                  style={{ cursor: trackerAccessEnabled ? 'pointer' : 'not-allowed' }}
                 >
                   <img src={twittericon} className="footer-widget-icon" />
                   Twitter
@@ -707,8 +713,9 @@ const Footer: React.FC<FooterProps> = ({
               </Tooltip>
               <Tooltip content="Spectra">
                 <div
-                  className={`footer-widget-button is-parked ${isSpectraWidgetOpen ? 'active' : ''}`}
-                  style={{ cursor: 'default' }}
+                  className={`footer-widget-button ${isSpectraWidgetOpen ? 'active' : ''} ${true ? 'disabled' : ''}`}
+                  // onClick={() => onToggleSpectraWidget?.(!isSpectraWidgetOpen)}
+                  style={{ cursor: 'not-allowed' }}
                 >
                   <img src={prismicon} className="footer-widget-icon" />
                   {t('spectra')}
@@ -716,8 +723,8 @@ const Footer: React.FC<FooterProps> = ({
               </Tooltip>
               <Tooltip content="Coming Soon!">
                 <div
-                  className="footer-widget-button is-parked"
-                  style={{ cursor: 'default' }}
+                  className={`footer-widget-button ${true ? 'disabled' : ''}`}
+                  style={{ cursor: 'not-allowed' }}
                 >
                   <img src={discovericon} className="footer-widget-icon" />
                   {t('discover')}
@@ -725,8 +732,9 @@ const Footer: React.FC<FooterProps> = ({
               </Tooltip>
               <Tooltip content="Coming Soon!">
                 <div
-                  className={`footer-widget-button is-parked ${isPNLWidgetOpen ? 'active' : ''}`}
-                  style={{ cursor: 'default' }}
+                  className={`footer-widget-button ${isPNLWidgetOpen ? 'active' : ''} ${true ? 'disabled' : ''}`}
+                  // onClick={() => onTogglePNLWidget?.(!isPNLWidgetOpen)}
+                  style={{ cursor: 'not-allowed' }}
                 >
                   <img src={charticon} className="footer-widget-icon" />
                   PnL

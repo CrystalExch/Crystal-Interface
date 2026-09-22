@@ -99,7 +99,7 @@ interface TrackerProps {
   onMarketSelect?: (market: any) => void;
   setSendTokenIn?: (token: any) => void;
   trackedWalletsRef?: any;
-  onQuickBuy?: (token: any, amount: string, buttonType?: 'primary' | 'secondary') => Promise<void> | void;
+  onQuickBuy?: (tradeAmount: string, token: any, setTradeAmount: any, setSliderPercent: any, setIsSigning: any, buySlippageValue: any, buyPriorityFee: any) => Promise<void>;
   sharedQuickAmounts?: Record<TradeStatus, string>;
   loadingTokens?: Set<string>;
   setOpenPortfolioWallet: React.Dispatch<React.SetStateAction<string>>;
@@ -548,20 +548,28 @@ const Tracker: React.FC<TrackerProps> = ({
     if (!onQuickBuy || !trade.tokenAddress) return;
     setBuyingTrade(trade.id);
     try {
-      await onQuickBuy({
-        id: trade.tokenAddress,
-        symbol: trade.token,
-        name: trade.tokenName,
-        image: trade.tokenIcon,
-        price: trade.price,
-        source: trade.launchpad === 'nadfun' ? 'nadfun' : 'crystal',
-        status: trade.status ?? 'new',
-        nadfunVersion: trade.nadfunVersion,
-      }, amount);
+      await onQuickBuy(
+        amount,
+        {
+          id: trade.tokenAddress,
+          symbol: trade.token,
+          name: trade.tokenName,
+          image: trade.tokenIcon,
+          price: trade.price,
+          source: trade.launchpad === 'nadfun' ? 'nadfun' : 'crystal',
+          status: trade.status ?? 'new',
+          nadfunVersion: trade.nadfunVersion,
+        },
+        () => {},
+        () => {},
+        (loading: boolean) => setBuyingTrade(loading ? trade.id : null),
+        buyPresets[activePresets[(trade.status ?? 'new') as TradeStatus]]?.slippage,
+        buyPresets[activePresets[(trade.status ?? 'new') as TradeStatus]]?.priority,
+      );
     } finally {
       setBuyingTrade(null);
     }
-  }, [onQuickBuy]);
+  }, [onQuickBuy, buyPresets, activePresets]);
 
   useEffect(() => {
     const fetchAllBalances = async () => {
@@ -1689,7 +1697,7 @@ const Tracker: React.FC<TrackerProps> = ({
                       quickbuyAmount={sharedQuickAmounts[alert.token.status]}
                       quickbuyAmountSecond={sharedQuickAmounts[alert.token.status]}
                       loadingTokens={loadingTokens}
-                      handleQuickBuy={onQuickBuy ?? (() => {})}
+                      handleQuickBuy={onQuickBuy ?? (async () => {})}
                     />
                   ))
                 )}

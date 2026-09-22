@@ -116,7 +116,7 @@ const Earn: React.FC<EarnProps> = (props) => {
             </button>
           </div>
         </div>
-        {activeTab === 'vaults' && (
+        {/* {activeTab === 'vaults' && (
           <button
             className="create-vault-button"
             onClick={() => {
@@ -130,7 +130,7 @@ const Earn: React.FC<EarnProps> = (props) => {
             <Plus size={16} />
             {t('createVault')}
           </button>
-        )}
+        )} */}
       </div>
 
       <div className="earn-content">

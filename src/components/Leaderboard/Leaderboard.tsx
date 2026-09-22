@@ -350,7 +350,7 @@ const Leaderboard: React.FC<LeaderboardProps> = ({
     <div className={`leaderboard-container ${loading ? 'is-loading' : ''}`}>
       {true && (
         <div className="connect-wallet-overlay">
-          <div className="connect-wallet-content">
+          <div className="lb-connect-wallet-content">
             <h2>{'Coming Soon!'}</h2>
             <p>{'The leaderboard will be updated at the end of the week.'}</p>
             <a

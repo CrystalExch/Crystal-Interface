@@ -6270,7 +6270,7 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
                                   <Tooltip
                                     content={
                                       hasInsufficientGas
-                                        ? 'Not enough for gas, transactions will revert'
+                                        ? 'Insufficient balance for gas'
                                         : 'MON Balance'
                                     }
                                   >

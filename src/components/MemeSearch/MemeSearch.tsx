@@ -86,7 +86,7 @@ interface MemeSearchProps {
     blacklistItems?: Array<{ text: string; type: string }>;
     onTokenClick?: (token: Token) => void;
     onMarketSelect?: (market: Market) => void;
-    onQuickBuy?: (token: Token, amount: string) => void;
+    onQuickBuy?: (tradeAmount: string, token: any, setTradeAmount: any, setSliderPercent: any, setIsSigning: any, buySlippageValue: any, buyPriorityFee: any) => Promise<void>;
     sendUserOperationAsync?: any;
     quickAmounts: { [key: string]: string };
     setQuickAmount: (category: string, amount: string) => void;
@@ -549,7 +549,7 @@ const MemeSearch: React.FC<MemeSearchProps> = ({
     createSubWallet,
     activeWalletPrivateKey,
 }) => {
-  const { t } = useLanguage();
+    const { t } = useLanguage();
 
     const copyToClipboard = useCallback(async (text: string) => {
         const txId = `copy-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -719,7 +719,7 @@ const MemeSearch: React.FC<MemeSearchProps> = ({
         }
     });
 
-const abortRef = useRef<AbortController | null>(null);
+    const abortRef = useRef<AbortController | null>(null);
     const [hoveredToken, setHoveredToken] = useState<string | null>(null);
     const [hoveredImage, setHoveredImage] = useState<string | null>(null);
     const [hiddenTokens, setHiddenTokens] = useState<Set<string>>(new Set());
@@ -867,10 +867,8 @@ const abortRef = useRef<AbortController | null>(null);
     const getCurrentQuickBuyAmount = useCallback(() => {
         const customAmount = quickAmounts?.new;
         if (customAmount && customAmount.trim() !== '') return customAmount;
-        const activePreset = activePresets?.new || 1;
-        const presetAmount = buyPresets?.[activePreset]?.amount;
-        return presetAmount || '5';
-    }, [quickAmounts, activePresets, buyPresets]);
+        return '1000';
+    }, [quickAmounts]);
 
     const totalSelectedBalance = useMemo(() => {
         if (selectedWallets.size === 0) {
@@ -903,9 +901,9 @@ const abortRef = useRef<AbortController | null>(null);
         setBuyingTokens((prev) => new Set(prev).add(token.id));
         try {
             const amount = getCurrentQuickBuyAmount();
-            await onQuickBuy(token, amount);
+            await onQuickBuy(amount, token, ()=>{}, ()=>{}, ()=>{}, buyPresets[activePresets?.new]?.slippage, buyPresets[activePresets?.new]?.priority);
         } catch (e) {
-                } finally {
+        } finally {
             setBuyingTokens((prev) => {
                 const s = new Set(prev);
                 s.delete(token.id);
@@ -1043,6 +1041,7 @@ const abortRef = useRef<AbortController | null>(null);
                 const processedTokens = Array.isArray(rows)
                     ? rows.map((row: any) => mapBackendTokenToUi(row))
                     : [];
+                console.log(processedTokens)
                 if (!controller.signal.aborted) {
                     setSearchTotal(Number(json?.total ?? 0) || 0);
                     setTokens(processedTokens);
@@ -1508,7 +1507,7 @@ const abortRef = useRef<AbortController | null>(null);
                                                                 const hasInsufficientGas = balanceWei > 0n && balanceWei <= gasReserve;
 
                                                                 return (
-                                                                    <Tooltip content={hasInsufficientGas ? 'Not enough for gas, transactions will revert' : 'MON Balance'}>
+                                                                    <Tooltip content={hasInsufficientGas ? 'Insufficient balance for gas' : 'MON Balance'}>
                                                                         <div className={`meme-search-meme-search-wallet-dropdown-balance-amount ${hasInsufficientGas ? 'meme-search-insufficient-gas' : ''}`}>
                                                                             <img src={monadicon} className="meme-search-wallet-dropdown-mon-icon" alt="MON" />
                                                                             {formatNumberWithCommas(balance, 2)}
