@@ -1,0 +1,119 @@
+.crystal-fun-app {
+  --crystal-desktop-right-room: 0px;
+  background: rgb(6, 6, 6);
+  box-sizing: border-box;
+  color: #f8f8f8;
+  flex-shrink: 0;
+  isolation: isolate;
+  min-height: 100%;
+  position: relative;
+}
+
+.crystal-fun-app,
+.crystal-fun-app button,
+.crystal-fun-app input,
+.crystal-fun-app textarea,
+.crystal-fun-app select,
+.crystal-fun-portal,
+.crystal-fun-portal button,
+.crystal-fun-portal input,
+.crystal-fun-portal textarea,
+.crystal-fun-portal select {
+  font-family: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.crystal-fun-app input,
+.crystal-fun-app textarea,
+.crystal-fun-portal input,
+.crystal-fun-portal textarea {
+  user-select: text;
+}
+
+.crystal-fun-app::after {
+  background-color: rgb(6, 6, 6);
+  background-image:
+    linear-gradient(
+      to bottom,
+      rgba(6, 6, 6, 0.2) 0%,
+      rgba(6, 6, 6, 0.22) 48%,
+      rgba(6, 6, 6, 0.76) 78%,
+      rgb(6, 6, 6) 100%
+    ),
+    url('/crystal_burst.png');
+  background-position: center top, center clamp(-307px, -20vw, -216px);
+  background-repeat: no-repeat, no-repeat;
+  background-size: 100% 1024px, clamp(1080px, 100vw, 1536px) auto;
+  content: "";
+  inset: 0;
+  opacity: 0.5;
+  pointer-events: none;
+  position: absolute;
+  z-index: 0;
+}
+
+.crystal-fun-portal {
+  display: contents;
+}
+
+.crystal-fun-main {
+  box-sizing: border-box;
+  min-width: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.crystal-fun-app .crystal-header {
+  inset: auto;
+  margin: 0 auto;
+  padding: 18px 0 0;
+  position: relative;
+  width: min(1060px, calc(100% - 48px));
+  z-index: 2;
+}
+
+.crystal-fun-app .crystal-section-tabs {
+  align-items: center;
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+
+.crystal-fun-app .crystal-section-tab {
+  border-radius: 8px;
+  color: #8b8eb8;
+  font-size: 0.86rem;
+  font-weight: 500;
+  padding: 8px 12px;
+  text-decoration: none;
+  transition: color 0.15s ease, background 0.15s ease;
+  white-space: nowrap;
+}
+
+.crystal-fun-app .crystal-section-tab:hover {
+  color: #d8dcff;
+}
+
+.crystal-fun-app .crystal-section-tab.active {
+  background: rgba(170, 174, 207, 0.12);
+  color: #f8f8f8;
+}
+
+.crystal-fun-app .crystal-header .crystal-search-button {
+  min-width: 240px;
+}
+
+.crystal-fun-app .crystal-fun-main .crystal-board {
+  padding-top: 28px;
+}
+
+@media (max-width: 880px) {
+  .crystal-fun-app .crystal-header {
+    height: auto;
+    padding: 12px 12px 0;
+    width: auto;
+  }
+
+  .crystal-fun-app .crystal-header .crystal-search-button {
+    min-width: 0;
+  }
+}

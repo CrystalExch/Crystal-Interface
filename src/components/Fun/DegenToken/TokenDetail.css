@@ -1,0 +1,2428 @@
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-container {
+  --detail-accent: #aaaecf;
+  --detail-accent-bright: #d8dcff;
+  --detail-text: #f9f9f9;
+  --detail-muted: rgba(241, 241, 241, 0.66);
+  --detail-faint: rgba(241, 241, 241, 0.38);
+  --detail-surface: rgba(22, 22, 22, 0.84);
+  --detail-surface-strong: rgba(15, 15, 15, 0.94);
+  --detail-surface-soft: rgba(255, 255, 255, 0.055);
+  --detail-buy: #78e6ad;
+  --detail-sell: #ff9b9b;
+  --detail-control-bg: rgba(170, 174, 207, 0.2);
+  --detail-control-bg-hover: rgba(170, 174, 207, 0.3);
+  --detail-control-border: 1.5px solid rgba(170, 174, 207, 0.2);
+  --detail-control-ring: 0 0 0 1px rgba(170, 174, 207, 0.6);
+  --detail-shadow: 0 24px 70px rgba(0, 0, 0, 0.26);
+  --detail-glow: inset 0 0 14px rgba(170, 174, 207, 0.2), 0 0 0 1px rgba(241, 241, 241, 0.12);
+  align-items: start;
+  color: var(--detail-text);
+  display: grid;
+  font-family: "Inter Variable", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  gap: 18px 22px;
+  grid-template-areas:
+    "back back"
+    "header rail"
+    "chart rail"
+    "info rail";
+  grid-template-columns: minmax(0, 1fr) clamp(370px, 27vw, 400px);
+  isolation: isolate;
+  margin: 0 auto;
+  min-width: 0;
+  padding: 30px 0 120px;
+  position: relative;
+  width: min(calc(100% - 48px), 1060px);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-container,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-container * {
+  box-sizing: border-box;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-main,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-content {
+  display: contents;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-back-button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--detail-control-bg);
+  border: var(--detail-control-border);
+  border-radius: 999px;
+  box-shadow: var(--detail-control-ring);
+  color: var(--detail-text);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 500;
+  gap: 9px;
+  grid-area: back;
+  justify-self: start;
+  margin: 0 0 2px;
+  min-height: 30px;
+  min-width: 30px;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-back-button span {
+  color: var(--detail-accent-bright);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-back-button:hover {
+  background: var(--detail-control-bg-hover);
+  border-color: rgba(170, 174, 207, 0.34);
+  color: var(--detail-text);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-header {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  gap: 16px;
+  grid-area: header;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 0 0 18px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-token-header {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  gap: 14px;
+  min-width: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-token-image {
+  background: #0d0d0d;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32), var(--detail-glow);
+  display: block;
+  flex: 0 0 68px;
+  height: 68px;
+  object-fit: cover;
+  width: 68px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-token-image-fallback {
+  background: var(--detail-accent);
+  color: #141414;
+  display: grid;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.09em;
+  place-items: center;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-token-info {
+  align-items: flex-start;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-token-name-row {
+  align-items: center;
+  display: flex;
+  gap: 11px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-token-name {
+  color: var(--detail-text);
+  font-size: clamp(1rem, 2.2vw, 1.4rem);
+  font-weight: 500;
+  letter-spacing: -0.07em;
+  line-height: 1.1;
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-token-age {
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 999px;
+  color: var(--detail-muted);
+  flex: 0 0 auto;
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  padding: 5px 9px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-token-symbol {
+  align-items: center;
+  color: var(--detail-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+  font-weight: 500;
+  gap: 6px 10px;
+  line-height: 1.25;
+  margin: 3px 0 0;
+}
+
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-token-ca,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-meta-address,
+:is(.crystal-fun-app, .crystal-fun-portal) .copyable-address {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  line-height: inherit;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  transition: color 160ms ease;
+  white-space: nowrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-token-ca {
+  color: var(--detail-faint);
+  font-size: 0.79rem;
+  font-weight: 500;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-terminal-anchor {
+  display: inline-flex;
+  position: relative;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-terminal-link {
+  align-items: center;
+  color: var(--detail-faint);
+  display: inline-flex;
+  justify-content: center;
+  transition: color 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-terminal-link:hover {
+  color: var(--detail-accent-bright);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-terminal-hint {
+  left: 50%;
+  position: absolute;
+  top: calc(100% + 12px);
+  transform: translateX(-50%);
+  z-index: 20;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-terminal-hint-bubble {
+  align-items: center;
+  animation: fun-detailTerminalHintBounce 1.6s cubic-bezier(0.28, 0.84, 0.42, 1) infinite, fun-detailTerminalHintIn 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  backdrop-filter: blur(14px);
+  background: rgba(31, 31, 31, 0.82);
+  border-radius: 8px;
+  box-shadow: inset 0 0 10px rgba(170, 174, 207, 0.18), 0 0 0 1px rgba(241, 241, 241, 0.12), 0 10px 26px rgba(0, 0, 0, 0.4);
+  color: #f9f9f9;
+  display: flex;
+  font-size: 0.72rem;
+  font-weight: 500;
+  gap: 6px;
+  padding: 5px 7px 5px 11px;
+  position: relative;
+  transform-origin: 50% 0;
+  white-space: nowrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-terminal-hint-arrow {
+  background: rgba(31, 31, 31, 0.94);
+  box-shadow: -1px -1px 0 rgba(241, 241, 241, 0.12);
+  height: 9px;
+  left: 50%;
+  position: absolute;
+  top: -5px;
+  transform: translateX(-50%) rotate(45deg);
+  width: 9px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-terminal-hint-dismiss {
+  background: transparent;
+  border: 0;
+  color: var(--detail-faint);
+  cursor: pointer;
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 0 2px;
+  transition: color 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-terminal-hint-dismiss:hover {
+  color: var(--detail-text);
+}
+
+@keyframes fun-detailTerminalHintIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes fun-detailTerminalHintBounce {
+  0%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-5px); }
+  50% { transform: translateY(0); }
+  65% { transform: translateY(-2px); }
+  80% { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-terminal-hint-bubble {
+    animation: fun-detailTerminalHintIn 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-token-meta {
+  align-items: center;
+  color: var(--detail-muted);
+  display: flex;
+  font-size: 0.82rem;
+  max-width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .copyable-address:hover,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-token-ca:hover,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-meta-address:hover {
+  color: var(--detail-accent-bright);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .copyable-address-wrap,
+:is(.crystal-fun-app, .crystal-fun-portal) .copyable-address-anchor {
+  align-items: center;
+  display: inline-flex;
+  min-width: 0;
+  position: relative;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .copyable-address-wrap {
+  gap: 4px;
+  max-width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .copyable-address-label {
+  flex: 0 0 auto;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .copyable-address-anchor .wallet-popup-copy-tooltip,
+:is(.crystal-fun-app, .crystal-fun-portal) .copyable-address-anchor .wallet-popup-hover-tooltip {
+  bottom: calc(100% + 8px);
+  top: auto;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-token-socials {
+  align-items: center;
+  display: flex;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-social-link {
+  background: rgba(255, 255, 255, 0.075);
+  border: 0;
+  border-radius: 999px;
+  color: var(--detail-muted);
+  display: inline-grid;
+  height: 26px;
+  place-items: center;
+  text-decoration: none;
+  transition: color 160ms ease, background 160ms ease, transform 160ms ease;
+  width: 26px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-social-link svg {
+  height: 13px;
+  width: 13px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-social-link svg {
+  height: 15px;
+  width: 15px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-social-link:hover {
+  background: #f9f9f9;
+  color: #141414;
+  transform: translateY(-2px);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-about-section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-about-socials {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 7px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-about-heading {
+  color: var(--detail-text);
+  font-size: 0.82rem;
+  font-weight: 500;
+  margin: 18px 0 2px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-about-description {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 4px 14px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-about-description-label {
+  color: var(--detail-text);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-about-description p {
+  color: var(--detail-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  margin: 0;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-about-list {
+  display: flex;
+  flex-direction: column;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-about-row {
+  align-items: center;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--detail-muted);
+  display: flex;
+  font-size: 0.8rem;
+  justify-content: space-between;
+  min-height: 35px;
+  padding: 0 4px;
+  position: relative;
+  z-index: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-about-row:hover,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-about-row:focus-within {
+  z-index: 5;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-about-row > span:last-child {
+  color: var(--detail-text);
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-about-creator {
+  align-items: center;
+  display: inline-flex;
+  gap: 8px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-about-creator-avatar {
+  border-radius: 999px;
+  height: 22px;
+  width: 22px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-quick-stats {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 9px;
+  grid-template-columns: repeat(2, minmax(106px, 1fr));
+  margin: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-stat {
+  background: #f8f8f8;
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  color: #141414;
+  min-width: 0;
+  padding: 15px 16px;
+  text-align: left;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-stat:nth-child(2) {
+  background: var(--detail-accent);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-stat-label,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-stat-value {
+  margin: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-stat .detail-stat-label {
+  color: rgba(20, 20, 20, 0.58);
+  font-size: 0.67rem;
+  font-weight: 500;
+  letter-spacing: 0.055em;
+  margin-bottom: 5px;
+  text-transform: uppercase;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-stat .detail-stat-value {
+  color: #141414;
+  font-size: 1.12rem;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-stats-bar {
+  background: transparent;
+  border: 0;
+  display: grid;
+  gap: 8px;
+  grid-area: stats;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  min-width: 0;
+  padding: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-stat-item {
+  align-items: flex-start;
+  backdrop-filter: blur(10px);
+  background: var(--detail-surface-soft);
+  border-radius: 18px;
+  box-shadow: var(--detail-glow);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 76px;
+  min-width: 0;
+  padding: 12px 13px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-stat-item .detail-stat-label {
+  color: var(--detail-faint);
+  font-size: 0.65rem;
+  font-weight: 500;
+  letter-spacing: 0.055em;
+  line-height: 1;
+  margin: 0 0 5px;
+  text-transform: uppercase;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-stat-item .detail-stat-value {
+  color: var(--detail-text);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-stat-value.detail-stat-positive,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-col.buy,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-type.buy {
+  color: var(--detail-buy);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-stat-value.detail-stat-negative,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-col.sell,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-type.sell {
+  color: var(--detail-sell);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-stat-value.detail-stat-neutral {
+  color: var(--detail-muted);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-chart-section {
+  background: transparent;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  grid-area: chart;
+  height: 380px;
+  min-width: 0;
+  overflow: visible;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-hero {
+  align-items: flex-start;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-hero-primary {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-hero-mcap {
+  align-items: baseline;
+  color: var(--detail-text);
+  display: flex;
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-size: clamp(2.1rem, 3.8vw, 2.6rem);
+  font-weight: 400;
+  gap: 6px;
+  letter-spacing: -0.01em;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-hero-dollar {
+  font-size: 0.62em;
+  font-weight: 700;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-hero-label {
+  color: var(--detail-faint);
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  margin-left: 2px;
+  text-transform: uppercase;
+  font-family: 'Instrument Serif', Georgia, serif;
+
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-hero-usd {
+  color: var(--detail-faint);
+  display: block;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  margin-top: 2px;
+  opacity: 0.8;
+  text-align: right;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-hero-change {
+  align-items: center;
+  color: var(--detail-muted);
+  display: flex;
+  font-size: 0.8rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  gap: 5px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-hero-change.positive {
+  color: var(--detail-buy);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-hero-change.negative {
+  color: var(--detail-sell);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-hero-change.is-unknown {
+  color: #868686;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-hero-change number-flow-react,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-hero-change number-flow-react::part(number),
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-hero-change number-flow-react::part(digit),
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-hero-change number-flow-react::part(symbol) {
+  color: inherit;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-hero-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-hero-price-value {
+  color: var(--detail-text);
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+  
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart {
+  border-radius: 8px;
+  color: var(--detail-accent-bright);
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-price-chart {
+  height: 100%;
+  inset: 0;
+  position: absolute;
+  width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-chart-hover-time {
+  background: rgba(42, 42, 42, 0.88);
+  border-radius: 4px;
+  color: var(--detail-muted);
+  font-size: 0.72rem;
+  left: 8px;
+  padding: 4px 6px;
+  pointer-events: none;
+  position: absolute;
+  top: 8px;
+  z-index: 2;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1.5px);
+  background-position: 6px 6px;
+  background-size: 22px 22px;
+  inset: 0;
+  position: absolute;
+}
+
+@keyframes fun-detailChartShimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-shimmer-line,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-shimmer-block {
+  animation: fun-detailChartShimmer 1.6s linear infinite;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.05) 20%,
+    rgba(255, 255, 255, 0.16) 50%,
+    rgba(255, 255, 255, 0.05) 80%
+  );
+  background-size: 200% 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-shimmer-line {
+  border-radius: 999px;
+  display: inline-block;
+  height: 12px;
+  width: 84px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-shimmer-line-title {
+  height: 20px;
+  width: 160px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-shimmer-line-small {
+  height: 13px;
+  width: 110px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-shimmer-block {
+  border-radius: inherit;
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-shimmer-line,
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-shimmer-block {
+    animation: none;
+  }
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart-svg {
+  height: 100%;
+  inset: 0;
+  position: absolute;
+  width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart-tooltip {
+  background: rgba(170, 174, 207, 0.32);
+  border-radius: 999px;
+  color: var(--detail-text);
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-size: 0.95rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  left: 0;
+  padding: 6px 12px;
+  pointer-events: none;
+  position: absolute;
+  top: 14px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart-timeframes {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  padding-top: 16px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart-currency {
+  align-items: center;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart-tf-group {
+  align-items: center;
+  display: flex;
+  gap: 4px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart-tf-divider {
+  background: var(--detail-faint);
+  height: 16px;
+  margin: 0 6px;
+  opacity: 0.35;
+  width: 1px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart-tf {
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  color: var(--detail-faint);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 500;
+  min-height: 30px;
+  min-width: 46px;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart-tf:hover {
+  color: var(--detail-muted);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart-tf.active {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--detail-text);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-info-grid {
+  grid-area: info;
+  min-width: 0;
+  padding: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-info-section {
+  border: 0;
+  border-radius: 26px;
+  min-width: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-tabs-header {
+  align-items: center;
+  border: 0;
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  margin: 0 0 10px;
+  min-height: 0;
+  padding: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-tabs-header-tabs {
+  align-items: center;
+  backdrop-filter: blur(5px);
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgba(241, 241, 241, 0.1);
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-tab {
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  color: var(--detail-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 500;
+  min-height: 26px;
+  min-width: 0;
+  padding: 0 12px;
+  transition: color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-tab:hover {
+  color: var(--detail-text);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-tab.active {
+  background: #f9f9f9;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  color: #141414;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holders-controls {
+  align-items: center;
+  display: inline-flex;
+  gap: 10px;
+  min-width: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holders-count {
+  color: var(--detail-faint);
+  flex: 0 0 auto;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holders-search {
+  align-items: center;
+  backdrop-filter: blur(5px);
+  background: rgba(255, 255, 255, 0.065);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: var(--detail-glow);
+  color: var(--detail-muted);
+  display: inline-flex;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 12px;
+  transition: background 160ms ease, box-shadow 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holders-search:focus-within {
+  background: rgba(170, 174, 207, 0.12);
+  box-shadow: 0 0 0 3px rgba(170, 174, 207, 0.2);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holders-search svg {
+  flex: 0 0 auto;
+  height: 15px;
+  width: 15px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holders-search input {
+  background: transparent;
+  border: 0;
+  color: var(--detail-text);
+  font: inherit;
+  font-size: 0.78rem;
+  min-width: 0;
+  outline: 0;
+  padding: 0;
+  width: 150px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holders-search input::placeholder {
+  color: var(--detail-faint);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holders-search-clear {
+  background: rgba(255, 255, 255, 0.08);
+  border: 0;
+  border-radius: 999px;
+  color: var(--detail-muted);
+  cursor: pointer;
+  display: inline-grid;
+  font: inherit;
+  height: 22px;
+  padding: 0;
+  place-items: center;
+  width: 22px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-section,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holders-section {
+  display: flex;
+  flex-direction: column;
+  height: 460px;
+  min-width: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-section > *,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holders-section > * {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-table,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holders-grid {
+  background: rgba(0, 0, 0, 0.16);
+  border: 0;
+  border-radius: 19px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-activity-list {
+  display: flex;
+  flex-direction: column;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-activity-row {
+  align-items: center;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  gap: 10px;
+  min-height: 42px;
+  padding: 6px 4px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-activity-row:first-child {
+  border-top: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-activity-badge {
+  border-radius: 999px;
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  font-weight: 600;
+  min-width: 46px;
+  padding: 3px 10px;
+  text-align: center;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-activity-badge.buy {
+  background: rgba(120, 230, 173, 0.14);
+  color: var(--detail-buy);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-activity-badge.sell {
+  background: rgba(255, 155, 155, 0.12);
+  color: var(--detail-sell);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-activity-avatar {
+  border-radius: 50%;
+  flex: 0 0 auto;
+  height: 22px;
+  overflow: hidden;
+  width: 22px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-activity-avatar img {
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-activity-address {
+  color: var(--detail-muted);
+  flex: 1 1 auto;
+  font-size: 0.82rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-left: -5px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-activity-right {
+  align-items: baseline;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-activity-amount {
+  background: transparent;
+  border: 0;
+  color: var(--detail-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  padding: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-activity-amount:hover {
+  color: var(--detail-accent-bright);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-activity-time {
+  color: var(--detail-faint);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-table-header,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-row {
+  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(150px, 2fr) minmax(68px, 0.72fr) minmax(100px, 1.05fr) minmax(110px, 1.2fr) minmax(82px, 0.82fr) 52px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-table-header {
+  background: transparent;
+  border: 0;
+  padding: 4px 5px 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-header-cell {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: var(--detail-faint);
+  display: flex;
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 500;
+  gap: 5px;
+  letter-spacing: 0.055em;
+  line-height: 1.2;
+  margin: 0;
+  min-height: 42px;
+  min-width: 0;
+  padding: 8px 11px;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-header-cell:nth-child(n + 3):nth-child(-n + 5) {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-header-cell:last-child {
+  justify-content: center;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-header-cell.sortable {
+  border-radius: 12px;
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-header-cell.sortable:hover,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-header-cell.active {
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--detail-accent-bright);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-sort-arrow {
+  display: inline-flex;
+  transition: transform 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-sort-arrow.asc {
+  transform: rotate(180deg);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-body,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holders-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 540px;
+  overflow-y: auto;
+  padding: 5px;
+  scrollbar-color: rgba(170, 174, 207, 0.28) transparent;
+  scrollbar-width: thin;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-row {
+  background: rgba(255, 255, 255, 0.025);
+  border: 0;
+  border-radius: 13px;
+  min-height: 47px;
+  overflow: hidden;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-row.buy {
+  background: rgba(120, 230, 173, 0.055);
+  box-shadow: inset 3px 0 rgba(120, 230, 173, 0.4);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-row.sell {
+  background: rgba(255, 155, 155, 0.055);
+  box-shadow: inset 3px 0 rgba(255, 155, 155, 0.4);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-row:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+  transform: translateX(2px);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-col {
+  align-items: center;
+  color: var(--detail-text);
+  display: flex;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  overflow: hidden;
+  padding: 9px 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-col:nth-child(n + 3):nth-child(-n + 5) {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-col:last-child {
+  justify-content: center;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-account {
+  gap: 8px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-avatar {
+  border-radius: 999px;
+  flex: 0 0 23px;
+  height: 23px;
+  overflow: hidden;
+  width: 23px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-avatar img {
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-address {
+  color: var(--detail-muted);
+  font-size: 0.75rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-dev-tag {
+  color: #ffd784;
+  font-size: 0.63rem;
+  font-weight: 500;
+  margin-left: 5px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-type {
+  font-size: 0.74rem;
+  font-weight: 500;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-time {
+  color: var(--detail-faint);
+  font-size: 0.72rem;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-txn-link {
+  background: rgba(255, 255, 255, 0.06);
+  border: 0;
+  border-radius: 999px;
+  color: var(--detail-muted);
+  cursor: pointer;
+  display: inline-grid;
+  height: 30px;
+  padding: 0;
+  place-items: center;
+  transition: color 160ms ease, background 160ms ease, transform 160ms ease;
+  width: 30px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-txn-link:hover {
+  background: #f9f9f9;
+  color: #141414;
+  transform: translateY(-1px);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-empty,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-no-holders-main {
+  align-items: center;
+  color: var(--detail-faint);
+  display: flex;
+  flex-direction: column;
+  font-size: 0.82rem;
+  justify-content: center;
+  min-height: 160px;
+  padding: 30px 18px;
+  text-align: center;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-no-holders-icon {
+  background: rgba(170, 174, 207, 0.12);
+  border-radius: 999px;
+  color: var(--detail-accent-bright);
+  display: grid;
+  font-size: 1.3rem;
+  height: 48px;
+  margin-bottom: 10px;
+  place-items: center;
+  width: 48px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holder-card {
+  align-items: center;
+  border: 0;
+  display: flex;
+  justify-content: space-between;
+  min-height: 40px;
+  position: relative;
+  transition: background 160ms ease, transform 160ms ease;
+  z-index: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holder-card:hover,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holder-card:focus-within {
+  transform: translateX(2px);
+  z-index: 5;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holder-info,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holder-address-main,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holder-stats {
+  align-items: center;
+  display: flex;
+  min-width: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holder-info {
+  flex: 1 1 auto;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holder-address-copy {
+  color: var(--detail-text);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holder-stats {
+  flex: 0 0 auto;
+  gap: 14px;
+  justify-content: flex-end;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holder-balance {
+  color: var(--detail-muted);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holder-percentage-badge {
+  background: var(--detail-accent-bright);
+  border-radius: 999px;
+  color: #141414;
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  min-width: 40px;
+  padding: 3px 10px;
+  text-align: center;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trading-panel-container {
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  grid-area: rail;
+  max-height: none;
+  min-width: 0;
+  overflow: visible;
+  padding: 0;
+  position: sticky;
+  top: 88px;
+  width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trading-panel {
+  backdrop-filter: blur(20px);
+  background: var(--detail-surface);
+  border: 0;
+  border-radius: 27px;
+  box-shadow: var(--detail-shadow), var(--detail-glow);
+  height: auto;
+  overflow: visible;
+  padding: 18px;
+  position: static;
+  width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trading-panel:first-child {
+  background: var(--detail-surface-strong);
+  padding: 18px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-header {
+  display: flex;
+  justify-self: center;
+  background: rgba(170, 174, 207, 0.14);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+  display: grid;
+  gap: 3px;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 16px;
+  padding: 2px;
+  width: 200px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-tab {
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  color: var(--detail-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  min-height: 24px;
+  padding: 0 16px;
+  position: relative;
+  transition: color 160ms ease, background 160ms ease;
+  width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-tab:hover {
+  color: var(--detail-text);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-tab.active {
+  background: #f9f9f9;
+  color: #1f1f1f;
+  font-weight: 600;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-form,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-input-group {
+  display: flex;
+  flex-direction: column;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-form {
+  gap: 13px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-input-group {
+  gap: 9px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-balance-info {
+  align-items: center;
+  color: var(--detail-faint);
+  display: flex;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  gap: 10px;
+  justify-content: space-between;
+  min-height: 28px;
+  padding: 0 4px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-balance-info-left {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-balance-info > span {
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-currency-label {
+  color: var(--detail-accent-bright);
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-currency-switch-button {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+  color: var(--detail-accent-bright);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 500;
+  gap: 5px;
+  padding: 5px 0;
+  text-decoration: underline;
+  text-decoration-color: rgba(216, 220, 255, 0.3);
+  text-underline-offset: 2px;
+  transition: color 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-currency-switch-icon {
+  border-radius: 50%;
+  flex: 0 0 auto;
+  height: 14px;
+  object-fit: cover;
+  width: 14px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-currency-switch-button:hover {
+  color: var(--detail-text);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-input-wrapper {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  display: flex;
+  justify-content: center;
+  min-height: 78px;
+  overflow: visible;
+  padding: 6px 12px;
+  position: relative;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-input {
+  background: transparent;
+  border: 0;
+  color: var(--detail-text);
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: clamp(2.2rem, 6vw, 3rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  height: auto;
+  letter-spacing: -0.02em;
+  min-width: 1ch;
+  outline: 0;
+  padding: 0;
+  text-align: center;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-container input.detail-trade-input,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-container span.detail-trade-input {
+  font-family: 'Instrument Serif', Georgia, serif;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-input::placeholder {
+  color: rgba(241, 241, 241, 0.28);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-input-stack {
+  display: inline-flex;
+  position: relative;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-input-display {
+  align-items: center;
+  cursor: text;
+  display: inline-flex;
+  inset: 0;
+  justify-content: center;
+  position: absolute;
+  white-space: nowrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-input-roll-hidden {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-unit-prefix {
+  color: var(--detail-faint);
+  flex: 0 0 auto;
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-size: clamp(1.6rem, 3.6vw, 3rem);
+  font-weight: 400;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-unit {
+  background: rgba(255, 255, 255, 0.07);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+  color: var(--detail-muted);
+  flex: 0 0 auto;
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.025em;
+  max-width: 85px;
+  overflow: hidden;
+  padding: 6px 10px;
+  position: static;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-preset-buttons,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-preset-buttons-right {
+  align-items: center;
+  display: flex;
+  width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-preset-buttons-right {
+  gap: 8px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-preset-button {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+  color: var(--detail-muted);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 1 1 0;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  justify-content: center;
+  min-height: 32px;
+  min-width: 0;
+  padding: 0 6px;
+  transition: color 160ms ease, background 160ms ease;
+  white-space: nowrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-preset-button:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: var(--detail-text);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-slippage-anchor {
+  display: flex;
+  flex: 0 0 auto;
+  min-width: 0;
+  position: relative;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-slippage-chip {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+  color: var(--detail-faint);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 500;
+  gap: 4px;
+  min-height: 24px;
+  padding: 0;
+  transition: color 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-slippage-chip:hover {
+  color: var(--detail-text);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-slippage-chip svg {
+  flex: 0 0 auto;
+  height: 13px;
+  width: 13px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-slippage-chip-value {
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-slippage-tooltip {
+  bottom: calc(100% + 8px);
+  left: auto;
+  right: 0;
+  top: auto;
+  transform: none;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-output-preview {
+  background: rgba(255, 255, 255, 0.045);
+  border: 0;
+  border-radius: 18px;
+  color: var(--detail-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 15px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-output-row {
+  align-items: baseline;
+  display: flex;
+  font-size: 0.75rem;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-output-value {
+  color: var(--detail-text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  text-align: right;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-output-sub {
+  color: var(--detail-faint);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-button {
+  align-items: center;
+  background: linear-gradient(180deg, #8b8eb8 0%, #9a9ec7 56%, #aaaecf 100%);
+  border: 1px solid rgba(216, 220, 255, 0.56);
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 0 0 1px rgba(170, 174, 207, 0.3);
+  color: #f8f8f8;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 0.94rem;
+  font-weight: 500;
+  justify-content: center;
+  min-height: 57px;
+  padding: 0 18px;
+  transition: background 160ms ease, border-color 160ms ease, opacity 160ms ease;
+  width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #9a9ec7 0%, #aaaecf 56%, #aaaecf 100%);
+  border-color: rgba(238, 238, 238, 0.76);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-button:disabled {
+  background: rgba(170, 174, 207, 0.1);
+  border-color: rgba(170, 174, 207, 0.12);
+  box-shadow: 0 0 0 1px rgba(170, 174, 207, 0.2);
+  color: #7e7e7e;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-button:disabled,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-preset-button:disabled,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-currency-switch-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+  transform: none;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-button-spinner,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-loading-spinner {
+  animation: fun-detail-spin 780ms linear infinite;
+  border-color: rgba(170, 174, 207, 0.23);
+  border-radius: 999px;
+  border-style: solid;
+  border-top-color: var(--detail-accent);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-button-spinner {
+  border-top-color: #f8f8f8;
+  border-width: 2px;
+  height: 18px;
+  width: 18px;
+}
+
+@keyframes fun-detail-spin {
+  to { transform: rotate(360deg); }
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trading-panel:nth-child(2) {
+  background: rgba(170, 174, 207, 0.13);
+  padding: 16px 18px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-stats,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-stat-row {
+  display: flex;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-stats {
+  flex-direction: column;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-stat-row {
+  align-items: center;
+  color: var(--detail-muted);
+  font-size: 0.8rem;
+  gap: 14px;
+  justify-content: space-between;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-stat-row span:first-child {
+  color: var(--detail-text);
+  font-weight: 500;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-stat-row span:last-child {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-bonding-section {
+  align-items: center;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 106px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-bonding-section h4 {
+  color: var(--detail-text);
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.3;
+  margin: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-bonding-chart {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-bonding-circle {
+  flex: 0 0 106px;
+  height: 106px;
+  position: relative;
+  width: 106px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-bonding-circle svg {
+  display: block;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.24));
+  height: 100%;
+  transform: rotate(-2deg);
+  width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-bonding-circle circle:first-child {
+  stroke: rgba(255, 255, 255, 0.075);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-bonding-circle circle:last-child {
+  stroke: var(--detail-accent);
+  stroke-linecap: round;
+  transition: stroke-dasharray 280ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-bonding-circle-label {
+  left: 50%;
+  position: absolute;
+  text-align: center;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 72px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-bonding-circle-percentage {
+  color: var(--detail-text);
+  font-size: 1.12rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-bonding-circle-sublabel {
+  color: var(--detail-faint);
+  font-size: 0.56rem;
+  font-weight: 500;
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-loading,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-error {
+  --detail-accent: #aaaecf;
+  --detail-text: #f9f9f9;
+  align-items: center;
+  color: #f9f9f9;
+  display: flex;
+  flex-direction: column;
+  font-family: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  gap: 16px;
+  justify-content: center;
+  min-height: 58vh;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-loading-spinner {
+  border-width: 3px;
+  height: 46px;
+  width: 46px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-error h2 {
+  font-size: 1.5rem;
+  margin: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-chat-modal-overlay {
+  animation: fun-detail-fade-in 180ms ease-out;
+  backdrop-filter: blur(12px);
+  background: rgba(5, 5, 5, 0.7);
+  display: grid;
+  inset: 0;
+  padding: 18px;
+  place-items: center;
+  position: fixed;
+  z-index: 1000;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-chat-modal {
+  animation: fun-detail-modal-in 200ms ease-out;
+  background: #161616;
+  border: 0;
+  border-radius: 28px;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.5);
+  padding: 34px;
+  position: relative;
+  width: min(100%, 430px);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-chat-modal-close {
+  background: rgba(255, 255, 255, 0.07);
+  border: 0;
+  border-radius: 999px;
+  color: var(--detail-muted);
+  cursor: pointer;
+  display: grid;
+  font: inherit;
+  font-size: 1.3rem;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  width: 36px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-chat-modal-content {
+  color: var(--detail-text);
+  text-align: center;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-chat-modal-content h3 {
+  font-size: 1.35rem;
+  letter-spacing: -0.04em;
+  margin: 10px 25px 10px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-chat-modal-content p {
+  color: var(--detail-muted);
+  font-size: 0.88rem;
+  line-height: 1.55;
+  margin: 0 0 24px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-chat-qr-section {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-chat-qr-code {
+  background: #fff;
+  border-radius: 22px;
+  height: 170px;
+  padding: 10px;
+  width: 170px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-qr-placeholder {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  position: relative;
+  width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-qr-pattern {
+  background-image:
+    repeating-linear-gradient(0deg, transparent, transparent 3px, #111 3px, #111 6px),
+    repeating-linear-gradient(90deg, transparent, transparent 3px, #111 3px, #111 6px);
+  border-radius: 12px;
+  inset: 7px;
+  opacity: 0.88;
+  position: absolute;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-qr-center {
+  background: #fff;
+  border-radius: 14px;
+  color: #111;
+  display: grid;
+  font-size: 1.5rem;
+  height: 48px;
+  place-items: center;
+  position: relative;
+  width: 48px;
+  z-index: 1;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-chat-scan-text {
+  color: var(--detail-faint);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-chat-learn-more {
+  background: #f9f9f9;
+  border: 0;
+  border-radius: 999px;
+  color: #141414;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 500;
+  min-height: 50px;
+  width: 100%;
+}
+
+@keyframes fun-detail-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fun-detail-modal-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-container button:focus-visible,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-container a:focus-visible,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-container input:focus-visible,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-chat-modal button:focus-visible,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-loading + button:focus-visible,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-error button:focus-visible {
+  outline: 3px solid rgba(170, 174, 207, 0.75);
+  outline-offset: 3px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-container input.detail-trade-input:focus-visible,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-container input.detail-trade-input:focus,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holders-search input:focus-visible,
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-holders-search input:focus {
+  outline: none;
+}
+
+@media (max-width: 1180px) {
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-quick-stats {
+    width: 100%;
+  }
+}
+
+@media (max-width: 1100px) {
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-container {
+    gap: 16px;
+    grid-template-areas:
+      "back"
+      "header"
+      "stats"
+      "chart"
+      "rail"
+      "info";
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 24px;
+    width: min(calc(100% - 32px), 920px);
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-header {
+    align-items: center;
+    flex-direction: row;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-quick-stats {
+    width: auto;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-chart-section {
+    height: min(58vw, 560px);
+    min-height: 470px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-trading-panel-container {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+    position: static;
+    width: 100%;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-trading-panel:first-child {
+    grid-column: 1 / -1;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-trading-panel:nth-child(2),
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-trading-panel:nth-child(3) {
+    min-height: 150px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-trading-panel:nth-child(2) {
+    align-items: center;
+    display: flex;
+  }
+}
+
+@media (max-width: 768px) {
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-container {
+    padding-bottom: 100px;
+    padding-top: 18px;
+    width: min(calc(100% - 24px), 720px);
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-header {
+    align-items: stretch;
+    flex-direction: column;
+    min-height: 0;
+    padding: 20px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-token-image {
+    border-radius: 12px;
+    flex-basis: 86px;
+    height: 86px;
+    width: 86px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-token-name {
+    font-size: clamp(2rem, 8vw, 2.8rem);
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-quick-stats {
+    width: 100%;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-stat {
+    padding: 13px 15px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-stats-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-stat-item {
+    min-height: 70px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-chart-section {
+    border-radius: 24px;
+    height: 470px;
+    min-height: 0;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-info-section {
+    border-radius: 24px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-tabs-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-tabs-header-tabs {
+    align-self: flex-start;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-holders-controls,
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-holders-search {
+    width: 100%;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-holders-search input {
+    width: 100%;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-table {
+    overflow-x: auto;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-table-header,
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-row {
+    min-width: 650px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-trading-panel {
+    border-radius: 24px;
+  }
+}
+
+
+@media (max-width: 390px) {
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-container {
+    width: calc(100% - 16px);
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-token-image {
+    flex-basis: 62px;
+    height: 62px;
+    width: 62px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-token-name {
+    font-size: 1.8rem;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-chart-section {
+    height: 360px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-table-header,
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-row {
+    grid-template-columns: minmax(100px, 1.45fr) minmax(46px, 0.65fr) minmax(68px, 0.92fr) minmax(70px, 0.92fr);
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-balance-info {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-balance-info > span {
+    padding-left: 4px;
+    text-align: left;
+    width: 100%;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-input,
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-input-wrapper {
+    height: 78px;
+    min-height: 78px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-col,
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-trades-header-cell {
+    font-size: 0.61rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-container *,
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-container *::before,
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-container *::after,
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-chat-modal,
+  :is(.crystal-fun-app, .crystal-fun-portal) .detail-chat-modal-overlay {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart-svg-scrollable {
+  position: static;
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart-scroll {
+  cursor: grab;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart-scroll:active {
+  cursor: grabbing;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart-scroll-inner {
+  height: 100%;
+  position: relative;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-line-chart-svg-scrollable {
+  min-width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-chart-hover-time-follow {
+  left: auto;
+  top: 8px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-your-position-pct {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-rail-card {
+  backdrop-filter: blur(20px);
+  background: var(--detail-surface);
+  border-radius: 27px;
+  box-shadow: var(--detail-shadow), var(--detail-glow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-rail-card-head {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-rail-card-title {
+  color: var(--detail-faint);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-rail-list {
+  display: flex;
+  flex-direction: column;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-rail-list .detail-about-row:first-child {
+  border-top: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-rail-positive {
+  color: rgb(67, 254, 154);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-rail-negative {
+  color: rgb(247, 127, 125);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-rail-description {
+  color: var(--detail-muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-rail-graduation {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-rail-graduation-head {
+  align-items: baseline;
+  color: var(--detail-muted);
+  display: flex;
+  font-size: 0.76rem;
+  justify-content: space-between;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-rail-graduation-head span:last-child {
+  color: var(--detail-text);
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-rail-graduation-track {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  height: 6px;
+  overflow: hidden;
+  width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-rail-graduation-fill {
+  background: var(--detail-accent-bright);
+  border-radius: 999px;
+  height: 100%;
+  transition: width 320ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-rail-graduation-fill.graduated {
+  background: rgb(67, 254, 154);
+}
+
+
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-hero-change-window {
+  color: var(--detail-faint);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  margin-left: 4px;
+  text-transform: uppercase;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-estimate {
+  align-items: baseline;
+  color: #868686;
+  display: flex;
+  font-size: 0.72rem;
+  justify-content: space-between;
+  margin-top: 10px;
+  min-height: 17px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-estimate strong {
+  color: #ededed;
+  font-weight: 500;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .detail-trade-estimate strong.is-pending {
+  color: #868686;
+}

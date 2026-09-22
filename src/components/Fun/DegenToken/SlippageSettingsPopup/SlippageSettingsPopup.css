@@ -1,0 +1,358 @@
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  padding: 18px;
+  place-items: center;
+  background: rgba(5, 5, 5, 0.72);
+  animation: fun-slippage-popup-fade 180ms ease-out;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup,
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup * {
+  box-sizing: border-box;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup {
+  display: flex;
+  width: min(100%, 430px);
+  max-height: min(90vh, 720px);
+  overflow: auto;
+  flex-direction: column;
+  color: #f9f9f9;
+  backdrop-filter: blur(20px);
+  background: rgba(22, 22, 22, 0.9);
+  border: 0;
+  border-radius: 28px;
+  box-shadow: inset 0 0 14px rgba(170, 174, 207, 0.2), 0 0 0 1px rgba(241, 241, 241, 0.12),
+    0 30px 100px rgba(0, 0, 0, 0.58);
+  font-family: "Inter Variable", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  scrollbar-color: rgba(170, 174, 207, 0.3) transparent;
+  scrollbar-width: thin;
+  animation: fun-slippage-popup-rise 200ms ease-out;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 22px 12px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-title {
+  margin: 0;
+  color: #f9f9f9;
+  font-size: 1.35rem;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-close {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  padding: 0;
+  place-items: center;
+  color: rgba(241, 241, 241, 0.64);
+  background: rgba(255, 255, 255, 0.07);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-close:hover {
+  color: #141414;
+  background: #f9f9f9;
+  transform: rotate(4deg);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 10px 22px 18px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-group {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 16px;
+  backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 20px;
+  box-shadow: inset 0 0 14px rgba(170, 174, 207, 0.2), 0 0 0 1px rgba(241, 241, 241, 0.12);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-label {
+  color: #f9f9f9;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-hint {
+  color: rgba(241, 241, 241, 0.4);
+  font-size: 0.66rem;
+  text-align: right;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-soon {
+  padding: 5px 8px;
+  color: #141414;
+  background: #aaaecf;
+  border: 0;
+  border-radius: 999px;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-preset-row,
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-toggle {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-preset,
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-toggle-option {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 9px;
+  color: rgba(241, 241, 241, 0.68);
+  background: rgba(255, 255, 255, 0.065);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgba(241, 241, 241, 0.1);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-preset:hover:not(.active),
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-toggle-option:hover:not(.active) {
+  color: #f9f9f9;
+  background: rgba(255, 255, 255, 0.11);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-preset.active,
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-toggle-option.active {
+  color: #141414;
+  background: #f9f9f9;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 76px;
+  min-height: 40px;
+  padding: 0 10px;
+  color: rgba(241, 241, 241, 0.62);
+  backdrop-filter: blur(5px);
+  background: rgba(0, 0, 0, 0.24);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgba(241, 241, 241, 0.1);
+  transition: background 160ms ease, box-shadow 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-input-wrap.full {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 16px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-input-wrap:focus-within,
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-input-wrap.active {
+  background: rgba(170, 174, 207, 0.12);
+  box-shadow: 0 0 0 3px rgba(170, 174, 207, 0.2);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  color: #f9f9f9;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-input::placeholder {
+  color: rgba(241, 241, 241, 0.3);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-suffix {
+  flex: 0 0 auto;
+  color: rgba(241, 241, 241, 0.45);
+  font-size: 0.66rem;
+  font-weight: 500;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-warning {
+  padding: 10px 12px;
+  color: #ffda92;
+  background: rgba(255, 197, 86, 0.09);
+  border-radius: 13px;
+  font-size: 0.68rem;
+  line-height: 1.45;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-group.disabled {
+  opacity: 0.42;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-group.disabled .slippage-popup-toggle-option,
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-group.disabled .slippage-popup-input,
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-group.disabled .slippage-popup-input-wrap {
+  pointer-events: none;
+  cursor: not-allowed;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-footer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 22px 22px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-reset,
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-apply {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 17px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-reset {
+  gap: 7px;
+  color: rgba(241, 241, 241, 0.65);
+  background: rgba(255, 255, 255, 0.065);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-reset svg {
+  width: 14px;
+  height: 14px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-reset:hover {
+  color: #f9f9f9;
+  background: rgba(255, 255, 255, 0.11);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-apply {
+  flex: 1 1 auto;
+  color: #343434;
+  background: #fcfcfc;
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: inset 0 -7px 12px rgba(170, 174, 207, 0.12), 0 0 0 1px rgba(170, 174, 207, 0.2);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-apply:hover {
+  background: #fff;
+  border-color: #fff;
+  color: #1c1c1c;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup button:focus-visible,
+:is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup input:focus-visible {
+  outline: 3px solid rgba(170, 174, 207, 0.78);
+  outline-offset: 3px;
+}
+
+@keyframes fun-slippage-popup-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fun-slippage-popup-rise {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 430px) {
+  :is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-backdrop {
+    align-items: end;
+    padding: 10px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup {
+    width: 100%;
+    max-height: calc(100vh - 20px);
+    border-radius: 25px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-header {
+    padding: 19px 17px 10px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-body {
+    padding: 9px 17px 15px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-footer {
+    padding: 0 17px 17px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-group {
+    padding: 14px;
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-preset-row {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  :is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-preset,
+  :is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-input-wrap {
+    width: 100%;
+    padding: 0 5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup-backdrop,
+  :is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup,
+  :is(.crystal-fun-app, .crystal-fun-portal) .slippage-popup * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

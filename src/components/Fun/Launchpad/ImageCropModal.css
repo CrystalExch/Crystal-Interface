@@ -1,0 +1,240 @@
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  padding: 18px;
+  place-items: center;
+  background: rgba(5, 5, 5, 0.72);
+  animation: fun-crop-fade 180ms ease-out;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-popup,
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-popup * {
+  box-sizing: border-box;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-popup {
+  display: flex;
+  width: min(100%, 430px);
+  max-height: min(92vh, 760px);
+  overflow: auto;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  color: #f9f9f9;
+  backdrop-filter: blur(20px);
+  background: rgba(22, 22, 22, 0.9);
+  border: 0;
+  border-radius: 28px;
+  box-shadow: inset 0 0 14px rgba(170, 174, 207, 0.2), 0 0 0 1px rgba(241, 241, 241, 0.12), 0 30px 100px
+    rgba(0, 0, 0, 0.58);
+  animation: fun-crop-rise 200ms ease-out;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-subtitle {
+  margin: 6px 0 0;
+  color: #989898;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-close {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  padding: 0;
+  place-items: center;
+  color: rgba(241, 241, 241, 0.64);
+  background: rgba(255, 255, 255, 0.07);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-close:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-viewport {
+  position: relative;
+  width: min(100%, 360px);
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 22px;
+  background: #0d0d0d;
+  box-shadow: inset 0 0 0 1px rgba(241, 241, 241, 0.12), 0 13px 30px rgba(0, 0, 0, 0.27);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-viewport:active {
+  cursor: grabbing;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #7a7a7a;
+  font-size: 0.85rem;
+  pointer-events: none;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-viewport > img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(to right, rgba(255, 255, 255, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+  background-size: 33.333% 33.333%;
+  background-position: -1px -1px;
+  border-radius: 22px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-zoom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 360px);
+  margin: 0 auto;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-zoom input[type="range"] {
+  flex: 1;
+  accent-color: #aaaecf;
+  cursor: pointer;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-zoom-button {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  color: #d8dcff;
+  background: rgba(170, 174, 207, 0.12);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-zoom-button:hover:not(:disabled) {
+  background: rgba(170, 174, 207, 0.22);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-zoom-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-note,
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-error {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-note {
+  color: #989898;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-error {
+  color: #f08c8c;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-secondary,
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 160ms ease, opacity 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-secondary {
+  color: #f6f6f6;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-primary {
+  color: #0e0e0e;
+  background: linear-gradient(180deg, #f1f1f1, #aaaecf);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #f9f9f9, #d8dcff);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-secondary:disabled,
+:is(.crystal-fun-app, .crystal-fun-portal) .crop-primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@keyframes fun-crop-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fun-crop-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -1,0 +1,424 @@
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-header {
+  align-items: center;
+  background: transparent;
+  box-shadow: none;
+  box-sizing: border-box;
+  display: flex;
+  gap: 22px;
+  height: 72px;
+  inset: 0 auto auto calc(232px + max(24px, calc(50vw - 696px)));
+  justify-content: space-between;
+  padding: 0 4px;
+  position: fixed;
+  width: min(1060px, calc(100vw - 280px - var(--crystal-desktop-right-room, 0px)));
+  z-index: 110;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-mobile-brand {
+  align-items: center;
+  display: none;
+  justify-content: center;
+  text-decoration: none;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-mobile-brand img {
+  height: 50px;
+  object-fit: contain;
+  width: 50px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-button {
+  align-items: center;
+  background: rgba(34, 34, 34, 0.5);
+  border-radius: 8px;
+  box-shadow: inset 0 0 14px rgba(170, 174, 207, 0.3), 0 0 0 1px rgba(241, 241, 241, 0.12);
+  color: #aaaecf;
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+  height: 38px;
+  padding: 0 15px;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+  width: min(560px, 48vw);
+  backdrop-filter: blur(5px);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-button:hover {
+  border-color: rgba(216, 220, 255, 0.3);
+  color: #f3f3f3;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-button span {
+  font-size: 0.82rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-button kbd {
+  background: rgba(255, 255, 255, 0.065);
+  border: 0;
+  border-radius: 50%;
+  color: #818181;
+  display: grid;
+  font: inherit;
+  font-size: 0.68rem;
+  height: 24px;
+  margin-left: auto;
+  min-width: 24px;
+  place-items: center;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-header-actions {
+  align-items: center;
+  display: flex;
+  gap: 9px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-header-launch-link,
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-chain-button,
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-button,
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-language-button {
+  align-items: center;
+  border: 0;
+  border-radius: 999px;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 0.78rem;
+  font-weight: 500;
+  gap: 7px;
+  height: 35px;
+  justify-content: center;
+  padding: 0 9px;
+  text-decoration: none;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+  letter-spacing: -0.02em;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-language { position: relative; }
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-language-button {
+  background: rgba(34, 34, 34, 0.5);
+  box-shadow: inset 0 0 14px rgba(170, 174, 207, 0.24), 0 0 0 1px rgba(241, 241, 241, 0.12);
+  color: #aaaecf;
+  padding: 0;
+  width: 35px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-language-button:hover,
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-language-button.active {
+  background: rgba(170, 174, 207, 0.2);
+  color: #f7f7f7;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-language-menu {
+  backdrop-filter: blur(16px);
+  background: rgba(23, 23, 23, 0.94);
+  border-radius: 8px;
+  box-shadow: inset 0 0 14px rgba(170, 174, 207, 0.2), 0 0 0 1px rgba(241, 241, 241, 0.12),
+    0 20px 60px rgba(0, 0, 0, 0.42);
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  width: 190px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-language-menu button {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: #aaaecf;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 0.82rem;
+  justify-content: space-between;
+  min-height: 34px;
+  padding: 0 9px;
+  text-align: left;
+  width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-language-menu button:hover,
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-language-menu button.active {
+  background: rgba(170, 174, 207, 0.16);
+  color: #f7f7f7;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-header-launch-link {
+  background: #fcfcfc;
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: inset 0 -7px 12px rgba(170, 174, 207, 0.12), 0 0 0 1px rgba(170, 174, 207, 0.2);
+  color: #343434;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-header-launch-link:hover {
+  background: #fff;
+  border-color: #fff;
+  color: #1c1c1c;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-chain-button.warning { background: #f7d79f; color: #22180b; }
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet { position: relative; }
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-button {
+  background: linear-gradient(180deg, #8b8eb8 0%, #9a9ec7 56%, #aaaecf 100%);
+  border: 1px solid rgba(216, 220, 255, 0.56);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 0 0 1px rgba(170, 174, 207, 0.3);
+  color: #fff;
+  font-size: 0.85rem;
+  min-width: 130px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-button:hover {
+  background: linear-gradient(180deg, #9a9ec7 0%, #aaaecf 56%, #aaaecf 100%);
+  border-color: rgba(238, 238, 238, 0.76);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-button.connected {
+  background: transparent;
+  box-shadow: inset 0 0 14px rgba(170, 174, 207, 0.2), 0 0 0 1px rgba(241, 241, 241, 0.12);
+  color: #f7f7f7;
+  border: none;
+  backdrop-filter: blur(5px);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-button.connected:hover {
+  border-color: rgba(216, 220, 255, 0.28);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-icon {
+  border-radius: 50%;
+  flex: 0 0 auto;
+  height: 18px;
+  object-fit: cover;
+  width: 18px;
+}
+
+@keyframes fun-crystalWalletMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fun-crystalWalletMenuOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-menu {
+  backdrop-filter: blur(16px);
+  background: rgba(23, 23, 23, 0.9);
+  border: 0;
+  border-radius: 20px;
+  box-shadow: inset 0 0 14px rgba(170, 174, 207, 0.2), 0 0 0 1px rgba(241, 241, 241, 0.12),
+    0 24px 70px rgba(0, 0, 0, 0.46);
+  padding: 9px;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  transform-origin: top right;
+  width: 220px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-menu.is-open {
+  animation: fun-crystalWalletMenuIn 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-menu.is-closing {
+  animation: fun-crystalWalletMenuOut 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-menu,
+  :is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-menu.is-open,
+  :is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-menu.is-closing {
+    animation: none;
+  }
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-menu-head { display: flex; flex-direction: column; padding: 10px 11px 13px; }
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-menu-head span { color: #828282; font-size: 0.67rem; }
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-menu-head strong { color: #f5f5f5; font-size: 0.82rem; font-weight: 500; margin-top: 2px; }
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-menu button {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 12px;
+  color: #bebebe;
+  cursor: pointer;
+  display: flex;
+  font-size: 0.9rem;
+  gap: 9px;
+  margin-top: 3px;
+  padding: 10px 11px;
+  width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-menu button:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-wallet-menu button.danger:hover { background: rgba(255, 91, 91, 0.08); color: #ff9ca8; }
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-overlay {
+  align-items: flex-start;
+  -webkit-backdrop-filter: blur(14px);
+  background: rgba(6, 6, 6, 0.68);
+  box-sizing: border-box;
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 96px 18px 18px;
+  position: fixed;
+  z-index: 300;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-panel {
+  backdrop-filter: blur(10px);
+  background: rgba(23, 23, 23, 0.42);
+  border: 0;
+  border-radius: 26px;
+  box-shadow: inset 0 0 14px rgba(170, 174, 207, 0.2), 0 0 0 1px rgba(241, 241, 241, 0.12),
+    0 30px 100px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  transform-origin: center center;
+  width: min(640px, 100%);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-panel.opening {
+  transition: transform 340ms cubic-bezier(0.2, 0.8, 0.2, 1), border-radius 340ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-panel.opening {
+    transition: opacity 120ms ease;
+    transform: none !important;
+  }
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-input {
+  align-items: center;
+  background: rgba(170, 174, 207, 0.12);
+  border-radius: 18px;
+  color: #aaaecf;
+  display: flex;
+  gap: 12px;
+  height: 40px;
+  margin: 10px;
+  padding: 0 15px;
+  transition: box-shadow 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-input:focus-within {
+  background: rgba(170, 174, 207, 0.18);
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-input input {
+  appearance: none;
+  background: transparent;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: #f8f8f8;
+  flex: 1;
+  font: inherit;
+  font-size: 0.95rem;
+  min-width: 0;
+  outline: 0 !important;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-input input:focus,
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-input input:focus-visible {
+  border: 0 !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-input > button {
+  border: 0;
+  border-radius: 50%;
+  color: #a7a7a7;
+  cursor: pointer;
+  display: grid;
+  height: 34px;
+  place-items: center;
+  width: 34px;
+  margin-right: -10px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-results { max-height: min(500px, calc(100vh - 190px)); overflow-y: auto; padding: 2px 10px 12px; }
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-results > button {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 16px;
+  color: #f0f0f0;
+  cursor: pointer;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  padding: 10px;
+  text-align: left;
+  width: 100%;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-results > button:hover { background: rgba(170, 174, 207, 0.1); }
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-token-image {
+  background: rgba(170, 174, 207, 0.12);
+  border: 0;
+  border-radius: 14px;
+  color: #d8dcff;
+  display: grid;
+  font-size: 0.72rem;
+  font-weight: 700;
+  height: 46px;
+  overflow: hidden;
+  place-items: center;
+  width: 46px;
+}
+
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-token-image img { height: 100%; object-fit: cover; width: 100%; }
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-results > button > span:nth-child(2) { display: flex; flex-direction: column; min-width: 0; }
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-results strong { font-size: 1rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-results small {
+  color: #8e8e8e;
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-results code { color: #7a7a7a; font-family: inherit; font-size: 0.85rem; }
+:is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-empty { color: #888888; font-size: 0.78rem; padding: 36px 18px; text-align: center; }
+
+@media (max-width: 1050px) {
+  :is(.crystal-fun-app, .crystal-fun-portal) .crystal-header-launch-link span { display: none; }
+  :is(.crystal-fun-app, .crystal-fun-portal) .crystal-header-launch-link { padding: 0; width: 42px; }
+}
+
+@media (max-width: 880px) {
+  :is(.crystal-fun-app, .crystal-fun-portal) .crystal-header { backdrop-filter: none; background: transparent; gap: 10px; height: 68px; inset: 0 0 auto; padding: 0 12px; width: auto; }
+  :is(.crystal-fun-app, .crystal-fun-portal) .crystal-mobile-brand { display: inline-flex; }
+  :is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-button { flex: 0 0 auto; height: 40px; justify-content: center; margin-left: auto; padding: 0; width: 40px; }
+  :is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-button span,
+  :is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-button kbd { display: none; }
+  :is(.crystal-fun-app, .crystal-fun-portal) .crystal-header-launch-link { display: none; }
+  :is(.crystal-fun-app, .crystal-fun-portal) .crystal-chain-button { height: 40px; min-width: auto; padding: 0 12px; }
+  :is(.crystal-fun-app, .crystal-fun-portal) .crystal-search-overlay { padding-top: 82px; }
+}

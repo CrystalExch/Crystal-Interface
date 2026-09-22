@@ -352,6 +352,8 @@ const loadPerpsExplorer = () => import('./components/Perps/PerpsExplorer.tsx');
 const PerpsExplorer = lazy(loadPerpsExplorer);
 const PNLComponent = lazy(() => import('./components/PNLComponent/PNLComponent.tsx'));
 const MemeSearch = lazy(() => import('./components/MemeSearch/MemeSearch.tsx'));
+const loadFunApp = () => import('./components/Fun/FunApp.tsx');
+const FunApp = lazy(loadFunApp);
 // const loadTokenBoard = () => import('./components/DegenToken/TokenBoard');
 // const TokenBoard = lazy(loadTokenBoard);
 // const loadTokenDetail = () => import('./components/DegenToken/TokenDetail');
@@ -450,7 +452,8 @@ const prefetchRouteChunk = (href: string) => {
   // if (pathname === '/launchpad') { key = 'board'; load = loadTokenBoard; }
   // else if (pathname === '/launchpad/create') { key = 'create'; load = loadLaunchpad; }
   // else if (pathname.startsWith('/launchpad/')) { key = 'detail'; load = loadTokenDetail; }
-  if (pathname.startsWith('/meme/')) { key = 'meme'; load = loadMemeInterface; }
+  if (pathname.startsWith('/launchpad')) { key = 'fun'; load = loadFunApp; }
+  else if (pathname.startsWith('/meme/')) { key = 'meme'; load = loadMemeInterface; }
   else if (pathname.startsWith('/spectra')) { key = 'spectra'; load = loadTokenExplorer; }
   else if (pathname.startsWith('/portfolio')) { key = 'portfolio'; load = loadPortfolio; }
   else if (pathname.startsWith('/trackers')) { key = 'trackers'; load = loadTracker; }
@@ -6394,7 +6397,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     if (migrated > 0) playAlertSound(cfg, 'migrated');
   }, [tokensByStatus]);
 
-  const tokenAddress = location.pathname != '/launchpad/create' ? (matchPath('/meme/:tokenAddress', location.pathname) || matchPath('/launchpad/:tokenAddress', location.pathname))?.params?.tokenAddress?.toLowerCase() : undefined;
+  const funRouteRef = useRef(false);
+  funRouteRef.current = location.pathname.startsWith('/launchpad/');
+  const tokenAddress = !['/launchpad/create', '/launchpad/portfolio'].includes(location.pathname) ? (matchPath('/meme/:tokenAddress', location.pathname) || matchPath('/launchpad/:tokenAddress', location.pathname))?.params?.tokenAddress?.toLowerCase() : undefined;
   const [wsReady, setWsReady] = useState(false);
   const explorerWsRef = useRef<WebSocket | null>(null);
   const explorerPingIntervalRef = useRef<any>(null);
@@ -6503,7 +6508,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }
     setMemeChartData((prev: any) => {
       if (!prev || !Array.isArray(prev) || prev.length < 2) return prev;
-      const [bars, barKey, flag] = prev;
+      const [bars, barKey, flag, monUsdSeries] = prev;
       const updated = [...bars];
       const lastBarIndex = updated.length - 1;
       const lastBar = updated[lastBarIndex];
@@ -6552,7 +6557,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }
       }
       if (updated.length > 1200) updated.splice(0, updated.length - 1200);
-      return [updated, barKey, flag];
+      return [updated, barKey, flag, monUsdSeries];
     });
   };
   const [memeHolders, setMemeHolders] = useState<Holder[]>([]);
@@ -6604,6 +6609,34 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const trackedAddressesRef = useRef<string[]>([]);
   const seriesRefetchRef = useRef<(() => void) | null>(null);
   const seriesEffectBootedRef = useRef(false);
+  const [memeTokenMissing, setMemeTokenMissing] = useState(false);
+  const freshCreationsRef = useRef<Map<string, number>>(new Map());
+  const isFreshCreation = (addr: string) => {
+    const at = freshCreationsRef.current.get(addr.toLowerCase());
+    return !!at && Date.now() - at < 60000;
+  };
+  const seedCreatedToken = useCallback((seed: {
+    address: string;
+    name: string;
+    symbol: string;
+    imageUrl: string;
+    description: string;
+    creator: string;
+  }) => {
+    const addr = seed.address.toLowerCase();
+    freshCreationsRef.current.set(addr, Date.now());
+    const created = normalizeTokenRow({
+      token: addr,
+      creator: seed.creator.toLowerCase(),
+      name: seed.name,
+      symbol: seed.symbol,
+      metadata_cid: seed.imageUrl,
+      source: 0,
+      created_ts: Math.floor(Date.now() / 1000),
+    }, 'new');
+    dispatch({ type: 'ADD_MARKET', token: created });
+    setTokenData({ ...created, description: seed.description });
+  }, []);
   const [isLoadingTrades, setIsLoadingTrades] = useState(false);
   const [blacklistItems, setBlacklistItems] = useState<Array<{ text: string; type: string }>>([]);
   const blacklistItemsRef = useRef<Array<{ text: string; type: string }>>([]);
@@ -7714,6 +7747,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     if (!token.id) return;
     let isCancelled = false;
     let inFlight: AbortController | null = null;
+    let inFlightMode: 'full' | 'poll' | 'series' | null = null;
+    let freshRetryTimer: number | undefined;
 
     const id = (token.id || "").toLowerCase();
     let price = 0;
@@ -7754,15 +7789,18 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     memeDevTokenIdsRef.current = new Set();
     chartTradeIdsRef.current = new Set();
     setMemeChartData([[], '', true]);
+    setMemeTokenMissing(false);
 
     // 'full' = everything (token change, rebaseline), 'poll' = no series, ws-guarded
     // application, 'series' = klines + trades only, for interval/tracked switches
-    const fetchMemeTokenData = async (mode: 'full' | 'poll' | 'series' = 'full') => {
+    const fetchMemeTokenData = async (requested: 'full' | 'poll' | 'series' = 'full') => {
+      const mode = requested === 'series' && inFlightMode === 'full' ? 'full' : requested;
       const isPoll = mode === 'poll';
       const seriesOnly = mode === 'series';
       inFlight?.abort();
       const ac = new AbortController();
       inFlight = ac;
+      inFlightMode = mode;
       try {
         const memeInterval = memeSelectedIntervalRef.current;
         const tracked = trackedAddressesRef.current;
@@ -7795,21 +7833,35 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         const seriesParam = isPoll
           ? (trackedParam ? '&series=false' : '?series=false')
           : '';
-        const res = await fetch(
-          `${settings.backend}/token/${id}/${chartRes}${trackedParam}${seriesParam}`,
+        const funRoute = funRouteRef.current;
+        const tokenRequest = (prefix: string) => fetch(
+          `${settings.backend}${prefix}/token/${id}/${chartRes}${trackedParam}${seriesParam}`,
           {
             method: "GET",
             headers: { "content-type": "application/json" },
             signal: ac.signal,
           },
         );
+        let res = await tokenRequest(funRoute ? '/fun' : '');
+        if (funRoute && res.status === 404) res = await tokenRequest('');
 
         if (!res.ok) {
+          if (funRoute && res.status === 404 && !isCancelled) {
+            if (isFreshCreation(id)) {
+              window.clearTimeout(freshRetryTimer);
+              freshRetryTimer = window.setTimeout(() => {
+                if (!isCancelled) fetchMemeTokenData('full');
+              }, 2000);
+            } else {
+              setMemeTokenMissing(true);
+            }
+          }
           throw new Error(`token api returned ${res.status}`);
         }
 
         const m = await res.json();
         if (isCancelled || !m) return;
+        setMemeTokenMissing(false);
         const trackedSource = Array.isArray(m.trackedTrades)
           ? m.trackedTrades
           : (Array.isArray(m.trackedtrades) ? m.trackedtrades : []);
@@ -7866,6 +7918,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               low: Number(c.low) / 1e9,
               close: Number(c.close) / 1e9,
               volume: Number(c.quoteVolume) / 1e18,
+              monUsd: Number(c.monUsd ?? 0),
             }));
 
           const resForChart =
@@ -7885,7 +7938,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             setMemeChartData((prev: any) => {
               const existing = Array.isArray(prev) ? prev[0] : null;
               if (Array.isArray(existing) && existing.length > 0) return prev;
-              return [bars, m.symbol + "MON" + resForChart, true];
+              return [bars, m.symbol + "MON" + resForChart, true, m.monUsd ?? prev?.[3] ?? null];
             });
           }
         }
@@ -8129,6 +8182,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           setMemeSimilarTokens([]);
         }
       } finally {
+        if (inFlight === ac) inFlightMode = null;
         if (!isCancelled && !ac.signal.aborted) {
           setIsLoadingTrades(false);
         }
@@ -8148,6 +8202,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return () => {
       isCancelled = true;
       inFlight?.abort();
+      window.clearTimeout(freshRetryTimer);
       seriesRefetchRef.current = null;
       clearInterval(pollId);
     };
@@ -8212,7 +8267,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             amountSold: curp?.soldTokens || 0,
             valueBought: curp?.spentNative || 0,
             valueSold: curp?.receivedNative || 0,
-            valueNet: (curp?.receivedNative || 0) + cachedBal * (curp?.lastPrice || 0) - (curp?.spentNative || 0),
+            valueNet: curp?.pnlNative || 0,
           });
         }
         if (Date.now() - userPositionsWsAtRef.current < 30000) return;
@@ -8286,8 +8341,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               totals.lastPriceNative = Number(cur.last_price_native ?? 0);
             }
 
-            const markToMarket = totals.balance * (totals.lastPriceNative || 0);
-            const totalPnL = totals.valueSold + markToMarket - totals.valueBought;
+            const totalPnL = cur ? Number(cur.total_pnl_native ?? 0) / 1e18 : 0;
 
             const sorted = all.sort((a, b) => Number(b.remainingTokens - a.remainingTokens));
             const snap = JSON.stringify(sorted.map((p) => [p.tokenId, String(p.remainingTokens), Math.round((p.pnlNative || 0) * 1e6)]));
@@ -28608,6 +28662,36 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         <Routes>
           <Route path="/" element={<Navigate to={LAUNCH_LOCKED ? LAUNCH_HOME : "/market"} replace />} />
           <Route path="*" element={<Navigate to={LAUNCH_LOCKED ? LAUNCH_HOME : "/market"} replace />} />
+          <Route path="/launchpad/*"
+            element={
+              <FunApp
+                account={{ connected, address, chainId: userchain }}
+                activechain={activechain}
+                sendUserOperationAsync={sendUserOperationAsync}
+                setChain={handleSetChain}
+                setpopup={setpopup}
+                logout={logout}
+                terminalQueryData={terminalQueryData}
+                terminalRefetch={terminalRefetch}
+                walletTokenBalances={walletTokenBalances}
+                monUsdPrice={monUsdPrice}
+                tokens={tokensByStatus}
+                setTokenData={setTokenData}
+                onBuy={handleBuy}
+                onSell={handleSell}
+                token={token}
+                tokenMissing={memeTokenMissing}
+                onTokenCreated={seedCreatedToken}
+                selectedInterval={memeSelectedInterval}
+                setSelectedInterval={setMemeSelectedInterval}
+                selectedIntervalRef={memeSelectedIntervalRef}
+                realtimeCallbackRef={memeRealtimeCallbackRef}
+                holders={memeHolders}
+                chartData={memeChartData}
+                trades={memeTrades}
+              />
+            }
+          />
           <Route path="/spectra"
             element={
               <TokenExplorer

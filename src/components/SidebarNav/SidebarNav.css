@@ -616,9 +616,3 @@ body.sidebar-hover-overlay::before {
     max-width: 200px;
   }
 }
-
-.page-mode-button.is-parked {
-  opacity: 0.35;
-  pointer-events: none;
-  cursor: default;
-}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import GatedLink from './GatedLink';
+import { DEPOSIT_PAGE_ENABLED } from '../../launchMode';
 import './SidebarNav.css';
 import { useLanguage } from '../../contexts/LanguageContext';
 import candlestick from '../../assets/candlestick.png';
@@ -15,6 +16,7 @@ import liquidity from '../../assets/liquidity.svg';
 import explorer from '../../assets/prism.png';
 import tracker from '../../assets/tracker.png';
 import perps from '../../assets/infinity.png'
+import launchpad from '../../assets/launchpad.png';
 
 interface SidebarNavProps {
   simpleView: boolean;
@@ -164,6 +166,14 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
               <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>{t('spectra')}</span>
             </GatedLink>
             <GatedLink
+              to="/launchpad"
+              className={`page-mode-button ${path === '/launchpad' || path.startsWith('/launchpad/') ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
+              onClick={handleLinkClick}
+            >
+              <img src={launchpad} className="sidebar-icon" />
+              <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>crystal.fun</span>
+            </GatedLink>
+            <GatedLink
               to="/swap"
               className={`view-mode-button ${path === '/swap' || (isTradingPage && simpleView) ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
               onClick={(e) => {
@@ -191,16 +201,18 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ simpleView, setSimpleView }) =>
                 {t('earn')}
               </span>
             </GatedLink>
-            <GatedLink
-              to="/deposit"
-              className={`page-mode-button ${path.startsWith('/deposit') ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
-              onClick={handleLinkClick}
-            >
-              <img src={liquidity} className="sidebar-icon" />
-              <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>
-                {t('preDeposit')}
-              </span>
-            </GatedLink>
+            {DEPOSIT_PAGE_ENABLED && (
+              <GatedLink
+                to="/deposit"
+                className={`page-mode-button ${path.startsWith('/deposit') ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
+                onClick={handleLinkClick}
+              >
+                <img src={liquidity} className="sidebar-icon" />
+                <span className={`sidebar-label ${isResizing ? 'no-transition' : ''}`}>
+                  {t('preDeposit')}
+                </span>
+              </GatedLink>
+            )}
             <GatedLink
               to="/portfolio"
               className={`page-mode-button ${path === '/portfolio' ? 'active' : ''} ${isResizing ? 'no-transition' : ''}`}
