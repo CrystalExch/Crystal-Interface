@@ -5084,7 +5084,7 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
                               const hasInsufficientGas = balanceWei > 0n && balanceWei <= gasReserve;
 
                               return (
-                                <Tooltip content={hasInsufficientGas ? "Not enough for gas, transactions will revert" : "MON Balance"}>
+                                <Tooltip content={hasInsufficientGas ? "Insufficient balance for gas" : "MON Balance"}>
                                   <div
                                     className={`wallet-dropdown-balance-amount ${isBlurred ? 'blurred' : ''} ${hasInsufficientGas ? 'insufficient-gas' : ''}`}
                                   >

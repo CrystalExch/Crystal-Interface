@@ -1507,7 +1507,7 @@ const MemeSearch: React.FC<MemeSearchProps> = ({
                                                                 const hasInsufficientGas = balanceWei > 0n && balanceWei <= gasReserve;
 
                                                                 return (
-                                                                    <Tooltip content={hasInsufficientGas ? 'Not enough for gas, transactions will revert' : 'MON Balance'}>
+                                                                    <Tooltip content={hasInsufficientGas ? 'Insufficient balance for gas' : 'MON Balance'}>
                                                                         <div className={`meme-search-meme-search-wallet-dropdown-balance-amount ${hasInsufficientGas ? 'meme-search-insufficient-gas' : ''}`}>
                                                                             <img src={monadicon} className="meme-search-wallet-dropdown-mon-icon" alt="MON" />
                                                                             {formatNumberWithCommas(balance, 2)}

@@ -1018,7 +1018,7 @@ const NAD_FUN_EVENTS = {
   }, [isSpectraWidgetOpen]); const [isPNLWidgetOpen, setIsPNLWidgetOpen] = useState(false);
   const [isWalletTrackerWidgetOpen, setIsWalletTrackerWidgetOpen] = useState(() => getWidgetOpenState());
   const trackerAccessRequested = location.pathname.startsWith('/trackers');
-  const { trackedWallets, setTrackedWallets, trackedWalletsRef, trackerAccessReady, trackerAccessRejected, isTrackerAccessSigning, requestTrackerAccess } = useTrackedWalletStorage(
+  const { trackedWallets, setTrackedWallets, trackedWalletsRef, trackerAccessReady, isTrackerAccessSigning, requestTrackerAccess } = useTrackedWalletStorage(
     scaAddress,
     signMessageAsync as any,
     trackerAccessRequested,
@@ -9518,7 +9518,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               if ((token?.allowances?.[walletAddr.toLowerCase()]?.allowance || 0n) < inputAmountWei) {
                 const nonce = token?.allowances?.[walletAddr.toLowerCase()]?.nonce ?? 0n;
 
-                const signature = await (signTypedDataAsync as any)(
+                const signature = await (signTypedDataUnified as any)(
                   {
                     domain: {
                       name: token.name,
@@ -9637,7 +9637,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               if ((token?.allowances?.[walletAddr.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
                 const nonce = token?.allowances?.[walletAddr.toLowerCase()]?.nonce ?? 0n;
 
-                const signature = await (signTypedDataAsync as any)(
+                const signature = await (signTypedDataUnified as any)(
                   {
                     domain: {
                       name: token.name,
@@ -9813,7 +9813,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               if ((token?.allowances?.[walletAddr.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
                 const nonce = token?.allowances?.[walletAddr.toLowerCase()]?.nonce ?? 0n;
 
-                const signature = await (signTypedDataAsync as any)(
+                const signature = await (signTypedDataUnified as any)(
                   {
                     domain: {
                       name: token.name,
@@ -9931,7 +9931,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               if ((token?.allowances?.[walletAddr.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
                 const nonce = token?.allowances?.[walletAddr.toLowerCase()]?.nonce ?? 0n;
 
-                const signature = await (signTypedDataAsync as any)(
+                const signature = await (signTypedDataUnified as any)(
                   {
                     domain: {
                       name: token.name,
@@ -10135,7 +10135,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             if ((token?.allowances?.[address.toLowerCase()]?.allowance || 0n) < inputAmountWei) {
               const nonce = token?.allowances?.[address.toLowerCase()]?.nonce ?? 0n;
 
-              const signature = await (signTypedDataAsync as any)(
+              const signature = await (signTypedDataUnified as any)(
                 {
                   domain: {
                     name: token.name,
@@ -10254,7 +10254,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             if ((token?.allowances?.[address.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
               const nonce = token?.allowances?.[address.toLowerCase()]?.nonce ?? 0n;
 
-              const signature = await (signTypedDataAsync as any)(
+              const signature = await (signTypedDataUnified as any)(
                 {
                   domain: {
                     name: token.name,
@@ -10381,7 +10381,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             if ((token?.allowances?.[address.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
               const nonce = token?.allowances?.[address.toLowerCase()]?.nonce ?? 0n;
 
-              const signature = await (signTypedDataAsync as any)(
+              const signature = await (signTypedDataUnified as any)(
                 {
                   domain: {
                     name: token.name,
@@ -10499,7 +10499,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             if ((token?.allowances?.[address.toLowerCase()]?.allowance || 0n) < amountTokenWei) {
               const nonce = token?.allowances?.[address.toLowerCase()]?.nonce ?? 0n;
 
-              const signature = await (signTypedDataAsync as any)(
+              const signature = await (signTypedDataUnified as any)(
                 {
                   domain: {
                     name: token.name,
@@ -28681,23 +28681,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 nonces={nonces}
                 setOneCTDepositAddress={setOneCTDepositAddress}
                 positions={memePositions}
-                onSellPosition={(position: any) => handleSell(
-                  '100',
-                  {
-                    ...position,
-                    id: position.tokenId,
-                    image: position.imageUrl || position.metadataCID,
-                    price: position.lastPrice,
-                    migrated: !!position.market,
-                    status: position.market ? 'graduated' : position.status ?? 'new',
-                  },
-                  'percentage',
-                  () => {},
-                  () => {},
-                  setIsSigning,
-                  sellSlippageValue,
-                  sellPriorityFee,
-                )}
+                handleSell={handleSell}
+                sellSlippageValue={sellSlippageValue}
+                sellPriorityFee={sellPriorityFee}
                 monUsdPrice={monUsdPrice}
                 selectedWallets={selectedWallets}
                 setSelectedWallets={setSelectedWallets}
@@ -28709,14 +28695,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             } />
           <Route path="/trackers"
             element={
-              trackerAccessRejected ? (
+              !trackerAccessReady ? (
                 <div className="tracker-container tracker-access-gate">
                   <div className="tracker-empty-content">
                     <h4>Unlock Trackers</h4>
                     <p>Sign the message to view and add tracked wallets.</p>
                     <div className="tracker-access-actions">
-                      <button className="tracker-cta-button" onClick={requestTrackerAccess} disabled={isTrackerAccessSigning}>
-                        {isTrackerAccessSigning ? 'Waiting for signature...' : 'Sign Message'}
+                      <button className="tracker-cta-button" onClick={() => scaAddress ? requestTrackerAccess() : setpopup(4)} disabled={isTrackerAccessSigning}>
+                        {isTrackerAccessSigning ? 'Waiting for signature...' : scaAddress ? 'Sign Message' : 'Connect Wallet'}
                       </button>
                       <button className="tracker-access-leave-button" onClick={() => navigate('/market')}>Return</button>
                     </div>

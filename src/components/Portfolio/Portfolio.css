@@ -3809,7 +3809,7 @@
 .meme-oc-section-content[data-section="history"] .meme-oc-header,
 .meme-oc-section-content[data-section="history"] .meme-portfolio-oc-item {
   gap: 15px;
-  grid-template-columns: 1.3fr 1fr 1fr 1.2fr 80px;
+  grid-template-columns: 1.3fr 1fr 1fr 1fr 60px !important;
 }
 
 .meme-oc-section-content[data-section="activity"] .meme-oc-header,

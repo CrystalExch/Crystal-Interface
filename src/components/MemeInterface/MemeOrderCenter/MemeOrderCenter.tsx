@@ -362,7 +362,7 @@ const Tooltip: React.FC<{
   );
 };
 
-const SellPopup: React.FC<SellPopupProps> = ({
+export const SellPopup: React.FC<SellPopupProps> = ({
   showSellPopup,
   sellToken,
   sellAmount,
@@ -553,7 +553,7 @@ const SellPopup: React.FC<SellPopupProps> = ({
             {isLoading ? (
               <div className="meme-button-spinner"></div>
             ) : (
-              `Instantly Sell $${sellToken.symbol}`
+              `Sell $${sellToken.symbol}`
             )}
           </button>
         </div>

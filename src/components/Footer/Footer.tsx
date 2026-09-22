@@ -627,7 +627,7 @@ const Footer: React.FC<FooterProps> = ({
                                 const hasInsufficientGas = balanceWei > 0n && balanceWei <= gasReserve;
 
                                 return (
-                                  <Tooltip content={hasInsufficientGas ? "Not enough for gas, transactions will revert" : "MON Balance"}>
+                                  <Tooltip content={hasInsufficientGas ? "Insufficient balance for gas" : "MON Balance"}>
                                     <div
                                       className={`wallet-dropdown-balance-amount ${hasInsufficientGas ? 'insufficient-gas' : ''}`}
                                     >
@@ -713,7 +713,7 @@ const Footer: React.FC<FooterProps> = ({
               </Tooltip>
               <Tooltip content="Spectra">
                 <div
-                  className={`footer-widget-button ${isSpectraWidgetOpen ? 'active' : ''}`}
+                  className={`footer-widget-button ${isSpectraWidgetOpen ? 'active' : ''} ${true ? 'disabled' : ''}`}
                   // onClick={() => onToggleSpectraWidget?.(!isSpectraWidgetOpen)}
                   style={{ cursor: 'not-allowed' }}
                 >
@@ -723,7 +723,7 @@ const Footer: React.FC<FooterProps> = ({
               </Tooltip>
               <Tooltip content="Coming Soon!">
                 <div
-                  className="footer-widget-button"
+                  className={`footer-widget-button ${true ? 'disabled' : ''}`}
                   style={{ cursor: 'not-allowed' }}
                 >
                   <img src={discovericon} className="footer-widget-icon" />
@@ -732,7 +732,7 @@ const Footer: React.FC<FooterProps> = ({
               </Tooltip>
               <Tooltip content="Coming Soon!">
                 <div
-                  className={`footer-widget-button ${isPNLWidgetOpen ? 'active' : ''}`}
+                  className={`footer-widget-button ${isPNLWidgetOpen ? 'active' : ''} ${true ? 'disabled' : ''}`}
                   // onClick={() => onTogglePNLWidget?.(!isPNLWidgetOpen)}
                   style={{ cursor: 'not-allowed' }}
                 >

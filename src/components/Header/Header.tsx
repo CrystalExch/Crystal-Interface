@@ -1151,7 +1151,7 @@ const Header: React.FC<HeaderProps> = ({
                             <span className="wallet-dropdown-action-label">{t('disable1ct')}</span>
                           </button>
                           )}
-                          <Tooltip content="Send all subwallet MON back to your main wallet" position="left">
+                          <Tooltip content="Withdraw all 1CT wallet MON to your main wallet" position="top">
                             <button
                               className={`wallet-dropdown-action-btn portfolio-btn ${isWithdrawingOneCT ? 'is-withdrawing' : ''}`}
                               disabled={isWithdrawingOneCT}
@@ -1243,7 +1243,7 @@ const Header: React.FC<HeaderProps> = ({
                                     const hasInsufficientGas = balanceWei > 0n && balanceWei <= gasReserve;
 
                                     return (
-                                      <Tooltip content={hasInsufficientGas ? "Not enough for gas, transactions will revert" : "MON Balance"}>
+                                      <Tooltip content={hasInsufficientGas ? "Insufficient balance for gas" : "MON Balance"}>
                                         <div
                                           className={`wallet-dropdown-balance-amount ${isBlurred ? 'blurred' : ''} ${hasInsufficientGas ? 'insufficient-gas' : ''}`}
                                         >

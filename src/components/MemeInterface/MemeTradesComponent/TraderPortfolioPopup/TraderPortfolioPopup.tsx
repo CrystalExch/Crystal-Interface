@@ -1176,7 +1176,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                         ? 'No active positions'
                         : activeTab === 'history'
                           ? 'No trading history'
-                          : 'Coming soon'
+                          : 'No positions yet'
                     }
                   </div>
                 ) : (
@@ -1316,12 +1316,59 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
                           </div>
                         </div>
                         <div className="meme-oc-cell">
+                          {traderAddress == address && activeTab === 'active' ? (
+                            <button
+                              className="meme-action-btn"
+                              onClick={() => handleSellClick(p)}
+                            >
+                              {t('boardSell')}
+                            </button>
+                          ) : (
                           <button
-                            className="meme-action-btn"
-                            onClick={() => handleSellClick(p)}
+                            className="share-pnl-btn"
+                            disabled
+                            onClick={() => {
+                              const shareData = {
+                                tokenAddress: p.tokenId,
+                                tokenSymbol: p.symbol || 'Unknown',
+                                tokenName: p.name || 'Unknown Token',
+                                userAddress: traderAddress,
+                                externalUserStats: {
+                                  balance: p.remainingTokens,
+                                  amountBought: p.boughtTokens,
+                                  amountSold: p.soldTokens,
+                                  valueBought: p.spentNative,
+                                  valueSold: p.receivedNative,
+                                  valueNet: p.pnlNative,
+                                },
+                                currentPrice: p.lastPrice || 0,
+                              };
+
+                              if (onMarketSelect) {
+                                onMarketSelect(shareData);
+                              }
+
+                              if (setpopup) {
+                                setpopup(27);
+                              }
+                            }}
                           >
-                            {t('boardSell')}
+                            <Tooltip content="Share PnL">
+
+                              <svg
+                                className="wallet-address-link"
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="14"
+                                height="14"
+                                viewBox="0 0 24 24"
+                                fill="rgb(206, 208, 223)"
+                              >
+                                <path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7z" />
+                                <path d="M14 3h7v7h-2V6.41l-9.41 9.41-1.41-1.41L17.59 5H14V3z" />
+                              </svg>
+                            </Tooltip>
                           </button>
+                          )}
                           {/* <button
                             className="share-pnl-btn"
                             disabled
