@@ -580,6 +580,28 @@ const Tracker: React.FC<TrackerProps> = ({
       setBuyingTrade(null);
     }
   }, [onQuickBuy, liveTokens, buyPresets, activePresets]);
+  const handleAlertQuickBuy = useCallback(async (alertToken: any, amount: string) => {
+    if (!onQuickBuy || !alertToken?.id) return;
+    const live = liveTokens[String(alertToken.id).toLowerCase()];
+    const status = (live?.status ?? alertToken.status ?? 'new') as TradeStatus;
+    await onQuickBuy(
+      amount,
+      {
+        ...alertToken,
+        price: live?.price ?? alertToken.price,
+        status,
+        migrated: live?.migrated ?? status === 'graduated',
+        market: live?.market ?? null,
+        reserveQuote: live?.reserveQuote ?? null,
+        reserveBase: live?.reserveBase ?? null,
+      },
+      () => {},
+      () => {},
+      () => {},
+      buyPresets[activePresets[status]]?.slippage,
+      buyPresets[activePresets[status]]?.priority,
+    );
+  }, [onQuickBuy, liveTokens, buyPresets, activePresets]);
 
   useEffect(() => {
     const fetchAllBalances = async () => {
@@ -1707,7 +1729,7 @@ const Tracker: React.FC<TrackerProps> = ({
                       quickbuyAmount={sharedQuickAmounts[alert.token.status]}
                       quickbuyAmountSecond={sharedQuickAmounts[alert.token.status]}
                       loadingTokens={loadingTokens}
-                      handleQuickBuy={onQuickBuy ?? (async () => {})}
+                      handleQuickBuy={handleAlertQuickBuy}
                     />
                   ))
                 )}

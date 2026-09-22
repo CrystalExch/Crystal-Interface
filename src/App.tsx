@@ -1031,7 +1031,8 @@ const NAD_FUN_EVENTS = {
     localStorage.setItem('spectra-widget-open', String(isSpectraWidgetOpen));
   }, [isSpectraWidgetOpen]); const [isPNLWidgetOpen, setIsPNLWidgetOpen] = useState(false);
   const [isWalletTrackerWidgetOpen, setIsWalletTrackerWidgetOpen] = useState(() => getWidgetOpenState());
-  const trackerAccessRequested = location.pathname.startsWith('/trackers');
+  const [trackerAccessAsked, setTrackerAccessAsked] = useState(false);
+  const trackerAccessRequested = location.pathname.startsWith('/trackers') || trackerAccessAsked;
   const { trackedWallets, setTrackedWallets, trackedWalletsRef, trackerAccessReady, isTrackerAccessSigning, requestTrackerAccess } = useTrackedWalletStorage(
     scaAddress,
     signMessageAsync as any,
@@ -1293,6 +1294,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     source: launchpad,
     nadfunVersion: m.source === 1 ? Number(m.nadfunVersion ?? 1) : 0,
     market: m.market,
+    migrated: Boolean(m.migrated),
     discordHandle: discord ?? "",
     telegramHandle: telegram ?? "",
     twitterHandle: twitter ?? "",
@@ -29350,7 +29352,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           setActivePreset={setActivePreset}
           loadingTokens={teLoading}
         />
-        {/* <SpectraWidget
+        <SpectraWidget
           isOpen={isSpectraWidgetOpen}
           onClose={() => setIsSpectraWidgetOpen(false)}
           onSnapChange={handleSpectraWidgetSnapChange}
@@ -29391,7 +29393,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           dispatch={dispatch}
           pausedTokenQueueRef={pausedTokenQueueRef}
           pausedColumnRef={pausedColumnRef}
-        /> */}
+        />
         <PNLWidget
           isOpen={isPNLWidgetOpen}
           onClose={() => setIsPNLWidgetOpen(false)}
@@ -29441,7 +29443,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         isTrackerWidgetOpen={isTrackerWidgetOpen && trackerAccessReady}
         onToggleTrackerWidget={setIsTrackerWidgetOpen}
         trackerAccessEnabled={trackerAccessReady}
-        onRequestTrackerAccess={() => (scaAddress ? requestTrackerAccess() : setpopup(4))}
+        onRequestTrackerAccess={() => {
+          if (!scaAddress) {
+            setpopup(4);
+            return;
+          }
+          setTrackerAccessAsked(true);
+          requestTrackerAccess();
+        }}
         isSpectraWidgetOpen={isSpectraWidgetOpen}
         onToggleSpectraWidget={(open: any) => {
           if (!open && spectraWidgetSnap) {

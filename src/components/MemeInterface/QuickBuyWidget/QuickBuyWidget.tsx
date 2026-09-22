@@ -1364,7 +1364,7 @@ const QuickBuyWidget: React.FC<QuickBuyWidgetProps> = ({
       //   isLoading: false,
       // });
       // playTradeSound(true);
-      handleBuy(Number(plan?.[0]?.amount) / 1e18, token, ()=>{}, ()=>{}, ()=>{}, buySlippageValue, buyPriorityFee);
+      handleBuy(amount, token, ()=>{}, ()=>{}, ()=>{}, buySlippageValue, buyPriorityFee);
     } catch (error: any) {
       // updatePopup?.(txId, {
       //   title: 'Batch buy failed',

@@ -64,8 +64,9 @@ const rowToToken = (row: any, status: keyof Buckets) => ({
   status: row?.migrated ? 'graduated' : status,
 });
 
-const useCrystalTokens = (): Buckets => {
+const useCrystalTokens = (): { buckets: Buckets; loaded: boolean } => {
   const [buckets, setBuckets] = useState<Buckets>(EMPTY_BUCKETS);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     let cancelled = false;
     let seq = 0;
@@ -92,6 +93,7 @@ const useCrystalTokens = (): Buckets => {
       }
       ids = body?.ids ?? idsOf(body);
       publish();
+      if (!cancelled) setLoaded(true);
     };
     const load = async () => {
       try {
@@ -103,7 +105,10 @@ const useCrystalTokens = (): Buckets => {
       }
     };
     const fallback = window.setTimeout(() => {
-      if (!snapshotSeen) load();
+      if (snapshotSeen) return;
+      load().finally(() => {
+        if (!cancelled) setLoaded(true);
+      });
     }, 2000);
     const unsub = subscribeBackendChannel('tokens:0', 'tokens', (msg: any) => {
       const next = Number(msg?.seq ?? 0);
@@ -136,7 +141,7 @@ const useCrystalTokens = (): Buckets => {
       unsub();
     };
   }, []);
-  return buckets;
+  return { buckets, loaded };
 };
 
 const FunApp = (props: FunAppProps) => {
@@ -155,7 +160,7 @@ const FunApp = (props: FunAppProps) => {
     setTokenData,
   } = props;
 
-  const live = useCrystalTokens();
+  const { buckets: live, loaded: liveLoaded } = useCrystalTokens();
 
   const crystalTokens = useMemo<Buckets>(() => {
     const seen = new Set<string>();
@@ -187,6 +192,7 @@ const FunApp = (props: FunAppProps) => {
                 setTokenData={setTokenData}
                 monUsdPrice={monUsdPrice}
                 tokens={crystalTokens as any}
+                isLoading={!liveLoaded}
               />
             }
           />
