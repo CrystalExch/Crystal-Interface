@@ -1544,10 +1544,12 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
     if (!token.id) return;
     statsWsAtRef.current = 0;
     statsSeededRef.current = '';
-    return subscribeBackendChannel(token.id, 'stats', (msg) => {
+    return subscribeBackendChannel(token.id, 'token', (msg: any) => {
+      const stats = msg?.stats;
+      if (!stats) return;
       statsWsAtRef.current = Date.now();
       const normalized: Record<string, any> = {};
-      for (const [k, v] of Object.entries(msg)) {
+      for (const [k, v] of Object.entries(stats)) {
         if (k === 'op' || k === 'channel') continue;
         normalized[k] = v;
       }
