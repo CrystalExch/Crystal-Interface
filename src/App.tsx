@@ -29351,6 +29351,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         isTrackerWidgetOpen={isTrackerWidgetOpen && trackerAccessReady}
         onToggleTrackerWidget={setIsTrackerWidgetOpen}
         trackerAccessEnabled={trackerAccessReady}
+        onRequestTrackerAccess={() => (scaAddress ? requestTrackerAccess() : setpopup(4))}
         isSpectraWidgetOpen={isSpectraWidgetOpen}
         onToggleSpectraWidget={(open: any) => {
           if (!open && spectraWidgetSnap) {
