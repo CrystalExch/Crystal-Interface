@@ -79,6 +79,7 @@ interface TrackerProps {
   activechain?: string | number;
   settings?: any;
   allTrades?: any[];
+  liveTokens?: Record<string, any>;
   tokenList?: any[];
   marketsData?: any;
   tradesByMarket?: any;
@@ -314,6 +315,7 @@ const Tracker: React.FC<TrackerProps> = ({
   activechain = 'monad',
   settings,
   allTrades = [],
+  liveTokens = {},
   tokenList = [],
   marketsData = {},
   tradesByMarket = {},
@@ -543,9 +545,13 @@ const Tracker: React.FC<TrackerProps> = ({
   const [showAddWalletModal, setShowAddWalletModal] = useState(false);
 
   const chainCfg = chainCfgOf(activechain, settings);
+  const liveTokenFor = (trade: any) => liveTokens[String(trade?.tokenAddress || '').toLowerCase()];
+  const liveMarketCap = (trade: any) => liveTokenFor(trade)?.marketCap ?? trade?.marketCap;
 
   const handleTradeQuickBuy = useCallback(async (trade: any, amount: string) => {
     if (!onQuickBuy || !trade.tokenAddress) return;
+    const live = liveTokenFor(trade);
+    const status = (live?.status ?? trade.status ?? 'new') as TradeStatus;
     setBuyingTrade(trade.id);
     try {
       await onQuickBuy(
@@ -555,21 +561,25 @@ const Tracker: React.FC<TrackerProps> = ({
           symbol: trade.token,
           name: trade.tokenName,
           image: trade.tokenIcon,
-          price: trade.price,
+          price: live?.price ?? trade.price,
           source: trade.launchpad === 'nadfun' ? 'nadfun' : 'crystal',
-          status: trade.status ?? 'new',
+          status,
           nadfunVersion: trade.nadfunVersion,
+          migrated: live?.migrated ?? status === 'graduated',
+          market: live?.market ?? null,
+          reserveQuote: live?.reserveQuote ?? null,
+          reserveBase: live?.reserveBase ?? null,
         },
         () => {},
         () => {},
         (loading: boolean) => setBuyingTrade(loading ? trade.id : null),
-        buyPresets[activePresets[(trade.status ?? 'new') as TradeStatus]]?.slippage,
-        buyPresets[activePresets[(trade.status ?? 'new') as TradeStatus]]?.priority,
+        buyPresets[activePresets[status]]?.slippage,
+        buyPresets[activePresets[status]]?.priority,
       );
     } finally {
       setBuyingTrade(null);
     }
-  }, [onQuickBuy, buyPresets, activePresets]);
+  }, [onQuickBuy, liveTokens, buyPresets, activePresets]);
 
   useEffect(() => {
     const fetchAllBalances = async () => {
@@ -884,7 +894,7 @@ const Tracker: React.FC<TrackerProps> = ({
       }
 
       // the column renders market cap in usd, so the filter has to compare in usd
-      const marketCapUsd = (trade.marketCap ?? 0) * (monUsdPrice || 0);
+      const marketCapUsd = (liveMarketCap(trade) ?? 0) * (monUsdPrice || 0);
       if (activeFilters.marketCap.min && marketCapUsd < parseFloat(activeFilters.marketCap.min)) {
         return false;
       }
@@ -1111,10 +1121,10 @@ const Tracker: React.FC<TrackerProps> = ({
                       </button>
                     ) : (
                       <span className="wtw-market-cap-value">
-                        {trade.marketCap === 0 || isNaN(trade.marketCap)
+                        {liveMarketCap(trade) === 0 || isNaN(liveMarketCap(trade))
                           ? '$0.0'
                           : (() => {
-                            const usd = monUsdPrice ? trade.marketCap * monUsdPrice : trade.marketCap;
+                            const usd = monUsdPrice ? liveMarketCap(trade) * monUsdPrice : liveMarketCap(trade);
                             return '$' + formatAmount(usd, 1);
                           })()}
                       </span>

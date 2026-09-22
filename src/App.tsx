@@ -6413,6 +6413,62 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       return [];
     }
   });
+  const [trackedTokenLive, setTrackedTokenLive] = useState<Record<string, any>>({});
+  const trackedTokenSubsRef = useRef<Map<string, () => void>>(new Map());
+  const trackedTokenIdsKey = trackedWalletTrades
+    .map((t: any) => String(t?.tokenAddress || '').toLowerCase())
+    .filter((a: string) => a.length === 42)
+    .sort()
+    .join(',');
+
+  useEffect(() => {
+    const wanted = new Set(trackedTokenIdsKey ? trackedTokenIdsKey.split(',') : []);
+    const subs = trackedTokenSubsRef.current;
+    subs.forEach((unsub, id) => {
+      if (!wanted.has(id)) {
+        unsub();
+        subs.delete(id);
+      }
+    });
+    setTrackedTokenLive((prev) => {
+      const next: Record<string, any> = {};
+      wanted.forEach((id) => { if (prev[id]) next[id] = prev[id]; });
+      return Object.keys(next).length === Object.keys(prev).length ? prev : next;
+    });
+    wanted.forEach((id) => {
+      if (subs.has(id)) return;
+      subs.set(id, subscribeBackendChannel(id, 'token', (msg: any) => {
+        const n = (v: any) => Number(v ?? 0) || 0;
+        const price = n(msg.lastPriceNativePerTokenWad) / 1e9;
+        const migrated = !!msg.migrated;
+        const marketCap = price * TOTAL_SUPPLY;
+        const reserveQuote = BigInt(String((migrated ? msg.poolNativeReserve : msg.curveNativeReserve) ?? '0'));
+        const reserveBase = BigInt(String((migrated ? msg.poolTokenReserve : msg.curveTokenReserve) ?? '0'));
+        setTrackedTokenLive((prev) => {
+          const cur = prev[id];
+          if (cur && cur.price === price && cur.migrated === migrated && cur.reserveQuote === reserveQuote && cur.reserveBase === reserveBase) return prev;
+          return {
+            ...prev,
+            [id]: {
+              price,
+              marketCap,
+              migrated,
+              market: msg.market ?? cur?.market ?? null,
+              reserveQuote,
+              reserveBase,
+              status: migrated ? 'graduated' : (marketCap > 616254 ? 'graduating' : 'new'),
+            },
+          };
+        });
+      }));
+    });
+  }, [trackedTokenIdsKey]);
+
+  useEffect(() => () => {
+    trackedTokenSubsRef.current.forEach((unsub) => unsub());
+    trackedTokenSubsRef.current.clear();
+  }, []);
+
   const [memeTrades, setMemeTrades] = useState<LaunchpadTrade[]>([]);
   const [memeChartData, setMemeChartData] = useState<[DataPoint[], string, boolean, any?]>([[], '', showChartOutliers]);
   const chartTradeIdsRef = useRef<Set<string>>(new Set());
@@ -28943,6 +28999,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 activechain={activechain}
                 settings={settings}
                 allTrades={trackedWalletTrades}
+                liveTokens={trackedTokenLive}
                 tokenList={memoizedTokenList}
                 marketsData={marketsData}
                 tradesByMarket={orders[2]}
@@ -29233,6 +29290,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         <WalletTrackerWidget
           setOpenPortfolioWallet={setOpenPortfolioWallet}
           isOpen={isWalletTrackerWidgetOpen && trackerAccessReady}
+          onQuickBuy={handleBuy}
           onClose={() => setIsWalletTrackerWidgetOpen(false)}
           onSnapChange={handleWalletTrackerWidgetSnapChange}
           trackedWallets={trackedWallets}
@@ -29242,6 +29300,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           activechain={activechain}
           settings={settings}
           allTrades={trackedWalletTrades}
+          liveTokens={trackedTokenLive}
           tokenList={memoizedTokenList}
           marketsData={marketsData}
           tradesByMarket={orders[2]}
