@@ -221,6 +221,10 @@ const Launchpad: React.FC<LaunchpadProps> = ({ sendUserOperationAsync, account, 
       setError("Add a name, ticker, and coin image before launching.");
       return;
     }
+    if (["crystal", "crystal exchange"].includes(formData.name.trim().replace(/\s+/g, " ").toLowerCase())) {
+      setError("That coin name is reserved. Choose another name.");
+      return;
+    }
 
     const prebuyRaw = prebuyAmount.trim();
     if (prebuyRaw && (!/^\d*\.?\d*$/.test(prebuyRaw) || !(Number(prebuyRaw) >= 0))) {
