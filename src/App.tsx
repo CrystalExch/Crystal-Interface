@@ -29349,7 +29349,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           setActivePreset={setActivePreset}
           loadingTokens={teLoading}
         />
-        {/* <SpectraWidget
+        <SpectraWidget
           isOpen={isSpectraWidgetOpen}
           onClose={() => setIsSpectraWidgetOpen(false)}
           onSnapChange={handleSpectraWidgetSnapChange}
@@ -29390,7 +29390,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           dispatch={dispatch}
           pausedTokenQueueRef={pausedTokenQueueRef}
           pausedColumnRef={pausedColumnRef}
-        /> */}
+        />
         <PNLWidget
           isOpen={isPNLWidgetOpen}
           onClose={() => setIsPNLWidgetOpen(false)}
