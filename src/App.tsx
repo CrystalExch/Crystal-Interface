@@ -1497,13 +1497,33 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       .filter((a) => a.length === 42),
   )).sort().join(',');
 
-  // useEffect(() => {
-  //   if (!terminalFeeAddressKey) return;
-  //   const addresses = terminalFeeAddressKey.split(',');
-  //   loadTerminalFees(settings.backend, addresses);
-  //   const refresh = setInterval(() => loadTerminalFees(settings.backend, addresses), 300000);
-  //   return () => clearInterval(refresh);
-  // }, [terminalFeeAddressKey]);
+  const terminalFeeBpsRef = useRef<Map<string, bigint>>(new Map());
+
+  useEffect(() => {
+    if (!terminalFeeAddressKey) return;
+    const addresses = terminalFeeAddressKey.split(',');
+    let cancelled = false;
+    const load = async () => {
+      await Promise.all(addresses.map(async (addr) => {
+        try {
+          const res = await fetch(`${settings.backend}/results/fee/${addr}`);
+          if (!res.ok) return;
+          const body = await res.json();
+          const bps = Number(body?.feeBps);
+          if (cancelled) return;
+          terminalFeeBpsRef.current.set(addr, Number.isFinite(bps) && bps >= 0 && bps <= 100 ? BigInt(Math.trunc(bps)) : 100n);
+        } catch {
+          return;
+        }
+      }));
+    };
+    load();
+    const refresh = setInterval(load, 300000);
+    return () => {
+      cancelled = true;
+      clearInterval(refresh);
+    };
+  }, [terminalFeeAddressKey]);
 
   // the vault decrypts asynchronously, and the persist effect below runs on mount.
   // without this gate an empty initial state would be written over the stored keys
@@ -9048,6 +9068,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       return;
     }
     let txId: string;
+    const terminalFeeBpsFor = (addr: any) => terminalFeeBpsRef.current.get(String(addr ?? '').toLowerCase()) ?? 100n;
 
     try {
       setIsSigning(true);
@@ -9076,26 +9097,27 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             if (!wallet) continue;
 
             const value = BigInt(Math.round(amountPerWallet * 1e18));
+            const tradeShare = 10000n - terminalFeeBpsFor(walletAddr);
             let minOutput;
 
             let uo;
             if (isNadFun) {
               if (isV2) {
                 if (token.reserveQuote != null && token.reserveQuote != 0) {
-                  const iva = BigInt(value * 9900n / 10000n) * (token.migrated ? 98650n : 98000n) / 100000n;
+                  const iva = BigInt(value * tradeShare / 10000n) * (token.migrated ? 98650n : 98000n) / 100000n;
                   const vNative = token.reserveQuote + iva;
                   const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
                   minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
                 }
                 else {
-                  minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                  minOutput = BigInt(Math.floor(Number(value * tradeShare / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
                 }
 
                 const actions: any = []
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, settings.chainConfig[activechain].nadFunV2Router, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeShare, settings.chainConfig[activechain].nadFunV2Router, 100n, encodeFunctionData({
                     abi: NadFunAbi,
                     functionName: 'buyWithNative',
                     args: [{
@@ -9125,12 +9147,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   value,
                 };
               } else if (token.migrated) {
-                minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                minOutput = BigInt(Math.floor(Number(value * tradeShare / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
                 const actions: any = []
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeShare, contractAddress, 100n, encodeFunctionData({
                     abi: NadFunAbi,
                     functionName: 'buy',
                     args: [{
@@ -9162,20 +9184,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               }
               else {
                 if (token.reserveQuote != null && token.reserveQuote != 0) {
-                  const iva = BigInt(value * 9900n / 10000n) * 99000n / 100000n;
+                  const iva = BigInt(value * tradeShare / 10000n) * 99000n / 100000n;
                   const vNative = token.reserveQuote + iva;
                   const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
                   minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
                 }
                 else {
-                  minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                  minOutput = BigInt(Math.floor(Number(value * tradeShare / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
                 }
 
                 const actions: any = []
                 actions.push(encodeFunctionData({
                   abi: zeroXActionsAbi,
                   functionName: 'BASIC',
-                  args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                  args: [settings.chainConfig[activechain].eth, tradeShare, contractAddress, 100n, encodeFunctionData({
                     abi: NadFunAbi,
                     functionName: 'buy',
                     args: [{
@@ -9208,24 +9230,24 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             } else {
               if (token.migrated) {
                 if (token.reserveQuote != null && token.reserveQuote != 0) {
-                  const iva = BigInt(value * 9900n / 10000n) * 99970n / 100000n;
+                  const iva = BigInt(value * tradeShare / 10000n) * 99970n / 100000n;
                   const vNative = token.reserveBase * iva * 9900n;
                   const vToken = (token.reserveQuote * 10000n) + (iva * 9900n);
                   minOutput = (vNative / vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
                 }
                 else {
-                  minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                  minOutput = BigInt(Math.floor(Number(value * tradeShare / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
                 }
               }
               else {
                 if (token.reserveQuote != null && token.reserveQuote != 0) {
-                  const iva = BigInt(value * 9900n / 10000n) * 99000n / 100000n;
+                  const iva = BigInt(value * tradeShare / 10000n) * 99000n / 100000n;
                   const vNative = token.reserveQuote + iva;
                   const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
                   minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
                 }
                 else {
-                  minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+                  minOutput = BigInt(Math.floor(Number(value * tradeShare / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
                 }
               }
 
@@ -9233,10 +9255,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
                 functionName: 'BASIC',
-                args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+                args: [settings.chainConfig[activechain].eth, tradeShare, contractAddress, 100n, encodeFunctionData({
                   abi: CrystalRouterAbi,
                   functionName: 'buy',
-                  args: [true, token.id as `0x${string}`, value * 9900n / 10000n, BigInt(minOutput)],
+                  args: [true, token.id as `0x${string}`, value * tradeShare / 10000n, BigInt(minOutput)],
                 })],
               }))
               actions.push(encodeFunctionData({
@@ -9352,26 +9374,27 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           : settings.chainConfig[activechain]?.router;
 
         const value = BigInt(Math.round(Number(tradeAmount) * 1e18));
+        const tradeShare = 10000n - terminalFeeBpsFor(address);
         let minOutput;
 
         let uo;
         if (isNadFun) {
           if (isV2) {
             if (token.reserveQuote != null && token.reserveQuote != 0) {
-              const iva = BigInt(value * 9900n / 10000n) * (token.migrated ? 98650n : 98000n) / 100000n;
+              const iva = BigInt(value * tradeShare / 10000n) * (token.migrated ? 98650n : 98000n) / 100000n;
               const vNative = token.reserveQuote + iva;
               const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
               minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
             }
             else {
-              minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+              minOutput = BigInt(Math.floor(Number(value * tradeShare / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
             }
 
             const actions: any = []
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'BASIC',
-              args: [settings.chainConfig[activechain].eth, 9900n, settings.chainConfig[activechain].nadFunV2Router, 100n, encodeFunctionData({
+              args: [settings.chainConfig[activechain].eth, tradeShare, settings.chainConfig[activechain].nadFunV2Router, 100n, encodeFunctionData({
                 abi: NadFunAbi,
                 functionName: 'buyWithNative',
                 args: [{
@@ -9401,12 +9424,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               value,
             };
           } else if (token.migrated) {
-            minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+            minOutput = BigInt(Math.floor(Number(value * tradeShare / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
             const actions: any = []
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'BASIC',
-              args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+              args: [settings.chainConfig[activechain].eth, tradeShare, contractAddress, 100n, encodeFunctionData({
                 abi: NadFunAbi,
                 functionName: 'buy',
                 args: [{
@@ -9438,20 +9461,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           }
           else {
             if (token.reserveQuote != null && token.reserveQuote != 0) {
-              const iva = BigInt(value * 9900n / 10000n) * 99000n / 100000n;
+              const iva = BigInt(value * tradeShare / 10000n) * 99000n / 100000n;
               const vNative = token.reserveQuote + iva;
               const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
               minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
             }
             else {
-              minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+              minOutput = BigInt(Math.floor(Number(value * tradeShare / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
             }
 
             const actions: any = []
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'BASIC',
-              args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+              args: [settings.chainConfig[activechain].eth, tradeShare, contractAddress, 100n, encodeFunctionData({
                 abi: NadFunAbi,
                 functionName: 'buy',
                 args: [{
@@ -9484,24 +9507,24 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         } else {
           if (token.migrated) {
             if (token.reserveQuote != null && token.reserveQuote != 0) {
-              const iva = BigInt(value * 9900n / 10000n) * 99970n / 100000n;
+              const iva = BigInt(value * tradeShare / 10000n) * 99970n / 100000n;
               const vNative = token.reserveBase * iva * 9900n;
               const vToken = (token.reserveQuote * 10000n) + (iva * 9900n);
               minOutput = (vNative / vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
             }
             else {
-              minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+              minOutput = BigInt(Math.floor(Number(value * tradeShare / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
             }
           }
           else {
             if (token.reserveQuote != null && token.reserveQuote != 0) {
-              const iva = BigInt(value * 9900n / 10000n) * 99000n / 100000n;
+              const iva = BigInt(value * tradeShare / 10000n) * 99000n / 100000n;
               const vNative = token.reserveQuote + iva;
               const vToken = (((token.reserveQuote * token.reserveBase) + vNative - 1n) / vNative);
               minOutput = (token.reserveBase - vToken) * BigInt(Math.max(1, Math.round((1 / (1 + safePct(buySlippageValue) / 100)) * 1e9))) / 1000000000n;
             }
             else {
-              minOutput = BigInt(Math.floor(Number(value * 9900n / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
+              minOutput = BigInt(Math.floor(Number(value * tradeShare / 10000n) / (token.price || 1) * 0.9 * (1 - safePct(buySlippageValue) / 100)))
             }
           }
 
@@ -9509,10 +9532,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           actions.push(encodeFunctionData({
             abi: zeroXActionsAbi,
             functionName: 'BASIC',
-            args: [settings.chainConfig[activechain].eth, 9900n, contractAddress, 100n, encodeFunctionData({
+            args: [settings.chainConfig[activechain].eth, tradeShare, contractAddress, 100n, encodeFunctionData({
               abi: CrystalRouterAbi,
               functionName: 'buy',
-              args: [true, token.id as `0x${string}`, value * 9900n / 10000n, BigInt(minOutput)],
+              args: [true, token.id as `0x${string}`, value * tradeShare / 10000n, BigInt(minOutput)],
             })],
           }))
           actions.push(encodeFunctionData({
@@ -9588,6 +9611,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       return;
     }
     let txId: string;
+    const terminalFeeBpsFor = (addr: any) => terminalFeeBpsRef.current.get(String(addr ?? '').toLowerCase()) ?? 100n;
 
     try {
       setIsSigning(true);
@@ -9623,8 +9647,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           for (const walletAddr of walletsWithTokens) {
             const wallet = subWallets.find((w) => w.address === walletAddr);
             if (!wallet) continue;
+            const terminalFeeBps = terminalFeeBpsFor(walletAddr);
+            const tradeShare = 10000n - terminalFeeBps;
 
-            let amountTokenWei = (totalAmt / BigInt(walletsWithTokens.length) * 10000n + 9899n) / 9900n;
+            let amountTokenWei = (totalAmt / BigInt(walletsWithTokens.length) * 10000n + tradeShare - 1n) / tradeShare;
 
             if (amountTokenWei <= 0n) continue;
 
@@ -9730,7 +9756,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
                 functionName: 'BASIC',
-                args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+                args: [settings.chainConfig[activechain].eth, terminalFeeBps, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
               }))
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
@@ -9849,7 +9875,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
                 functionName: 'BASIC',
-                args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+                args: [settings.chainConfig[activechain].eth, terminalFeeBps, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
               }))
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
@@ -9914,6 +9940,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }
         else {
           for (const walletAddr of walletsWithTokens) {
+            const terminalFeeBps = terminalFeeBpsFor(walletAddr);
             const wallet = subWallets.find((w) => w.address === walletAddr);
             if (!wallet) continue;
 
@@ -10025,7 +10052,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
                 functionName: 'BASIC',
-                args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+                args: [settings.chainConfig[activechain].eth, terminalFeeBps, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
               }))
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
@@ -10143,7 +10170,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
                 functionName: 'BASIC',
-                args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+                args: [settings.chainConfig[activechain].eth, terminalFeeBps, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
               }))
               actions.push(encodeFunctionData({
                 abi: zeroXActionsAbi,
@@ -10245,9 +10272,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         let inputAmountWei;
         let amountTokenWei: bigint;
         let sellUo;
+        const terminalFeeBps = terminalFeeBpsFor(address);
 
         if (sellInputMode != 'percentage') { // exact output
-          amountTokenWei = (BigInt(Math.round(parseFloat(tradeAmount) * 1e18)) * 10000n + 9899n) / 9900n;
+          const tradeShare = 10000n - terminalFeeBps;
+          amountTokenWei = (BigInt(Math.round(parseFloat(tradeAmount) * 1e18)) * 10000n + tradeShare - 1n) / tradeShare;
           if (isNadFun) { // done
             if (isV2) {
               const iva = (BigInt(amountTokenWei) * 100000n + (token.migrated ? 98650n : 98000n) - 1n) / (token.migrated ? 98650n : 98000n);
@@ -10347,7 +10376,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'BASIC',
-              args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+              args: [settings.chainConfig[activechain].eth, terminalFeeBps, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
             }))
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
@@ -10466,7 +10495,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'BASIC',
-              args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+              args: [settings.chainConfig[activechain].eth, terminalFeeBps, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
             }))
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
@@ -10593,7 +10622,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'BASIC',
-              args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+              args: [settings.chainConfig[activechain].eth, terminalFeeBps, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
             }))
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
@@ -10711,7 +10740,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
               functionName: 'BASIC',
-              args: [settings.chainConfig[activechain].eth, 100n, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
+              args: [settings.chainConfig[activechain].eth, terminalFeeBps, settings.chainConfig[activechain].feeAddress, 0n, '0x'],
             }))
             actions.push(encodeFunctionData({
               abi: zeroXActionsAbi,
