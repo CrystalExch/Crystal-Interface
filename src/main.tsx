@@ -34,6 +34,18 @@ window.fetch = async (...args) => {
   return originalFetch(...args);
 };
 
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  const key = 'chunkReloadAt';
+  try {
+    if (Date.now() - Number(sessionStorage.getItem(key) || 0) < 30000) return;
+    sessionStorage.setItem(key, String(Date.now()));
+  } catch {
+    return;
+  }
+  window.location.reload();
+});
+
 const initialState = cookieToInitialState(
   alchemyconfig,
 );

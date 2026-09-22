@@ -14,6 +14,7 @@ import {
 } from './MemeTraderData';
 
 import { formatNumber } from '../../../utils/formatNumber';
+import { formatSubscript } from '../../../utils/numberDisplayFormat';
 
 import closebutton from '../../../assets/close_button.png';
 import filledcup from '../../../assets/filledcup.svg';
@@ -175,6 +176,12 @@ const timeAgo = (tsSec?: number) => {
   if (mo < 12) return `${mo}mo`;
   const yr = Math.floor(day / 365);
   return `${yr}y`;
+};
+
+const avgMonPerToken = (valueMon: number, tokens: number) => {
+  const price = tokens > 0 ? valueMon / tokens : 0;
+  if (!Number.isFinite(price) || price <= 0) return '0';
+  return formatSubscript(Number(price.toPrecision(4)).toString(), 3);
 };
 
 const fmtAmount = (v: number, mode: 'MON' | 'USD', monPrice: number) => {
@@ -1592,7 +1599,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                           </span>
                         </div>
                       </div>
-                      <div className="meme-oc-cell">
+                      <div className="meme-oc-cell meme-oc-avg-cell">
                         <div className="meme-trade-info">
                           <div className="meme-avg-buy-info">
                             {amountMode === 'MON' && (
@@ -1615,15 +1622,10 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                           </span>
                         </div>
                         <span className="meme-avg-price buy">
-                          ($
-                          {formatNumber(
-                            (row.valueBought * monUsdPrice * 1e9) /
-                            (row.bought || 1),
-                          )}
-                          )
+                          ({avgMonPerToken(row.valueBought, row.bought)} MON)
                         </span>
                       </div>
-                      <div className="meme-oc-cell">
+                      <div className="meme-oc-cell meme-oc-avg-cell">
                         <div className="meme-trade-info">
                           <div className="meme-avg-sell-info">
                             {amountMode === 'MON' && (
@@ -1642,11 +1644,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                           </span>
                         </div>
                         <span className="meme-avg-price sell">
-                          ($
-                          {formatNumber(
-                            (row.valueSold * monUsdPrice * 1e9) / (row.sold || 1),
-                          )}
-                          )
+                          ({avgMonPerToken(row.valueSold, row.sold)} MON)
                         </span>
                       </div>
                       <div className="meme-oc-cell">
@@ -1738,11 +1736,6 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                       ? 100
                       : Math.min((row.balance / Math.max(row.amountBought, 1e-9)) * 100, 100);
                   const pnl = row.valueNet;
-                  const avgBuyUSD =
-                    (row.valueBought * monUsdPrice) / (row.amountBought || 1);
-                  const avgSellUSD =
-                    (row.valueSold * monUsdPrice) / (row.amountSold || 1);
-
                   const walletDisplay = formatWalletDisplay(row.address);
 
                   return (
@@ -1844,7 +1837,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                           </span>
                         </div>
                       </div>
-                      <div className="meme-oc-cell">
+                      <div className="meme-oc-cell meme-oc-avg-cell">
                         <div className="meme-trade-info">
                           <div className="meme-avg-buy-info">
                             {amountMode === 'MON' && (
@@ -1867,11 +1860,11 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                           </span>
                         </div>
                         <span className="meme-avg-price buy">
-                          (${formatNumber(avgBuyUSD * 1e9)})
+                          ({avgMonPerToken(row.valueBought, row.amountBought)} MON)
                         </span>
                       </div>
 
-                      <div className="meme-oc-cell">
+                      <div className="meme-oc-cell meme-oc-avg-cell">
                         <div className="meme-trade-info">
                           <div className="meme-avg-sell-info">
                             {amountMode === 'MON' && (
@@ -1894,7 +1887,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
                           </span>
                         </div>
                         <span className="meme-avg-price sell">
-                          (${formatNumber(avgSellUSD * 1e9)})
+                          ({avgMonPerToken(row.valueSold, row.amountSold)} MON)
                         </span>
                       </div>
 
