@@ -1571,37 +1571,37 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
       const storedSig = localStorage.getItem(`crystal_onect_signature_${scaAddress?.toLowerCase() || 'default'}`) || '';
       if (storedSig) {
-        const known = new Set(vault.wallets.map((wallet: any) => (wallet.address || '').toLowerCase()));
-        const candidates = Array.from({ length: 10 }, (_, i) => deriveOneCTWallet(storedSig, i + 1))
-          .filter((wallet) => !known.has(wallet.address.toLowerCase()));
-        if (candidates.length) {
-          fetch(settings.chainConfig[activechain].httpurl, {
-            method: 'POST',
-            headers: RPC_JSON_HEADERS,
-            body: JSON.stringify(candidates.flatMap((wallet, i) => [
-              { jsonrpc: '2.0', id: i * 2, method: 'eth_getBalance', params: [wallet.address, 'latest'] },
-              { jsonrpc: '2.0', id: i * 2 + 1, method: 'eth_getTransactionCount', params: [wallet.address, 'latest'] },
-            ])),
-          })
-            .then((res) => res.json())
-            .then((rows) => {
-              if (cancelled || !Array.isArray(rows)) return;
-              const results = new Map(rows.map((row: any) => [row.id, row.result]));
-              const used = candidates.filter((_, i) => {
-                const balance = BigInt(results.get(i * 2) || '0x0');
-                const nonce = BigInt(results.get(i * 2 + 1) || '0x0');
-                return balance > 0n || nonce > 0n;
-              });
-              if (!used.length) return;
-              lastNonceGroupFetch.current = 0;
-              setSubWallets((prev: any[]) => {
-                const have = new Set(prev.map((wallet: any) => (wallet.address || '').toLowerCase()));
-                const missing = used.filter((wallet) => !have.has(wallet.address.toLowerCase()));
-                return missing.length ? [...prev, ...missing] : prev;
-              });
-            })
-            .catch(() => {});
-        }
+        // const known = new Set(vault.wallets.map((wallet: any) => (wallet.address || '').toLowerCase()));
+        // const candidates = Array.from({ length: 10 }, (_, i) => deriveOneCTWallet(storedSig, i + 1))
+        //   .filter((wallet) => !known.has(wallet.address.toLowerCase()));
+        // if (candidates.length) {
+        //   fetch(settings.chainConfig[activechain].httpurl, {
+        //     method: 'POST',
+        //     headers: RPC_JSON_HEADERS,
+        //     body: JSON.stringify(candidates.flatMap((wallet, i) => [
+        //       { jsonrpc: '2.0', id: i * 2, method: 'eth_getBalance', params: [wallet.address, 'latest'] },
+        //       { jsonrpc: '2.0', id: i * 2 + 1, method: 'eth_getTransactionCount', params: [wallet.address, 'latest'] },
+        //     ])),
+        //   })
+        //     .then((res) => res.json())
+        //     .then((rows) => {
+        //       if (cancelled || !Array.isArray(rows)) return;
+        //       const results = new Map(rows.map((row: any) => [row.id, row.result]));
+        //       const used = candidates.filter((_, i) => {
+        //         const balance = BigInt(results.get(i * 2) || '0x0');
+        //         const nonce = BigInt(results.get(i * 2 + 1) || '0x0');
+        //         return balance > 0n || nonce > 0n;
+        //       });
+        //       if (!used.length) return;
+        //       lastNonceGroupFetch.current = 0;
+        //       setSubWallets((prev: any[]) => {
+        //         const have = new Set(prev.map((wallet: any) => (wallet.address || '').toLowerCase()));
+        //         const missing = used.filter((wallet) => !have.has(wallet.address.toLowerCase()));
+        //         return missing.length ? [...prev, ...missing] : prev;
+        //       });
+        //     })
+        //     .catch(() => {});
+        // }
       }
       // a failed decrypt leaves this false, so the persist effect stays parked and
       // the unreadable ciphertext is preserved for recovery
@@ -2227,7 +2227,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }
       }
     }
-    return eth;
+    return usdc;
   });
   const [tokenOut, setTokenOut] = useState(() => {
     let tokenIn =
@@ -2279,7 +2279,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         return tokenOut;
       }
     }
-    return '0x3EbBbAa60c309eC7d857a399051A5E20Eb886215';
+    return eth;
   });
   const activeMarket = getMarket(tokenIn, tokenOut);
   const activeMarketKey = (activeMarket.baseAsset + activeMarket.quoteAsset).replace(
