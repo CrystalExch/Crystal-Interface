@@ -30,6 +30,7 @@ import {
   useParams,
   matchPath
 } from 'react-router-dom';
+import { readChartResolution } from './utils/chartTimeframe';
 import txErrorMessage from './utils/txErrorMessage';
 import { tokenImageUrl } from './utils/tokenImage';
 import { TransactionExecutionError, encodeFunctionData, maxUint256, decodeFunctionResult, decodeEventLog, decodeAbiParameters, keccak256 } from 'viem';
@@ -2504,18 +2505,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return sizes[Math.min(i + (windowWidth <= 1020 ? 1 : 0), sizes.length - 1)]
   });
   const [selectedInterval, setSelectedInterval] = useState(() => {
-    const savedTimeframe = localStorage.getItem('crystal_chart_timeframe');
-    if (savedTimeframe !== null) {
-      return (savedTimeframe === '1D'
-        ? '1d'
-        : savedTimeframe === '240'
-          ? '4h'
-          : savedTimeframe === '60'
-            ? '1h'
-            : savedTimeframe + 'm')
-    }
-
-    return '5m'
+    const savedTimeframe = readChartResolution();
+    return savedTimeframe === '1D'
+      ? '1d'
+      : savedTimeframe === '240'
+        ? '4h'
+        : savedTimeframe === '60'
+          ? '1h'
+          : savedTimeframe + 'm';
   });
   const [showChartOutliers, setShowChartOutliers] = useState(() => {
     return safeParse(localStorage.getItem('crystal_show_chart_outliers'), false);

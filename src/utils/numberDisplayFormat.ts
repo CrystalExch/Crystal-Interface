@@ -71,7 +71,7 @@ export const formatBalance = (
   return `${isNegative ? '-' : ''}${intPart}`;
 };
 
-export const formatSubscript = (value: string): string => {
+export const formatSubscript = (value: string, minZeros = 4): string => {
   if (!value) return '';
 
   const neg = value.startsWith('-') ? '-' : '';
@@ -102,7 +102,7 @@ export const formatSubscript = (value: string): string => {
       if (ch === '0') zerosCount++; else break;
     }
     const remainder = fractionalPart.slice(zerosCount);
-    if (zerosCount > 3 && remainder) {
+    if (zerosCount >= minZeros && remainder) {
       const remainder = fractionalPart.slice(zerosCount);
       const zerosSub = zerosCount.toString().split('').map(d => subscriptMap[d]||d).join('');
       return `${neg}${formattedInteger}.0${zerosSub}${remainder}`;
