@@ -1,3 +1,4 @@
+import { mergeLiveIntoServer } from '../../utils/mergeLiveFiltered';
 import txErrorMessage from '../../utils/txErrorMessage';
 import { useLanguage } from '../../contexts/LanguageContext';
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
@@ -2893,40 +2894,39 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
 
     if (fil) {
       const fromServer = serverFilteredTokens?.[activeTab];
-      if (fromServer) {
-        tokens = fromServer.tokens;
-      } else {
-        const num = (v: any) => (v === undefined || v === null || v === '' ? null : Number(v));
-        tokens = tokens.filter((t: any) => {
-          for (const [key, field, scale] of FILTER_RANGES) {
-            const min = num(fil[`${key}Min`]);
-            const max = num(fil[`${key}Max`]);
-            if (min === null && max === null) continue;
-            const factor = scale === 0 ? monUsdPrice : scale;
-            const raw = Number(t[field]) * factor;
-            if (!Number.isFinite(raw)) continue;
-            if (min !== null && Number.isFinite(min) && raw < min) return false;
-            if (max !== null && Number.isFinite(max) && raw > max) return false;
-          }
-          const ageMin = num(fil.ageMin);
-          const ageMax = num(fil.ageMax);
-          if (ageMin !== null || ageMax !== null) {
-            const ageHours = (Date.now() / 1000 - Number(t.created ?? 0)) / 3600;
-            if (ageMin !== null && Number.isFinite(ageMin) && ageHours < ageMin) return false;
-            if (ageMax !== null && Number.isFinite(ageMax) && ageHours > ageMax) return false;
-          }
-          const search = String(fil.searchKeywords ?? '').trim().toLowerCase();
-          if (search) {
-            const haystack = `${t.name ?? ''} ${t.symbol ?? ''} ${t.description ?? ''} ${t.id ?? ''}`.toLowerCase();
-            if (!haystack.includes(search)) return false;
-          }
-          if (fil.hasTwitter && !t.twitterHandle) return false;
-          if (fil.hasWebsite && !t.website) return false;
-          if (fil.hasTelegram && !t.telegramHandle) return false;
-          if (fil.hasDiscord && !t.discordHandle) return false;
-          return true;
-        });
-      }
+      const num = (v: any) => (v === undefined || v === null || v === '' ? null : Number(v));
+      const liveMatches = tokens.filter((t: any) => {
+        for (const [key, field, scale] of FILTER_RANGES) {
+          const min = num(fil[`${key}Min`]);
+          const max = num(fil[`${key}Max`]);
+          if (min === null && max === null) continue;
+          const factor = scale === 0 ? monUsdPrice : scale;
+          const raw = Number(t[field]) * factor;
+          if (!Number.isFinite(raw)) continue;
+          if (min !== null && Number.isFinite(min) && raw < min) return false;
+          if (max !== null && Number.isFinite(max) && raw > max) return false;
+        }
+        const ageMin = num(fil.ageMin);
+        const ageMax = num(fil.ageMax);
+        if (ageMin !== null || ageMax !== null) {
+          const ageHours = (Date.now() / 1000 - Number(t.created ?? 0)) / 3600;
+          if (ageMin !== null && Number.isFinite(ageMin) && ageHours < ageMin) return false;
+          if (ageMax !== null && Number.isFinite(ageMax) && ageHours > ageMax) return false;
+        }
+        const search = String(fil.searchKeywords ?? '').trim().toLowerCase();
+        if (search) {
+          const haystack = `${t.name ?? ''} ${t.symbol ?? ''} ${t.description ?? ''} ${t.id ?? ''}`.toLowerCase();
+          if (!haystack.includes(search)) return false;
+        }
+        if (fil.hasTwitter && !t.twitterHandle) return false;
+        if (fil.hasWebsite && !t.website) return false;
+        if (fil.hasTelegram && !t.telegramHandle) return false;
+        if (fil.hasDiscord && !t.discordHandle) return false;
+        return true;
+      });
+      tokens = fromServer
+        ? (monUsdPrice > 0 ? mergeLiveIntoServer(fromServer.tokens, tokens, liveMatches) : fromServer.tokens)
+        : liveMatches;
     }
 
     const wantCrystal = fil?.sourceCrystal ?? true;

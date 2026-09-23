@@ -299,6 +299,8 @@ interface PortfolioProps {
   setIsVaultDepositSigning: (signing: boolean) => void;
   handleSetChain: () => Promise<void>;
   createSubWallet?: any;
+  hideSubWallet?: (address: string) => void;
+  hiddenSubWalletCount?: number;
   positions?: Position[];
   onSellPosition?: any;
   scaAddress: any;
@@ -383,6 +385,8 @@ const Portfolio: React.FC<PortfolioProps> = ({
   setIsVaultDepositSigning,
   handleSetChain,
   createSubWallet,
+  hideSubWallet,
+  hiddenSubWalletCount = 0,
   positions,
   onSellPosition,
   scaAddress,
@@ -2881,6 +2885,35 @@ const Portfolio: React.FC<PortfolioProps> = ({
             </a>
           </Tooltip>
 
+          <Tooltip content={subWallets.length > 1 ? 'Hide Wallet' : 'Your only wallet cannot be hidden'}>
+            <button
+              className="wallet-icon-button hide-button"
+              disabled={!hideSubWallet || subWallets.length <= 1}
+              onClick={(e) => {
+                e.stopPropagation();
+                hideSubWallet?.(wallet.address);
+              }}
+            >
+              <svg
+                className="wallet-action-icon-svg"
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="white"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
+                <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+                <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+                <path d="m2 2 20 20" />
+              </svg>
+            </button>
+          </Tooltip>
+
           <Tooltip content="Delete Wallet">
             <button
               className="wallet-icon-button delete-button"
@@ -3591,10 +3624,12 @@ const Portfolio: React.FC<PortfolioProps> = ({
                   </button>
                   <button
                     className="create-wallet-button"
-                    disabled={subWallets.length >= 1}
-                    onClick={createSubWallet}
+                    disabled={subWallets.length + hiddenSubWalletCount >= 10 && hiddenSubWalletCount === 0}
+                    onClick={subWallets.length >= 1 ? () => createSubWallet?.(false) : createSubWallet}
                   >
-                    {t('enable1ct')}
+                    {subWallets.length >= 1
+                      ? (hiddenSubWalletCount > 0 ? `${t('addWallet')} (${hiddenSubWalletCount} hidden)` : t('addWallet'))
+                      : t('enable1ct')}
                   </button>
                 </div>
               </div>

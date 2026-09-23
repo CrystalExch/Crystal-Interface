@@ -834,6 +834,23 @@ const RPC_JSON_HEADERS = { 'Content-Type': 'text/plain;charset=UTF-8' };
 
 const SECP256K1_ORDER = BigInt('0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141');
 
+const hiddenSubWalletsKey = (scaAddress?: string) => `crystal_hidden_subwallets_${scaAddress?.toLowerCase() || 'default'}`;
+
+const loadHiddenSubWallets = (scaAddress?: string): Set<string> => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(hiddenSubWalletsKey(scaAddress)) || '[]');
+    return new Set(Array.isArray(parsed) ? parsed.map((a: any) => String(a).toLowerCase()) : []);
+  } catch {
+    return new Set();
+  }
+};
+
+const saveHiddenSubWallets = (hidden: Set<string>, scaAddress?: string) => {
+  try {
+    localStorage.setItem(hiddenSubWalletsKey(scaAddress), JSON.stringify(Array.from(hidden)));
+  } catch { }
+};
+
 const deriveOneCTWallet = (signature: string, index: number) => {
   const seedHex = (BigInt(signature) + BigInt(index)).toString(16);
   const seedEven = seedHex.length % 2 ? '0' + seedHex : seedHex;
@@ -1553,8 +1570,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const walletsUnlockedRef = useRef(false);
   const [walletsLoaded, setWalletsLoaded] = useState(false);
 
+  const [hiddenSubWallets, setHiddenSubWallets] = useState<Set<string>>(() => loadHiddenSubWallets(scaAddress));
+  const visibleSubWallets = useMemo(
+    () => subWallets.filter((wallet) => !hiddenSubWallets.has((wallet.address || '').toLowerCase())),
+    [subWallets, hiddenSubWallets],
+  );
+
   useEffect(() => {
     setSelectedWallets(new Set());
+    setHiddenSubWallets(loadHiddenSubWallets(scaAddress));
 
     let cancelled = false;
     walletsUnlockedRef.current = false;
@@ -1612,7 +1636,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       }
 
       const newSelectedWallets = loadSelectedWalletsFromStorage(scaAddress);
-      const validAddresses = new Set(vault.wallets.map(w => w.address));
+      const hiddenAtLoad = loadHiddenSubWallets(scaAddress);
+      const validAddresses = new Set(
+        vault.wallets.map(w => w.address).filter(a => !hiddenAtLoad.has((a || '').toLowerCase()))
+      );
       const validSelectedWallets = new Set(
         Array.from(newSelectedWallets).filter(addr => validAddresses.has(addr))
       );
@@ -1788,7 +1815,28 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return (tokenBalances[asset] ?? BigInt(0)) < scaled;
   };
 
+  const hideSubWallet = (walletAddress: string) => {
+    const key = (walletAddress || '').toLowerCase();
+    const target = visibleSubWallets.find((wallet) => (wallet.address || '').toLowerCase() === key);
+    const others = visibleSubWallets.filter((wallet) => (wallet.address || '').toLowerCase() !== key);
+    if (!target || others.length === 0) return;
+    const next = new Set(hiddenSubWallets);
+    next.add(key);
+    setHiddenSubWallets(next);
+    saveHiddenSubWallets(next, scaAddress);
+    const replacement = oneCTSigner && target.privateKey === oneCTSigner ? others[0] : null;
+    if (replacement) setOneCTSigner(replacement.privateKey);
+    setSelectedWallets((prev) => {
+      if (!prev.has(target.address) && !replacement) return prev;
+      const updated = new Set(prev);
+      updated.delete(target.address);
+      if (replacement) updated.add(replacement.address);
+      return updated;
+    });
+  };
+
   const reusableSubWallet = () => {
+    const subWallets = visibleSubWallets;
     if (!subWallets.length) return null;
     const balanceOf = (wallet: any): bigint => walletTokenBalances[wallet.address]?.[eth] || 0n;
     const lastKey = `crystal_last_onect_wallet_${scaAddress?.toLowerCase() || 'default'}`;
@@ -1813,6 +1861,17 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           setSelectedWallets(p => new Set(p).add(wallet.address));
           refetch();
           return isEnable ? undefined : wallet.address;
+        }
+      }
+      if (!enabling) {
+        const restored = subWallets.find((wallet: any) => hiddenSubWallets.has((wallet.address || '').toLowerCase()));
+        if (restored) {
+          const next = new Set(hiddenSubWallets);
+          next.delete((restored.address || '').toLowerCase());
+          setHiddenSubWallets(next);
+          saveHiddenSubWallets(next, scaAddress);
+          setSelectedWallets(p => new Set(p).add(restored.address));
+          return restored.address;
         }
       }
       if (subWallets.length > 9) return;
@@ -4988,6 +5047,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       return deduplicated;
     });
   }, []);
+
+  const saveVisibleSubWallets = useCallback((wallets: any) => {
+    saveSubWallets((prev) => {
+      const isHidden = (wallet: any) => hiddenSubWallets.has((wallet.address || '').toLowerCase());
+      const visible = prev.filter((wallet) => !isHidden(wallet));
+      const next = typeof wallets === 'function' ? wallets(visible) : wallets;
+      return [...next, ...prev.filter(isHidden)];
+    });
+  }, [saveSubWallets, hiddenSubWallets]);
 
   // on market select
   const onMarketSelect = useCallback((market: { quoteAddress: any; baseAddress: any; }) => {
@@ -22009,7 +22077,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               marketsData={marketsData}
               tokendict={tokendict}
               onMarketSelect={onMarketSelect}
-              subWallets={subWallets}
+              subWallets={visibleSubWallets}
               selectedWallets={selectedWallets}
               setSelectedWallets={setSelectedWallets}
               walletTokenBalances={walletTokenBalances}
@@ -28605,7 +28673,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         marketsData={sortedMarkets}
         tradesByMarket={orders[2]}
         currentWalletIcon={currentWalletIcon}
-        subWallets={subWallets}
+        subWallets={visibleSubWallets}
         walletTokenBalances={walletTokenBalances}
         activeWalletPrivateKey={oneCTSigner}
         setOneCTSigner={setOneCTSigner}
@@ -28712,7 +28780,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 terminalRefetch={terminalRefetch}
                 setTokenData={setTokenData}
                 monUsdPrice={monUsdPrice}
-                subWallets={subWallets}
+                subWallets={visibleSubWallets}
                 walletTokenBalances={walletTokenBalances}
                 activeWalletPrivateKey={oneCTSigner}
                 refetch={refetch}
@@ -28765,7 +28833,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 }}
                 setChain={handleSetChain}
                 address={address}
-                subWallets={subWallets}
+                subWallets={visibleSubWallets}
                 walletTokenBalances={walletTokenBalances}
                 activeWalletPrivateKey={oneCTSigner}
                 refetch={refetch}
@@ -29057,8 +29125,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 activechain={activechain}
                 markets={markets}
                 tokendict={tokendict}
-                subWallets={subWallets}
-                setSubWallets={saveSubWallets}
+                subWallets={visibleSubWallets}
+                setSubWallets={saveVisibleSubWallets}
+                hideSubWallet={hideSubWallet}
+                hiddenSubWalletCount={subWallets.length - visibleSubWallets.length}
                 walletTokenBalances={walletTokenBalances}
                 walletsLoading={walletsLoading}
                 terminalRefetch={terminalRefetch}
@@ -29117,7 +29187,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 sendUserOperationAsync={sendUserOperationAsync}
                 terminalRefetch={terminalRefetch}
                 nonces={nonces}
-                subWallets={subWallets}
+                subWallets={visibleSubWallets}
                 activeWalletPrivateKey={oneCTSigner}
                 account={{
                   connected: connected,
@@ -29143,7 +29213,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 terminalRefetch={terminalRefetch}
                 setTokenData={setTokenData}
                 monUsdPrice={monUsdPrice}
-                subWallets={subWallets}
+                subWallets={visibleSubWallets}
                 walletTokenBalances={walletTokenBalances}
                 activeWalletPrivateKey={oneCTSigner}
                 activechain={activechain}
@@ -29330,7 +29400,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           showLoadingPopup={showLoadingPopup}
           updatePopup={updatePopup}
           selectedWallets={selectedWallets}
-          subWallets={subWallets}
+          subWallets={visibleSubWallets}
           walletTokenBalances={walletTokenBalances}
           activeWalletPrivateKey={oneCTSigner}
           tokenList={memoizedTokenList}
@@ -29374,7 +29444,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           setpopup={setpopup}
           setTokenData={setTokenData}
           selectedWallets={selectedWallets}
-          subWallets={subWallets}
+          subWallets={visibleSubWallets}
           walletTokenBalances={walletTokenBalances}
           activeWalletPrivateKey={oneCTSigner}
           tokenList={memoizedTokenList}
@@ -29418,7 +29488,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           sendUserOperationAsync={sendUserOperationAsync}
           terminalRefetch={terminalRefetch}
           nonces={nonces}
-          subWallets={subWallets}
+          subWallets={visibleSubWallets}
           ownerAddress={scaAddress}
           activeWalletPrivateKey={oneCTSigner}
           account={{
@@ -29430,7 +29500,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         />
       </div>
       <Footer
-        subWallets={subWallets}
+        subWallets={visibleSubWallets}
         selectedWallets={selectedWallets}
         setSelectedWallets={setSelectedWallets}
         walletTokenBalances={walletTokenBalances}

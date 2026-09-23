@@ -44,6 +44,18 @@ interface ChartCanvasProps {
   perps: boolean;
 }
 
+const SEED_WAIT_MS = 8000;
+
+const mapSpotKlines = (klines: any[], priceFactor: number, baseDecimals: number) =>
+  (klines ?? []).map((k: any) => ({
+    time: Number(k.time) * 1000,
+    open: Number(k.open) / priceFactor,
+    high: Number(k.high) / priceFactor,
+    low: Number(k.low) / priceFactor,
+    close: Number(k.close) / priceFactor,
+    volume: Number(k.baseVolume ?? 0) / 10 ** baseDecimals,
+  }));
+
 // 30m is deliberately absent: /orderbook/klines only accepts these resolutions,
 // and an unmapped one simply skips paging rather than requesting a rejected res
 const SPOT_RES_SECONDS: Record<string, number> = {
@@ -688,17 +700,42 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
               })()
             }
             else {
-              await new Promise<void>((resolve) => {
+              const seeded = await new Promise<boolean>((resolve) => {
+                const startedAt = Date.now();
                 const check = () => {
                   if (dataRef.current[key]) {
                     clearInterval(intervalCheck);
-                    resolve();
+                    resolve(true);
+                  } else if (Date.now() - startedAt > SEED_WAIT_MS) {
+                    clearInterval(intervalCheck);
+                    resolve(false);
                   }
                 };
-  
+
                 const intervalCheck = setInterval(check, 50);
                 check();
               });
+
+              if (!seeded) {
+                const marketAddr = activeMarketRef.current?.address;
+                const resSec = SPOT_RES_SECONDS[resolution];
+                if (marketAddr && resSec) {
+                  try {
+                    const r = await fetch(
+                      `${settings.backend}/orderbook/klines/${marketAddr}?res=${resSec}&limit=1000`,
+                    );
+                    if (r.ok) {
+                      const body = await r.json();
+                      dataRef.current[key] = mapSpotKlines(
+                        body?.klines ?? [],
+                        Number(activeMarketRef.current?.priceFactor) || 1,
+                        Number(activeMarketRef.current?.baseDecimals) || 18,
+                      );
+                    }
+                  } catch { }
+                }
+                if (!dataRef.current[key]) dataRef.current[key] = [];
+              }
             }
 
             let bars = [...(dataRef.current[key] || [])].sort(
@@ -723,16 +760,11 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
                   );
                   if (r.ok) {
                     const body = await r.json();
-                    const priceFactor = Number(activeMarketRef.current?.priceFactor) || 1;
-                    const baseDecimals = Number(activeMarketRef.current?.baseDecimals) || 18;
-                    const older = (body?.klines ?? []).map((k: any) => ({
-                      time: Number(k.time) * 1000,
-                      open: Number(k.open) / priceFactor,
-                      high: Number(k.high) / priceFactor,
-                      low: Number(k.low) / priceFactor,
-                      close: Number(k.close) / priceFactor,
-                      volume: Number(k.baseVolume ?? 0) / 10 ** baseDecimals,
-                    }));
+                    const older = mapSpotKlines(
+                      body?.klines ?? [],
+                      Number(activeMarketRef.current?.priceFactor) || 1,
+                      Number(activeMarketRef.current?.baseDecimals) || 18,
+                    );
                     if (older.length) {
                       const merged = new Map<number, any>();
                       for (const b of [...older, ...bars]) merged.set(b.time, b);
