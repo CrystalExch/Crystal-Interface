@@ -27,7 +27,7 @@ import SortArrow from '../OrderCenter/SortArrow/SortArrow';
 
 import VaultPerformanceChart from '../VaultPerformanceChart';
 import { formatAprPct, vaultPoolApr } from '../PreDeposit/VaultAprChart';
-import VaultRewardsCard, { rewardsAprPct, useVaultRewards } from './VaultRewards';
+import VaultRewardsCard, { hasRewardsProgram, rewardsAprPct, useVaultRewards } from './VaultRewards';
 import './LPVaults.css';
 import './VaultDetail.css';
 import { createPortal } from 'react-dom';
@@ -1314,14 +1314,13 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
             {(() => {
               const { tvl, capUsd, fillPct, remainingUsd } = capProgress(stableSelectedVault);
-              const poolApr =
-                rewardsAprPct(vaultRewards) ??
-                vaultPoolApr({
-                  snapshot: stableSelectedVault?.snapshot,
-                  vaultAddress: stableSelectedVault?.address,
-                  tvlUsd: tvl,
-                });
-              const showBoostBanner = vaultRewards ? vaultRewards.open && !!vaultRewards.active : poolApr != null;
+              const legacyApr = vaultPoolApr({
+                snapshot: stableSelectedVault?.snapshot,
+                vaultAddress: stableSelectedVault?.address,
+                tvlUsd: tvl,
+              });
+              const poolApr = hasRewardsProgram(stableSelectedVault?.address) ? rewardsAprPct(vaultRewards) : legacyApr;
+              const showBoostBanner = vaultRewards ? vaultRewards.open && !!vaultRewards.active : legacyApr != null;
               const lockup = Number(stableSelectedVault?.lockup ?? 0);
               return (
                 <section className="vd-box vd-summary">

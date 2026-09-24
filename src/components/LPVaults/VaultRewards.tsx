@@ -62,6 +62,9 @@ export const useVaultRewards = (vault?: string, address?: string): VaultRewards 
   return data;
 };
 
+export const hasRewardsProgram = (vault?: string): boolean =>
+  Object.prototype.hasOwnProperty.call(MERKL_REWARD_VAULTS, String(vault || '').toLowerCase());
+
 export const rewardsAprPct = (rewards: VaultRewards | null): number | null => {
   if (!rewards?.active) return null;
   const apr = Number(rewards.apr) * 100;
