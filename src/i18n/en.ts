@@ -1425,7 +1425,7 @@ const en: Record<string, string> = {
   rewardsSentToMerkl: "Sent to Merkl",
   rewardsViewOnMerkl: "View on Merkl",
   rewardsComingSoon: "Coming Soon!",
-  rewardsNote: "Shares deposited before {cutoff} split {perDay} {symbol} a day by how long they stay in the vault. Withdrawing decreases your share, and shares added later than that no longer qualify.",
+  rewardsNote: "Shares deposited before {cutoff} earn {symbol} daily by how long they stay in the vault. Withdrawing decreases your share, and shares added later than that no longer qualify.",
   sinceLaunch: "since launch",
   yourPnl: "Your PnL",
   viewFullVault: "View full vault",

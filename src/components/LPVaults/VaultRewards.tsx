@@ -137,7 +137,6 @@ export const VaultRewardsFooter: React.FC<RewardsProps> = ({ rewards, t }) => {
       <p className="vd-rewards-note">
         {t('rewardsNote')
           .replace('{cutoff}', pacificMoment(rewards.cutoff))
-          .replace('{perDay}', amount(rewards.perDay, 0))
           .replace('{symbol}', rewards.rewardSymbol)}
       </p>
       <div className="vd-rewards-links">
