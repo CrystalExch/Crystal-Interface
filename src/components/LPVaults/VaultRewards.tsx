@@ -116,7 +116,7 @@ const VaultRewardsCard: React.FC<{
   const mine = (value: string, suffix = ` ${symbol}`) => (wallet ? `${amount(value)}${suffix}` : '—');
 
   return (
-    <section className="vd-box vd-rewards">
+    <div className="vd-rewards">
       <header className="vd-rewards-head">
         <div className="vd-rewards-title">
           <span className="vd-section-title">{t('rewardsTitle').replace('{symbol}', symbol)}</span>
@@ -176,7 +176,7 @@ const VaultRewardsCard: React.FC<{
           .replace('{perDay}', amount(rewards.perDay, 0))
           .replace('{symbol}', symbol)}
       </p>
-    </section>
+    </div>
   );
 };
 

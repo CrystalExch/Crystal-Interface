@@ -1401,13 +1401,12 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       </dd>
                     </div>
                   </dl>
+                  {vaultRewards && (
+                    <VaultRewardsCard rewards={vaultRewards} wallet={!!(connected && address)} t={t} />
+                  )}
                 </section>
               );
             })()}
-
-            {vaultRewards && (
-              <VaultRewardsCard rewards={vaultRewards} wallet={!!(connected && address)} t={t} />
-            )}
 
             <div className="vault-strategy-content vd-content">
               <div className="vault-strategy-overview">
