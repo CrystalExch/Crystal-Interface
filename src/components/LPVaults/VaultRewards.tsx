@@ -77,9 +77,6 @@ const amount = (value: string, digits = 2) => {
   return n.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 };
 
-const pacificDate = (ts: number) =>
-  new Date(ts * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: PACIFIC });
-
 const pacificMoment = (ts: number) =>
   `${new Date(ts * 1000).toLocaleString(undefined, {
     month: 'short',
@@ -96,88 +93,64 @@ const timeLeft = (seconds: number) => {
   return d > 0 ? `${d}d ${h}h` : `${h}h ${m}m`;
 };
 
-const VaultRewardsCard: React.FC<{
+type RewardsProps = {
   rewards: VaultRewards;
-  wallet: boolean;
   t: (key: string) => string;
-}> = ({ rewards, wallet, t }) => {
+};
+
+export const VaultRewardStats: React.FC<RewardsProps & { wallet: boolean }> = ({ rewards, wallet, t }) => {
   const now = Math.floor(Date.now() / 1000);
-  const symbol = rewards.rewardSymbol;
-  const opportunityUrl = MERKL_REWARD_VAULTS[rewards.vault] || '';
   const ended = now >= rewards.end;
-  const upcoming = now < rewards.start;
-  const status = ended
-    ? { tone: 'is-ended', text: t('rewardsEnded') }
-    : upcoming
-      ? { tone: 'is-upcoming', text: t('rewardsStarts').replace('{date}', pacificDate(rewards.start)) }
-      : rewards.open
-        ? { tone: 'is-open', text: t('rewardsOpenThrough').replace('{date}', pacificDate(rewards.cutoff - 1)) }
-        : { tone: 'is-closed', text: t('rewardsClosedToNew') };
-  const mine = (value: string, suffix = ` ${symbol}`) => (wallet ? `${amount(value)}${suffix}` : '—');
+  const mine = (value: string) => (wallet ? `${amount(value)} ${rewards.rewardSymbol}` : '—');
 
   return (
-    <div className="vd-rewards">
-      <header className="vd-rewards-head">
-        <div className="vd-rewards-title">
-          <span className="vd-section-title">{t('rewardsTitle').replace('{symbol}', symbol)}</span>
-          <span className={`vd-rewards-pill ${status.tone}`}>{status.text}</span>
-        </div>
-        <div className="vd-rewards-links">
-          {opportunityUrl && (
-            <a className="vd-link" href={opportunityUrl} target="_blank" rel="noopener noreferrer">
-              {t('rewardsViewOnMerkl')}
-              <ExternalLink size={12} />
-            </a>
-          )}
-          {wallet && rewards.claimUrl && (
-            <a
-              className="vault-detail-deposit-btn vd-rewards-claim"
-              href={rewards.claimUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t('rewardsClaim')}
-              <ExternalLink size={13} />
-            </a>
-          )}
-        </div>
-      </header>
-      <dl className="vd-stats">
-        <div className="vd-stat">
-          <dt className="vd-label">{t('rewardsDaily')}</dt>
-          <dd>
-            {amount(rewards.perDay, 0)} {symbol}
-          </dd>
-        </div>
-        <div className="vd-stat">
-          <dt className="vd-label">{t('rewardsTimeLeft')}</dt>
-          <dd>{ended ? '—' : timeLeft(rewards.end - Math.max(now, rewards.start))}</dd>
-        </div>
-        <div className="vd-stat">
-          <dt className="vd-label">{t('rewardsYourShare')}</dt>
-          <dd>{wallet ? `${amount(rewards.sharePct)}%` : '—'}</dd>
-        </div>
-        <div className="vd-stat">
-          <dt className="vd-label">{t('rewardsEstDaily')}</dt>
-          <dd>{mine(rewards.estDaily)}</dd>
-        </div>
-        <div className="vd-stat">
-          <dt className="vd-label">{t('rewardsEarned')}</dt>
-          <dd>{mine(rewards.earned)}</dd>
-        </div>
-        <div className="vd-stat">
-          <dt className="vd-label">{t('rewardsSentToMerkl')}</dt>
-          <dd>{mine(rewards.released)}</dd>
-        </div>
-      </dl>
+    <>
+      <div className="vd-stat">
+        <dt className="vd-label">{t('rewardsTimeLeft')}</dt>
+        <dd>{ended ? '—' : timeLeft(rewards.end - Math.max(now, rewards.start))}</dd>
+      </div>
+      <div className="vd-stat">
+        <dt className="vd-label">{t('rewardsYourShare')}</dt>
+        <dd>{wallet ? `${amount(rewards.sharePct)}%` : '—'}</dd>
+      </div>
+      <div className="vd-stat">
+        <dt className="vd-label">{t('rewardsEstDaily')}</dt>
+        <dd>{mine(rewards.estDaily)}</dd>
+      </div>
+      <div className="vd-stat">
+        <dt className="vd-label">{t('rewardsEarned')}</dt>
+        <dd>{mine(rewards.earned)}</dd>
+      </div>
+      <div className="vd-stat">
+        <dt className="vd-label">{t('rewardsSentToMerkl')}</dt>
+        <dd>{mine(rewards.released)}</dd>
+      </div>
+    </>
+  );
+};
+
+export const VaultRewardsFooter: React.FC<RewardsProps> = ({ rewards, t }) => {
+  const opportunityUrl = MERKL_REWARD_VAULTS[rewards.vault] || '';
+
+  return (
+    <div className="vd-rewards-foot">
       <p className="vd-rewards-note">
         {t('rewardsNote')
           .replace('{cutoff}', pacificMoment(rewards.cutoff))
           .replace('{perDay}', amount(rewards.perDay, 0))
-          .replace('{symbol}', symbol)}
+          .replace('{symbol}', rewards.rewardSymbol)}
       </p>
+      <div className="vd-rewards-links">
+        {opportunityUrl && (
+          <a className="vd-link" href={opportunityUrl} target="_blank" rel="noopener noreferrer">
+            {t('rewardsViewOnMerkl')}
+            <ExternalLink size={12} />
+          </a>
+        )}
+        <button className="vault-detail-deposit-btn disabled vd-rewards-claim" disabled>
+          {t('rewardsComingSoon')}
+        </button>
+      </div>
     </div>
   );
 };
-
-export default VaultRewardsCard;

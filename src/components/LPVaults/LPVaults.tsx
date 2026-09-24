@@ -27,7 +27,7 @@ import SortArrow from '../OrderCenter/SortArrow/SortArrow';
 
 import VaultPerformanceChart from '../VaultPerformanceChart';
 import { formatAprPct, vaultPoolApr } from '../PreDeposit/VaultAprChart';
-import VaultRewardsCard, { hasRewardsProgram, rewardsAprPct, useVaultRewards } from './VaultRewards';
+import { hasRewardsProgram, rewardsAprPct, useVaultRewards, VaultRewardStats, VaultRewardsFooter } from './VaultRewards';
 import './LPVaults.css';
 import './VaultDetail.css';
 import { createPortal } from 'react-dom';
@@ -1369,7 +1369,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       </>
                     )}
                   </div>
-                  <dl className="vd-stats">
+                  <dl className={`vd-stats${vaultRewards ? ' vd-stats-5' : ''}`}>
                     <div className="vd-stat">
                       <dt className="vd-label">{t('vaultApr')}</dt>
                       <dd>{formatAprPct(poolApr)}</dd>
@@ -1392,18 +1392,20 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       <dt className="vd-label">{t('vaultDepositors')}</dt>
                       <dd>{depositors.length}</dd>
                     </div>
-                    <div className="vd-stat">
-                      <dt className="vd-label">{t('status')}</dt>
-                      <dd
-                        className={stableSelectedVault.closed ? 'metric-negative' : stableSelectedVault.locked ? 'metric-warning' : 'metric-positive'}
-                      >
-                        {stableSelectedVault.closed ? t('vaultStatusClosed') : stableSelectedVault.locked ? t('vaultStatusLocked') : t('vaultStatusActive')}
-                      </dd>
-                    </div>
+                    {vaultRewards ? (
+                      <VaultRewardStats rewards={vaultRewards} wallet={!!(connected && address)} t={t} />
+                    ) : (
+                      <div className="vd-stat">
+                        <dt className="vd-label">{t('status')}</dt>
+                        <dd
+                          className={stableSelectedVault.closed ? 'metric-negative' : stableSelectedVault.locked ? 'metric-warning' : 'metric-positive'}
+                        >
+                          {stableSelectedVault.closed ? t('vaultStatusClosed') : stableSelectedVault.locked ? t('vaultStatusLocked') : t('vaultStatusActive')}
+                        </dd>
+                      </div>
+                    )}
                   </dl>
-                  {vaultRewards && (
-                    <VaultRewardsCard rewards={vaultRewards} wallet={!!(connected && address)} t={t} />
-                  )}
+                  {vaultRewards && <VaultRewardsFooter rewards={vaultRewards} t={t} />}
                 </section>
               );
             })()}
