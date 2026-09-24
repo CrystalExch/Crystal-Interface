@@ -1417,7 +1417,7 @@ const en: Record<string, string> = {
   holdingWeight: "Weight",
   periodReturn: "Return",
   vaultApr: "APR",
-  vaultBoostBanner: "Deposits through 9/30 earn from a bonus 150,000 MON in rewards",
+  vaultBoostBanner: "Deposits through 9/30 earn a share of the 150,000 MON bonus rewards pool",
   sinceLaunch: "since launch",
   yourPnl: "Your PnL",
   viewFullVault: "View full vault",
