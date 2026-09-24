@@ -27,6 +27,7 @@ import SortArrow from '../OrderCenter/SortArrow/SortArrow';
 
 import VaultPerformanceChart from '../VaultPerformanceChart';
 import { formatAprPct, vaultPoolApr } from '../PreDeposit/VaultAprChart';
+import VaultRewardsCard, { rewardsAprPct, useVaultRewards } from './VaultRewards';
 import './LPVaults.css';
 import './VaultDetail.css';
 import { createPortal } from 'react-dom';
@@ -556,6 +557,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
     if (next) selectedVaultRef.current = next;
     return next;
   }, [vaultList, selectedVaultStrategy]);
+  const vaultRewards = useVaultRewards(stableSelectedVault?.address, connected ? address : undefined);
   const stableSelectedVaultUserShares = React.useMemo(() => {
     try {
       return BigInt(String(stableSelectedVault?.userShares ?? 0));
@@ -1312,15 +1314,18 @@ const LPVaults: React.FC<LPVaultsProps> = ({
 
             {(() => {
               const { tvl, capUsd, fillPct, remainingUsd } = capProgress(stableSelectedVault);
-              const poolApr = vaultPoolApr({
-                snapshot: stableSelectedVault?.snapshot,
-                vaultAddress: stableSelectedVault?.address,
-                tvlUsd: tvl,
-              });
+              const poolApr =
+                rewardsAprPct(vaultRewards) ??
+                vaultPoolApr({
+                  snapshot: stableSelectedVault?.snapshot,
+                  vaultAddress: stableSelectedVault?.address,
+                  tvlUsd: tvl,
+                });
+              const showBoostBanner = vaultRewards ? vaultRewards.open && !!vaultRewards.active : poolApr != null;
               const lockup = Number(stableSelectedVault?.lockup ?? 0);
               return (
                 <section className="vd-box vd-summary">
-                  {poolApr != null && <div className="vd-boost-banner">{t('vaultBoostBanner')}</div>}
+                  {showBoostBanner && <div className="vd-boost-banner">{t('vaultBoostBanner')}</div>}
                   <div className="vd-fill">
                     <div className="vd-fill-head">
                       <div className="vd-figure">
@@ -1400,6 +1405,10 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                 </section>
               );
             })()}
+
+            {vaultRewards && (
+              <VaultRewardsCard rewards={vaultRewards} wallet={!!(connected && address)} t={t} />
+            )}
 
             <div className="vault-strategy-content vd-content">
               <div className="vault-strategy-overview">
