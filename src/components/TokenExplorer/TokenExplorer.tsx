@@ -4504,13 +4504,12 @@ const TokenExplorer: React.FC<TokenExplorerProps> = ({
     ['sellTransactions', 'sellTransactions', 1],
   ];
 
-  // source chips are a multi-select: both on (the default, incl. when no filters are
-  // applied) shows everything, both off shows nothing, one shows just that source.
   const applySourceFilter = useCallback((list: Token[], fil: any) => {
     const wantCrystal = fil?.sourceCrystal ?? true;
-    const wantNadfun = fil?.sourceNadfun ?? true;
-    if (wantCrystal && wantNadfun) return list;
-    return list.filter((t) => (t.source === 'nadfun' ? wantNadfun : wantCrystal));
+    const wantNadfunV1 = fil?.sourceNadfunV1 ?? fil?.sourceNadfun ?? true;
+    const wantNadfunV2 = fil?.sourceNadfunV2 ?? fil?.sourceNadfun ?? true;
+    if (wantCrystal && wantNadfunV1 && wantNadfunV2) return list;
+    return list.filter((t) => t.source === 'nadfun' ? (Number(t.nadfunVersion ?? 1) === 2 ? wantNadfunV2 : wantNadfunV1) : wantCrystal);
   }, []);
 
   const applyFilters = useCallback((list: Token[], fil: any) => {

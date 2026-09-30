@@ -108,11 +108,11 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
 
   useEffect(() => {
     if (orderdata.liquidityBuyOrders?.orders || orderdata.liquiditySellOrders?.orders || orderdata?.reserveQuote || orderdata?.reserveBase) {
-      const roundedBuys =
+      const roundedBuys: { price: number; size: number }[] =
         orderdata.liquidityBuyOrders?.orders.length !== 0
           ? orderdata.liquidityBuyOrders?.orders
           : [];
-      const roundedSells =
+      const roundedSells: { price: number; size: number }[] =
         orderdata.liquiditySellOrders?.orders.length !== 0
           ? orderdata.liquiditySellOrders?.orders
           : [];
@@ -123,15 +123,17 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
           settings.chainConfig[activechain]?.ethticker : activeMarket.quoteAsset) + 'USDC']?.[0]?.[3] / Number(markets[(activeMarket.quoteAsset == settings.chainConfig[activechain]?.wethticker ? settings.chainConfig[activechain]?.ethticker : activeMarket.quoteAsset) + 'USDC']?.priceFactor);
 
       if ((roundedBuys.length !== 0 || orderdata?.reserveQuote != 0) && quotePrice) {
-        const ammBuyLiquidity = Number(orderdata?.reserveQuote) / Number(10n ** activeMarket.quoteDecimals) * quotePrice || 0
-        const buyLiquidity = (roundedBuys[roundedBuys.length - 1]?.totalSize * quotePrice || 0) + ammBuyLiquidity;
+        const bestBid = Math.max(...roundedBuys.map((order) => order.price));
+        const ammBuyLiquidity = Number(orderdata?.reserveQuote) / Number(10n ** activeMarket.quoteDecimals) * (1 - Math.sqrt(0.95)) * quotePrice || 0;
+        const buyLiquidity = roundedBuys.filter((order) => order.price >= bestBid * 0.95).reduce((total, order) => total + order.size, 0) * quotePrice + ammBuyLiquidity;
         setBuyLiquidity(formatCommas(buyLiquidity.toFixed(2)));
       } else {
         setBuyLiquidity('N/A');
       }
       if ((roundedSells.length !== 0 || orderdata?.reserveQuote != 0) && quotePrice) {
-        const ammSellLiquidity = Number(orderdata?.reserveQuote) / Number(10n ** activeMarket.quoteDecimals) * quotePrice || 0
-        const sellLiquidity = (roundedSells[roundedSells.length - 1]?.totalSize * quotePrice || 0) + ammSellLiquidity;
+        const bestAsk = Math.min(...roundedSells.map((order) => order.price));
+        const ammSellLiquidity = Number(orderdata?.reserveQuote) / Number(10n ** activeMarket.quoteDecimals) * (Math.sqrt(1.05) - 1) * quotePrice || 0;
+        const sellLiquidity = roundedSells.filter((order) => order.price <= bestAsk * 1.05).reduce((total, order) => total + order.size, 0) * quotePrice + ammSellLiquidity;
         setSellLiquidity(formatCommas(sellLiquidity.toFixed(2)));
       } else {
         setSellLiquidity('N/A');

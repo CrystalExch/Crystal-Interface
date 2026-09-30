@@ -2930,9 +2930,10 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
     }
 
     const wantCrystal = fil?.sourceCrystal ?? true;
-    const wantNadfun = fil?.sourceNadfun ?? true;
-    if (!(wantCrystal && wantNadfun)) {
-      tokens = tokens.filter((t: any) => (t.source === 'nadfun' ? wantNadfun : wantCrystal));
+    const wantNadfunV1 = fil?.sourceNadfunV1 ?? fil?.sourceNadfun ?? true;
+    const wantNadfunV2 = fil?.sourceNadfunV2 ?? fil?.sourceNadfun ?? true;
+    if (!(wantCrystal && wantNadfunV1 && wantNadfunV2)) {
+      tokens = tokens.filter((t: any) => t.source === 'nadfun' ? (Number(t.nadfunVersion ?? 1) === 2 ? wantNadfunV2 : wantNadfunV1) : wantCrystal);
     }
 
     if (!searchQuery) return tokens;

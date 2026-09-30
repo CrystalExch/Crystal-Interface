@@ -349,7 +349,8 @@ const TokenPriceLineChart: React.FC<{
   const dragRef = useRef<{ startX: number; startScroll: number; moved: boolean } | null>(null);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [dotScale, setDotScale] = useState<{ sx: number; sy: number }>({ sx: 1, sy: 1 });
-  const closes = candles.map((c) => c.close).filter((n) => Number.isFinite(n));
+  const [viewport, setViewport] = useState({ left: 0, width: 0, total: 0 });
+  const allCloses = candles.map((c) => c.close).filter((n) => Number.isFinite(n));
   const pxPerPoint = 16;
   const minWidthPx = Math.max(1, candles.length) * pxPerPoint;
 
@@ -358,6 +359,7 @@ const TokenPriceLineChart: React.FC<{
     if (!el) return;
     if (pinnedRightRef.current) {
       el.scrollLeft = el.scrollWidth;
+      setViewport({ left: el.scrollLeft, width: el.clientWidth, total: el.scrollWidth });
     }
   }, [candles.length, minWidthPx]);
 
@@ -365,8 +367,23 @@ const TokenPriceLineChart: React.FC<{
     pinnedRightRef.current = true;
     setHoverIndex(null);
     const el = scrollRef.current;
-    if (el) el.scrollLeft = el.scrollWidth;
+    if (el) {
+      el.scrollLeft = el.scrollWidth;
+      setViewport({ left: el.scrollLeft, width: el.clientWidth, total: el.scrollWidth });
+    }
   }, [viewKey]);
+
+  useEffect(() => {
+    const scroll = scrollRef.current;
+    const inner = innerRef.current;
+    if (!scroll || !inner) return;
+    const update = () => setViewport({ left: scroll.scrollLeft, width: scroll.clientWidth, total: scroll.scrollWidth });
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(scroll);
+    observer.observe(inner);
+    return () => observer.disconnect();
+  }, [candles.length, minWidthPx]);
 
   useEffect(() => {
     if (hoverIndex === null) return;
@@ -398,6 +415,7 @@ const TokenPriceLineChart: React.FC<{
     const el = scrollRef.current;
     if (!el) return;
     pinnedRightRef.current = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+    setViewport({ left: el.scrollLeft, width: el.clientWidth, total: el.scrollWidth });
     if (hoverIndex !== null) positionLabel(coordsRef.current[hoverIndex]?.x ?? null);
   };
 
@@ -459,16 +477,19 @@ const TokenPriceLineChart: React.FC<{
     } catch { }
   };
 
-  if (closes.length < 2) {
+  if (allCloses.length < 2) {
     return (
       <svg ref={svgRef} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className="detail-line-chart-svg" aria-hidden="true">
-        {closes.length === 1 && (
+        {allCloses.length === 1 && (
           <circle cx={width / 2} cy={height / 2} r={5} fill="currentColor" />
         )}
       </svg>
     );
   }
 
+  const visibleStart = viewport.total > 0 ? Math.max(0, Math.floor((viewport.left / viewport.total) * (candles.length - 1))) : 0;
+  const visibleEnd = viewport.total > 0 ? Math.min(candles.length, Math.ceil(((viewport.left + viewport.width) / viewport.total) * (candles.length - 1)) + 1) : candles.length;
+  const closes = candles.slice(visibleStart, visibleEnd).map((c) => c.close).filter((n) => Number.isFinite(n));
   const rawMin = Math.min(...closes);
   const rawMax = Math.max(...closes);
   const mid = (rawMin + rawMax) / 2 || rawMax || 1;

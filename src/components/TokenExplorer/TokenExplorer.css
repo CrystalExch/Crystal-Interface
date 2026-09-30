@@ -4354,7 +4354,7 @@
   align-items: center;
   gap: 3px;
   border: 1px solid #b176ed;
-  width: 87px;
+  width: 105px;
   color: #b176ed;
   background-color: #AD5FFB20;
   padding: 1px 0;
@@ -4366,7 +4366,7 @@
 
 
 .protocol-nadfun {
-  width: 15px;
+  width: auto;
 }
 
 .protocols-content {

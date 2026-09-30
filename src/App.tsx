@@ -1238,10 +1238,11 @@ const buildFilterParams = (fil: any, tab: string): URLSearchParams | null => {
   put('age_min', fil.ageMin, (n) => Math.round(n * 60));
   put('age_max', fil.ageMax, (n) => Math.round(n * 60));
 
-  // both unchecked or both checked means no preference, so nothing is sent
   const wantCrystal = !!fil.sourceCrystal;
-  const wantNadfun = !!fil.sourceNadfun;
-  if (wantCrystal !== wantNadfun) q.set('source', wantCrystal ? '0' : '1');
+  const wantNadfunV1 = fil.sourceNadfunV1 ?? fil.sourceNadfun ?? true;
+  const wantNadfunV2 = fil.sourceNadfunV2 ?? fil.sourceNadfun ?? true;
+  if (wantCrystal && !wantNadfunV1 && !wantNadfunV2) q.set('source', '0');
+  if (!wantCrystal && (wantNadfunV1 || wantNadfunV2)) q.set('source', '1');
 
   if (fil.hasWebsite) q.set('has_website', 'true');
   if (fil.hasTwitter) q.set('has_twitter', 'true');
@@ -6721,8 +6722,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   });
   const [transactionSounds, setTransactionSounds] = useState(true);
   const [volume, setVolume] = useState(75);
-  const [buySound, setBuySound] = useState(stepaudio);
-  const [sellSound, setSellSound] = useState(stepaudio);
+  const [buySound, setBuySound] = useState(kaching);
+  const [sellSound, setSellSound] = useState(kaching);
   const [openDropdowns, setOpenDropdowns] = useState<Record<string, boolean>>({});
   const audioRef = useRef<HTMLAudioElement | null>(audio);
   const lastVolumeRef = useRef<number>(volume);
@@ -8919,9 +8920,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     hasTwitter: false,
     hasTelegram: false,
     sourceCrystal: true,
-    sourceNadfun: true
+    sourceNadfunV1: true,
+    sourceNadfunV2: true
   };
-  const initialNewExplorerFilters = { ...initialExplorerFilters, marketCapMin: '2000' };
+  const initialNewExplorerFilters = { ...initialExplorerFilters, marketCapMin: '2000', sourceNadfunV1: false };
 
   const [explorerFiltersActiveTab, setExplorerFiltersActiveTab] = useState<'new' | 'graduating' | 'graduated'>(() => {
     const saved = localStorage.getItem('crystal_explorer_active_tab');
@@ -8947,9 +8949,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       // so every tab is merged over the current defaults
       const merge = (v: any) => {
         const m: any = { ...initialExplorerFilters, ...(v && typeof v === 'object' ? v : {}) };
-        // old builds defaulted both source chips to false and treated that as "show all".
-        // now both-off means "show none", so migrate that legacy state to both-on.
-        if (!m.sourceCrystal && !m.sourceNadfun) { m.sourceCrystal = true; m.sourceNadfun = true; }
+        if (v?.sourceNadfunV1 === undefined) m.sourceNadfunV1 = v?.sourceNadfun ?? true;
+        if (v?.sourceNadfunV2 === undefined) m.sourceNadfunV2 = v?.sourceNadfun ?? true;
+        if (!m.sourceCrystal && !m.sourceNadfunV1 && !m.sourceNadfunV2) {
+          m.sourceCrystal = true;
+          m.sourceNadfunV1 = true;
+          m.sourceNadfunV2 = true;
+        }
         return m;
       };
       if (!parsed?.new && !parsed?.graduating && !parsed?.graduated) {
@@ -8979,13 +8985,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           graduated: null
         };
       }
-      // old applied filters saved source as both-false ("show all" back then); under the
-      // new rule that means "show none", so migrate any such tab back to both-on.
       (['new', 'graduating', 'graduated'] as const).forEach((tab) => {
         const t = parsed[tab];
-        if (t && !t.sourceCrystal && !t.sourceNadfun) {
+        if (t) {
+          if (t.sourceNadfunV1 === undefined) t.sourceNadfunV1 = t.sourceNadfun ?? true;
+          if (t.sourceNadfunV2 === undefined) t.sourceNadfunV2 = t.sourceNadfun ?? true;
+        }
+        if (t && !t.sourceCrystal && !t.sourceNadfunV1 && !t.sourceNadfunV2) {
           t.sourceCrystal = true;
-          t.sourceNadfun = true;
+          t.sourceNadfunV1 = true;
+          t.sourceNadfunV2 = true;
         }
       });
       return parsed;
@@ -9016,7 +9025,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     // at rather than silently wiping the other two columns' filters
     const tab = explorerFiltersActiveTab;
     setExplorerFilters((prev: any) => {
-      const next = { ...prev, [tab]: initialExplorerFilters };
+      const next = { ...prev, [tab]: tab === 'new' ? initialNewExplorerFilters : initialExplorerFilters };
       localStorage.setItem('crystal_explorer_filters', JSON.stringify(next));
       return next;
     });
@@ -9073,12 +9082,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     const newAppliedFilters = { ...appliedExplorerFilters };
     (['new', 'graduating', 'graduated'] as const).forEach(tab => {
       const tabFilters = explorerFilters[tab];
-      const { sourceCrystal, sourceNadfun, ...restFilters } = tabFilters as any;
+      const { sourceCrystal, sourceNadfun, sourceNadfunV1, sourceNadfunV2, ...restFilters } = tabFilters as any;
       const genericActive = Object.values(restFilters).some(value =>
         value !== '' && value !== false && value !== null && value !== undefined
       );
-      // source chips default to both-on; a real filter is when they are not both on
-      const sourceActive = !(sourceCrystal && sourceNadfun);
+      const sourceActive = !(sourceCrystal && sourceNadfunV1 && sourceNadfunV2);
       const hasActiveFilters = genericActive || sourceActive;
 
       newAppliedFilters[tab] = hasActiveFilters ? tabFilters : null;

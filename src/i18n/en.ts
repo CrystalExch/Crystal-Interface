@@ -127,7 +127,7 @@ const en: Record<string, string> = {
     Spread: 'Spread',
     orderbook: 'Order Book',
     trades: 'Trades',
-    availableLiquidity: 'Available Liquidity',
+    availableLiquidity: '+5% / -5% Depth',
     dayVolume: '24hr Volume',
     dayHigh: '24hr High',
     dayLow: '24hr Low',

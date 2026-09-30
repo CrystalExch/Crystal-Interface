@@ -165,14 +165,14 @@ const FunApp = (props: FunAppProps) => {
   const crystalTokens = useMemo<Buckets>(() => {
     const seen = new Set<string>();
     const bucket = (key: keyof Buckets) =>
-      [...live[key], ...(tokens?.[key] ?? []).filter(isCrystalToken)].filter((t: any) => {
+      [...live[key].filter(isCrystalToken)].filter((t: any) => {
         const id = String(t?.id || '').toLowerCase();
         if (!id || seen.has(id)) return false;
         seen.add(id);
         return true;
       });
     return { graduated: bucket('graduated'), graduating: bucket('graduating'), new: bucket('new') };
-  }, [tokens, live]);
+  }, [live]);
 
   return (
     <div className="crystal-fun-app">

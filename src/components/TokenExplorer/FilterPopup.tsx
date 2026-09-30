@@ -269,26 +269,36 @@ const FilterPopup: React.FC<FilterPopupProps> = ({
               <span className="protocol-crystal" style={{ color: '#aaaecf' }}>Crystal</span>
             </div>
             <div
-              className={`protocol-nadfun-container ${explorerFilters[explorerFiltersActiveTab]?.sourceNadfun ? 'active' : ''}`}
+              className={`protocol-nadfun-container ${explorerFilters[explorerFiltersActiveTab]?.sourceNadfunV1 ? 'active' : ''}`}
               onClick={() => handleExplorerFilterInputChange(
-                'sourceNadfun',
-                !explorerFilters[explorerFiltersActiveTab]?.sourceNadfun,
+                'sourceNadfunV1',
+                !explorerFilters[explorerFiltersActiveTab]?.sourceNadfunV1,
               )}
               style={{
                 cursor: 'pointer',
-                opacity: explorerFilters[explorerFiltersActiveTab]?.sourceNadfun ? 1 : 0.55,
+                opacity: explorerFilters[explorerFiltersActiveTab]?.sourceNadfunV1 ? 1 : 0.55,
               }}
             >
               <svg width="15" height="15" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <defs>
-                  <linearGradient id="nadfun" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#7C55FF" stopOpacity="1" />
-                    <stop offset="100%" stopColor="#AD5FFB" stopOpacity="1" />
-                  </linearGradient>
-                </defs>
-                <path fill="url(#nadfun)" d="m29.202 10.664-4.655-3.206-3.206-4.653A6.48 6.48 0 0 0 16.004 0a6.48 6.48 0 0 0-5.337 2.805L7.46 7.458l-4.654 3.206a6.474 6.474 0 0 0 0 10.672l4.654 3.206 3.207 4.653A6.48 6.48 0 0 0 16.004 32a6.5 6.5 0 0 0 5.337-2.805l3.177-4.616 4.684-3.236A6.49 6.49 0 0 0 32 16.007a6.47 6.47 0 0 0-2.806-5.335zm-6.377 5.47c-.467 1.009-1.655.838-2.605 1.06-2.264.528-2.502 6.813-3.05 8.35-.424 1.484-1.916 1.269-2.272 0-.631-1.53-.794-6.961-2.212-7.993-.743-.542-2.502-.267-3.177-.95-.668-.675-.698-1.729-.023-2.412l5.3-5.298a1.734 1.734 0 0 1 2.45 0l5.3 5.298c.505.505.586 1.306.297 1.937z" />
+                <path fill="#945AFF" d="m29.202 10.664-4.655-3.206-3.206-4.653A6.48 6.48 0 0 0 16.004 0a6.48 6.48 0 0 0-5.337 2.805L7.46 7.458l-4.654 3.206a6.474 6.474 0 0 0 0 10.672l4.654 3.206 3.207 4.653A6.48 6.48 0 0 0 16.004 32a6.5 6.5 0 0 0 5.337-2.805l3.177-4.616 4.684-3.236A6.49 6.49 0 0 0 32 16.007a6.47 6.47 0 0 0-2.806-5.335zm-6.377 5.47c-.467 1.009-1.655.838-2.605 1.06-2.264.528-2.502 6.813-3.05 8.35-.424 1.484-1.916 1.269-2.272 0-.631-1.53-.794-6.961-2.212-7.993-.743-.542-2.502-.267-3.177-.95-.668-.675-.698-1.729-.023-2.412l5.3-5.298a1.734 1.734 0 0 1 2.45 0l5.3 5.298c.505.505.586 1.306.297 1.937z" />
               </svg>
-              <span className="protocol-nadfun">{t('nadFun')}</span>
+              <span className="protocol-nadfun">{t('nadFun')} V1</span>
+            </div>
+            <div
+              className={`protocol-nadfun-container ${explorerFilters[explorerFiltersActiveTab]?.sourceNadfunV2 ? 'active' : ''}`}
+              onClick={() => handleExplorerFilterInputChange(
+                'sourceNadfunV2',
+                !explorerFilters[explorerFiltersActiveTab]?.sourceNadfunV2,
+              )}
+              style={{
+                cursor: 'pointer',
+                opacity: explorerFilters[explorerFiltersActiveTab]?.sourceNadfunV2 ? 1 : 0.55,
+              }}
+            >
+              <svg width="15" height="15" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path fill="#945AFF" d="m29.202 10.664-4.655-3.206-3.206-4.653A6.48 6.48 0 0 0 16.004 0a6.48 6.48 0 0 0-5.337 2.805L7.46 7.458l-4.654 3.206a6.474 6.474 0 0 0 0 10.672l4.654 3.206 3.207 4.653A6.48 6.48 0 0 0 16.004 32a6.5 6.5 0 0 0 5.337-2.805l3.177-4.616 4.684-3.236A6.49 6.49 0 0 0 32 16.007a6.47 6.47 0 0 0-2.806-5.335zm-6.377 5.47c-.467 1.009-1.655.838-2.605 1.06-2.264.528-2.502 6.813-3.05 8.35-.424 1.484-1.916 1.269-2.272 0-.631-1.53-.794-6.961-2.212-7.993-.743-.542-2.502-.267-3.177-.95-.668-.675-.698-1.729-.023-2.412l5.3-5.298a1.734 1.734 0 0 1 2.45 0l5.3 5.298c.505.505.586 1.306.297 1.937z" />
+              </svg>
+              <span className="protocol-nadfun">{t('nadFun')} V2</span>
             </div>
           </div>
         </div>
