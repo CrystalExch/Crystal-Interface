@@ -1359,6 +1359,7 @@ const kr: Record<string, string> = {
   topTier: "최고 등급",
   createVault: "볼트 생성",
   seasonOne: "시즌 1",
+  seasonWeek: "{week}주차",
   seasonEpoch: "에포크",
   seasonCrystalTotal: "크리스탈 총량",
   seasonCrystalTotalTip: "매주 업데이트",

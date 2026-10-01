@@ -1359,6 +1359,7 @@ const es: Record<string, string> = {
   topTier: "Nivel máximo",
   createVault: "Crear bóveda",
   seasonOne: "Temporada 1",
+  seasonWeek: "Semana {week}",
   seasonEpoch: "Época",
   seasonCrystalTotal: "Total de Crystal",
   seasonCrystalTotalTip: "Se actualiza cada semana",

@@ -1359,6 +1359,7 @@ const vn: Record<string, string> = {
   topTier: "Bậc cao nhất",
   createVault: "Tạo kho",
   seasonOne: "Mùa 1",
+  seasonWeek: "Tuần {week}",
   seasonEpoch: "Chu kỳ",
   seasonCrystalTotal: "Tổng Crystal",
   seasonCrystalTotalTip: "Cập nhật hàng tuần",

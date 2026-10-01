@@ -1360,6 +1360,7 @@ const ru: Record<string, string> = {
   topTier: "Высший уровень",
   createVault: "Создать хранилище",
   seasonOne: "Сезон 1",
+  seasonWeek: "Неделя {week}",
   seasonEpoch: "Эпоха",
   seasonCrystalTotal: "Всего Crystal",
   seasonCrystalTotalTip: "Обновляется еженедельно",

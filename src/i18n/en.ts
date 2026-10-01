@@ -1383,6 +1383,7 @@ const en: Record<string, string> = {
   topTier: "Top tier",
   createVault: "Create Vault",
   seasonOne: "Season 1",
+  seasonWeek: "Week {week}",
   seasonEpoch: "Epoch",
   seasonCrystalTotal: "Crystal Total",
   seasonCrystalTotalTip: "Updated Weekly",

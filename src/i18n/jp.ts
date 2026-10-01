@@ -1359,6 +1359,7 @@ const jp: Record<string, string> = {
   topTier: "最高ティア",
   createVault: "保管庫を作成",
   seasonOne: "シーズン 1",
+  seasonWeek: "第{week}週",
   seasonEpoch: "エポック",
   seasonCrystalTotal: "Crystal 合計",
   seasonCrystalTotalTip: "毎週更新",

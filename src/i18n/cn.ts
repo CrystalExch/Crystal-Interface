@@ -1359,6 +1359,7 @@ const cn: Record<string, string> = {
   topTier: "最高等级",
   createVault: "创建金库",
   seasonOne: "第 1 赛季",
+  seasonWeek: "第 {week} 周",
   seasonEpoch: "周期",
   seasonCrystalTotal: "Crystal 总量",
   seasonCrystalTotalTip: "每周更新",

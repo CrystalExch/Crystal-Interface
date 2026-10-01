@@ -1359,6 +1359,7 @@ const ph: Record<string, string> = {
   topTier: "Pinakamataas na tier",
   createVault: "Gumawa ng Vault",
   seasonOne: "Season 1",
+  seasonWeek: "Linggo {week}",
   seasonEpoch: "Epoch",
   seasonCrystalTotal: "Kabuuang Crystal",
   seasonCrystalTotalTip: "Ina-update Lingguhan",

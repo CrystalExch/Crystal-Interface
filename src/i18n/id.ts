@@ -1363,6 +1363,7 @@ const id: Record<string, string> = {
   topTier: "Tingkat tertinggi",
   createVault: "Buat Vault",
   seasonOne: "Musim 1",
+  seasonWeek: "Minggu {week}",
   seasonEpoch: "Epoch",
   seasonCrystalTotal: "Total Crystal",
   seasonCrystalTotalTip: "Diperbarui Mingguan",

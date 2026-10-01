@@ -41,42 +41,6 @@
   color: #fff;
 }
 
-.season-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 10px 4px 8px;
-  border: 1px solid rgba(53, 208, 127, 0.28);
-  border-radius: 999px;
-  background: rgba(53, 208, 127, 0.07);
-}
-
-.season-status-text {
-  font-size: 10.5px;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  color: #35d07f;
-}
-
-.season-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #35d07f;
-  box-shadow: 0 0 0 0 rgba(53, 208, 127, 0.55);
-  animation: season-pulse 1.8s ease-out infinite;
-}
-
-@keyframes season-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(53, 208, 127, 0.5); }
-  70% { box-shadow: 0 0 0 7px rgba(53, 208, 127, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(53, 208, 127, 0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .season-dot { animation: none; }
-}
-
 .season-timing {
   display: flex;
   flex-direction: column;
