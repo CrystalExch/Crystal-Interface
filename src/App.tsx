@@ -8923,7 +8923,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     sourceNadfunV1: true,
     sourceNadfunV2: true
   };
-  const initialNewExplorerFilters = { ...initialExplorerFilters, marketCapMin: '2000', sourceNadfunV1: false };
+  const initialNewExplorerFilters = { ...initialExplorerFilters, marketCapMin: '2500', sourceNadfunV1: false };
 
   const [explorerFiltersActiveTab, setExplorerFiltersActiveTab] = useState<'new' | 'graduating' | 'graduated'>(() => {
     const saved = localStorage.getItem('crystal_explorer_active_tab');

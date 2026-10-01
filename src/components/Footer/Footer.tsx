@@ -719,11 +719,11 @@ const Footer: React.FC<FooterProps> = ({
                   Twitter
                 </div>
               </Tooltip>
-              <Tooltip content="Spectra">
+              <Tooltip content="Coming Soon!">
                 <div
-                  className={`footer-widget-button ${isSpectraWidgetOpen ? 'active' : ''}`}
+                  className={`footer-widget-button ${isSpectraWidgetOpen ? 'active' : ''} ${true ? 'disabled' : ''}`}
                   onClick={() => onToggleSpectraWidget?.(!isSpectraWidgetOpen)}
-                  style={{ cursor: 'pointer' }}
+                  style={{ cursor: 'not-allowed' }}
                 >
                   <img src={prismicon} className="footer-widget-icon" />
                   {t('spectra')}
