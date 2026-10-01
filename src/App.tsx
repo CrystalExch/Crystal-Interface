@@ -28737,8 +28737,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         <LaunchGate />
         <Suspense fallback={<div className="route-chunk-loading" />}>
         <Routes>
-          <Route path="/" element={<Navigate to={LAUNCH_LOCKED ? LAUNCH_HOME : "/market"} replace />} />
-          <Route path="*" element={<Navigate to={LAUNCH_LOCKED ? LAUNCH_HOME : "/market"} replace />} />
+          <Route path="/" element={<Navigate to={LAUNCH_LOCKED ? LAUNCH_HOME : "/spectra"} replace />} />
+          <Route path="*" element={<Navigate to={LAUNCH_LOCKED ? LAUNCH_HOME : "/spectra"} replace />} />
           <Route path="/launchpad/*"
             element={
               <FunApp
