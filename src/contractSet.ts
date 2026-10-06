@@ -2,7 +2,7 @@ export const USE_PROD_CONTRACTS = true;
 
 const SETS = {
   prod: {
-    backend: 'https://api.crystal.exchange',
+    backend: 'https://crystal-api-bkeuhnbudjf6bjgp.z02.azurefd.net',
     router: '0x508254c838B2e936B0631440c5C6E3AB3a4a98BD',
     vaultFactory: '0x49B637F200E52F56Fd9E081B6ee29c0F8D096ffc',
     vaultFactoryLegacy: [] as string[],
