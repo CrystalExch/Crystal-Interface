@@ -1199,6 +1199,10 @@ const buildExclusions = (items: Array<{ text: string; type: string }> | null | u
 const exclusionCount = (ex: Record<string, string[]>) =>
   Object.values(ex).reduce((n, v) => n + v.length, 0);
 
+// the api edge caches a search GET on exactly these names plus the exclusion lists and
+// one `filters` object; every other filter travels inside that object
+const SEARCH_TOP_LEVEL_KEYS = new Set(['query', 'sort', 'limit', 'offset', 'source', 'phase']);
+
 const buildFilterParams = (fil: any, tab: string): URLSearchParams | null => {
   if (!fil) return null;
   const q = new URLSearchParams();
@@ -9159,10 +9163,18 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               signal: ac.signal,
             });
           } else {
+            const compact: Record<string, string> = {};
+            Array.from(params.keys()).forEach((k) => {
+              if (SEARCH_TOP_LEVEL_KEYS.has(k)) return;
+              compact[k] = params.get(k) ?? '';
+              params.delete(k);
+              sentKeys.add(k);
+            });
+            if (Object.keys(compact).length) params.set('filters', JSON.stringify(compact));
             Object.entries(exclusions).forEach(([k, v]) => {
               if (v.length) params.set(k, v.join(','));
             });
-            params.forEach((_v, k) => sentKeys.add(k));
+            params.forEach((_v, k) => { if (k !== 'filters') sentKeys.add(k); });
             res = await fetch(`${settings.backend}/search/query?${params.toString()}`, {
               headers: { 'content-type': 'application/json' },
               signal: ac.signal,
