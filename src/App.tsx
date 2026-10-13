@@ -11335,6 +11335,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           }
           setBalanceAddress(address);
           setTokenBalances(tempbalances);
+          if (address) setWalletTokenBalances((prev: any) => ({ ...prev, [address]: { ...prev[address], ...tempbalances } }));
         }
         if (tokenIn === eth && tokendict[tokenOut]?.lst && isStake) {
           setStateIsLoading(false);
