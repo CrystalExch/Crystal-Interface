@@ -5960,7 +5960,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     const roundedOrders = orders.map((order) => {
       const roundedSize =
         amountsQuote === 'Base'
-          ? Number((order.totalSize / order.price))
+          ? Number((order.size / order.price))
           : Number(order.size.toFixed(2));
       const roundedTotalSize =
         amountsQuote === 'Base'
@@ -7664,12 +7664,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       subscribeBackendChannel('portfolio', 'user_trades', (msg: any) => {
         const body = walletBody(msg);
         if (!body) return;
-        const newest = body.trades?.[0];
-        const newestKey = newest ? `${newest.txhash}_${newest.timestamp}_${newest.amount_in}` : '';
-        if (newestKey && lastTradeSoundKeyRef.current && lastTradeSoundKeyRef.current !== newestKey) {
-          playAlertSound(alertSettingsRef.current, 'trade');
-        }
-        if (newestKey) lastTradeSoundKeyRef.current = newestKey;
         const { addresstoMarket: a2m } = obMarketCtxRef.current;
         const rows = (body.trades ?? [])
           .map((t: any) => {
@@ -15569,7 +15563,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       soundUrl === kaching ||
       soundUrl === 'Default'
     ) {
-      const audio = new Audio(soundUrl === 'Default' ? stepaudio : soundUrl);
+      const audio = new Audio(soundUrl === 'Default' ? kaching : soundUrl);
       audio.volume = volume / 100;
       audio.currentTime = 0;
       audio.play().catch(console.error);
