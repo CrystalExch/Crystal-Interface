@@ -45,20 +45,22 @@ const formatCrystals = (value: number): string =>
 interface SeasonCardProps {
   season: RewardsSeason;
   connected: boolean;
+  paused?: boolean;
 }
 
-const SeasonCard: React.FC<SeasonCardProps> = ({ season, connected }) => {
+const SeasonCard: React.FC<SeasonCardProps> = ({ season, connected, paused = false }) => {
   const { t } = useLanguage();
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
+    if (paused) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [paused]);
 
   const start = season.startTs * 1000;
   const end = season.endTs * 1000;
-  const live = now >= start && now < end;
+  const live = !paused && now >= start && now < end;
   const ended = now >= end;
 
   const remaining = Math.max(0, (live ? end : start) - now);
@@ -91,7 +93,9 @@ const SeasonCard: React.FC<SeasonCardProps> = ({ season, connected }) => {
             {formatWindow(start)} <span className="season-window-dash">→</span> {formatWindow(end)}
             {zone && <span className="season-window-tz">{zone}</span>}
           </p>
-          {!ended && (
+          {paused ? (
+            <p className="season-countdown">{t('paused')}</p>
+          ) : !ended && (
             <p className="season-countdown">
               <span className="season-count-part">{days}<i>d</i></span>
               <span className="season-count-part">{hours}<i>h</i></span>

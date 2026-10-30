@@ -143,7 +143,7 @@ const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
             </div>
           </div>
 
-          <SeasonCard season={season} connected={Boolean(address)} />
+          <SeasonCard season={season} connected={Boolean(address)} paused />
 
           <div className="referral-grid">
             <div className="refer-section">
