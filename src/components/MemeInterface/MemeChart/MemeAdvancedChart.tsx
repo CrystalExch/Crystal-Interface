@@ -588,7 +588,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
         const style = window.getComputedStyle(node);
         visible = style.display !== 'none' && style.visibility !== 'hidden';
       }
-      setContainerReady(visible);
+      if (visible) setContainerReady(true);
     };
     const resizeObserver = new ResizeObserver(update);
     const mutationObserver = new MutationObserver(update);
@@ -1153,7 +1153,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
               Object.values(node).forEach(pinInterval);
             };
             pinInterval(layout);
-            await widget.load(layout);
+            widget.load(layout);
             if (widgetRef.current !== widget) return;
           }
         }
@@ -1162,8 +1162,6 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
       }
       if (widgetRef.current !== widget) return;
 
-      setChartReady(true);
-      window.clearTimeout(readyTimeout);
       widget.subscribe('onAutoSaveNeeded', () => {
         if (widgetRef.current !== widget) return;
         widget.save((layout: any) => {
@@ -1216,10 +1214,15 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
       widget.activeChart().onDataLoaded().subscribe(null, () => {
         if (widgetRef.current !== widget) return;
         window.clearTimeout(readyTimeout);
+        setChartReady(true);
         setOverlayVisible(false);
       });
-
-      setOverlayVisible(false);
+      widget.activeChart().dataReady(() => {
+        if (widgetRef.current !== widget) return;
+        window.clearTimeout(readyTimeout);
+        setChartReady(true);
+        setOverlayVisible(false);
+      });
     });
 
     return () => {
