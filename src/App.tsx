@@ -8921,8 +8921,6 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     sourceNadfunV1: true,
     sourceNadfunV2: true
   };
-  const initialNewExplorerFilters = { ...initialExplorerFilters, marketCapMin: '2500', sourceNadfunV1: false };
-
   const [explorerFiltersActiveTab, setExplorerFiltersActiveTab] = useState<'new' | 'graduating' | 'graduated'>(() => {
     const saved = localStorage.getItem('crystal_explorer_active_tab');
     return (saved as 'new' | 'graduating' | 'graduated') || 'new';
@@ -8935,7 +8933,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
   const [explorerFilters, setExplorerFilters] = useState(() => {
     const fresh = {
-      new: initialNewExplorerFilters,
+      new: initialExplorerFilters,
       graduating: initialExplorerFilters,
       graduated: initialExplorerFilters,
     };
@@ -8998,7 +8996,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       return parsed;
     }
     return {
-      new: initialNewExplorerFilters,
+      new: null,
       graduating: null,
       graduated: null
     };
@@ -9023,7 +9021,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     // at rather than silently wiping the other two columns' filters
     const tab = explorerFiltersActiveTab;
     setExplorerFilters((prev: any) => {
-      const next = { ...prev, [tab]: tab === 'new' ? initialNewExplorerFilters : initialExplorerFilters };
+      const next = { ...prev, [tab]: initialExplorerFilters };
       localStorage.setItem('crystal_explorer_filters', JSON.stringify(next));
       return next;
     });
@@ -28744,8 +28742,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         <LaunchGate />
         <Suspense fallback={<div className="route-chunk-loading" />}>
         <Routes>
-          <Route path="/" element={<Navigate to={LAUNCH_LOCKED ? LAUNCH_HOME : "/spectra"} replace />} />
-          <Route path="*" element={<Navigate to={LAUNCH_LOCKED ? LAUNCH_HOME : "/spectra"} replace />} />
+          <Route path="/" element={<Navigate to={LAUNCH_LOCKED ? LAUNCH_HOME : "/market"} replace />} />
+          <Route path="*" element={<Navigate to={LAUNCH_LOCKED ? LAUNCH_HOME : "/market"} replace />} />
           <Route path="/launchpad/*"
             element={
               <FunApp

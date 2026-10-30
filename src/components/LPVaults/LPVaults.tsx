@@ -27,7 +27,7 @@ import SortArrow from '../OrderCenter/SortArrow/SortArrow';
 
 import VaultPerformanceChart from '../VaultPerformanceChart';
 import { formatAprPct, vaultPoolApr } from '../PreDeposit/VaultAprChart';
-import { hasRewardsProgram, rewardsAprPct, useVaultRewards, VaultRewardStats, VaultRewardsFooter } from './VaultRewards';
+import { useVaultRewards, VaultRewardStats } from './VaultRewards';
 import './LPVaults.css';
 import './VaultDetail.css';
 import { createPortal } from 'react-dom';
@@ -1319,7 +1319,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                 vaultAddress: stableSelectedVault?.address,
                 tvlUsd: tvl,
               });
-              const poolApr = hasRewardsProgram(stableSelectedVault?.address) ? rewardsAprPct(vaultRewards) : legacyApr;
               const showBoostBanner = vaultRewards ? vaultRewards.open && !!vaultRewards.active : legacyApr != null;
               const lockup = Number(stableSelectedVault?.lockup ?? 0);
               return (
@@ -1370,10 +1369,14 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     )}
                   </div>
                   <dl className={`vd-stats${vaultRewards ? ' vd-stats-5' : ''}`}>
-                    <div className="vd-stat">
-                      <dt className="vd-label">{t('vaultApr')}</dt>
-                      <dd>{formatAprPct(poolApr)}</dd>
-                    </div>
+                    {vaultRewards ? (
+                      <VaultRewardStats rewards={vaultRewards} wallet={!!(connected && address)} t={t} />
+                    ) : (
+                      <div className="vd-stat">
+                        <dt className="vd-label">{t('vaultApr')}</dt>
+                        <dd>{formatAprPct(legacyApr)}</dd>
+                      </div>
+                    )}
                     <div className="vd-stat">
                       <dt className="vd-label">{t('yourPositionValue')}</dt>
                       <dd>{formatUSDDisplay(calculateUserPositionValue(stableSelectedVault))}</dd>
@@ -1392,9 +1395,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       <dt className="vd-label">{t('vaultDepositors')}</dt>
                       <dd>{depositors.length}</dd>
                     </div>
-                    {vaultRewards ? (
-                      <VaultRewardStats rewards={vaultRewards} wallet={!!(connected && address)} t={t} />
-                    ) : (
+                    {!vaultRewards && (
                       <div className="vd-stat">
                         <dt className="vd-label">{t('status')}</dt>
                         <dd
@@ -1405,7 +1406,6 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                       </div>
                     )}
                   </dl>
-                  {vaultRewards && <VaultRewardsFooter rewards={vaultRewards} t={t} />}
                 </section>
               );
             })()}
@@ -1835,7 +1835,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                                 {t('lastWithdrawal')}
                               </div>
                             </div>
-                            {depositors.map((d: any) => (
+                            {depositors.filter((depositor: any) => depositor.shares > 0).map((d: any) => (
                               <div key={d.id} className="vault-depositors-row">
                                 <div className="vault-depositors-col">
                                   {d.account?.id
