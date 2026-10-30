@@ -113,6 +113,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
 }) => {
   const chartRef = useRef<HTMLDivElement>(null);
   const [chartReady, setChartReady] = useState(false);
+  const [containerReady, setContainerReady] = useState(false);
 
   const dataRef = useRef<any>({});
   const tradeHistoryRef = useRef<any[]>(tradehistory ?? []);
@@ -578,9 +579,33 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
     : '';
 
   useEffect(() => {
-    if (!chartTokenId) return;
+    const element = chartRef.current;
+    if (!element) return;
+    const update = () => {
+      const rect = element.getBoundingClientRect();
+      let visible = rect.width > 0 && rect.height > 0;
+      for (let node: HTMLElement | null = element; node && visible; node = node.parentElement) {
+        const style = window.getComputedStyle(node);
+        visible = style.display !== 'none' && style.visibility !== 'hidden';
+      }
+      setContainerReady(visible);
+    };
+    const resizeObserver = new ResizeObserver(update);
+    const mutationObserver = new MutationObserver(update);
+    resizeObserver.observe(element);
+    for (let node: HTMLElement | null = element; node; node = node.parentElement) mutationObserver.observe(node, { attributes: true, attributeFilter: ['class', 'style'] });
+    update();
+    return () => {
+      resizeObserver.disconnect();
+      mutationObserver.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!chartTokenId || !containerReady) return;
+    setOverlayVisible(true);
     localAdapterRef.current = new LocalStorageSaveLoadAdapter();
-    widgetRef.current = new (window as any).TradingView.widget({
+    const widget = new (window as any).TradingView.widget({
       container: chartRef.current,
       library_path: `/charting_library/`,
       autosize: true,
@@ -1069,16 +1094,20 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
         },
       },
     });
+    widgetRef.current = widget;
+    const readyTimeout = window.setTimeout(() => {
+      if (widgetRef.current === widget) setOverlayVisible(false);
+    }, 15000);
 
-    widgetRef.current.onChartReady(async () => {
-      setChartReady(true);
-      widgetRef.current.headerReady().then(() => {
-        if (!widgetRef.current.activeChart()) {
+    widget.onChartReady(async () => {
+      if (widgetRef.current !== widget) return;
+      widget.headerReady().then(() => {
+        if (widgetRef.current !== widget || !widget.activeChart()) {
           console.warn('Chart not ready yet');
           return;
         }
 
-        const monBtn = widgetRef.current.createButton();
+        const monBtn = widget.createButton();
         monBtn.setAttribute('title', 'Switch Currencies');
         monBtnRef.current = monBtn;
         paintToggleButtons();
@@ -1092,7 +1121,7 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
           }
         });
 
-        const priceBtn = widgetRef.current.createButton();
+        const priceBtn = widget.createButton();
         priceBtn.setAttribute('title', 'Toggle Market Cap');
         priceBtnRef.current = priceBtn;
         paintToggleButtons();
@@ -1111,42 +1140,34 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
         });
       });
       const chartId = `meme_layout_${token.symbol}`;
-
-      localAdapterRef.current
-        ?.getChartContent(chartId)
-        .then((content) => {
-          if (content) {
-            let layout =
-              typeof content === 'string' ? JSON.parse(content) : content;
-            if (layout) {
-              const tvRes =
-                selectedInterval === '1d'
-                  ? '1D'
-                  : selectedInterval === '4h'
-                    ? '240'
-                    : selectedInterval === '1h'
-                      ? '60'
-                      : selectedInterval.endsWith('s')
-                        ? selectedInterval.slice(0, -1).toUpperCase() + 'S'
-                        : selectedInterval.slice(0, -1);
-              const pinInterval = (node: any) => {
-                if (!node || typeof node !== 'object') return;
-                if (typeof node.interval === 'string' && /^\d+[SDWM]?$/.test(node.interval)) {
-                  node.interval = tvRes;
-                }
-                Object.values(node).forEach(pinInterval);
-              };
-              pinInterval(layout);
-              widgetRef.current.load(layout);
-            }
+      try {
+        const content = await localAdapterRef.current?.getChartContent(chartId);
+        if (widgetRef.current !== widget) return;
+        if (content) {
+          const layout = typeof content === 'string' ? JSON.parse(content) : content;
+          if (layout) {
+            const tvRes = selectedInterval === '1d' ? '1D' : selectedInterval === '4h' ? '240' : selectedInterval === '1h' ? '60' : selectedInterval.endsWith('s') ? selectedInterval.slice(0, -1).toUpperCase() + 'S' : selectedInterval.slice(0, -1);
+            const pinInterval = (node: any) => {
+              if (!node || typeof node !== 'object') return;
+              if (typeof node.interval === 'string' && /^\d+[SDWM]?$/.test(node.interval)) node.interval = tvRes;
+              Object.values(node).forEach(pinInterval);
+            };
+            pinInterval(layout);
+            await widget.load(layout);
+            if (widgetRef.current !== widget) return;
           }
-        })
-        .catch((err: string) => {
-          console.error('Error loading meme chart layout:', err);
-        });
+        }
+      } catch (error) {
+        if (widgetRef.current === widget) console.error('Error loading meme chart layout:', error);
+      }
+      if (widgetRef.current !== widget) return;
 
-      widgetRef.current.subscribe('onAutoSaveNeeded', () => {
-        widgetRef.current.save((layout: any) => {
+      setChartReady(true);
+      window.clearTimeout(readyTimeout);
+      widget.subscribe('onAutoSaveNeeded', () => {
+        if (widgetRef.current !== widget) return;
+        widget.save((layout: any) => {
+          if (widgetRef.current !== widget) return;
           if (layout.charts && Array.isArray(layout.charts)) {
             layout.charts.forEach((chart: any) => {
               if (chart.timeScale) {
@@ -1174,7 +1195,8 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
         });
       });
 
-      widgetRef.current.activeChart().onIntervalChanged().subscribe(null, (interval: string) => {
+      widget.activeChart().onIntervalChanged().subscribe(null, (interval: string) => {
+        if (widgetRef.current !== widget) return;
         const mapped =
           interval.endsWith('S')
             ? `${interval.slice(0, -1)}s`
@@ -1191,14 +1213,17 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
         setSelectedInterval(mapped);
       });
 
-      widgetRef.current.activeChart().onDataLoaded().subscribe(null, () => {
-        setOverlayVisible(false)
+      widget.activeChart().onDataLoaded().subscribe(null, () => {
+        if (widgetRef.current !== widget) return;
+        window.clearTimeout(readyTimeout);
+        setOverlayVisible(false);
       });
 
       setOverlayVisible(false);
     });
 
     return () => {
+      window.clearTimeout(readyTimeout);
       setChartReady(false);
       marksAbortRef.current?.abort();
       localAdapterRef.current?.dispose();
@@ -1210,12 +1235,13 @@ const MemeAdvancedChart: React.FC<MemeAdvancedChartProps> = ({
       subsRef.current = {};
       monBtnRef.current = null;
       priceBtnRef.current = null;
-      widgetRef.current.remove();
+      try { widget.remove(); } catch {}
+      if (widgetRef.current === widget) widgetRef.current = undefined;
     };
     // deliberately NOT keyed on the denomination toggles. recreating the widget
     // replayed interval events that upstream reacts to by refetching the whole
     // token payload; toggles re-symbol the living widget below instead
-  }, [chartTokenId]);
+  }, [chartTokenId, containerReady]);
 
   useEffect(() => {
     try {
