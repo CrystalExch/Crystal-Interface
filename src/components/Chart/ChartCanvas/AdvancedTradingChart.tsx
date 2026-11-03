@@ -532,7 +532,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
         const style = window.getComputedStyle(node);
         visible = style.display !== 'none' && style.visibility !== 'hidden';
       }
-      if (visible) setContainerReady(true);
+      setContainerReady(visible);
     };
     const resizeObserver = new ResizeObserver(update);
     const mutationObserver = new MutationObserver(update);
@@ -924,7 +924,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
               });
             });
           });
-          if (layout) widget.load(layout);
+          if (layout) await widget.load(layout);
           if (widgetRef.current !== widget) return;
         }
       } catch (e) {
@@ -982,6 +982,12 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
         });
       });
 
+      await widget.activeChart().dataReady();
+      if (widgetRef.current !== widget) return;
+      window.clearTimeout(readyTimeout);
+      setChartReady(true);
+      setOverlayVisible(false);
+
       widget.subscribe('onAutoSaveNeeded', () => {
         if (widgetRef.current !== widget) return;
         widget.save((layout: any) => {
@@ -1032,12 +1038,6 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
       });
 
       widget.activeChart().onDataLoaded().subscribe(null, () => {
-        if (widgetRef.current !== widget) return;
-        window.clearTimeout(readyTimeout);
-        setChartReady(true);
-        setOverlayVisible(false);
-      });
-      widget.activeChart().dataReady(() => {
         if (widgetRef.current !== widget) return;
         window.clearTimeout(readyTimeout);
         setChartReady(true);
