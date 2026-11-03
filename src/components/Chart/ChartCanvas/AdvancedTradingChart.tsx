@@ -97,7 +97,6 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
 }) => {
   const chartRef = useRef<HTMLDivElement>(null);
   const [chartReady, setChartReady] = useState(false);
-  const [containerReady, setContainerReady] = useState(false);
   const dataRef = useRef<any>({});
   const olderPagesRef = useRef<Set<string>>(new Set());
   const activeMarketRef = useRef(activeMarket);
@@ -523,34 +522,10 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
   }
 
   useEffect(() => {
-    const element = chartRef.current;
-    if (!element) return;
-    const update = () => {
-      const rect = element.getBoundingClientRect();
-      let visible = rect.width > 0 && rect.height > 0;
-      for (let node: HTMLElement | null = element; node && visible; node = node.parentElement) {
-        const style = window.getComputedStyle(node);
-        visible = style.display !== 'none' && style.visibility !== 'hidden';
-      }
-      setContainerReady(visible);
-    };
-    const resizeObserver = new ResizeObserver(update);
-    const mutationObserver = new MutationObserver(update);
-    resizeObserver.observe(element);
-    for (let node: HTMLElement | null = element; node; node = node.parentElement) mutationObserver.observe(node, { attributes: true, attributeFilter: ['class', 'style'] });
-    update();
-    return () => {
-      resizeObserver.disconnect();
-      mutationObserver.disconnect();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (Object.keys(activeMarket).length == 0 || !containerReady) return;
-    setOverlayVisible(true);
     localAdapterRef.current = new LocalStorageSaveLoadAdapter();
+    if (Object.keys(activeMarket).length == 0) return;
     activeMarketRef.current = activeMarket;
-    const widget = new (window as any).TradingView.widget({
+    widgetRef.current = new (window as any).TradingView.widget({
       container: chartRef.current,
       library_path: `/charting_library/`,
       autosize: true,
@@ -896,48 +871,65 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
         unsubscribeBars: () => {},
       },
     });
-    widgetRef.current = widget;
-    const readyTimeout = window.setTimeout(() => {
-      if (widgetRef.current === widget) setOverlayVisible(false);
-    }, 15000);
 
-    widget.onChartReady(async () => {
-      if (widgetRef.current !== widget) return;
-      try {
-        await widget.activeChart().createStudy('Volume', false, false);
-        if (widgetRef.current !== widget) return;
-        const panes = widget.activeChart().getPanes?.();
-        if (panes && panes.length >= 2) {
-          const h = panes[0]?.getHeight?.();
-          if (typeof h === 'number') panes[1]?.setHeight?.(h / 7);
+    const waitForActiveChart = (widgetRef: any, cb: () => void) => {
+      const i = setInterval(() => {
+        try {
+          const chart = widgetRef.current?.activeChart?.();
+          if (chart) {
+            clearInterval(i);
+            cb();
+          }
+        } catch (e) {
         }
-        const content = await localAdapterRef.current?.getChartContent(`layout_${`${normalizeTicker(activeMarketRef.current.baseAsset, activechain)}_${normalizeTicker(activeMarketRef.current.quoteAsset, activechain)}`}`);
-        if (widgetRef.current !== widget) return;
+      }, 10);
+    };
+
+    waitForActiveChart(widgetRef, async () => {
+      try {
+        await widgetRef.current.activeChart().createStudy('Volume', false, false)
+        const panes = widgetRef.current.activeChart().getPanes?.();
+        if (panes && panes.length >= 2) {
+          const h = panes[0]?.getHeight?.()
+          if (typeof h === 'number') {
+            panes[1]?.setHeight?.(h / 7)
+          }
+        }
+        
+      localAdapterRef.current?.getChartContent(`layout_${`${normalizeTicker(activeMarketRef.current.baseAsset, activechain)}_${normalizeTicker(activeMarketRef.current.quoteAsset, activechain)}`}`).then(async (content) => {
         if (content) {
-          const layout = typeof content === 'string' ? JSON.parse(content) : content;
-          layout?.charts?.forEach((chart: any) => {
-            if (!isSupportedChartResolution(chart?.interval)) delete chart?.interval;
-            if (!isSupportedChartResolution(chart?.resolution)) delete chart?.resolution;
-            chart?.panes?.forEach((pane: any) => {
-              pane?.sources?.forEach((src: any) => {
-                if (src?.state?.interval) delete src.state.interval;
+          let layout =
+            typeof content === 'string' ? JSON.parse(content) : content;
+
+          if (layout) {
+            layout?.charts?.forEach((chart: any) => {
+              if (!isSupportedChartResolution(chart?.interval)) delete chart?.interval;
+              if (!isSupportedChartResolution(chart?.resolution)) delete chart?.resolution;
+              chart?.panes?.forEach((pane: any) => {
+                pane?.sources?.forEach((src: any) => {
+                  if (src?.state?.interval) delete src.state.interval;
+                });
               });
             });
-          });
-          if (layout) await widget.load(layout);
-          if (widgetRef.current !== widget) return;
+            await widgetRef.current.load(layout);
+          }
         }
+      })
+      .catch((err: string) => {
+        console.error(err);
+      });
       } catch (e) {
-        if (widgetRef.current === widget) console.error(e);
+        console.error(e);
       }
-      if (widgetRef.current !== widget) return;
+    });
 
-      widget.headerReady().then(() => {
-        if (widgetRef.current !== widget || !widget.activeChart() || perps) {
+    widgetRef.current.onChartReady(async () => {
+      widgetRef.current.headerReady().then(() => {
+        if (!widgetRef.current.activeChart() || perps) {
           return;
         }
 
-        const marksBtn = widget.createButton();
+        const marksBtn = widgetRef.current.createButton();
         marksBtn.setAttribute('title', 'Toggle Marks');
         const updateButtonDisplay = (firstOption: boolean) => {
           marksBtn.innerHTML = firstOption
@@ -959,7 +951,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
           }
         });
 
-        const outlierBtn = widget.createButton();
+        const outlierBtn = widgetRef.current.createButton();
         outlierBtn.setAttribute('title', 'Toggle Outliers');
         const updateButtonDisplay2 = (firstOption: boolean) => {
           outlierBtn.innerHTML = firstOption
@@ -982,16 +974,12 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
         });
       });
 
-      await widget.activeChart().dataReady();
-      if (widgetRef.current !== widget) return;
-      window.clearTimeout(readyTimeout);
+      await widgetRef.current.activeChart().dataReady();
       setChartReady(true);
       setOverlayVisible(false);
 
-      widget.subscribe('onAutoSaveNeeded', () => {
-        if (widgetRef.current !== widget) return;
-        widget.save((layout: any) => {
-          if (widgetRef.current !== widget) return;
+      widgetRef.current.subscribe('onAutoSaveNeeded', () => {
+        widgetRef.current.save((layout: any) => {
           if (layout.charts && Array.isArray(layout.charts)) {
             layout.charts.forEach((chart: any) => {
               if (chart.timeScale) {
@@ -1020,8 +1008,7 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
         });
       });
 
-      widget.activeChart().onIntervalChanged().subscribe(null, (interval: string) => {
-        if (widgetRef.current !== widget) return;
+      widgetRef.current.activeChart().onIntervalChanged().subscribe(null, (interval: string) => {
         setOverlayVisible(true);
         writeChartResolution(interval);
         const mapped =
@@ -1037,16 +1024,13 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
         setSelectedInterval(mapped);
       });
 
-      widget.activeChart().onDataLoaded().subscribe(null, () => {
-        if (widgetRef.current !== widget) return;
-        window.clearTimeout(readyTimeout);
+      widgetRef.current.activeChart().onDataLoaded().subscribe(null, () => {
         setChartReady(true);
         setOverlayVisible(false);
       });
     });
 
     return () => {
-      window.clearTimeout(readyTimeout);
       try {
         if (previewOrderLineRef.current) {
           try {
@@ -1059,11 +1043,9 @@ const AdvancedTradingChart: React.FC<ChartCanvasProps> = ({
       } catch (e) {}
       setChartReady(false);
       dataRef.current = {};
-      localAdapterRef.current?.dispose?.();
-      try { widget.remove(); } catch {}
-      if (widgetRef.current === widget) widgetRef.current = undefined;
+      widgetRef.current.remove();
     };
-  }, [Object.keys(activeMarket).length > 0, showChartOutliers, containerReady]);
+  }, [Object.keys(activeMarket).length > 0, showChartOutliers]);
 
   useEffect(() => {
     try {

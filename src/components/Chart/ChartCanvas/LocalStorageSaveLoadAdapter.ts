@@ -20,7 +20,6 @@ export class LocalStorageSaveLoadAdapter {
   private _charts: any[] = [];
   protected _drawings: SavedDrawings = {};
   private _isDirty = false; // unsaved changes
-  private _saveTimer: ReturnType<typeof setInterval> | null = null;
 
   /**
    * constructor
@@ -33,19 +32,12 @@ export class LocalStorageSaveLoadAdapter {
     this._drawings =
       this._getFromLocalStorage<SavedDrawings>(storageKeys.drawings) ?? {};
 
-    this._saveTimer = setInterval(() => {
+    setInterval(() => {
       if (this._isDirty) {
         this._saveAllToLocalStorage();
         this._isDirty = false;
       }
     }, 1000);
-  }
-
-  public dispose(): void {
-    if (this._isDirty) this._saveAllToLocalStorage();
-    if (this._saveTimer) clearInterval(this._saveTimer);
-    this._isDirty = false;
-    this._saveTimer = null;
   }
 
   /**
