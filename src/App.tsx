@@ -3147,7 +3147,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   };
 
   // mon/usd now rides in the terminal multicall batch instead of its own 5s query
-  const [monUsdPrice, setMonUsdPrice] = useState(0.05);
+  const [monUsdPrice, setMonUsdPrice] = useState(0);
   const [walletTokenBalances, setWalletTokenBalances] = useState<any>({});
   const oneCTWithdrawPending = useRef(false);
   const [isWithdrawingOneCT, setIsWithdrawingOneCT] = useState(false);
@@ -5246,9 +5246,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const { data: rpcQueryData, isLoading, dataUpdatedAt, refetch } = useQuery({
     queryKey: [
       'crystal_rpc_reads',
-      switched,
-      String(amountOutSwap),
-      String(amountIn),
+      switched ? String(amountOutSwap) : String(amountIn),
       tokenIn,
       tokenOut,
       address,
@@ -8717,7 +8715,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
       // once the backend has answered, the oracle is never consulted again, so
       // stop paying for its eth_call on every poll
-      const includeStork = !monUsdFromBackendRef.current;
+      const includeStork = shouldFetchNonce;
       const storkCall = {
         jsonrpc: '2.0',
         id: 1,
@@ -8732,20 +8730,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }]
       };
 
-      // mon/usd moves on the order of seconds, not on every chain poll: without a
-      // ttl this fired a backend request per tick alongside every rpc batch
-      const monCache = monUsdCacheRef.current;
-      const monUsdPromise =
-        Date.now() - monCache.at < MON_USD_TTL_MS
-          ? Promise.resolve(monCache.usd === null ? null : { usd: monCache.usd })
-          : fetch(`${settings.backend.replace(/\/+$/, '')}/price/mon`)
-              .then((r) => (r.ok ? r.json() : null))
-              .then((body: any) => {
-                const usd = Number(body?.usd);
-                monUsdCacheRef.current = { at: Date.now(), usd: Number.isFinite(usd) && usd > 0 ? usd : null };
-                return body;
-              })
-              .catch(() => null);
+      // // mon/usd moves on the order of seconds, not on every chain poll: without a
+      // // ttl this fired a backend request per tick alongside every rpc batch
+      // const monCache = monUsdCacheRef.current;
+      // const monUsdPromise =
+      //   Date.now() - monCache.at < MON_USD_TTL_MS
+      //     ? Promise.resolve(monCache.usd === null ? null : { usd: monCache.usd })
+      //     : fetch(`${settings.backend.replace(/\/+$/, '')}/price/mon`)
+      //         .then((r) => (r.ok ? r.json() : null))
+      //         .then((body: any) => {
+      //           const usd = Number(body?.usd);
+      //           monUsdCacheRef.current = { at: Date.now(), usd: Number.isFinite(usd) && usd > 0 ? usd : null };
+      //           return body;
+      //         })
+      //         .catch(() => null);
 
       const response: any = await fetch(HTTP_URL, {
         method: 'POST',
@@ -8831,12 +8829,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         })
       }
 
-      const monUsdBody = await monUsdPromise;
-      const backendMonUsd = Number(monUsdBody?.usd);
-      if (Number.isFinite(backendMonUsd) && backendMonUsd > 0) {
-        monUsdFromBackendRef.current = true;
-        setMonUsdPrice(prev => prev === backendMonUsd ? prev : backendMonUsd);
-      } else if (includeStork) {
+      //const monUsdBody = await monUsdPromise;
+      //const backendMonUsd = Number(monUsdBody?.usd);
+      // if (Number.isFinite(backendMonUsd) && backendMonUsd > 0) {
+      //   monUsdFromBackendRef.current = true;
+      //   setMonUsdPrice(prev => prev === backendMonUsd ? prev : backendMonUsd);
+      // } else 
+      if (includeStork) {
         const storkResult = json[json.length - 1]?.result;
         if (storkResult && storkResult.length > 66) {
           const price = Number('0x' + storkResult.slice(66)) / 1e18;
@@ -24948,7 +24947,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 if (
                   new RegExp(
                     `^\\d*\\.?\\d{0,${Math.floor(Math.log10(Number(activeMarket.priceFactor)))}}$`
-                  ).test(e.currentTarget.value) && (activeMarket?.marketType != 0 ? e.currentTarget.value.replace(/^0+|\.|e.*$/gi, '').replace(/^0+/, '').replace(/0+$/, match => '').length <= 5 : true)
+                  ).test(e.currentTarget.value) && (parseFloat(e.currentTarget.value || '0') || 0) <= Number(activeMarket.maxPrice) / Number(activeMarket.priceFactor) && (activeMarket?.marketType != 0 ? e.currentTarget.value.replace(/^0+|\.|e.*$/gi, '').replace(/^0+/, '').replace(/0+$/, match => '').length <= 5 : true)
                 ) {
                   cancelPendingAmount();
                   setlimitChase(false);
@@ -25072,7 +25071,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 if (
                   new RegExp(
                     `^\\d*\\.?\\d{0,${Math.floor(Math.log10(Number(activeMarket.priceFactor)))}}$`
-                  ).test(e.target.value) && (activeMarket?.marketType != 0 ? e.target.value.replace(/^0+|\.|e.*$/gi, '').replace(/^0+/, '').replace(/0+$/, match => '').length <= 5 : true)
+                  ).test(e.target.value) && (parseFloat(e.target.value || '0') || 0) <= Number(activeMarket.maxPrice) / Number(activeMarket.priceFactor) && (activeMarket?.marketType != 0 ? e.target.value.replace(/^0+|\.|e.*$/gi, '').replace(/^0+/, '').replace(/0+$/, match => '').length <= 5 : true)
                 ) {
                   cancelPendingAmount();
                   setlimitChase(false);
