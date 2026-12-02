@@ -13,6 +13,7 @@ import ReferralDashboard from './ReferralDashboard';
 import { CrystalReferralAbi } from '../../abis/CrystalReferralAbi';
 import { CrystalRouterAbi } from '../../abis/CrystalRouterAbi';
 import { settings } from '../../settings.ts';
+import { resolveCore } from '../../utils/cores';
 import customRound from '../../utils/customRound';
 
 import './Referrals.css';
@@ -20,7 +21,7 @@ import './Referrals.css';
 interface ReferralProps {
   tokenList: any;
   markets: { [key: string]: any };
-  router: `0x${string}`;
+  claimableFeesByCore: { [core: string]: string[] };
   address: `0x${string}` | undefined;
   usedRefLink: string;
   setUsedRefLink: any;
@@ -45,7 +46,7 @@ interface ReferralProps {
 const Referrals: React.FC<ReferralProps> = ({
   tokenList,
   markets,
-  router,
+  claimableFeesByCore,
   address,
   usedRefLink,
   setUsedRefLink,
@@ -346,34 +347,40 @@ const Referrals: React.FC<ReferralProps> = ({
     if (account.connected && account.chainId === activechain) {
       try {
         setIsSigning(true);
-        const claimTokens = Array.from(
-          new Set(
-            Object.keys(claimableFees || {}).map((token) =>
-              token.toLowerCase() === settings.chainConfig[activechain].weth.toLowerCase()
-                ? settings.chainConfig[activechain].eth
-                : token,
-            ) as `0x${string}`[],
+        // fees are held by the core that collected them: one claim per core that owes any
+        const claims = Object.entries(claimableFeesByCore || {}).map(([core, tokens]) => ({
+          core: resolveCore(activechain, core, null),
+          claimTokens: Array.from(
+            new Set(
+              tokens.map((token) =>
+                token.toLowerCase() === settings.chainConfig[activechain].weth.toLowerCase()
+                  ? settings.chainConfig[activechain].eth
+                  : token,
+              ) as `0x${string}`[],
+            ),
           ),
-        );
-        if (claimTokens.length === 0) {
+        })).filter((claim) => claim.core && claim.claimTokens.length > 0);
+        if (claims.length === 0) {
           setIsSigning(false);
           return;
         }
-        const hash = await sendUserOperationAsync({
-          uo: {
-            target: router,
-            data: encodeFunctionData({
-              abi: CrystalRouterAbi,
-              functionName: 'claimFees',
-              args: [address as `0x${string}`, claimTokens],
-            }),
-            value: 0n,
-          },
-        }, 10000000n);
+        for (const { core, claimTokens } of claims) {
+          const hash = await sendUserOperationAsync({
+            uo: {
+              target: core,
+              data: encodeFunctionData({
+                abi: CrystalRouterAbi,
+                functionName: 'claimFees',
+                args: [address as `0x${string}`, claimTokens],
+              }),
+              value: 0n,
+            },
+          }, 10000000n);
 
-        // Wait for transaction to be mined before refetching
-        if (hash.hash) {
-          await waitForTxReceipt(hash.hash);
+          // Wait for transaction to be mined before refetching
+          if (hash.hash) {
+            await waitForTxReceipt(hash.hash);
+          }
         }
         
         lastRefGroupFetch.current[0] = 0;

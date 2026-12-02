@@ -8,6 +8,7 @@ import multiBatchOrders from '../../../scripts/multiBatchOrders';
 
 import { getOrderValue, useSortableData } from '../utils';
 import { settings } from '../../../settings.ts';
+import { resolveCore } from '../../../utils/cores';
 import './OrdersContent.css';
 
 interface OrdersContentProps {
@@ -135,9 +136,14 @@ const OrdersContent: React.FC<OrdersContentProps> = ({
             className="cancel-all-label"
             onClick={async () => {
               if (orders.length === 0) return;
-              const orderbatch: Record<string, { market: `0x${string}`; actions: any[]; options: bigint }> = {}
+              // a batch executes on one router: the cancels are grouped by the core of their market
+              const orderbatch: Record<string, Record<string, { market: `0x${string}`; actions: any[]; options: bigint }>> = {}
               orders.forEach(order => {
                 const marketData = markets[order[4]];
+                const orderRouter = resolveCore(activechain, marketData.core, router);
+                if (!orderRouter) return;
+                if (!orderbatch[orderRouter]) orderbatch[orderRouter] = {};
+                const corebatch = orderbatch[orderRouter];
                 const marketAddress = marketData.address as `0x${string}`;
                 const isBuy = order[3] === 1;
                 const lockedTokenAddress = (isBuy ? marketData.quoteAddress : marketData.baseAddress)?.toLowerCase();
@@ -146,15 +152,15 @@ const OrdersContent: React.FC<OrdersContentProps> = ({
                   (isBuy ? marketData.quoteAsset : marketData.baseAsset) === settings.chainConfig[activechain].ethticker;
                 const batchKey = isEthSide ? `${marketAddress}-eth-side` : marketAddress;
 
-                if (!orderbatch[batchKey]) {
-                  orderbatch[batchKey] = {
+                if (!corebatch[batchKey]) {
+                  corebatch[batchKey] = {
                     market: marketAddress,
                     actions: [],
                     options: isEthSide ? 1n << 44n : 0n,
                   };
                 }
 
-                orderbatch[batchKey].actions.push({
+                corebatch[batchKey].actions.push({
                   isRequireSuccess: false,
                   action: 1n,
                   param1: order[0], // price
@@ -163,24 +169,26 @@ const OrdersContent: React.FC<OrdersContentProps> = ({
                 })
               })
 
-              const batches: any = Object.values(orderbatch).map(({ market, actions, options }) => ({
-                market,
-                actions,
-                options
-              }))
-              
               try {
                 await setChain()
                 setIsSigning(true);
-                await sendUserOperationAsync({
-                  uo: multiBatchOrders(
-                    router,
-                    BigInt(0),
-                    batches,
-                    BigInt(Math.floor(Date.now() / 1000) + 900),
-                    '0x0000000000000000000000000000000000000000',
-                  )
-                }, 10000000n);
+                for (const [orderRouter, corebatch] of Object.entries(orderbatch)) {
+                  const batches: any = Object.values(corebatch).map(({ market, actions, options }) => ({
+                    market,
+                    actions,
+                    options
+                  }))
+
+                  await sendUserOperationAsync({
+                    uo: multiBatchOrders(
+                      orderRouter as `0x${string}`,
+                      BigInt(0),
+                      batches,
+                      BigInt(Math.floor(Date.now() / 1000) + 900),
+                      '0x0000000000000000000000000000000000000000',
+                    )
+                  }, 10000000n);
+                }
                 refetch()
               } catch (error) {
                 onCancelFailed?.(error);

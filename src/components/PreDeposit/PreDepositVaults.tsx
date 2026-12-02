@@ -560,12 +560,13 @@ const PreDepositVaults: React.FC<PreDepositVaultsProps> = ({
   };
 
   const statusClass = (vault: any) =>
-    vault?.closed ? "metric-negative" : vault?.locked ? "metric-warning" : "metric-positive";
+    vault?.closed ? "metric-negative" : vault?.deprecated || vault?.locked ? "metric-warning" : "metric-positive";
   const statusText = (vault: any) =>
-    vault?.closed ? t("vaultStatusClosed") : vault?.locked ? t("vaultStatusLocked") : t("vaultStatusActive");
+    vault?.closed ? t("vaultStatusClosed") : vault?.deprecated ? t("deprecatedBadge") : vault?.locked ? t("vaultStatusLocked") : t("vaultStatusActive");
 
   const depositBlockReason = (vault: any): string | null => {
     if (vault?.closed) return t("vaultClosed");
+    if (vault?.deprecated) return t("depositsClosedHere");
     if (vault?.locked) return t("depositsPaused");
     try {
       const total = BigInt(vault?.totalShares ?? 0);

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import cancelOrder from '../../../scripts/cancelOrder';
 import { useLanguage } from '../../../contexts/LanguageContext';
+import { resolveCore } from '../../../utils/cores';
 import './CancelButton.css';
 
 interface CancelButtonProps {
@@ -20,12 +21,15 @@ const CancelButton: React.FC<CancelButtonProps> = ({ order, router, refetch, sen
 
   const handleCancel = async () => {
     if (isSigning) return;
+    // the order is cancelled on the core its market lives on
+    const orderRouter = resolveCore(activechain, market?.core, router);
+    if (!orderRouter) return;
     try {
       await setChain();
       setIsSigning(true);
       await cancelOrder(
         sendUserOperationAsync,
-        router,
+        orderRouter,
         order[3] == 1
           ? market.quoteAddress
           : market.baseAddress,

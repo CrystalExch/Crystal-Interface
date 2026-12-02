@@ -632,6 +632,8 @@ const jp: Record<string, string> = {
   vaultClosed: "クローズ",
   depositsPaused: "入金停止中",
   depositCapReached: "上限到達",
+  depositsClosedHere: "ここでの入金は終了しました。出金は引き続き可能です。",
+  deprecatedBadge: "非推奨",
   strategyBasisHint: "価格一定でのストラテジー利回り — 資産価格の変動を除く",
   usdBasisHint: "資産価格の変動を含む",
   change: "変動",

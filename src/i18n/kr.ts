@@ -632,6 +632,8 @@ const kr: Record<string, string> = {
   vaultClosed: "종료됨",
   depositsPaused: "입금 일시중지",
   depositCapReached: "상한 도달",
+  depositsClosedHere: "여기서는 입금이 종료되었습니다. 출금은 계속 가능합니다.",
+  deprecatedBadge: "지원 종료",
   strategyBasisHint: "가격 고정 기준 전략 수익 — 자산 가격 변동 제외",
   usdBasisHint: "자산 가격 변동 포함",
   change: "변동",

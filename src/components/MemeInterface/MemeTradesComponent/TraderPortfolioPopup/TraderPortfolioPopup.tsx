@@ -507,6 +507,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
             remainingTokens: 0n,
             lastPrice: 0,
             market: r.market ?? '',
+            core: r.core,
             source: r.source === 1 ? 'nadfun' : 'crystal',
             nadfunVersion: r.source === 1 ? Number(r.nadfunVersion ?? 1) : 0,
             pnlNative: 0,
@@ -609,6 +610,7 @@ const TraderPortfolioPopup: React.FC<TraderPortfolioPopupProps> = ({
             lastTradeTs: Number(p.last_trade_ts ?? 0),
             realizedNative: p.realized_pnl_native != null ? Number(p.realized_pnl_native) / 1e18 : undefined,
             unrealizedNative: p.unrealized_pnl_native != null ? Number(p.unrealized_pnl_native) / 1e18 : undefined,
+            core: p.core,
             source: (Number(p.source) === 1 ? 'nadfun' : 'crystal') as 'crystal' | 'nadfun',
             nadfunVersion: Number(p.source) === 1 ? Number(p.nadfun_version ?? 1) : 0,
           };

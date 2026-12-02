@@ -32,7 +32,7 @@ interface EarnProps {
   setIsVaultDepositSigning: (signing: boolean) => void;
   isVaultWithdrawSigning: boolean;
   setIsVaultWithdrawSigning: (signing: boolean) => void;
-  crystalVaultsAddress: any;
+  resolveVaultFactory: (vault: string, core?: string | null) => Promise<`0x${string}` | null>;
   router: string;
   formatUSDDisplay: any;
   calculateUSDValue: any;
@@ -168,7 +168,7 @@ const Earn: React.FC<EarnProps> = (props) => {
             setChain={props.setChain}
             address={props.address}
             activechain={props.activechain}
-            crystalVaultsAddress={props.crystalVaultsAddress}
+            resolveVaultFactory={props.resolveVaultFactory}
             formatUSDDisplay={props.formatUSDDisplay}
             calculateUSDValue={props.calculateUSDValue}
             tradesByMarket={props.tradesByMarket}

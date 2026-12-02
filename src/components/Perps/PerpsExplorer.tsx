@@ -27,6 +27,7 @@ import { encodeFunctionData } from 'viem';
 import { CrystalRouterAbi } from '../../abis/CrystalRouterAbi.ts';
 import { NadFunAbi } from '../../abis/NadFun.ts';
 import { settings as appSettings, settings } from '../../settings';
+import { resolveCore } from '../../utils/cores';
 import { formatHyperliquidPrice } from '../../utils/hyperliquidPrecision';
 import { loadBuyPresets } from '../../utils/presetManager';
 import {
@@ -5019,7 +5020,9 @@ const PerpsExplorer: React.FC<PerpsExplorerProps> = ({
           ? token.status == 'graduated'
             ? settings.chainConfig[activechain].nadFunDexRouter
             : settings.chainConfig[activechain].nadFunRouter
-          : appSettings.chainConfig[activechain].router;
+          : resolveCore(activechain, (token as any).core, appSettings.chainConfig[activechain].router);
+        // a crystal token on a core the app does not know cannot be traded from here
+        if (!contractAddress) throw new Error('');
 
         let remaining = val;
         const plan: { addr: string; amount: bigint }[] = [];

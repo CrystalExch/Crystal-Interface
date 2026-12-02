@@ -22,6 +22,7 @@ import { CrystalLaunchpadToken } from '../../abis/CrystalLaunchpadToken';
 import { CrystalRouterAbi } from '../../abis/CrystalRouterAbi';
 import { useSharedContext } from '../../contexts/SharedContext';
 import { settings } from '../../settings';
+import { resolveCore } from '../../utils/cores';
 import { subscribeBackendChannel } from '../../utils/backendSocket';
 import closebutton from '../../assets/close_button.png';
 import contract from '../../assets/contract.svg';
@@ -1721,9 +1722,13 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
         const price = BigInt(Math.round(Number(newPrice.toFixed(Math.floor(Math.log10(limitMarket.marketType != 0 ? 10 ** Math.max(0, 5 - Math.floor(Math.log10(newPrice ?? 1)) - 1) : Number(limitMarket.priceFactor))))) * Number(limitMarket.priceFactor)));
         const deadline = BigInt(Math.floor(Date.now() / 1000) + 900);
         const priorityFee = BigInt(Math.round(safeGwei(activeTradeType === 'buy' ? buyPriorityFee : sellPriorityFee) * 1e9));
+        // the order rests on the token's market: it is sent to that market's core, which is
+        // also the spender of the sell approval
+        const limitRouter = resolveCore(activechain, limitMarket?.core, routerAddress);
+        if (!limitRouter) throw new Error('');
 
         const makeOrder = (size: bigint) => _swap(
-          routerAddress,
+          limitRouter,
           activeTradeType === 'buy' ? size : 0n,
           (activeTradeType === 'buy' ? settings.chainConfig[activechain].eth : token.id) as `0x${string}`,
           (activeTradeType === 'buy' ? token.id : settings.chainConfig[activechain].eth) as `0x${string}`,
@@ -1771,7 +1776,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               }
             };
             if (activeTradeType === 'sell' && (token?.allowances?.[userAddr.toLowerCase()]?.allowance || 0n) < size) {
-              await sendUserOperationAsync({ uo: approve(token.id, routerAddress, maxUint256) }, 0n, priorityFee);
+              await sendUserOperationAsync({ uo: approve(token.id, limitRouter, maxUint256) }, 0n, priorityFee);
             }
             await send(makeOrder(size));
             return true;
@@ -1792,7 +1797,7 @@ const MemeInterface: React.FC<MemeInterfaceProps> = ({
               ? balance * BigInt(Math.min(100, Number(tradeAmount))) / 100n
               : quoteSize * BigInt(limitMarket.scaleFactor) / price;
           if (activeTradeType === 'sell' && (token?.allowances?.[userAddr.toLowerCase()]?.allowance || 0n) < size) {
-            await sendUserOperationAsync({ uo: approve(token.id, routerAddress, maxUint256) }, 0n, priorityFee);
+            await sendUserOperationAsync({ uo: approve(token.id, limitRouter, maxUint256) }, 0n, priorityFee);
           }
           await sendUserOperationAsync({ uo: makeOrder(size) }, 0n, priorityFee);
           updatePopup?.(txId, {

@@ -632,6 +632,8 @@ const vn: Record<string, string> = {
   vaultClosed: "Đã đóng",
   depositsPaused: "Tạm dừng nạp",
   depositCapReached: "Đã đạt giới hạn",
+  depositsClosedHere: "Nạp tiền tại đây đã đóng. Bạn vẫn có thể rút.",
+  deprecatedBadge: "Ngừng hỗ trợ",
   strategyBasisHint: "Lợi suất chiến lược ở mức giá không đổi — không bao gồm biến động giá tài sản",
   usdBasisHint: "Bao gồm biến động giá tài sản",
   change: "Thay đổi",

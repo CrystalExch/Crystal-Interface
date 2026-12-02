@@ -715,6 +715,7 @@ const WalletTrackerWidget: React.FC<WalletTrackerWidgetProps> = ({
             nadfunVersion: trade.nadfunVersion,
             migrated: live?.migrated ?? status === 'graduated',
             market: live?.market ?? null,
+            core: live?.core,
             reserveQuote: live?.reserveQuote ?? null,
             reserveBase: live?.reserveBase ?? null,
           },

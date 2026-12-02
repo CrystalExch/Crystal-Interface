@@ -49,7 +49,7 @@ interface LPVaultsProps {
   setChain: () => void;
   address: string;
   activechain: number;
-  crystalVaultsAddress: any;
+  resolveVaultFactory: (vault: string, core?: string | null) => Promise<`0x${string}` | null>;
   formatUSDDisplay: any;
   calculateUSDValue: any;
   tradesByMarket: any;
@@ -466,7 +466,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
   setChain,
   address,
   activechain,
-  crystalVaultsAddress,
+  resolveVaultFactory,
   formatUSDDisplay,
   calculateUSDValue,
   tradesByMarket,
@@ -730,8 +730,11 @@ const LPVaults: React.FC<LPVaultsProps> = ({
     }
     setShowManagementMenu(false);
     await setChain();
+    // owner actions go to the factory that deployed this vault, not the current one
+    const vaultFactory = await resolveVaultFactory(stableSelectedVault.address, stableSelectedVault.core);
+    if (!vaultFactory) return;
     let deployUo = {
-      target: crystalVaultsAddress as `0x${string}`,
+      target: vaultFactory,
       data: '',
       value: 0n,
     };
@@ -1065,6 +1068,9 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                         {vault.isCreator && (
                           <span className="creator-badge">{t('creator')}</span>
                         )}
+                        {vault.deprecated && (
+                          <span className="creator-badge">{t('deprecatedBadge')}</span>
+                        )}
                       </div>
                     </div>
                     <div className="col vault-leader-col" data-label={t('leader')}>
@@ -1171,6 +1177,7 @@ const LPVaults: React.FC<LPVaultsProps> = ({
                     // the button must not offer a signature it knows will fail
                     const depositBlockReason = (() => {
                       if (stableSelectedVault.closed) return t('vaultClosed');
+                      if (stableSelectedVault.deprecated) return t('depositsClosedHere');
                       if (stableSelectedVault.locked) return t('depositsPaused');
                       try {
                         const total = BigInt(stableSelectedVault?.totalShares ?? 0);

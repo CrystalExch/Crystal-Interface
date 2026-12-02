@@ -4,6 +4,7 @@ import { LocalStorageSaveLoadAdapter } from './LocalStorageSaveLoadAdapter';
 import cancelOrder from '../../../scripts/cancelOrder';
 import replaceLimitOrder from '../../../scripts/replaceLimitOrder';
 import { settings } from '../../../settings';
+import { resolveCore } from '../../../utils/cores';
 import { formatSig } from '../../OrderCenter/utils';
 import { readChartResolution, writeChartResolution } from '../../../utils/chartTimeframe';
 import customRound from '../../../utils/customRound';
@@ -368,10 +369,13 @@ const PerpsAdvancedChart: React.FC<ChartCanvasProps> = ({
           );
         }
         try {
+          // the order is edited on the core its market lives on
+          const orderRouter = resolveCore(activechain, markets[order[4]].core, router);
+          if (!orderRouter) throw new Error('unknown core');
           await setChain();
           await sendUserOperationAsync({
             uo: replaceLimitOrder(
-              router,
+              orderRouter,
               BigInt(0),
               (order[3] == 1
                 ? markets[order[4]].quoteAsset
@@ -418,10 +422,13 @@ const PerpsAdvancedChart: React.FC<ChartCanvasProps> = ({
         const order = orderLine.getOrder();
         orderLine.setCancellable(false);
         try {
+          // the order is cancelled on the core its market lives on
+          const orderRouter = resolveCore(activechain, markets[order[4]].core, router);
+          if (!orderRouter) throw new Error('unknown core');
           await setChain();
           await cancelOrder(
             sendUserOperationAsync,
-            router,
+            orderRouter,
             order[3] == 1
               ? markets[order[4]].quoteAddress
               : markets[order[4]].baseAddress,

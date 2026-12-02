@@ -632,6 +632,8 @@ const id: Record<string, string> = {
   vaultClosed: "Ditutup",
   depositsPaused: "Setoran Dijeda",
   depositCapReached: "Batas Tercapai",
+  depositsClosedHere: "Setoran ditutup di sini. Anda masih bisa menarik.",
+  deprecatedBadge: "Usang",
   strategyBasisHint: "Imbal hasil strategi pada harga tetap — tidak termasuk pergerakan harga aset",
   usdBasisHint: "Termasuk pergerakan harga aset",
   change: "Perubahan",

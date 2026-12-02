@@ -632,6 +632,8 @@ const ph: Record<string, string> = {
   vaultClosed: "Sarado",
   depositsPaused: "Naka-pause ang Deposito",
   depositCapReached: "Naabot ang Limitasyon",
+  depositsClosedHere: "Sarado na ang deposito rito. Maaari ka pa ring mag-withdraw.",
+  deprecatedBadge: "Hindi na Ginagamit",
   strategyBasisHint: "Ani ng estratehiya sa palagiang presyo — hindi kasama ang paggalaw ng presyo ng asset",
   usdBasisHint: "Kasama ang paggalaw ng presyo ng asset",
   change: "Pagbabago",

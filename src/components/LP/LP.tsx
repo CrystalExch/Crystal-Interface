@@ -11,6 +11,7 @@ import { CrystalRouterAbi } from '../../abis/CrystalRouterAbi';
 import { TokenAbi } from '../../abis/TokenAbi.ts';
 import customRound from '../../utils/customRound.tsx';
 import { settings } from "../../settings";
+import { resolveCore } from '../../utils/cores';
 import { config } from '../../wagmi';
 import SortArrow from '../OrderCenter/SortArrow/SortArrow';
 import './LP.css';
@@ -315,6 +316,9 @@ const LP: React.FC<LPProps> = ({
   };
 
   const [selectedVaultData, setSelectedVaultData] = useState<any>(undefined);
+  // liquidity goes in and out through the core the selected pool lives on, and that core is
+  // the spender of its approvals. null when the pool names a core the app does not know
+  const poolRouter = resolveCore(activechain, selectedVaultData?.core, router);
   const [lpChartRange, setLpChartRange] = useState<LpChartRange>('1D');
   const [showLpRangeDropdown, setShowLpRangeDropdown] = useState(false);
   const [poolsList, setPoolsList] = useState<any[]>([]);
@@ -579,14 +583,18 @@ const LP: React.FC<LPProps> = ({
       try {
         const selectedKey = String(selectedVault).toLowerCase();
         const localMarketInfo = markets?.[selectedVault];
+        const matchesSelected = (p: any) => {
+          const addr = String(p?.address || p?.poolAddress || '').toLowerCase();
+          const marketAddr = String(p?.market || '').toLowerCase();
+          const mk =
+            `${String(p?.baseTicker === 'WMON' ? 'MON' : p?.baseTicker || '')}${String(p?.quoteTicker === 'WMON' ? 'MON' : p?.quoteTicker || '')}`.toLowerCase();
+          return addr === selectedKey || marketAddr === selectedKey || mk === selectedKey;
+        };
+        // a deprecated pool shares its pair's symbol with the pool that replaced it: when the
+        // selection is a symbol the live pool wins, an address still finds either
         const poolSeedRaw =
-          poolsListRef.current.find((p: any) => {
-            const addr = String(p?.address || p?.poolAddress || '').toLowerCase();
-            const marketAddr = String(p?.market || '').toLowerCase();
-            const mk =
-              `${String(p?.baseTicker === 'WMON' ? 'MON' : p?.baseTicker || '')}${String(p?.quoteTicker === 'WMON' ? 'MON' : p?.quoteTicker || '')}`.toLowerCase();
-            return addr === selectedKey || marketAddr === selectedKey || mk === selectedKey;
-          }) || null;
+          poolsListRef.current.find((p: any) => !p?.deprecated && matchesSelected(p)) ||
+          poolsListRef.current.find(matchesSelected) || null;
         const poolSeedBaseAddress = poolTokenAddress(poolSeedRaw, 'base');
         const poolSeedQuoteAddress = poolTokenAddress(poolSeedRaw, 'quote');
         const poolSeedBaseTicker = symbolForPoolToken(poolSeedRaw?.baseTicker || poolSeedRaw?.baseAsset || poolSeedRaw?.base?.symbol, poolSeedBaseAddress, 'BASE');
@@ -660,11 +668,12 @@ const LP: React.FC<LPProps> = ({
         ];
 
         const marketAddress = String(poolStats?.market || poolSeed?.market || poolAddressRaw);
-        const hasRouter = /^0x[a-fA-F0-9]{40}$/.test(String(router || ''));
+        const poolCore = resolveCore(activechain, poolStats?.core ?? poolSeed?.core ?? localMarketInfo?.core, router);
+        const hasRouter = /^0x[a-fA-F0-9]{40}$/.test(String(poolCore || ''));
         if (hasRouter) {
           contracts.push({
             abi: CrystalRouterAbi as any,
-            address: router as `0x${string}`,
+            address: poolCore as `0x${string}`,
             functionName: 'getReserves',
             args: [marketAddress as `0x${string}`],
           });
@@ -1178,7 +1187,8 @@ const LP: React.FC<LPProps> = ({
   };
 
   const isVaultDepositEnabled = () => {
-    return vaultInputStrings.base !== '' && vaultInputStrings.quote !== '' &&
+    return !selectedVaultData?.deprecated && !!poolRouter &&
+      vaultInputStrings.base !== '' && vaultInputStrings.quote !== '' &&
       parseFloat(vaultInputStrings.base) > 0 && parseFloat(vaultInputStrings.quote) > 0 &&
       !vaultFirstTokenExceedsBalance && !vaultSecondTokenExceedsBalance;
   };
@@ -1291,10 +1301,10 @@ const LP: React.FC<LPProps> = ({
       try {
         const reads: any[] = [];
         if (selectedVaultData.quoteAddress?.toLowerCase() !== nativeAddress) {
-          reads.push({ abi: TokenAbi, address: selectedVaultData.quoteAddress as `0x${string}`, functionName: 'allowance', args: [address as `0x${string}`, router as `0x${string}`] });
+          reads.push({ abi: TokenAbi, address: selectedVaultData.quoteAddress as `0x${string}`, functionName: 'allowance', args: [address as `0x${string}`, poolRouter as `0x${string}`] });
         }
         if (selectedVaultData.baseAddress?.toLowerCase() !== nativeAddress) {
-          reads.push({ abi: TokenAbi, address: selectedVaultData.baseAddress as `0x${string}`, functionName: 'allowance', args: [address as `0x${string}`, router as `0x${string}`] });
+          reads.push({ abi: TokenAbi, address: selectedVaultData.baseAddress as `0x${string}`, functionName: 'allowance', args: [address as `0x${string}`, poolRouter as `0x${string}`] });
         }
         if (reads.length > 0) {
           const res = (await readContracts(config, { contracts: reads })) as any[];
@@ -1326,7 +1336,7 @@ const LP: React.FC<LPProps> = ({
               type: "function",
             }],
             functionName: "approve",
-            args: [router as `0x${string}`, amountBaseDesired],
+            args: [poolRouter as `0x${string}`, amountBaseDesired],
           }),
           value: 0n,
         };
@@ -1350,7 +1360,7 @@ const LP: React.FC<LPProps> = ({
               type: "function",
             }],
             functionName: "approve",
-            args: [router as `0x${string}`, amountQuoteDesired],
+            args: [poolRouter as `0x${string}`, amountQuoteDesired],
           }),
           value: 0n,
         };
@@ -1367,7 +1377,7 @@ const LP: React.FC<LPProps> = ({
             : 0n;
 
       const depositUo = {
-        target: router as `0x${string}`,
+        target: poolRouter as `0x${string}`,
         data: encodeFunctionData({
           abi: CrystalRouterAbi,
           functionName: "addLiquidity",
@@ -1414,7 +1424,7 @@ const LP: React.FC<LPProps> = ({
 
   const handleVaultWithdraw = async () => {
     if (!selectedVaultData || !account.connected || !withdrawPreview) return;
-    if (!isWithdrawEnabled()) return;
+    if (!isWithdrawEnabled() || !poolRouter) return;
 
     try {
       setIsVaultWithdrawSigning(true);
@@ -1443,7 +1453,7 @@ const LP: React.FC<LPProps> = ({
 
       const withdrawUo = (selectedVaultData.quoteAddress?.toLowerCase() === settings.chainConfig[activechain]?.eth?.toLowerCase() ||
         selectedVaultData.baseAddress?.toLowerCase() === settings.chainConfig[activechain]?.eth?.toLowerCase()) ? {
-        target: router as `0x${string}`,
+        target: poolRouter as `0x${string}`,
         data: encodeFunctionData({
           abi: CrystalRouterAbi,
           functionName: "removeLiquidityETH",
@@ -1457,7 +1467,7 @@ const LP: React.FC<LPProps> = ({
         }),
         value: 0n,
       } : {
-        target: router as `0x${string}`,
+        target: poolRouter as `0x${string}`,
         data: encodeFunctionData({
           abi: CrystalRouterAbi,
           functionName: "removeLiquidity",
@@ -1503,6 +1513,9 @@ const LP: React.FC<LPProps> = ({
   };
 
   const getVaultDepositButtonText = () => {
+    if (selectedVaultData?.deprecated) {
+      return t('depositsClosedHere');
+    }
     if (vaultFirstTokenExceedsBalance || vaultSecondTokenExceedsBalance) {
       return t('insufficientBalanceBtn');
     }
@@ -1613,7 +1626,8 @@ const LP: React.FC<LPProps> = ({
             map[marketKey] = p;
           }
 
-          if (symbolKey) {
+          // the pair's symbol belongs to its live pool, not to a deprecated one
+          if (symbolKey && (!map[symbolKey] || !p.deprecated)) {
             map[symbolKey] = p;
           }
         }
@@ -1631,6 +1645,7 @@ const LP: React.FC<LPProps> = ({
           baseTicker: m.baseAsset,
           quoteTicker: m.quoteAsset,
           market: m.address,
+          core: m.core,
           id: m.marketKey
         })))
         if (!cancelled) setPoolsInitialized(true);
@@ -1971,6 +1986,9 @@ const LP: React.FC<LPProps> = ({
                           </h3>
                           <div className="lp-fee-amounts">
                             <span className="lp-fee-amount">{feePctLabel(vault?.takerFee)}</span>
+                            {vault?.deprecated && (
+                              <span className="lp-fee-amount">{t('deprecatedBadge')}</span>
+                            )}
                           </div>
                           {vault?.verified && (
                             <img

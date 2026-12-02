@@ -27,6 +27,17 @@ const getCachedSetting = (key: string) => {
   return value && value.trim() !== '' ? value : null;
 };
 
+// every core the app may call, oldest first, each with its own vault factory. this list
+// is the only source of call targets: an address from the api can select an entry here,
+// never stand in for one. the second entry exists once both of its addresses are set
+const cores = [
+  { address: contractSet.router, vaultFactory: contractSet.vaultFactory },
+  ...(contractSet.routerV2 && contractSet.vaultFactoryV2
+    ? [{ address: contractSet.routerV2, vaultFactory: contractSet.vaultFactoryV2 }]
+    : []),
+] as { address: `0x${string}`; vaultFactory: `0x${string}` }[];
+const newestCore = cores[cores.length - 1];
+
 export const settings: any = {
   useAdv: true,
   graphKey: '95767afd668f34593027c5487b67523e',
@@ -73,10 +84,11 @@ export const settings: any = {
       weth: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A',
       usdc: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603',
       balancegetter: '0xc577E6E5B50d6ce831Dde29EF600B10BA00110D7' as `0x${string}`,
-      router: contractSet.router as `0x${string}`,
+      cores,
+      router: newestCore.address,
       referralManager: '0xc577E6E5B50d6ce831Dde29EF600B10BA00110D7' as `0x${string}`,
-      launchpadRouter: contractSet.router as `0x${string}`,
-      crystalVaults: contractSet.vaultFactory as `0x${string}`,
+      launchpadRouter: newestCore.address,
+      crystalVaults: newestCore.vaultFactory,
       crystalVaultsLegacyList: [...contractSet.vaultFactoryLegacy] as `0x${string}`[],
       multicall3: '0xcA11bde05977b3631167028862bE2a173976CA11' as `0x${string}`,
       firstblock: 0,
@@ -108,6 +120,7 @@ export const settings: any = {
           quoteDecimals: BigInt(6),
           baseDecimals: BigInt(18),
           address: contractSet.monUsdcMarket.toLowerCase(),
+          core: contractSet.router,
           marketType: contractSet.monUsdcMarketType,
           precision: 5,
           scaleFactor: BigInt(10 ** 21),
@@ -132,6 +145,7 @@ export const settings: any = {
           quoteDecimals: BigInt(6),
           baseDecimals: BigInt(18),
           address: contractSet.monUsdcMarket.toLowerCase(),
+          core: contractSet.router,
           marketType: contractSet.monUsdcMarketType,
           precision: 5,
           scaleFactor: BigInt(10 ** 21),

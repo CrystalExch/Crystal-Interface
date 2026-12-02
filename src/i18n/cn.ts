@@ -632,6 +632,8 @@ const cn: Record<string, string> = {
   vaultClosed: "已关闭",
   depositsPaused: "存款已暂停",
   depositCapReached: "已达上限",
+  depositsClosedHere: "此处已停止存款。您仍可提取。",
+  deprecatedBadge: "已弃用",
   strategyBasisHint: "恒定价格下的策略收益 — 不含资产价格波动",
   usdBasisHint: "包含资产价格波动",
   change: "涨跌",

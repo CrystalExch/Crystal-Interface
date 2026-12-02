@@ -592,6 +592,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
           source: portfolioSellToken.source || (Number(meta?.source) === 1 ? 'nadfun' : 'crystal'),
           nadfunVersion: meta?.nadfunVersion ?? portfolioSellToken.nadfunVersion,
           market,
+          core: meta?.core ?? portfolioSellToken.core,
           migrated,
           reserveQuote: meta?.reserveQuote != null ? BigInt(String(meta.reserveQuote)) : (portfolioSellToken.reserveQuote ?? null),
           reserveBase: meta?.reserveBase != null ? BigInt(String(meta.reserveBase)) : (portfolioSellToken.reserveBase ?? null),
@@ -1003,6 +1004,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
             pnlNative,
             realizedNative,
             unrealizedNative,
+            core: p.core,
             source: p.source === 1 ? 'nadfun' : 'crystal'
           };
         });
@@ -2050,6 +2052,7 @@ const Portfolio: React.FC<PortfolioProps> = ({
         remainingTokens: Number(p.balance_token ?? 0) / 1e18,
         lastPrice: Number(p.last_price_native ?? 0),
         market: p.market ?? '',
+        core: p.core,
         source: p.source,
         pnlNative: Number(p.total_pnl_native ?? 0) / 1e18,
       })));

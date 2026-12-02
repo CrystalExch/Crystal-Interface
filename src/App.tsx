@@ -40,6 +40,7 @@ import { sha256 } from '@noble/hashes/sha256';
 import { useLanguage } from './contexts/LanguageContext';
 import getAddress from './utils/getAddress.ts';
 import { vaultFactoryCandidates, pickVaultFactory } from './utils/vaultFactory';
+import { coreAddresses, isCore, listCores, resolveCore, vaultFactoryOf } from './utils/cores';
 import VaultSelect from './components/LPVaults/VaultSelect';
 import { loadWalletsFromVault, saveWalletsToVault } from './utils/walletVault.ts';
 import { useWalletPopup } from './components/MemeTransactionPopup/useWalletPopup.ts';
@@ -362,7 +363,9 @@ const FunApp = lazy(loadFunApp);
 // const TokenDetail = lazy(loadTokenDetail);
 
 // the subgraph indexes whichever contract generation it was deployed against, so the
-// backend is the source of truth for markets and the subgraph is only a fallback
+// backend is the source of truth for markets and the subgraph is only a fallback.
+// replaced markets (isCanonical false) come back too, flagged: storeMarketRow keeps them
+// out of every list but leaves them resolvable for the orders still resting on them
 const fetchCanonicalMarkets = async (graphurl: string, query: string): Promise<any[]> => {
   try {
     const res = await fetch(`${settings.backend.replace(/\/+$/, '')}/markets/list`);
@@ -370,12 +373,14 @@ const fetchCanonicalMarkets = async (graphurl: string, query: string): Promise<a
       const body = await res.json();
       const rows: any[] = Array.isArray(body?.markets) ? body.markets : Array.isArray(body) ? body : [];
       const mapped = rows
-        .filter((m: any) => m?.isCanonical !== false)
         .map((m: any) => {
           const scaleExp = Number(m.params?.scaleFactor ?? 0);
           const pfExp = Math.max(0, Number(m.quote?.decimals ?? 18) + scaleExp - Number(m.base?.decimals ?? 18));
           return {
             id: String(m.market || '').toLowerCase(),
+            core: m.core,
+            isCanonical: m?.isCanonical !== false,
+            supersededBy: m.supersededBy ?? null,
             baseAsset: m.baseAsset,
             quoteAsset: m.quoteAsset,
             baseDecimals: m.base?.decimals,
@@ -408,7 +413,7 @@ const fetchCanonicalMarkets = async (graphurl: string, query: string): Promise<a
             }})),
           };
         });
-      if (mapped.length) return mapped;
+      if (mapped.some((m: any) => m.isCanonical)) return mapped;
       console.error('backend returned no markets, falling back to the subgraph');
     }
   } catch (e) {
@@ -422,6 +427,36 @@ const fetchCanonicalMarkets = async (graphurl: string, query: string): Promise<a
   const json = await res.json();
   return Array.isArray(json?.data?.markets) ? [...json.data.markets].reverse() : [];
 };
+
+// puts one normalised market into the ticker-keyed `markets` map. a replaced market gets
+// no ticker key (that belongs to the market that replaced it) and must not show in any
+// market list, token picker or price scan, all of which enumerate the map. it is kept
+// under its own address as a non-enumerable entry, so an order still resting on it can
+// find the market, and through it the core to cancel on
+const storeMarketRow = (markets: Record<string, any>, entry: any, isCanonical: boolean) => {
+  if (isCanonical) {
+    markets[entry.marketKey] = entry;
+    return;
+  }
+  Object.defineProperty(markets, entry.address, {
+    value: { ...entry, marketKey: entry.address },
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  });
+};
+
+// the `core` of a multi-hop market whose hops sit on different cores. such a market can
+// still price its pair, which only reads the markets on the way, but it cannot be traded:
+// a swap is one call on one router. as a core this resolves to nothing, so every quote,
+// approval and transaction for it stops
+const CROSS_CORE = 'cross-core';
+
+// the keys storeMarketRow kept for replaced markets (each one is the market's address)
+const replacedMarketKeys = (markets: Record<string, any>): string[] =>
+  Object.getOwnPropertyNames(markets).filter(
+    (key) => !Object.prototype.propertyIsEnumerable.call(markets, key),
+  );
 
 const fetchMergedPortfolio = async (addrs: string, signal?: AbortSignal, openOnly = false) => {
   const page = async (offset: number) => {
@@ -533,6 +568,8 @@ interface Token {
   source?: 'crystal' | 'nadfun';
   nadfunVersion?: number;
   market?: string;
+  // the core to call to trade it (see utils/cores). null on nad.fun tokens, which never do
+  core?: string | null;
   circulatingSupply: number;
   migrated?: boolean;
 }
@@ -554,6 +591,7 @@ interface Position {
   unrealizedNative?: number;
   lastPrice?: number;
   market?: string;
+  core?: string | null;
   migrated?: boolean;
   source?: 'nadfun' | 'crystal' | string;
   nadfunVersion?: number;
@@ -710,7 +748,7 @@ const Loader = () => {
         for (const m of list) {
           const baseAddr0 = getAddress(String(m.baseAsset || ''));
           const quoteAddr0 = getAddress(String(m.quoteAsset || ''));
-          if (!tokendict[baseAddr0]) {
+          if (m.isCanonical !== false && !tokendict[baseAddr0]) {
             tokendict[baseAddr0] = {
               address: baseAddr0,
               decimals: BigInt(Number(m.baseDecimals ?? 18)),
@@ -721,7 +759,7 @@ const Loader = () => {
               autofetched: true,
             }
           }
-          if (!tokendict[quoteAddr0]) {
+          if (m.isCanonical !== false && !tokendict[quoteAddr0]) {
             tokendict[quoteAddr0] = {
               address: quoteAddr0,
               decimals: BigInt(Number(m.quoteDecimals ?? 18)),
@@ -741,6 +779,7 @@ const Loader = () => {
 
           const common = {
             address: String(m.id ?? '').toLowerCase(),
+            core: m.core,
             marketType: Number(m.marketType ?? 0),
             precision: 5,
             scaleFactor,
@@ -768,13 +807,14 @@ const Loader = () => {
             variants.push({ baseAddr: baseAddr0, quoteAddr: quoteAddr0, baseAsset: m.baseTicker, quoteAsset: m.quoteTicker });
           }
 
-          for (const v of variants) {
+          // a replaced market is stored once, under its own address: see storeMarketRow
+          for (const v of m.isCanonical === false ? variants.slice(0, 1) : variants) {
             const bTok = tokendict[v.baseAddr];
 
             const marketKey = `${v.baseAsset}${v.quoteAsset}`;
             const image = (bTok?.image ?? settings.chainConfig[activechain].image ?? null);
             const website = (bTok?.website ?? '');
-            newMarkets[marketKey] = {
+            storeMarketRow(newMarkets, {
               baseAsset: v.baseAsset,
               quoteAsset: v.quoteAsset,
               baseAddress: v.baseAddr,
@@ -784,7 +824,7 @@ const Loader = () => {
               website,
               marketKey,
               ...common,
-            };
+            }, m.isCanonical !== false);
           }
         }
         settings.chainConfig[activechain].markets = newMarkets;
@@ -792,6 +832,7 @@ const Loader = () => {
         Object.values(newMarkets).reverse().forEach((m: any) => {
           if (m?.address) newAddrToMarket[String(m.address).toLowerCase()] = m.marketKey;
         });
+        replacedMarketKeys(newMarkets).forEach((key) => { newAddrToMarket[key] = key; });
         settings.chainConfig[activechain].addresstomarket = newAddrToMarket;
 
         const temptradesByMarket: Record<string, any[]> = {};
@@ -1317,6 +1358,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     source: launchpad,
     nadfunVersion: m.source === 1 ? Number(m.nadfunVersion ?? 1) : 0,
     market: m.market,
+    core: m.core,
     migrated: Boolean(m.migrated),
     discordHandle: discord ?? "",
     telegramHandle: telegram ?? "",
@@ -1354,14 +1396,31 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const balancegetter = settings.chainConfig[activechain].balancegetter;
   const router = settings.chainConfig[activechain].router;
   const crystalVaults = settings.chainConfig[activechain].crystalVaults;
+  // the core a market, pool or token row lives on, picked from the configured cores. a row
+  // without one is on `fallback`; a row naming a core the app does not know gives null,
+  // and whatever was about to be sent or read for it has to stop there
+  const coreOf = (row: any, fallback: `0x${string}` = router) =>
+    resolveCore(activechain, row?.core, fallback);
+  // the address of a log filter or subscription that has to see every configured core.
+  // with a single core it stays the plain address it has always been
+  const coreLogAddress = coreAddresses(activechain).length > 1 ? coreAddresses(activechain) : router;
 
-  // a vault can belong to a retired factory: withdraw must target the one that deployed it
-  const resolveVaultFactory = async (vault: string): Promise<`0x${string}`> => {
+  // a vault belongs for good to the factory that deployed it: the current one, another
+  // core's, or a retired one. every call on a vault has to target that factory. the row's
+  // core only says which configured factory to ask first, ownership is read from the
+  // chain. null means the row names a core the app does not know, and nothing may be
+  // sent for that vault
+  const resolveVaultFactory = async (vault: string, core?: string | null): Promise<`0x${string}` | null> => {
     const cfg = settings.chainConfig[activechain] as any;
-    const primary = cfg?.crystalVaults as `0x${string}`;
-    // supports both the historic single-legacy field and an arbitrary-length
-    // list, so every past factory generation stays routable
-    const candidates = vaultFactoryCandidates(primary, cfg?.crystalVaultsLegacyList);
+    const vaultCore = resolveCore(activechain, core, router);
+    if (!vaultCore) return null;
+    const primary = (vaultFactoryOf(activechain, vaultCore) ?? cfg?.crystalVaults) as `0x${string}`;
+    // every configured core's factory, newest first, then the retired generations, so
+    // each one stays routable
+    const candidates = vaultFactoryCandidates(primary, [
+      ...listCores(activechain).map((c) => c.vaultFactory).reverse(),
+      ...(cfg?.crystalVaultsLegacyList ?? []),
+    ]);
     if (candidates.length <= 1 || !vault) return primary;
     try {
       const known = await readContracts(config, {
@@ -1405,6 +1464,41 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }
     return g;
   })();
+  // the same adjacency split by core. a swap is a single call on a single router, so the
+  // path it takes can only walk markets that live on the same core
+  const coreGraphs: Record<string, Record<string, string[]>> = (() => {
+    let graphs: Record<string, Record<string, string[]>> = {};
+    for (const [, market] of Object.entries(markets)) {
+      const core = coreOf(market);
+      if (!core) continue;
+      if (!graphs[core]) graphs[core] = {};
+      const g = graphs[core];
+      if (!g[market.baseAddress]) g[market.baseAddress] = [];
+      if (!g[market.quoteAddress]) g[market.quoteAddress] = [];
+      g[market.baseAddress].push(market.quoteAddress);
+      g[market.quoteAddress].push(market.baseAddress);
+    }
+    return graphs;
+  })();
+
+  // what a price read needs, per core (one call covers one router): the market addresses
+  // to ask for and the keys the answers are filed under, matched by position. both lists
+  // are built the way the single call always built them: every address once, and every
+  // key but the wrapped twins
+  const pricedMarketsByCore = (): { core: `0x${string}`; addresses: string[]; keys: string[] }[] => {
+    const byCore: Record<string, string[]> = {};
+    for (const key of Object.keys(markets)) {
+      const core = coreOf(markets[key]);
+      if (!core) continue;
+      if (!byCore[core]) byCore[core] = [];
+      byCore[core].push(key);
+    }
+    return Object.entries(byCore).map(([core, all]) => ({
+      core: core as `0x${string}`,
+      addresses: Array.from(new Set(all.map((key) => markets[key].address))),
+      keys: all.filter((key) => !(key.startsWith(wethticker) || key.endsWith(wethticker))),
+    }));
+  };
 
   const txReceiptResolvers = useRef(new Map<string, () => void>());
   // get market including multihop
@@ -1424,7 +1518,10 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }
       })() ||
       (() => {
-        const path = findShortestPath(token1, token2);
+        // a path a swap can take if there is one. failing that any path: it still prices
+        // the pair, and CROSS_CORE keeps it from being traded
+        const tradePath = findTradePath(token1, token2);
+        const path = tradePath ?? findShortestPath(token1, token2);
         if (path && path.length > 2) {
           let fee = BigInt(1);
           for (let i = 0; i < path.length - 1; i++) {
@@ -1441,6 +1538,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               quoteDecimals: getMarket(path.at(-2), path.at(-1)).quoteDecimals,
               baseDecimals: getMarket(path.at(-2), path.at(-1)).baseDecimals,
               address: getMarket(path.at(-2), path.at(-1)).address,
+              core: tradePath ? getMarket(path.at(-2), path.at(-1)).core : CROSS_CORE,
               scaleFactor: getMarket(path.at(-2), path.at(-1)).scaleFactor,
               priceFactor: getMarket(path.at(-2), path.at(-1)).priceFactor,
               tickSize: getMarket(path.at(-2), path.at(-1)).tickSize,
@@ -1461,6 +1559,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             quoteDecimals: getMarket(path.at(0), path.at(1)).quoteDecimals,
             baseDecimals: getMarket(path.at(0), path.at(1)).baseDecimals,
             address: getMarket(path.at(0), path.at(1)).address,
+            core: tradePath ? getMarket(path.at(0), path.at(1)).core : CROSS_CORE,
             scaleFactor: getMarket(path.at(0), path.at(1)).scaleFactor,
             priceFactor: getMarket(path.at(0), path.at(1)).priceFactor,
             tickSize: getMarket(path.at(0), path.at(1)).tickSize,
@@ -1477,7 +1576,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   };
 
   // find path between two tokens
-  const findShortestPath = (start: string, end: string): any => {
+  const findShortestPath = (start: string, end: string, g: Record<string, string[]> = graph): any => {
     const queue: string[][] = [[start]];
     const visited: Set<string> = new Set();
 
@@ -1489,7 +1588,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       }
       if (!visited.has(current)) {
         visited.add(current);
-        for (const neighbor of graph[current] || []) {
+        for (const neighbor of g[current] || []) {
           if (!visited.has(neighbor)) {
             queue.push([...path, neighbor]);
           }
@@ -1497,6 +1596,17 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       }
     }
     return null;
+  };
+
+  // find the path a swap between two tokens can take: the shortest one that stays on a
+  // single core, the newest core winning a tie. without one the pair is not routable
+  const findTradePath = (start: string, end: string): any => {
+    let best: any = null;
+    for (const core of coreAddresses(activechain).reverse()) {
+      const path = coreGraphs[core] ? findShortestPath(start, end, coreGraphs[core]) : null;
+      if (path && (!best || path.length < best.length)) best = path;
+    }
+    return best;
   };
 
   const [activeTradingMode, setActiveTradingMode] = useState<'spot' | 'perps' | 'spectra'>(() => {
@@ -2265,6 +2375,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   const [claimableFees, setClaimableFees] = useState<{ [key: string]: number } | undefined>(
     undefined
   );
+  // the tokens behind claimableFees, split by the core that holds them: a claim is one call per core
+  const [claimableFeesByCore, setClaimableFeesByCore] = useState<{ [core: string]: string[] }>({});
   const [tokenIn, setTokenIn] = useState(() => {
     if (location.pathname.slice(1) == 'send') {
       const token = searchParams.get('token');
@@ -2304,10 +2416,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       tokenIn = getAddress(tokenIn);
       tokenOut = getAddress(tokenOut);
       if (tokendict[tokenIn] && tokendict[tokenOut]) {
-        if (getMarket(tokenIn, tokenOut)) {
+        // a pair that can only be priced, not traded, is not one to open on
+        const linked = getMarket(tokenIn, tokenOut);
+        if (linked && linked.core !== CROSS_CORE) {
           return tokenOut;
         } else {
-          const path = findShortestPath(tokenIn, tokenOut);
+          const path = findTradePath(tokenIn, tokenOut);
           if (path && path.length > 1 && location.pathname.slice(1) == 'swap') {
             return tokenOut;
           } else {
@@ -2347,6 +2461,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     return eth;
   });
   const activeMarket = getMarket(tokenIn, tokenOut);
+  // the core the active market (or route) lives on: where its orders and swaps are sent,
+  // the spender their approvals name, and where its book and quotes are read
+  const activeRouter = coreOf(activeMarket);
   const activeMarketKey = (activeMarket.baseAsset + activeMarket.quoteAsset).replace(
     new RegExp(
       `^${wethticker}|${wethticker}$`,
@@ -4126,11 +4243,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   };
 
   const isVaultDepositEnabled = () => {
-    return vaultDepositAmounts.quote > 0n && vaultDepositAmounts.base > 0n &&
+    return !selectedVault?.deprecated && vaultDepositAmounts.quote > 0n && vaultDepositAmounts.base > 0n &&
       !vaultQuoteExceedsBalance && !vaultBaseExceedsBalance && vaultDepositAmounts;
   };
 
   const getVaultDepositButtonText = () => {
+    if (selectedVault?.deprecated) {
+      return t('depositsClosedHere');
+    }
     if (vaultQuoteExceedsBalance || vaultBaseExceedsBalance) {
       return t('insufficientBalanceBtn');
     }
@@ -4163,7 +4283,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
       await handleSetChain();
 
-      const crystalVaultsAddress = settings.chainConfig[activechain]?.crystalVaults;
+      const crystalVaultsAddress = await resolveVaultFactory(String(selectedVault?.address ?? ''), selectedVault?.core);
+      if (!crystalVaultsAddress) throw new Error(t('errVaultDepositFailed'));
       const quoteTokenAddress = vaultDepositAssetAddress('quote');
       const baseTokenAddress = vaultDepositAssetAddress('base');
 
@@ -4333,7 +4454,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
       await handleSetChain();
 
-      const crystalVaultsAddress = await resolveVaultFactory(String(selectedVault?.address ?? ''));
+      const crystalVaultsAddress = await resolveVaultFactory(String(selectedVault?.address ?? ''), selectedVault?.core);
+      if (!crystalVaultsAddress) throw new Error(t('errVaultWithdrawFailed'));
 
       let sharesToBurn = BigInt(withdrawShares);
       let previewQuote = withdrawPreview.amountQuote;
@@ -4457,6 +4579,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           return {
             id: safeAddr(v?.id ?? v?.address),
             address: safeAddr(v?.address ?? v?.id),
+            core: v?.core,
+            deprecated: Boolean(v?.deprecated),
             owner,
             quoteAsset: qAddr,
             baseAsset: bAddr,
@@ -4892,6 +5016,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   withdrawLockupRemaining: Number(data?.userBalance?.withdrawLockupRemaining ?? v.withdrawLockupRemaining ?? 0),
                   locked: !!data?.status?.locked,
                   closed: !!data?.status?.closed,
+                  core: data?.vault?.core ?? v.core,
+                  deprecated: Boolean(data?.vault?.deprecated ?? v.deprecated),
                   lockup: Number(data?.vault?.params?.lockup ?? v.lockup ?? 0),
                   tvlUsd: nextSelected.tvlUsd,
                   quoteDecimals: nextSelected.quoteDecimals,
@@ -5271,6 +5397,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             tx = unwrapeth(amountIn, weth);
           } else if (tokenIn === eth && tokendict[tokenOut]?.lst && isStake) {
             tx = stake(tokenOut, address, amountIn);
+          } else if (!activeRouter) {
+            // the market names a core the app does not know: nothing to estimate or send
           } else if (orderType === 1 || multihop) {
             const slippageAmount = !switched
               ? (amountOutSwap * slippage + 5000n) / 10000n
@@ -5278,16 +5406,16 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
             if (tokenIn === eth && tokenOut !== eth) {
               tx = !switched
-                ? swapExactETHForTokens(router, amountIn, slippageAmount, path, address, deadline, usedRefAddress)
-                : swapETHForExactTokens(router, amountOutSwap, slippageAmount, path, address, deadline, usedRefAddress);
+                ? swapExactETHForTokens(activeRouter, amountIn, slippageAmount, path, address, deadline, usedRefAddress)
+                : swapETHForExactTokens(activeRouter, amountOutSwap, slippageAmount, path, address, deadline, usedRefAddress);
             } else if (tokenIn !== eth && tokenOut === eth) {
               tx = !switched
-                ? swapExactTokensForETH(router, amountIn, slippageAmount, path, address, deadline, usedRefAddress)
-                : swapTokensForExactETH(router, amountOutSwap, slippageAmount, path, address, deadline, usedRefAddress);
+                ? swapExactTokensForETH(activeRouter, amountIn, slippageAmount, path, address, deadline, usedRefAddress)
+                : swapTokensForExactETH(activeRouter, amountOutSwap, slippageAmount, path, address, deadline, usedRefAddress);
             } else {
               tx = !switched
-                ? swapExactTokensForTokens(router, amountIn, slippageAmount, path, address, deadline, usedRefAddress)
-                : swapTokensForExactTokens(router, amountOutSwap, slippageAmount, path, address, deadline, usedRefAddress);
+                ? swapExactTokensForTokens(activeRouter, amountIn, slippageAmount, path, address, deadline, usedRefAddress)
+                : swapTokensForExactTokens(activeRouter, amountOutSwap, slippageAmount, path, address, deadline, usedRefAddress);
             }
           } else {
             const amount = !switched ? amountIn : amountOutSwap;
@@ -5296,7 +5424,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               : (highestBid * slippage + 5000n) / 10000n;
 
             tx = _swap(
-              router,
+              activeRouter,
               tokenIn === eth
                 ? (!switched ? amountIn : BigInt((amountIn * 10000n + slippage / 2n) / slippage))
                 : BigInt(0),
@@ -5331,8 +5459,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
       const mainGroup: any = [
         {
-          disabled: (switched ? amountOutSwap : amountIn) > maxUint256,
-          to: router,
+          disabled: !activeRouter || (switched ? amountOutSwap : amountIn) > maxUint256,
+          to: activeRouter,
           abi: CrystalRouterAbi,
           functionName: switched ? 'getAmountsIn' : 'getAmountsOut',
           args: [
@@ -5341,13 +5469,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           ]
         },
         {
-          disabled: !address,
+          disabled: !address || !activeRouter,
           to: tokenIn === eth ? weth : tokenIn,
           abi: TokenAbi,
           functionName: 'allowance',
           args: [
             address as `0x${string}`,
-            router
+            activeRouter
           ]
         },
         {
@@ -5361,18 +5489,11 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           ]
         },
         {
+          disabled: !activeRouter,
           to: balancegetter,
           abi: CrystalDataHelperAbi,
           functionName: 'getMarketData',
-          args: [router, activeMarket?.address, BigInt(1000000), BigInt(1), BigInt(100)]
-        },
-        {
-          to: balancegetter,
-          abi: CrystalDataHelperAbi,
-          functionName: 'getPrices',
-          args: [
-            router, Array.from(new Set(Object.values(markets).map((m: any) => m.address)))
-          ]
+          args: [activeRouter, activeMarket?.address, BigInt(1000000), BigInt(1), BigInt(100)]
         },
         ...(isStake && tokenIn == eth && (tokendict[tokenOut] as any)?.lst
           ? [{
@@ -5383,6 +5504,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           }]
           : [])
       ];
+
+      // getPrices reads one router per call: one call per core, over that core's markets
+      const priceGroups = pricedMarketsByCore();
+      const pricesGroup: any = priceGroups.map(({ core, addresses }) => ({
+        to: balancegetter,
+        abi: CrystalDataHelperAbi,
+        functionName: 'getPrices',
+        args: [core, addresses]
+      }));
 
       const refGroup: any = [
         {
@@ -5397,12 +5527,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               (market) => market.address as `0x${string}`
             )
           )
-        ).flatMap((marketAddress: any) => ({
-          to: router as `0x${string}`,
+        ).flatMap((marketAddress: any) => coreAddresses(activechain).map((core) => ({
+          to: core,
           abi: CrystalRouterAbi,
           functionName: 'claimableRewards',
           args: [marketAddress, address ?? '0x0000000000000000000000000000000000000000'],
-        })),
+        }))),
       ]
 
       const oneCTDepositGroup: any = [
@@ -5419,7 +5549,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       ]
 
       const groups: any = {
-        mainGroup
+        mainGroup,
+        pricesGroup
       };
 
       if (lastRefGroupFetch.current[1] != address || (Date.now() - (lastRefGroupFetch.current[0] as any) >= 9500)) {
@@ -5574,7 +5705,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         gasEstimate = BigInt(json[1].result)
       }
 
-      return { readContractData: groupResults, gasEstimate: gasEstimate }
+      return { readContractData: groupResults, gasEstimate: gasEstimate, priceGroups }
     },
     enabled: !!activeMarket && !!tokendict && !!markets,
     refetchInterval: chainPollInterval(['market', 'limit', 'send', 'scale'].includes(location.pathname.slice(1)) && !simpleView),
@@ -6550,6 +6681,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               marketCap,
               migrated,
               market: msg.market ?? cur?.market ?? null,
+              core: msg.core ?? cur?.core,
               reserveQuote,
               reserveBase,
               status: migrated ? 'graduated' : (marketCap > 616254 ? 'graduating' : 'new'),
@@ -6703,6 +6835,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       symbol: seed.symbol,
       metadata_cid: seed.imageUrl,
       source: 0,
+      core: settings.chainConfig[activechain].launchpadRouter,
       created_ts: Math.floor(Date.now() / 1000),
     }, 'new');
     dispatch({ type: 'ADD_MARKET', token: created });
@@ -7330,6 +7463,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         volume24h: num(msg.volumeNative) / 1e18,
         migrated,
         market: msg.market ?? prev?.market,
+        core: msg.core ?? prev?.core,
         status: migrated
           ? 'graduated'
           : (price * TOTAL_SUPPLY > 616254 ? 'graduating' : 'new'),
@@ -7532,6 +7666,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             remainingTokens: 0n,
             lastPrice: 0,
             market: r.market ?? '',
+            core: r.core,
             source: r.source === 1 ? 'nadfun' : 'crystal',
             nadfunVersion: r.source === 1 ? Number(r.nadfunVersion ?? 1) : 0,
             pnlNative: 0,
@@ -7703,7 +7838,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     if (!wsReady) return;
     const ws = explorerWsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
-    const routerAddress = settings.chainConfig[activechain]?.router;
+    const routerAddress = coreLogAddress;
     if (!routerAddress) return;
 
     ws.send(JSON.stringify({
@@ -7780,7 +7915,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
       explorerWsRef.current.send(unsub);
     }
 
-    const launchpadRouter = settings.chainConfig[activechain]?.router;
+    const launchpadRouter = coreLogAddress;
     if (launchpadRouter && token?.id) {
       const tokenTopic = `0x${token.id.toLowerCase().replace(/^0x/, '').padStart(64, '0')}`;
       explorerWsRef.current.send(JSON.stringify({
@@ -7839,6 +7974,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         price: rowPrice,
         marketCap: rowPrice * TOTAL_SUPPLY,
         market: row.market || '',
+        core: row.core,
         migrated: !!row.market,
         status: row.market ? 'graduated' : 'new',
       };
@@ -8082,9 +8218,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         if (Array.isArray(m.holders)) {
           const mappedHolders: Holder[] = m.holders.slice(0, 50)
             .filter(
-              (p: any) =>
-                p.account?.id?.toLowerCase() !==
-                settings.chainConfig[activechain].router.toLowerCase(),
+              (p: any) => !isCore(activechain, p.account?.id),
             )
             .map((p: any) => {
               const amountBought = Number(p.tokenBought ?? 0) / 1e18;
@@ -8131,10 +8265,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           const out: Holder[] = [];
 
           for (const p of rows) {
-            if (
-              p.account?.id?.toLowerCase() !==
-              settings.chainConfig[activechain].router.toLowerCase()
-            ) {
+            if (!isCore(activechain, p.account?.id)) {
               const amountBought = Number(p.tokenBought ?? 0) / 1e18;
               const amountSold = Number(p.tokenSold ?? 0) / 1e18;
               const valueBought = Number(p.nativeSpent ?? 0) / 1e18;
@@ -8386,6 +8517,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 remainingTokens: BigInt(p.balance_token ?? 0),
                 lastPrice: Number(p.last_price_native ?? 0),
                 market: p.market ?? '',
+                core: p.core,
                 remainingPct: boughtTokens > 0 ? (balanceTokens / boughtTokens) * 100 : 100,
                 pnlNative: Number(p.total_pnl_native ?? 0) / 1e18,
                 realizedNative: Number(p.realized_pnl_native ?? 0) / 1e18,
@@ -9303,7 +9435,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           ? (isV2
             ? settings.chainConfig[activechain].nadFunV2Router
             : token.migrated ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter)
-          : settings.chainConfig[activechain]?.router;
+          : coreOf(token);
+        // a crystal token on a core the app does not know cannot be traded from here
+        if (!contractAddress) throw new Error('');
 
         try {
           const walletsArray = Array.from(selectedWallets);
@@ -9588,7 +9722,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           ? (isV2
             ? settings.chainConfig[activechain].nadFunV2Router
             : token.migrated ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter)
-          : settings.chainConfig[activechain]?.router;
+          : coreOf(token);
+        // a crystal token on a core the app does not know cannot be traded from here
+        if (!contractAddress) throw new Error('');
 
         const value = BigInt(Math.round(Number(tradeAmount) * 1e18));
         const tradeShare = 10000n - terminalFeeBpsFor(address);
@@ -9885,7 +10021,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         const isV2 = isNadFun && token.nadfunVersion === 2;
         const sellContractAddress = isNadFun
           ? token.migrated ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
-          : settings.chainConfig[activechain]?.router;
+          : coreOf(token);
+        // a crystal token on a core the app does not know cannot be traded from here
+        if (!sellContractAddress) throw new Error('');
 
         const sellPromises = [];
         if (sellInputMode != 'percentage') { // Exact out
@@ -10513,7 +10651,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         const isV2 = isNadFun && token.nadfunVersion === 2;
         const sellContractAddress = isNadFun
           ? token.migrated ? settings.chainConfig[activechain].nadFunDexRouter : settings.chainConfig[activechain].nadFunRouter
-          : settings.chainConfig[activechain]?.router;
+          : coreOf(token);
+        // a crystal token on a core the app does not know cannot be traded from here
+        if (!sellContractAddress) throw new Error('');
 
         let inputAmountWei;
         let amountTokenWei: bigint;
@@ -11292,6 +11432,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
   // process data
   useLayoutEffect(() => {
     const data = rpcQueryData?.readContractData?.mainGroup;
+    const priceData = rpcQueryData?.readContractData?.pricesGroup;
     const refData = rpcQueryData?.readContractData?.refGroup;
     const oneCTDepositData = rpcQueryData?.readContractData?.oneCTDepositGroup;
     if (!isLoading && data) {
@@ -11331,7 +11472,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         if (tokenIn === eth && tokendict[tokenOut]?.lst && isStake) {
           setStateIsLoading(false);
           setstateloading(false);
-          const stakeResult = data?.[5]?.result as bigint | undefined;
+          const stakeResult = data?.[4]?.result as bigint | undefined;
           if (stakeResult !== undefined && (location.pathname.slice(1) == 'swap' || location.pathname.slice(1) == 'market')) {
             if (switched === false) {
               setamountOutSwap(stakeResult);
@@ -11429,25 +11570,27 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         }
       }
       let tempmids = mids;
-      if (data?.[4]?.result) {
-        tempmids = Object.keys(markets).filter((key) => {
-          return !(
-            key.startsWith(wethticker) || key.endsWith(wethticker)
-          );
-        }).reduce(
-          (acc, market, i) => {
-            const prices = [
-              (data as any)[4].result?.[2][i],
-              (data as any)[4].result?.[3][i],
-              (data as any)[4].result?.[4][i],
-              (data as any)[4].result?.[0][i],
-              (data as any)[4].result?.[1][i],
+      if (priceData?.some((group: any) => group?.result)) {
+        // one result per core, over the keys that core's call was built from. a core whose
+        // call failed keeps the prices it had
+        const nextmids: Record<string, any> = {};
+        (rpcQueryData?.priceGroups ?? []).forEach(({ keys }, g) => {
+          const result = priceData[g]?.result;
+          keys.forEach((market, i) => {
+            if (!result) {
+              if (mids[market]) nextmids[market] = mids[market];
+              return;
+            }
+            nextmids[market] = [
+              result?.[2][i],
+              result?.[3][i],
+              result?.[4][i],
+              result?.[0][i],
+              result?.[1][i],
             ];
-            acc[market] = prices;
-            return acc;
-          },
-          {} as Record<string, any>,
-        );
+          });
+        });
+        tempmids = nextmids;
         setmids(tempmids);
       }
       if (data?.[3]?.result) {
@@ -11574,12 +11717,17 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         setClaimableFees(() => {
           let newFees = {};
           let totalFees = 0;
+          // fees are claimed on the core that collected them: the tokens owed, per core
+          const feesByCore: Record<string, string[]> = {};
           Array.from(
             Object.values(tokendict).reduce((acc, market: any) => {
               if (!acc.has(market.address)) acc.set(market.address, market);
               return acc;
             }, new Map<string, any>()).values()
-          ).forEach((token: any, index) => {
+          ).flatMap((token: any) =>
+            // same order as refGroup: every core for a token, then the next token
+            coreAddresses(activechain).map((core) => ({ core, token }))
+          ).forEach(({ core, token }: any, index) => {
             if (
               tempmids !== null &&
               token !== null
@@ -11591,6 +11739,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               // disable claiming: it still lists as claimable, just at $0
               const priceSafe = Number.isFinite(quotePrice) ? quotePrice : 0;
               if (Number(refData[quoteIndex + 1]?.result) > 0) {
+                if (!feesByCore[core]) feesByCore[core] = [];
+                feesByCore[core].push(token.address);
                 if (!(newFees as any)[token.address]) {
                   (newFees as any)[token.address] =
                     Number(refData[quoteIndex + 1].result) /
@@ -11610,6 +11760,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             }
           });
           setTotalClaimableFees(totalFees || 0);
+          setClaimableFeesByCore(feesByCore);
           return newFees;
         });
       }
@@ -12034,7 +12185,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               {
                 fromBlock: startBlockNumber,
                 toBlock: endBlockNumber,
-                address: router,
+                address: coreLogAddress,
                 topics: [
                   '0x9adcf0ad0cda63c4d50f26a48925cf6405df27d422a39c456b5f03f661c82982',
                 ],
@@ -12048,7 +12199,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               {
                 fromBlock: startBlockNumber,
                 toBlock: endBlockNumber,
-                address: router,
+                address: coreLogAddress,
                 topics: [
                   '0x7ebb55d14fb18179d0ee498ab0f21c070fad7368e44487d51cdac53d6f74812c',
                   null,
@@ -12064,7 +12215,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               {
                 fromBlock: startBlockNumber,
                 toBlock: endBlockNumber,
-                address: router,
+                address: coreLogAddress,
                 topics: [
                   '0xa195980963150be5fcca4acd6a80bf5a9de7f9c862258501b7c705e7d2c2d2f4',
                   null,
@@ -13118,7 +13269,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             params: [
               'monadLogs',
               {
-                address: router,
+                address: coreLogAddress,
                 topics: [
                   '0x9adcf0ad0cda63c4d50f26a48925cf6405df27d422a39c456b5f03f661c82982',
                 ],
@@ -13131,7 +13282,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             params: [
               'monadLogs',
               {
-                address: router,
+                address: coreLogAddress,
                 topics: [
                   ['0xa195980963150be5fcca4acd6a80bf5a9de7f9c862258501b7c705e7d2c2d2f4', '0x7ebb55d14fb18179d0ee498ab0f21c070fad7368e44487d51cdac53d6f74812c'],
                   null,
@@ -13892,7 +14043,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         for (const m of list) {
           const baseAddr0 = getAddress(String(m.baseAsset || ''));
           const quoteAddr0 = getAddress(String(m.quoteAsset || ''));
-          if (!tokendict[baseAddr0]) {
+          if (m.isCanonical !== false && !tokendict[baseAddr0]) {
             tokendict[baseAddr0] = {
               address: baseAddr0,
               decimals: BigInt(Number(m.baseDecimals ?? 18)),
@@ -13903,7 +14054,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               autofetched: true,
             }
           }
-          if (!tokendict[quoteAddr0]) {
+          if (m.isCanonical !== false && !tokendict[quoteAddr0]) {
             tokendict[quoteAddr0] = {
               address: quoteAddr0,
               decimals: BigInt(Number(m.quoteDecimals ?? 18)),
@@ -13923,6 +14074,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
           const common = {
             address: String(m.id ?? '').toLowerCase(),
+            core: m.core,
             marketType: Number(m.marketType ?? 0),
             precision: 5,
             scaleFactor,
@@ -13950,13 +14102,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             variants.push({ baseAddr: baseAddr0, quoteAddr: quoteAddr0, baseAsset: m.baseTicker, quoteAsset: m.quoteTicker });
           }
 
-          for (const v of variants) {
+          // a replaced market is stored once, under its own address: see storeMarketRow
+          for (const v of m.isCanonical === false ? variants.slice(0, 1) : variants) {
             const bTok = tokendict[v.baseAddr];
 
             const marketKey = `${v.baseAsset}${v.quoteAsset}`;
             const image = (bTok?.image ?? settings.chainConfig[activechain].image ?? null);
             const website = (bTok?.website ?? '');
-            newMarkets[marketKey] = {
+            storeMarketRow(newMarkets, {
               baseAsset: v.baseAsset,
               quoteAsset: v.quoteAsset,
               baseAddress: v.baseAddr,
@@ -13966,7 +14119,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               website,
               marketKey,
               ...common,
-            };
+            }, m.isCanonical !== false);
           }
         }
         settings.chainConfig[activechain].markets = newMarkets;
@@ -13974,6 +14127,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         Object.values(newMarkets).reverse().forEach((m: any) => {
           if (m?.address) newAddrToMarket[String(m.address).toLowerCase()] = m.marketKey;
         });
+        replacedMarketKeys(newMarkets).forEach((key) => { newAddrToMarket[key] = key; });
         settings.chainConfig[activechain].addresstomarket = newAddrToMarket;
 
         const temptradesByMarket: Record<string, any[]> = {};
@@ -15012,10 +15166,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     try {
       setIsEditingSigning(true);
       await handleSetChain();
+      // an order is edited on the core its market lives on
+      const orderRouter = coreOf(markets[editingOrder[4]]);
+      if (!orderRouter) throw new Error('unknown core');
 
       await sendUserOperationAsync({
         uo: replaceLimitOrder(
-          router,
+          orderRouter,
           BigInt(0),
           (editingOrder[3] == 1 ? markets[editingOrder[4]].quoteAsset : markets[editingOrder[4]].baseAsset) == settings.chainConfig[activechain].ethticker ? settings.chainConfig[activechain].weth : editingOrder[3] == 1 ? markets[editingOrder[4]].quoteAddress : markets[editingOrder[4]].baseAddress,
           (editingOrder[3] == 1 ? markets[editingOrder[4]].baseAsset : markets[editingOrder[4]].quoteAsset) == settings.chainConfig[activechain].ethticker ? settings.chainConfig[activechain].weth : editingOrder[3] == 1 ? markets[editingOrder[4]].baseAddress : markets[editingOrder[4]].quoteAddress,
@@ -15048,17 +15205,20 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     try {
       setIsEditingSizeSigning(true);
       await handleSetChain();
+      // an order is edited on the core its market lives on, which is also the spender
+      const orderRouter = coreOf(markets[editingOrderSize[4]]);
+      if (!orderRouter) throw new Error('unknown core');
       const inputAddr = (editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAsset : markets[editingOrderSize[4]].baseAsset) === ethticker ? editOrderSizeUseWrappedMon ? weth : eth : editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].quoteAddress : markets[editingOrderSize[4]].baseAddress;
       const outputAddr = (editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].baseAsset : markets[editingOrderSize[4]].quoteAsset) === ethticker ? weth : editingOrderSize[3] === 1 ? markets[editingOrderSize[4]].baseAddress : markets[editingOrderSize[4]].quoteAddress;
       const unfilledSize = editingOrderSize[3] === 1 ? (BigInt(editingOrderSize[8]) - BigInt(editingOrderSize[7]) * BigInt(editingOrderSize[0])) / BigInt(markets[editingOrderSize[4]].scaleFactor) : BigInt(editingOrderSize[2]) - BigInt(editingOrderSize[7]);
       const approvalAmount = currentOrderSize > (unfilledSize > 0n ? unfilledSize : 0n) ? currentOrderSize - (unfilledSize > 0n ? unfilledSize : 0n) : 0n;
-      const editAllowance = inputAddr == eth || approvalAmount == 0n ? maxUint256 : BigInt((await readContracts(config, { contracts: [{ address: inputAddr as `0x${string}`, abi: TokenAbi, functionName: 'allowance', args: [(address || scaAddress) as `0x${string}`, router] }] }) as any[])[0]?.result ?? 0);
+      const editAllowance = inputAddr == eth || approvalAmount == 0n ? maxUint256 : BigInt((await readContracts(config, { contracts: [{ address: inputAddr as `0x${string}`, abi: TokenAbi, functionName: 'allowance', args: [(address || scaAddress) as `0x${string}`, orderRouter] }] }) as any[])[0]?.result ?? 0);
       let hash;
       if (editAllowance < approvalAmount) {
         hash = await sendUserOperationAsync({
           uo: approve(
             inputAddr as `0x${string}`,
-            router,
+            orderRouter,
             maxUint256,
           )
         });
@@ -15070,13 +15230,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           customRound(Number(approvalAmount) / 10 ** Number(tokendict[inputAddr].decimals), 3),
           0,
           '',
-          router,
+          orderRouter,
         );
       }
 
       await sendUserOperationAsync({
         uo: replaceLimitOrder(
-          router,
+          orderRouter,
           inputAddr == eth ? approvalAmount : 0n,
           inputAddr as `0x${string}`,
           outputAddr as `0x${string}`,
@@ -15117,9 +15277,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
     try {
       const topOrder = orders[0];
+      // an order is cancelled on the core its market lives on
+      const orderRouter = coreOf(markets[topOrder[4]]);
+      if (!orderRouter) return;
       await cancelOrder(
         sendUserOperationAsync,
-        router,
+        orderRouter,
         topOrder[3] == 1
           ? markets[topOrder[4]].quoteAddress
           : markets[topOrder[4]].baseAddress,
@@ -15144,10 +15307,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
     }
 
     try {
-      const orderbatch: Record<string, { market: `0x${string}`; actions: any[]; options: bigint }> = {}
+      // a batch executes on one router: the cancels are grouped by the core of their market
+      const orderbatch: Record<string, Record<string, { market: `0x${string}`; actions: any[]; options: bigint }>> = {}
 
       orders.forEach(order => {
         const marketData = markets[order[4]];
+        const orderRouter = coreOf(marketData);
+        if (!orderRouter) return;
+        if (!orderbatch[orderRouter]) orderbatch[orderRouter] = {};
+        const corebatch = orderbatch[orderRouter];
         const marketAddress = marketData.address as `0x${string}`;
         const isBuy = order[3] === 1;
         const lockedTokenAddress = (isBuy ? marketData.quoteAddress : marketData.baseAddress)?.toLowerCase();
@@ -15156,15 +15324,15 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
           (isBuy ? marketData.quoteAsset : marketData.baseAsset) === settings.chainConfig[activechain].ethticker;
         const batchKey = isEthSide ? `${marketAddress}-eth-side` : marketAddress;
 
-        if (!orderbatch[batchKey]) {
-          orderbatch[batchKey] = {
+        if (!corebatch[batchKey]) {
+          corebatch[batchKey] = {
             market: marketAddress,
             actions: [],
             options: isEthSide ? 1n << 44n : 0n,
           };
         }
 
-        orderbatch[batchKey].actions.push({
+        corebatch[batchKey].actions.push({
           isRequireSuccess: false,
           action: 1n,
           param1: order[0], // price
@@ -15173,21 +15341,23 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
         })
       })
 
-      const batches: any = Object.values(orderbatch).map(({ market, actions, options }) => ({
-        market,
-        actions,
-        options
-      }))
+      for (const [orderRouter, corebatch] of Object.entries(orderbatch)) {
+        const batches: any = Object.values(corebatch).map(({ market, actions, options }) => ({
+          market,
+          actions,
+          options
+        }))
 
-      await sendUserOperationAsync({
-        uo: multiBatchOrders(
-          router,
-          BigInt(0),
-          batches,
-          BigInt(Math.floor(Date.now() / 1000) + 900),
-          '0x0000000000000000000000000000000000000000',
-        )
-      });
+        await sendUserOperationAsync({
+          uo: multiBatchOrders(
+            orderRouter as `0x${string}`,
+            BigInt(0),
+            batches,
+            BigInt(Math.floor(Date.now() / 1000) + 900),
+            '0x0000000000000000000000000000000000000000',
+          )
+        });
+      }
 
       refetch();
 
@@ -15699,7 +15869,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       ) {
                         newTokenOut = tokenOut;
                       } else {
-                        const path = findShortestPath(token.address, tokenOut);
+                        const path = findTradePath(token.address, tokenOut);
                         if (path && path.length > 1 && (location.pathname.slice(1) == 'swap' || location.pathname.slice(1) == 'market')) {
                           newTokenOut = tokenOut;
                         } else {
@@ -16429,7 +16599,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       ) {
                         newTokenIn = tokenIn;
                       } else {
-                        const path = findShortestPath(
+                        const path = findTradePath(
                           tokendict[tokenIn].address,
                           token.address,
                         );
@@ -21174,6 +21344,9 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                                 // "MON/" with no pair); a vault can't be created
                                 // against half a market, so drop them
                                 if (!market.baseAsset || !market.quoteAsset) return false;
+                                // a new vault is deployed by the spot core's factory and can
+                                // only trade that core's markets
+                                if (coreOf(market) !== router) return false;
                                 const searchTerm = createVaultForm.marketSearchTerm || '';
                                 const marketPair = `${market.baseAsset}/${market.quoteAsset}`;
                                 if (!searchTerm) return true;
@@ -21207,6 +21380,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
 
                               {Object.values(markets).filter((market) => {
                                 if (!market.baseAsset || !market.quoteAsset) return false;
+                                if (coreOf(market) !== router) return false;
                                 const searchTerm = createVaultForm.marketSearchTerm || '';
                                 const marketPair = `${market.baseAsset}/${market.quoteAsset}`;
                                 if (!searchTerm) return false;
@@ -23569,12 +23743,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     ''
                   );
                 } else {
+                  // nothing is sent for a market on a core the app does not know
+                  if (!activeRouter) throw new Error('unknown core');
                   if (switched == false) {
                     if (tokenIn == eth) {
                       if (orderType == 1 || multihop) {
                         hash = await sendUserOperationAsync({
                           uo: swapExactETHForTokens(
-                            router,
+                            activeRouter,
                             amountIn,
                             (amountOutSwap * slippage + 5000n) / 10000n,
                             activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
@@ -23586,7 +23762,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       } else {
                         hash = await sendUserOperationAsync({
                           uo: _swap(
-                            router,
+                            activeRouter,
                             amountIn,
                             activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
                             activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
@@ -23606,7 +23782,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         hash = await sendUserOperationAsync({
                           uo: approve(
                             tokenIn as `0x${string}`,
-                            router,
+                            activeRouter,
                             maxUint256
                           )
                         })
@@ -23618,14 +23794,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           customRound(Number(amountIn) / 10 ** Number(tokendict[tokenIn].decimals), 3),
                           0,
                           '',
-                          router
+                          activeRouter
                         );
                       }
                       if (tokenOut == eth) {
                         if (orderType == 1 || multihop) {
                           hash = await sendUserOperationAsync({
                             uo: swapExactTokensForETH(
-                              router,
+                              activeRouter,
                               amountIn,
                               (amountOutSwap * slippage + 5000n) / 10000n,
                               activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
@@ -23637,7 +23813,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         } else {
                           hash = await sendUserOperationAsync({
                             uo: _swap(
-                              router,
+                              activeRouter,
                               BigInt(0),
                               activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
                               activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
@@ -23656,7 +23832,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         if (orderType == 1 || multihop) {
                           hash = await sendUserOperationAsync({
                             uo: swapExactTokensForTokens(
-                              router,
+                              activeRouter,
                               amountIn,
                               (amountOutSwap * slippage + 5000n) / 10000n,
                               activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
@@ -23668,7 +23844,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         } else {
                           hash = await sendUserOperationAsync({
                             uo: _swap(
-                              router,
+                              activeRouter,
                               BigInt(0),
                               activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
                               activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
@@ -23690,7 +23866,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       if (orderType == 1 || multihop) {
                         hash = await sendUserOperationAsync({
                           uo: swapETHForExactTokens(
-                            router,
+                            activeRouter,
                             amountOutSwap,
                             (amountIn * 10000n + slippage / 2n) / slippage,
                             activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
@@ -23702,7 +23878,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       } else {
                         hash = await sendUserOperationAsync({
                           uo: _swap(
-                            router,
+                            activeRouter,
                             BigInt((amountIn * 10000n + slippage / 2n) / slippage),
                             activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
                             activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
@@ -23722,7 +23898,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         hash = await sendUserOperationAsync({
                           uo: approve(
                             tokenIn as `0x${string}`,
-                            router,
+                            activeRouter,
                             maxUint256
                           )
                         })
@@ -23734,14 +23910,14 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                           customRound(Number(amountIn) / 10 ** Number(tokendict[tokenIn].decimals), 3),
                           0,
                           '',
-                          router
+                          activeRouter
                         );
                       }
                       if (tokenOut == eth) {
                         if (orderType == 1 || multihop) {
                           hash = await sendUserOperationAsync({
                             uo: swapTokensForExactETH(
-                              router,
+                              activeRouter,
                               amountOutSwap,
                               (amountIn * 10000n + slippage / 2n) / slippage,
                               activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
@@ -23753,7 +23929,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         } else {
                           hash = await sendUserOperationAsync({
                             uo: _swap(
-                              router,
+                              activeRouter,
                               BigInt(0),
                               activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
                               activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
@@ -23772,7 +23948,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         if (orderType == 1 || multihop) {
                           hash = await sendUserOperationAsync({
                             uo: swapTokensForExactTokens(
-                              router,
+                              activeRouter,
                               amountOutSwap,
                               (amountIn * 10000n + slippage / 2n) / slippage,
                               activeMarket.path[0] == tokenIn ? activeMarket.path : [...activeMarket.path].reverse(),
@@ -23784,7 +23960,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                         } else {
                           hash = await sendUserOperationAsync({
                             uo: _swap(
-                              router,
+                              activeRouter,
                               BigInt(0),
                               activeMarket.path[0] == tokenIn ? activeMarket.path.at(0) : activeMarket.path.at(1),
                               activeMarket.path[0] == tokenIn ? activeMarket.path.at(1) : activeMarket.path.at(0),
@@ -25809,11 +25985,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 txPending.current = true
               }
               try {
+                // nothing is sent for a market on a core the app does not know
+                if (!activeRouter) throw new Error('unknown core');
                 if (tokenIn == eth) {
                   if (limitTif == 'ALO') {
                     hash = await sendUserOperationAsync({
                       uo: limitOrder(
-                        router,
+                        activeRouter,
                         amountIn,
                         eth,
                         tokenOut as `0x${string}`,
@@ -25825,7 +26003,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   } else {
                     hash = await sendUserOperationAsync({
                       uo: _swap(
-                        router,
+                        activeRouter,
                         amountIn,
                         eth,
                         tokenOut as `0x${string}`,
@@ -25843,7 +26021,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     hash = await sendUserOperationAsync({
                       uo: approve(
                         tokenIn as `0x${string}`,
-                        router,
+                        activeRouter,
                         maxUint256,
                       )
                     })
@@ -25859,13 +26037,13 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       ),
                       0,
                       '',
-                      router,
+                      activeRouter,
                     );
                   }
                   if (limitTif == 'ALO') {
                     hash = await sendUserOperationAsync({
                       uo: limitOrder(
-                        router,
+                        activeRouter,
                         BigInt(0),
                         tokenIn as `0x${string}`,
                         tokenOut as `0x${string}`,
@@ -25877,7 +26055,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                   } else {
                     hash = await sendUserOperationAsync({
                       uo: _swap(
-                        router,
+                        activeRouter,
                         BigInt(0),
                         tokenIn as `0x${string}`,
                         tokenOut as `0x${string}`,
@@ -28208,10 +28386,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 txPending.current = true
               }
               try {
+                // nothing is sent for a market on a core the app does not know
+                if (!activeRouter) throw new Error('unknown core');
                 if (tokenIn == eth) { // sell
                   hash = await sendUserOperationAsync({
                     uo: multiBatchOrders(
-                      router,
+                      activeRouter,
                       BigInt(finalAmountIn),
                       batches,
                       BigInt(Math.floor(Date.now() / 1000) + 900),
@@ -28223,7 +28403,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     hash = await sendUserOperationAsync({
                       uo: approve(
                         tokenIn as `0x${string}`,
-                        router,
+                        activeRouter,
                         maxUint256,
                       )
                     })
@@ -28239,12 +28419,12 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                       ),
                       0,
                       '',
-                      router,
+                      activeRouter,
                     );
                   }
                   hash = await sendUserOperationAsync({
                     uo: multiBatchOrders(
-                      router,
+                      activeRouter,
                       BigInt(0),
                       batches,
                       BigInt(Math.floor(Date.now() / 1000) + 900),
@@ -28991,7 +29171,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                 setIsVaultDepositSigning={setIsVaultDepositSigning}
                 isVaultWithdrawSigning={isVaultWithdrawSigning}
                 setIsVaultWithdrawSigning={setIsVaultWithdrawSigning}
-                crystalVaultsAddress={crystalVaults}
+                resolveVaultFactory={resolveVaultFactory}
                 router={router}
                 formatUSDDisplay={formatUSDDisplay}
                 calculateUSDValue={calculateUSDValue}
@@ -29322,7 +29502,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
               <Referrals
                 tokenList={memoizedTokenList}
                 markets={markets}
-                router={router}
+                claimableFeesByCore={claimableFeesByCore}
                 address={address}
                 usedRefLink={usedRefLink}
                 setUsedRefLink={setUsedRefLink}

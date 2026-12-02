@@ -633,6 +633,8 @@ const ru: Record<string, string> = {
   vaultClosed: "Закрыт",
   depositsPaused: "Депозиты приостановлены",
   depositCapReached: "Лимит достигнут",
+  depositsClosedHere: "Депозиты здесь закрыты. Вывод по-прежнему доступен.",
+  deprecatedBadge: "Устарело",
   strategyBasisHint: "Доходность стратегии при постоянных ценах — без изменения цены актива",
   usdBasisHint: "Включает изменение цены актива",
   change: "Изменение",

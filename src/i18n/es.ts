@@ -632,6 +632,8 @@ const es: Record<string, string> = {
   vaultClosed: "Cerrada",
   depositsPaused: "Depósitos en pausa",
   depositCapReached: "Límite alcanzado",
+  depositsClosedHere: "Los depósitos están cerrados aquí. Aún puedes retirar.",
+  deprecatedBadge: "Obsoleto",
   strategyBasisHint: "Rendimiento de la estrategia a precios constantes: excluye los movimientos de precio del activo",
   usdBasisHint: "Incluye los movimientos de precio del activo",
   change: "Cambio",

@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useState, useRef, useCallback, useMe
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { createPublicClient, http, parseUnits } from 'viem';
 import { settings } from '../../../settings';
+import { resolveCore } from '../../../utils/cores';
 import { CrystalRouterAbi } from '../../../abis/CrystalRouterAbi';
 import { useSharedContext } from '../../../contexts/SharedContext';
 import { useLanguage } from '../../../contexts/LanguageContext';
@@ -903,7 +904,8 @@ const TokenDetail: React.FC<TokenDetailProps> = ({
     if (!Number.isFinite(ath) || ath <= 0) return;
     setPriceStats(prev => (prev.ath === ath ? prev : { ...prev, ath }));
   }, [token?.athMarketcap]);
-  const routerAddress = settings.chainConfig[activechain]?.launchpadRouter as `0x${string}` | undefined;
+  // quotes are read from the core the token trades on. an unknown core leaves it unquoted
+  const routerAddress = (resolveCore(activechain, token?.core, settings.chainConfig[activechain]?.launchpadRouter) ?? undefined) as `0x${string}` | undefined;
   const tradeClient = useMemo(() => createPublicClient({
     transport: http(settings.chainConfig[activechain]?.httpurl),
   }), [activechain]);

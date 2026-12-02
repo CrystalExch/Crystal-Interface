@@ -1088,6 +1088,7 @@ const MemeOrderCenter: React.FC<MemeOrderCenterProps> = ({
             source: listed?.source || (Number(meta?.source) === 1 ? 'nadfun' : 'crystal'),
             nadfunVersion: meta?.nadfunVersion ?? listed?.nadfunVersion,
             market,
+            core: meta?.core ?? sellToken.core ?? listed?.core,
             migrated,
             reserveQuote: meta?.reserveQuote != null ? BigInt(String(meta.reserveQuote)) : (listed?.reserveQuote ?? null),
             reserveBase: meta?.reserveBase != null ? BigInt(String(meta.reserveBase)) : (listed?.reserveBase ?? null),

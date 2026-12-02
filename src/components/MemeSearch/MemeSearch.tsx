@@ -64,6 +64,7 @@ interface Token {
     bondingPercentage: number;
     source?: 'crystal' | 'nadfun';
     market?: string;
+    core?: string | null;
     migrated?: boolean;
     nadfunVersion?: number;
     circulatingSupply: number;
@@ -993,6 +994,7 @@ const MemeSearch: React.FC<MemeSearchProps> = ({
             status: m.migrated == true ? 'graduated' : 'new',
             migrated: m.migrated == true,
             market: m.market ?? null,
+            core: m.core,
             nadfunVersion: m.source === 1 ? Number(m.nadfunVersion ?? 1) : 0,
             sniperHolding: 0,
             insiderHolding: 0,

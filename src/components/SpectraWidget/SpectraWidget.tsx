@@ -42,6 +42,7 @@ import './SpectraWidget.css';
 import { HexColorPicker } from 'react-colorful';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { settings } from '../../settings';
+import { resolveCore } from '../../utils/cores';
 import { loadBuyPresets } from '../../utils/presetManager';
 
 
@@ -3381,7 +3382,9 @@ const SpectraWidget: React.FC<SpectraWidgetProps> = ({
             : token.status == 'graduated'
               ? settings.chainConfig[activechain].nadFunDexRouter
               : settings.chainConfig[activechain].nadFunRouter
-          : settings.chainConfig[activechain].router;
+          : resolveCore(activechain, (token as any).core, settings.chainConfig[activechain].router);
+        // a crystal token on a core the app does not know cannot be traded from here
+        if (!contractAddress) throw new Error('');
 
         const nadFunUo = (wei: bigint, recipient: string) => {
           const minOutput = BigInt(Math.floor(Number(wei) / (token.price || 1) * (1 - Number(buyPresets[buttonType == 'primary' ? (token.status == 'new' ? activePresets.new : token.status == 'graduating' ? activePresets.graduating : activePresets.graduated) : (token.status == 'new' ? activePresetsSecond.new : token.status == 'graduating' ? activePresetsSecond.graduating : activePresetsSecond.graduated)]?.slippage || 0) / 100)));
