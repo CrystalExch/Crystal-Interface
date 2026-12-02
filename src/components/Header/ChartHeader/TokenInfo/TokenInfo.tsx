@@ -23,6 +23,7 @@ import { formatSubscript } from '../../../../utils/numberDisplayFormat';
 import { formatSig } from '../../../OrderCenter/utils/formatDisplay.ts';
 
 import { settings } from '../../../../settings.ts';
+import { pickSiblingMarket } from '../../../../utils/cores';
 
 import './TokenInfo.css';
 
@@ -1211,6 +1212,26 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
     }
   };
 
+  // a pair with two markets (see applyMarketPicks) shows one at a time. switching stores
+  // or clears the viewer's pick and reloads: everything keyed by ticker is rebuilt for the
+  // other market. `openPair` also points the url at the pair, for a switch made from the
+  // list while another pair is open
+  const switchToSiblingMarket = (market: any, openPair = false) => {
+    if (!pickSiblingMarket(market)) return;
+    if (openPair) {
+      const url = new URL(window.location.href);
+      url.search = new URLSearchParams({
+        ...(url.pathname.slice(1) == 'send' ? { token: market.quoteAddress } : { tokenIn: market.quoteAddress }),
+        tokenOut: market.baseAddress,
+      }).toString();
+      if (url.href !== window.location.href) {
+        window.location.assign(url.href);
+        return;
+      }
+    }
+    window.location.reload();
+  };
+
   const scrollToItem = (index: number) => {
     if (!marketsListRef.current) return;
 
@@ -2290,6 +2311,24 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                     1.25x
                   </span>
                 )}
+                {activeMarket?.sibling && activeMarket?.label && (
+                  <span className="market-version-switch" onClick={(e) => e.stopPropagation()}>
+                    {[{ label: activeMarket.label, active: true }, { label: activeMarket.sibling.label, active: false }]
+                      .sort((a, b) => a.label.localeCompare(b.label))
+                      .map((option) => (
+                        <button
+                          key={option.label}
+                          type="button"
+                          className={`market-version-option ${option.active ? 'active' : ''}`}
+                          onClick={() => {
+                            if (!option.active) switchToSiblingMarket(activeMarket);
+                          }}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                  </span>
+                )}
               </>
             ) : (
               <>
@@ -2459,6 +2498,9 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                           <div className="market-info">
                             <div className="market-pair-container">
                               <span className="market-pair">{market.pair}</span>
+                              {market.sibling && market.label && (
+                                <span className="market-version-tag">{market.label}</span>
+                              )}
                             </div>
                             <span className="market-volume">
                               ${formatCommas(market.volume)}
@@ -2484,6 +2526,23 @@ const TokenInfo: React.FC<TokenInfoProps> = ({
                           </div>
                         </div>
                       </div>
+                      {market.sibling && market.label && (
+                        <div
+                          className="market-item market-item-sibling"
+                          onClick={() => switchToSiblingMarket(market, true)}
+                        >
+                          <span />
+                          <div className="market-pair-section">
+                            <img src={tokenImageUrl(market.image, 100)} className="market-icon" />
+                            <div className="market-info">
+                              <div className="market-pair-container">
+                                <span className="market-pair">{market.pair}</span>
+                                <span className="market-version-tag">{market.sibling.label}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   ))
                 ) : (

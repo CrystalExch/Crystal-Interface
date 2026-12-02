@@ -40,7 +40,7 @@ import { sha256 } from '@noble/hashes/sha256';
 import { useLanguage } from './contexts/LanguageContext';
 import getAddress from './utils/getAddress.ts';
 import { vaultFactoryCandidates, pickVaultFactory } from './utils/vaultFactory';
-import { coreAddresses, isCore, listCores, resolveCore, vaultFactoryOf } from './utils/cores';
+import { applyMarketPicks, coreAddresses, isCore, listCores, resolveCore, vaultFactoryOf } from './utils/cores';
 import VaultSelect from './components/LPVaults/VaultSelect';
 import { loadWalletsFromVault, saveWalletsToVault } from './utils/walletVault.ts';
 import { useWalletPopup } from './components/MemeTransactionPopup/useWalletPopup.ts';
@@ -365,7 +365,9 @@ const FunApp = lazy(loadFunApp);
 // the subgraph indexes whichever contract generation it was deployed against, so the
 // backend is the source of truth for markets and the subgraph is only a fallback.
 // replaced markets (isCanonical false) come back too, flagged: storeMarketRow keeps them
-// out of every list but leaves them resolvable for the orders still resting on them
+// out of every list but leaves them resolvable for the orders still resting on them.
+// a row with `succeeds` is a second market of a listed pair: applyMarketPicks decides
+// which of the two is the pair's market for this viewer before the rows are stored
 const fetchCanonicalMarkets = async (graphurl: string, query: string): Promise<any[]> => {
   try {
     const res = await fetch(`${settings.backend.replace(/\/+$/, '')}/markets/list`);
@@ -381,6 +383,7 @@ const fetchCanonicalMarkets = async (graphurl: string, query: string): Promise<a
             core: m.core,
             isCanonical: m?.isCanonical !== false,
             supersededBy: m.supersededBy ?? null,
+            succeeds: m.succeeds ? String(m.succeeds).toLowerCase() : null,
             baseAsset: m.baseAsset,
             quoteAsset: m.quoteAsset,
             baseDecimals: m.base?.decimals,
@@ -736,7 +739,7 @@ const Loader = () => {
             }
           }
         `;
-        const list = await fetchCanonicalMarkets(settings.chainConfig[activechain].graphurl, query);
+        const list = applyMarketPicks(activechain, await fetchCanonicalMarkets(settings.chainConfig[activechain].graphurl, query));
 
         const ETH_ADDR = settings.chainConfig[activechain].eth;
         const WETH_ADDR = settings.chainConfig[activechain].weth;
@@ -791,6 +794,8 @@ const Loader = () => {
             makerRebate: BigInt(m.makerRebate ?? 100000),
             baseDecimals: BigInt(baseDec),
             quoteDecimals: BigInt(quoteDec),
+            // only on the two markets of a pair the viewer can switch between
+            ...(m.sibling ? { label: m.label, sibling: m.sibling, succeeds: m.succeeds ?? null } : {}),
           };
 
           const baseIsEthish = baseAddr0 === ETH_ADDR || baseAddr0 === WETH_ADDR;
@@ -14033,7 +14038,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             }
           }
         `;
-        const list = await fetchCanonicalMarkets(settings.chainConfig[activechain].graphurl, query);
+        const list = applyMarketPicks(activechain, await fetchCanonicalMarkets(settings.chainConfig[activechain].graphurl, query));
 
         const ETH_ADDR = settings.chainConfig[activechain].eth;
         const WETH_ADDR = settings.chainConfig[activechain].weth;
@@ -14086,6 +14091,8 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
             makerRebate: BigInt(m.makerRebate ?? 100000),
             baseDecimals: BigInt(baseDec),
             quoteDecimals: BigInt(quoteDec),
+            // only on the two markets of a pair the viewer can switch between
+            ...(m.sibling ? { label: m.label, sibling: m.sibling, succeeds: m.succeeds ?? null } : {}),
           };
 
           const baseIsEthish = baseAddr0 === ETH_ADDR || baseAddr0 === WETH_ADDR;
@@ -19297,7 +19304,7 @@ const marketCapNativeRaw = Number(m.marketcap_native_raw ?? 0);
                     <div className="search-market-pair-section">
                       <img src={/^https?:\/\//.test(market.image) && !/\.svg(?:[?#]|$)/i.test(market.image) ? tokenImageUrl(market.image, 100) : market.image} className="market-icon" />
                       <div className="market-info">
-                        <span className="market-pair">{market.pair}</span>
+                        <span className="market-pair">{market.pair}{market.sibling && market.label && <span className="market-version-tag">{market.label}</span>}</span>
                         <span className="market-volume">
                           ${formatCommas(market.volume)}
                         </span>

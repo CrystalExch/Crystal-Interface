@@ -1710,6 +1710,71 @@
   gap: 4px;
 }
 
+.market-version-tag {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  font-size: 0.7rem;
+  padding: 0px 3px;
+  border-radius: 4px;
+  background-color: #aaaecf19;
+  border: 1px solid #aaaecf5a;
+  height: 14px;
+  color: #d8dcfff0;
+  padding-bottom: 1px;
+}
+
+.market-pair > .market-version-tag {
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+.market-version-switch {
+  display: flex;
+  align-items: center;
+  margin-left: 6px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid #aaaecf5a;
+  overflow: hidden;
+}
+
+.market-version-option {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0px 4px 1px 4px;
+  background: none;
+  border: none;
+  color: #aaaecf;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.7rem;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.market-version-option:not(.active):hover {
+  color: #fff;
+}
+
+.market-version-option.active {
+  background-color: #aaaecf33;
+  color: #fff;
+  cursor: default;
+}
+
+.symbol-skeleton .market-version-switch {
+  pointer-events: none;
+}
+
+.market-item-sibling {
+  padding-top: 2px;
+}
+
+.market-item-sibling:hover {
+  background-color: rgba(170, 174, 207, 0.08);
+}
+
 .perps-interface-token-info-container.loading {
   opacity: 0.7;
   pointer-events: none;
