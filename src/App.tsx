@@ -1291,8 +1291,8 @@ const buildFilterParams = (fil: any, tab: string): URLSearchParams | null => {
   const wantCrystal = !!fil.sourceCrystal;
   const wantNadfunV1 = fil.sourceNadfunV1 ?? fil.sourceNadfun ?? true;
   const wantNadfunV2 = fil.sourceNadfunV2 ?? fil.sourceNadfun ?? true;
-  if (wantCrystal && !wantNadfunV1 && !wantNadfunV2) q.set('source', '0');
-  if (!wantCrystal && (wantNadfunV1 || wantNadfunV2)) q.set('source', '1');
+  const sources = [wantCrystal && '0', wantNadfunV1 && '1', wantNadfunV2 && '2'].filter(Boolean) as string[];
+  if (sources.length > 0 && sources.length < 3) q.set('sources', sources.join(','));
 
   if (fil.hasWebsite) q.set('has_website', 'true');
   if (fil.hasTwitter) q.set('has_twitter', 'true');
