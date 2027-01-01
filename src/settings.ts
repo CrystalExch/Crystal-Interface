@@ -55,9 +55,7 @@ export const settings: any = {
           ],
         },
         alchemy: {
-          http: [
-            'https://monad-mainnet.g.alchemy.com/v2',
-          ],
+          http: [DEFAULT_RPC_URL],
         },
       },
       blockExplorers: {
@@ -78,7 +76,7 @@ export const settings: any = {
     143: {
       name: 'Monad',
       httpurl: DEFAULT_RPC_URL,
-      wssurl: `wss://monad-mainnet.g.alchemy.com/v2/SqJPlMJRSODWXbVjwNyzt6-uY9RMFGng`,
+      wssurl: 'wss://rpc.monad.xyz',
       graphurl: DEFAULT_GRAPH_URL,
       eth: '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',
       weth: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A',
@@ -104,7 +102,6 @@ export const settings: any = {
         'https://rpc2.monad.xyz/',
         'https://rpc3.monad.xyz/',
         'https://rpc-mainnet.monadinfra.com/',
-        'https://monad-mainnet.g.alchemy.com/v2/SqJPlMJRSODWXbVjwNyzt6-uY9RMFGng',
         'https://quick-damp-scion.monad-mainnet.quiknode.pro/7fa5b2fae4c0c8c78b6c8abb7d70c76962389eba',
       ])],
       markets: {

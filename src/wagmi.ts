@@ -7,7 +7,7 @@ export const config = createConfig({
   transports: {
     [143]: fallback([
       http(
-        'https://monad-mainnet.g.alchemy.com/v2/SqJPlMJRSODWXbVjwNyzt6-uY9RMFGng',
+        settings.chainConfig[143].httpurl,
         { batch: true },
       ),
     ]),
